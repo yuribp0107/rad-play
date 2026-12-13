@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Man: The PACS Maze | Pac-Man Arcade de Radiología</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter, Press Start 2P & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        .arcade-font { font-family: 'Press Start 2P', monospace; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        
+        /* CRT Arcade Cabinet Glow & Scanlines */
+        .pacman-cabinet {
+            position: relative;
+            background: #000000;
+            box-shadow: 0 0 50px rgba(234, 179, 8, 0.25), inset 0 0 80px rgba(0, 0, 0, 0.95);
+            border: 4px solid #1e293b;
+        }
+        .pacman-cabinet::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0.6;
+        }
+
+        .neon-yellow {
+            text-shadow: 0 0 5px #facc15, 0 0 15px #eab308;
+        }
+        .neon-cyan {
+            text-shadow: 0 0 5px #06b6d4, 0 0 15px #0891b2;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 select-none overflow-x-hidden">
+
+    <!-- HEADER RETRO ARCADE -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-yellow-950 border border-yellow-500/60 flex items-center justify-center text-yellow-400 font-bold text-lg shadow-lg shadow-yellow-950/50">
+                    🟡
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wider uppercase text-white arcade-font text-xs neon-yellow">RAD-MAN</h1>
+                        <span class="text-[9px] bg-yellow-950 text-yellow-300 border border-yellow-700 px-1.5 py-0.5 rounded mono-console font-bold">THE PACS MAZE</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mono-console">El Pac-Man de Radiología • Come Datos DICOM & Caza Fantasmas de Artefactos</p>
+                </div>
+            </div>
+
+            <!-- Marcadores Arcade Superiores -->
+            <div class="flex items-center gap-4 arcade-font text-[10px]">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">HIGH SCORE</span>
+                    <span id="high-score-val" class="text-amber-400 font-bold neon-yellow">030000</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">SCORE 1P</span>
+                    <span id="score-val" class="text-cyan-400 font-bold neon-cyan">000000</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[9px] border border-slate-700 transition">
+                    🔊 SFX: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: GABINETE ARCADE & PANEL DEL BESTIARIO DE ARTEFACTOS -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: GABINETE PAC-MAN CANVAS A 60 FPS (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col items-center">
+            
+            <div class="pacman-cabinet rounded-2xl w-full max-w-[520px] aspect-[19/22] relative overflow-hidden flex flex-col items-center p-3">
+                
+                <!-- HUD de Juego Superior (Dentro del Monitor Arcade) -->
+                <div class="w-full flex justify-between items-center text-[10px] arcade-font px-3 mb-2 text-slate-400 z-10 pointer-events-none">
+                    <div class="flex items-center gap-2">
+                        <span class="text-yellow-400">VIDAS:</span>
+                        <div id="lives-container" class="flex gap-1 text-xs">
+                            <span>🟡</span><span>🟡</span><span>🟡</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-cyan-400">NIVEL:</span>
+                        <span id="level-val" class="text-white font-bold">1</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-rose-400">BONUS:</span>
+                        <span id="fruit-val" class="text-emerald-400">🥛 Bario</span>
+                    </div>
+                </div>
+
+                <!-- Canvas del Laberinto Pac-Man (380 x 440 px nativo) -->
+                <div class="relative w-full aspect-[19/22] bg-black rounded-xl overflow-hidden border-2 border-blue-900 shadow-inner flex items-center justify-center">
+                    <canvas id="pacmanCanvas" width="380" height="440" class="w-full h-full object-contain cursor-default"></canvas>
+
+                    <!-- Overlay de Inicio / Game Over / Ready -->
+                    <div id="overlay-screen" class="absolute inset-0 bg-black/85 z-30 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                        <div class="space-y-1">
+                            <h2 id="overlay-title" class="arcade-font text-lg text-yellow-400 neon-yellow leading-relaxed">
+                                RAD-MAN
+                            </h2>
+                            <p id="overlay-subtitle" class="arcade-font text-[9px] text-cyan-300 neon-cyan">
+                                THE PACS MAZE • v1.0
+                            </p>
+                        </div>
+
+                        <div id="overlay-body" class="max-w-xs text-xs text-slate-300 mono-console space-y-2 leading-relaxed bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                            <p class="text-yellow-300 font-bold">¡Limpia el servidor PACS comiendo todos los paquetes de señal DICOM!</p>
+                            <p>Evita los 4 Fantasmas de los Artefactos Radiológicos. Come los <strong>Filtros de Reconstrucción Iterativa (Energizers)</strong> en las 4 esquinas para volverlos vulnerables y eliminarlos.</p>
+                            <div class="text-[10px] text-slate-400 pt-1 border-t border-slate-800 space-y-1 text-left">
+                                <p>• <strong>[FLECHAS] o [W A S D]:</strong> Mover a Rad-Man</p>
+                                <p>• <strong>Túnel Lateral:</strong> Conecta ambos lados del Gantry</p>
+                            </div>
+                        </div>
+
+                        <button id="btn-start-game" class="arcade-font text-xs px-6 py-3 bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-black font-bold rounded-xl shadow-lg shadow-yellow-900/60 transition active:scale-95 animate-pulse">
+                            INSERT COIN / JUGAR RAD-MAN
+                        </button>
+                    </div>
+
+                    <!-- Controles Táctiles para Móviles / Tablets (D-Pad Virtual) -->
+                    <div class="sm:hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-auto grid grid-cols-3 gap-1.5 w-36 h-36">
+                        <div></div>
+                        <button id="touch-up" class="rounded-xl bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-yellow-500 text-lg">⬆️</button>
+                        <div></div>
+                        <button id="touch-left" class="rounded-xl bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-yellow-500 text-lg">⬅️</button>
+                        <div></div>
+                        <button id="touch-right" class="rounded-xl bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-yellow-500 text-lg">➡️</button>
+                        <div></div>
+                        <button id="touch-down" class="rounded-xl bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-yellow-500 text-lg">⬇️</button>
+                        <div></div>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: BESTIARIO DE FANTASMAS & SISTEMA DE RECOMPENSAS (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- BESTIARIO DE LOS 4 FANTASMAS DE ARTEFACTOS -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5 arcade-font text-[10px]">
+                        <span>👻</span> LOS 4 FANTASMAS PACS
+                    </span>
+                </div>
+
+                <div class="space-y-2 text-[11px]">
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-red-500/40 flex items-center gap-2.5">
+                        <span class="text-xl">🔴</span>
+                        <div>
+                            <strong class="text-red-400 block text-xs">Blinky: Ruido Cuántico</strong>
+                            <span class="text-slate-400 text-[10px]">El perseguidor implacable. Te persigue directamente sin tregua. Acelera si quedan pocos datos.</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-pink-500/40 flex items-center gap-2.5">
+                        <span class="text-xl">🟣</span>
+                        <div>
+                            <strong class="text-pink-400 block text-xs">Pinky: Aliasing Doppler</strong>
+                            <span class="text-slate-400 text-[10px]">La emboscadora. Intenta predecir tu camino adelantándose 4 casillas a tu posición.</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-cyan-500/40 flex items-center gap-2.5">
+                        <span class="text-xl">🔵</span>
+                        <div>
+                            <strong class="text-cyan-400 block text-xs">Inky: Movimiento del Paciente</strong>
+                            <span class="text-slate-400 text-[10px]">El flanqueador errático. Su trayectoria depende de la posición relativa de Blinky.</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-amber-500/40 flex items-center gap-2.5">
+                        <span class="text-xl">🟠</span>
+                        <div>
+                            <strong class="text-amber-400 block text-xs">Clyde: Endurecimiento del Haz</strong>
+                            <span class="text-slate-400 text-[10px]">El artefacto tímido. Te persigue a la distancia pero huye hacia su esquina si te acercas.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ENERGIZERS & FRUTAS RADIOLÓGICAS -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-[11px] font-bold text-slate-300">OBJETOS Y ENERGIZERS:</span>
+                    <span class="text-[10px] text-yellow-400 font-bold">ALARA BONUSES</span>
+                </div>
+
+                <div class="space-y-1.5 text-[11px]">
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded-lg border border-slate-800">
+                        <span class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-cyan-400 animate-pulse"></span>
+                            <span class="text-slate-300">Filtro Reconstrucción (Energizer)</span>
+                        </span>
+                        <strong class="text-cyan-400">50 PTS + Caza</strong>
+                    </div>
+
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded-lg border border-slate-800">
+                        <span class="flex items-center gap-2">
+                            <span>🥛</span>
+                            <span class="text-slate-300">Frasco de Bario Oral</span>
+                        </span>
+                        <strong class="text-emerald-400">100 PTS</strong>
+                    </div>
+
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded-lg border border-slate-800">
+                        <span class="flex items-center gap-2">
+                            <span>💉</span>
+                            <span class="text-slate-300">Inyector de Yodo 370</span>
+                        </span>
+                        <strong class="text-amber-400">300 PTS</strong>
+                    </div>
+
+                    <div class="flex justify-between items-center bg-slate-950 p-2 rounded-lg border border-slate-800">
+                        <span class="flex items-center gap-2">
+                            <span>✨</span>
+                            <span class="text-slate-300">Ampolla 18F-FDG PET</span>
+                        </span>
+                        <strong class="text-purple-400">700 PTS</strong>
+                    </div>
+                </div>
+
+                <p class="text-[10px] text-slate-400 text-center">
+                    Los fantasmas cazados consecutivamente otorgan <strong>200, 400, 800 y 1,600 puntos</strong>.
+                </p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- LOGICA JAVASCRIPT DE RAD-MAN -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO RETRO CHIPTUNE (WEB AUDIO API) ---
+        class PacmanAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.sirenOsc = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            munch() {
+                this.playTone(330, 'triangle', 0.05, 0.08, 440);
+            }
+            powerPellet() {
+                this.playTone(600, 'sine', 0.15, 0.15, 1200);
+            }
+            eatGhost() {
+                this.playTone(400, 'square', 0.2, 0.2, 80);
+            }
+            deathSound() {
+                this.playTone(600, 'sawtooth', 0.12, 0.15, 450);
+                setTimeout(() => this.playTone(450, 'sawtooth', 0.12, 0.15, 300), 100);
+                setTimeout(() => this.playTone(300, 'sawtooth', 0.12, 0.15, 150), 200);
+                setTimeout(() => this.playTone(150, 'sawtooth', 0.25, 0.2, 50), 300);
+            }
+            gameStartJingle() {
+                const notes = [261.63, 523.25, 392.00, 329.63, 523.25, 392.00, 329.63];
+                notes.forEach((n, idx) => {
+                    setTimeout(() => this.playTone(n, 'square', 0.1, 0.12), idx * 110);
+                });
+            }
+        }
+
+        const audio = new PacmanAudio();
+
+        // --- 2. MAPA DEL LABERINTO DEL SERVIDOR PACS ---
+        // 0: Vacío, 1: Muro, 2: Punto DICOM normal, 3: Energizer (Filtro DLIR), 4: Casa de Fantasmas
+        const MAP_WIDTH = 19;
+        const MAP_HEIGHT = 22;
+        const TILE_SIZE = 20;
+
+        const INITIAL_MAP = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,3,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,3,1],
+            [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+            [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+            [1,2,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,2,1],
+            [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+            [1,1,1,1,2,1,1,1,0,1,0,1,1,1,2,1,1,1,1],
+            [0,0,0,1,2,1,0,0,0,0,0,0,0,1,2,1,0,0,0],
+            [1,1,1,1,2,1,0,1,1,4,1,1,0,1,2,1,1,1,1],
+            [0,0,0,0,2,0,0,1,4,4,4,1,0,0,2,0,0,0,0], // Túnel lateral en fila 10
+            [1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1],
+            [0,0,0,1,2,1,0,0,0,0,0,0,0,1,2,1,0,0,0],
+            [1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1],
+            [1,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,1],
+            [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+            [1,3,2,1,2,2,2,2,2,0,2,2,2,2,2,1,2,3,1],
+            [1,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,1],
+            [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+            [1,2,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,2,1],
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        let maze = [];
+
+        // Canvas & Contexto
+        const canvas = document.getElementById('pacmanCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Estado del juego
+        let gameState = "MENU"; // "MENU", "PLAYING", "GAMEOVER", "WIN"
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('rad_pacman_high_score') || "30000");
+        let lives = 3;
+        let currentLevel = 1;
+        let pelletsRemaining = 0;
+        let scaredTimer = 0;
+        let ghostsEatenCount = 0;
+        let fruit = null;
+        let fruitTimer = 0;
+
+        // Referencias DOM
+        const scoreVal = document.getElementById('score-val');
+        const highScoreVal = document.getElementById('high-score-val');
+        const livesContainer = document.getElementById('lives-container');
+        const levelVal = document.getElementById('level-val');
+        const fruitVal = document.getElementById('fruit-val');
+        const overlayScreen = document.getElementById('overlay-screen');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlaySubtitle = document.getElementById('overlay-subtitle');
+        const overlayBody = document.getElementById('overlay-body');
+        const btnStartGame = document.getElementById('btn-start-game');
+
+        highScoreVal.textContent = String(highScore).padStart(6, '0');
+
+        // Rad-Man
+        const radman = {
+            gridX: 9,
+            gridY: 16,
+            pixelX: 9 * TILE_SIZE + TILE_SIZE / 2,
+            pixelY: 16 * TILE_SIZE + TILE_SIZE / 2,
+            dirX: 0,
+            dirY: 0,
+            nextDirX: 0,
+            nextDirY: 0,
+            speed: 2.0,
+            mouthAngle: 0.2,
+            mouthSpeed: 0.04,
+            mouthDir: 1
+        };
+
+        // Los 4 Fantasmas de Artefactos
+        const ghosts = [
+            {
+                name: "Blinky",
+                artifact: "Ruido Cuántico",
+                color: "#ef4444",
+                gridX: 9, gridY: 9,
+                pixelX: 9 * TILE_SIZE + TILE_SIZE / 2, pixelY: 9 * TILE_SIZE + TILE_SIZE / 2,
+                dirX: 0, dirY: -1,
+                speed: 1.8,
+                mode: "chase", // chase, scatter, frightened, dead
+                homeX: 17, homeY: 1
+            },
+            {
+                name: "Pinky",
+                artifact: "Aliasing Doppler",
+                color: "#ec4899",
+                gridX: 9, gridY: 10,
+                pixelX: 9 * TILE_SIZE + TILE_SIZE / 2, pixelY: 10 * TILE_SIZE + TILE_SIZE / 2,
+                dirX: 0, dirY: -1,
+                speed: 1.7,
+                mode: "chase",
+                homeX: 1, homeY: 1
+            },
+            {
+                name: "Inky",
+                artifact: "Movimiento del Paciente",
+                color: "#06b6d4",
+                gridX: 8, gridY: 10,
+                pixelX: 8 * TILE_SIZE + TILE_SIZE / 2, pixelY: 10 * TILE_SIZE + TILE_SIZE / 2,
+                dirX: 0, dirY: -1,
+                speed: 1.6,
+                mode: "chase",
+                homeX: 17, homeY: 20
+            },
+            {
+                name: "Clyde",
+                artifact: "Endurecimiento del Haz",
+                color: "#f59e0b",
+                gridX: 10, gridY: 10,
+                pixelX: 10 * TILE_SIZE + TILE_SIZE / 2, pixelY: 10 * TILE_SIZE + TILE_SIZE / 2,
+                dirX: 0, dirY: -1,
+                speed: 1.5,
+                mode: "chase",
+                homeX: 1, homeY: 20
+            }
+        ];
+
+        // --- 3. EVENTOS DE CONTROL ---
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') setNextDirection(0, -1);
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') setNextDirection(0, 1);
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') setNextDirection(-1, 0);
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') setNextDirection(1, 0);
+        });
+
+        const setupTouch = (btnId, dx, dy) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); setNextDirection(dx, dy); });
+        };
+
+        setupTouch('touch-up', 0, -1);
+        setupTouch('touch-down', 0, 1);
+        setupTouch('touch-left', -1, 0);
+        setupTouch('touch-right', 1, 0);
+
+        function setNextDirection(dx, dy) {
+            radman.nextDirX = dx;
+            radman.nextDirY = dy;
+        }
+
+        btnStartGame.addEventListener('click', startGame);
+
+        document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+            audio.enabled = !audio.enabled;
+            e.target.textContent = audio.enabled ? "🔊 SFX: ON" : "🔇 SFX: OFF";
+        });
+
+        // --- 4. INICIAR PARTIDA ---
+        function startGame() {
+            score = 0;
+            lives = 3;
+            currentLevel = 1;
+            scaredTimer = 0;
+            fruit = null;
+
+            resetLevel();
+            gameState = "PLAYING";
+            overlayScreen.classList.add('hidden');
+            audio.gameStartJingle();
+            updateUI();
+        }
+
+        function resetLevel() {
+            // Clonar matriz del mapa y contar pellets
+            pelletsRemaining = 0;
+            maze = INITIAL_MAP.map(row => row.slice());
+            for (let r = 0; r < MAP_HEIGHT; r++) {
+                for (let c = 0; c < MAP_WIDTH; c++) {
+                    if (maze[r][c] === 2 || maze[r][c] === 3) {
+                        pelletsRemaining++;
+                    }
+                }
+            }
+
+            resetPositions();
+        }
+
+        function resetPositions() {
+            radman.gridX = 9;
+            radman.gridY = 16;
+            radman.pixelX = 9 * TILE_SIZE + TILE_SIZE / 2;
+            radman.pixelY = 16 * TILE_SIZE + TILE_SIZE / 2;
+            radman.dirX = 0;
+            radman.dirY = 0;
+            radman.nextDirX = 0;
+            radman.nextDirY = 0;
+
+            ghosts[0].pixelX = 9 * TILE_SIZE + TILE_SIZE / 2; ghosts[0].pixelY = 9 * TILE_SIZE + TILE_SIZE / 2;
+            ghosts[1].pixelX = 9 * TILE_SIZE + TILE_SIZE / 2; ghosts[1].pixelY = 10 * TILE_SIZE + TILE_SIZE / 2;
+            ghosts[2].pixelX = 8 * TILE_SIZE + TILE_SIZE / 2; ghosts[2].pixelY = 10 * TILE_SIZE + TILE_SIZE / 2;
+            ghosts[3].pixelX = 10 * TILE_SIZE + TILE_SIZE / 2; ghosts[3].pixelY = 10 * TILE_SIZE + TILE_SIZE / 2;
+
+            ghosts.forEach(g => {
+                g.dirX = 0;
+                g.dirY = -1;
+                g.mode = "chase";
+            });
+        }
+
+        function updateUI() {
+            scoreVal.textContent = String(score).padStart(6, '0');
+            if (score > highScore) {
+                highScore = score;
+                highScoreVal.textContent = String(highScore).padStart(6, '0');
+                localStorage.setItem('rad_pacman_high_score', highScore);
+            }
+
+            let icons = "";
+            for (let i = 0; i < lives; i++) icons += "🟡";
+            livesContainer.innerHTML = icons || "<span class='text-red-500'>ULTIMA</span>";
+
+            levelVal.textContent = currentLevel;
+        }
+
+        // --- 5. BUCLE PRINCIPAL DE FÍSICA Y JUEGO (60 FPS) ---
+        function updateGame() {
+            if (gameState === "PLAYING") {
+                // 1. Mover a Rad-Man
+                moveRadman();
+
+                // 2. Animación de boca
+                radman.mouthAngle += radman.mouthSpeed * radman.mouthDir;
+                if (radman.mouthAngle > 0.45 || radman.mouthAngle < 0.05) {
+                    radman.mouthDir *= -1;
+                }
+
+                // 3. Temporizador de Fantasmas Asustados
+                if (scaredTimer > 0) {
+                    scaredTimer--;
+                    if (scaredTimer <= 0) {
+                        ghosts.forEach(g => { if (g.mode === "frightened") g.mode = "chase"; });
+                    }
+                }
+
+                // 4. Mover a los 4 Fantasmas
+                ghosts.forEach(g => moveGhost(g));
+
+                // 5. Colisiones Rad-Man vs Fantasmas
+                checkGhostCollisions();
+
+                // 6. Verificar Victoria de Nivel
+                if (pelletsRemaining <= 0) {
+                    currentLevel++;
+                    resetLevel();
+                    audio.gameStartJingle();
+                    updateUI();
+                }
+            }
+
+            // Dibujar todo en Canvas
+            renderFrame();
+
+            requestAnimationFrame(updateGame);
+        }
+
+        function moveRadman() {
+            // Intentar cambiar a la dirección solicitada si no hay muro
+            const currentTileX = Math.floor(radman.pixelX / TILE_SIZE);
+            const currentTileY = Math.floor(radman.pixelY / TILE_SIZE);
+            const centerTileX = currentTileX * TILE_SIZE + TILE_SIZE / 2;
+            const centerTileY = currentTileY * TILE_SIZE + TILE_SIZE / 2;
+
+            // Si está alineado con el centro de la casilla
+            const isCenteredX = Math.abs(radman.pixelX - centerTileX) < radman.speed;
+            const isCenteredY = Math.abs(radman.pixelY - centerTileY) < radman.speed;
+
+            if (isCenteredX && isCenteredY) {
+                // Revisar si puede girar
+                if (canMoveTo(currentTileX + radman.nextDirX, currentTileY + radman.nextDirY)) {
+                    radman.dirX = radman.nextDirX;
+                    radman.dirY = radman.nextDirY;
+                    radman.pixelX = centerTileX;
+                    radman.pixelY = centerTileY;
+                }
+            }
+
+            // Mover en la dirección actual si no hay muro enfrente
+            if (canMoveTo(currentTileX + radman.dirX, currentTileY + radman.dirY) || !isCenteredX || !isCenteredY) {
+                radman.pixelX += radman.dirX * radman.speed;
+                radman.pixelY += radman.dirY * radman.speed;
+            }
+
+            // Túnel lateral de gantry (fila 10)
+            if (radman.pixelX < 0) radman.pixelX = canvas.width;
+            if (radman.pixelX > canvas.width) radman.pixelX = 0;
+
+            // Comer pellets en la casilla actual
+            const newTileX = Math.floor(radman.pixelX / TILE_SIZE);
+            const newTileY = Math.floor(radman.pixelY / TILE_SIZE);
+
+            if (newTileY >= 0 && newTileY < MAP_HEIGHT && newTileX >= 0 && newTileX < MAP_WIDTH) {
+                const cell = maze[newTileY][newTileX];
+                if (cell === 2) { // Pellet normal
+                    maze[newTileY][newTileX] = 0;
+                    score += 10;
+                    pelletsRemaining--;
+                    audio.munch();
+                    updateUI();
+                } else if (cell === 3) { // Energizer (Filtro DLIR)
+                    maze[newTileY][newTileX] = 0;
+                    score += 50;
+                    pelletsRemaining--;
+                    scaredTimer = 450; // ~7.5 segundos
+                    ghostsEatenCount = 0;
+                    ghosts.forEach(g => { if (g.mode !== "dead") g.mode = "frightened"; });
+                    audio.powerPellet();
+                    updateUI();
+                }
+            }
+        }
+
+        function canMoveTo(tx, ty) {
+            // Permitir paso por el túnel lateral
+            if (ty === 10 && (tx < 0 || tx >= MAP_WIDTH)) return true;
+            if (tx < 0 || tx >= MAP_WIDTH || ty < 0 || ty >= MAP_HEIGHT) return false;
+            return maze[ty][tx] !== 1 && maze[ty][tx] !== 4; // 1 = muro, 4 = casa fantasmas
+        }
+
+        function canGhostMoveTo(tx, ty, isDead = false) {
+            if (ty === 10 && (tx < 0 || tx >= MAP_WIDTH)) return true;
+            if (tx < 0 || tx >= MAP_WIDTH || ty < 0 || ty >= MAP_HEIGHT) return false;
+            if (isDead) return true; // Fantasmas muertos pueden entrar a su casa
+            return maze[ty][tx] !== 1;
+        }
+
+        // IA clásica de los fantasmas de Pac-Man
+        function moveGhost(g) {
+            const currentTileX = Math.floor(g.pixelX / TILE_SIZE);
+            const currentTileY = Math.floor(g.pixelY / TILE_SIZE);
+            const centerTileX = currentTileX * TILE_SIZE + TILE_SIZE / 2;
+            const centerTileY = currentTileY * TILE_SIZE + TILE_SIZE / 2;
+
+            const isCenteredX = Math.abs(g.pixelX - centerTileX) < g.speed;
+            const isCenteredY = Math.abs(g.pixelY - centerTileY) < g.speed;
+
+            if (isCenteredX && isCenteredY) {
+                g.pixelX = centerTileX;
+                g.pixelY = centerTileY;
+
+                // Definir objetivo según el modo
+                let targetX = 0, targetY = 0;
+
+                if (g.mode === "frightened") {
+                    // Movimiento aleatorio
+                    targetX = Math.floor(Math.random() * MAP_WIDTH);
+                    targetY = Math.floor(Math.random() * MAP_HEIGHT);
+                } else if (g.mode === "dead") {
+                    // Volver a la casa de fantasmas
+                    targetX = 9; targetY = 10;
+                    if (currentTileX === 9 && currentTileY === 10) {
+                        g.mode = "chase";
+                    }
+                } else {
+                    // Modo persecución específico de cada fantasma:
+                    if (g.name === "Blinky") { // Persecución directa
+                        targetX = Math.floor(radman.pixelX / TILE_SIZE);
+                        targetY = Math.floor(radman.pixelY / TILE_SIZE);
+                    } else if (g.name === "Pinky") { // 4 casillas adelante
+                        targetX = Math.floor(radman.pixelX / TILE_SIZE) + radman.dirX * 4;
+                        targetY = Math.floor(radman.pixelY / TILE_SIZE) + radman.dirY * 4;
+                    } else if (g.name === "Inky") { // Flanqueador
+                        targetX = radman.gridX + (radman.gridX - ghosts[0].gridX);
+                        targetY = radman.gridY + (radman.gridY - ghosts[0].gridY);
+                    } else { // Clyde: huye a su esquina si está cerca
+                        const distToRadman = Math.hypot(currentTileX - radman.gridX, currentTileY - radman.gridY);
+                        if (distToRadman > 8) {
+                            targetX = radman.gridX; targetY = radman.gridY;
+                        } else {
+                            targetX = g.homeX; targetY = g.homeY;
+                        }
+                    }
+                }
+
+                // Elegir la mejor dirección disponible que no sea dar marcha atrás
+                const dirs = [
+                    { dx: 0, dy: -1 }, // Arriba
+                    { dx: -1, dy: 0 }, // Izquierda
+                    { dx: 0, dy: 1 },  // Abajo
+                    { dx: 1, dy: 0 }   // Derecha
+                ];
+
+                let bestDir = null;
+                let bestDist = Infinity;
+
+                dirs.forEach(d => {
+                    // No dar marcha atrás de inmediato
+                    if (d.dx === -g.dirX && d.dy === -g.dirY) return;
+
+                    const nextTx = currentTileX + d.dx;
+                    const nextTy = currentTileY + d.dy;
+
+                    if (canGhostMoveTo(nextTx, nextTy, g.mode === "dead")) {
+                        const dist = Math.hypot(nextTx - targetX, nextTy - targetY);
+                        if (dist < bestDist) {
+                            bestDist = dist;
+                            bestDir = d;
+                        }
+                    }
+                });
+
+                if (bestDir) {
+                    g.dirX = bestDir.dx;
+                    g.dirY = bestDir.dy;
+                }
+            }
+
+            const currentSpeed = g.mode === "frightened" ? g.speed * 0.6 : (g.mode === "dead" ? g.speed * 2.2 : g.speed);
+            g.pixelX += g.dirX * currentSpeed;
+            g.pixelY += g.dirY * currentSpeed;
+
+            // Túnel lateral
+            if (g.pixelX < 0) g.pixelX = canvas.width;
+            if (g.pixelX > canvas.width) g.pixelX = 0;
+        }
+
+        function checkGhostCollisions() {
+            ghosts.forEach(g => {
+                const dist = Math.hypot(radman.pixelX - g.pixelX, radman.pixelY - g.pixelY);
+                if (dist < TILE_SIZE * 0.75) {
+                    if (g.mode === "frightened") {
+                        // Rad-Man come al fantasma
+                        g.mode = "dead";
+                        ghostsEatenCount++;
+                        const pointsAwarded = Math.pow(2, ghostsEatenCount) * 100;
+                        score += pointsAwarded;
+                        audio.eatGhost();
+                        updateUI();
+                    } else if (g.mode === "chase") {
+                        // El fantasma atrapa a Rad-Man
+                        lives--;
+                        audio.deathSound();
+                        updateUI();
+
+                        if (lives <= 0) {
+                            gameOver();
+                        } else {
+                            resetPositions();
+                        }
+                    }
+                }
+            });
+        }
+
+        function gameOver() {
+            gameState = "GAMEOVER";
+            overlayTitle.textContent = "GAME OVER";
+            overlayTitle.className = "arcade-font text-lg text-rose-500 neon-yellow leading-relaxed";
+            overlaySubtitle.textContent = `PUNTAJE: ${score} PTS`;
+            overlayBody.innerHTML = `
+                <p class="text-white font-bold">¡Servidor PACS Colapsado por Artefactos!</p>
+                <p class="text-slate-300">Alcanzaste el <strong>Nivel ${currentLevel}</strong> con <strong>${score} puntos</strong>.</p>
+                <p class="text-[10px] text-yellow-300 pt-2 border-t border-slate-800">
+                    💡 <em>Tip ALARA:</em> Utiliza los Filtros de Reconstrucción (Energizers) estratégicamente cuando los 4 fantasmas estén cerca.
+                </p>
+            `;
+            btnStartGame.textContent = "INSERT COIN (REINTENTAR)";
+            overlayScreen.classList.remove('hidden');
+        }
+
+        // --- 6. RENDERIZADO VISUAL DEL LABERINTO Y PERSONAJES ---
+        function renderFrame() {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Dibujar Laberinto (Muros y Puntos)
+            for (let r = 0; r < MAP_HEIGHT; r++) {
+                for (let c = 0; c < MAP_WIDTH; c++) {
+                    const x = c * TILE_SIZE;
+                    const y = r * TILE_SIZE;
+                    const cell = maze[r][c];
+
+                    if (cell === 1) { // Muro azul neón
+                        ctx.strokeStyle = "#1d4ed8";
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                    } else if (cell === 2) { // Punto DICOM normal
+                        ctx.fillStyle = "#fef08a";
+                        ctx.beginPath();
+                        ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (cell === 3) { // Energizer (Filtro DLIR pulsante)
+                        ctx.fillStyle = "#06b6d4";
+                        ctx.shadowColor = "#06b6d4";
+                        ctx.shadowBlur = 8;
+                        ctx.beginPath();
+                        ctx.arc(x + TILE_SIZE / 2, y + TILE_SIZE / 2, 6, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.shadowBlur = 0;
+                    } else if (cell === 4) { // Puerta casa de fantasmas
+                        ctx.strokeStyle = "#ec4899";
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.moveTo(x, y + TILE_SIZE / 2);
+                        ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE / 2);
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // 2. Dibujar a los 4 Fantasmas
+            ghosts.forEach(g => {
+                ctx.save();
+                ctx.translate(g.pixelX, g.pixelY);
+
+                // Color del fantasma según su estado
+                let gColor = g.color;
+                if (g.mode === "frightened") {
+                    gColor = (scaredTimer < 120 && Math.floor(scaredTimer / 15) % 2 === 0) ? "#ffffff" : "#1d4ed8";
+                } else if (g.mode === "dead") {
+                    gColor = "rgba(255, 255, 255, 0.2)";
+                }
+
+                ctx.fillStyle = gColor;
+                ctx.beginPath();
+                // Cabeza redondeada
+                ctx.arc(0, -2, 8, Math.PI, 0, false);
+                // Falda ondulada inferior
+                ctx.lineTo(8, 8);
+                ctx.lineTo(4, 5);
+                ctx.lineTo(0, 8);
+                ctx.lineTo(-4, 5);
+                ctx.lineTo(-8, 8);
+                ctx.closePath();
+                ctx.fill();
+
+                // Ojos
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(-3, -2, 2.5, 0, Math.PI * 2);
+                ctx.arc(3, -2, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Pupilas mirando en la dirección del movimiento
+                ctx.fillStyle = "#020617";
+                ctx.beginPath();
+                ctx.arc(-3 + g.dirX * 1.5, -2 + g.dirY * 1.5, 1.2, 0, Math.PI * 2);
+                ctx.arc(3 + g.dirX * 1.5, -2 + g.dirY * 1.5, 1.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            });
+
+            // 3. Dibujar a Rad-Man
+            if (gameState === "PLAYING") {
+                ctx.save();
+                ctx.translate(radman.pixelX, radman.pixelY);
+
+                // Ángulo de orientación según movimiento
+                let rotation = 0;
+                if (radman.dirX === 1) rotation = 0;
+                if (radman.dirX === -1) rotation = Math.PI;
+                if (radman.dirY === -1) rotation = -Math.PI / 2;
+                if (radman.dirY === 1) rotation = Math.PI / 2;
+                ctx.rotate(rotation);
+
+                // Cuerpo amarillo masticador
+                ctx.fillStyle = "#facc15";
+                ctx.shadowColor = "#facc15";
+                ctx.shadowBlur = 10;
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 8.5, radman.mouthAngle, Math.PI * 2 - radman.mouthAngle);
+                ctx.lineTo(0, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.shadowBlur = 0;
+                ctx.restore();
+            }
+        }
+
+        // Iniciar bucle de juego
+        requestAnimationFrame(updateGame);
+    </script>
+</body>
+</html>

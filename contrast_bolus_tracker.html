@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bolus Tracking Master | Inyectora Bicabezal & Curvas de Realce TC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Pantalla del Escáner y Curva de Realce */
+        .injector-view {
+            background-color: #000000;
+            box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.95), 0 0 25px rgba(245, 158, 11, 0.15);
+        }
+
+        /* Jeringas Bicabezal Animadas */
+        .syringe-barrel {
+            background: linear-gradient(180deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+            border: 2px solid #334155;
+            position: relative;
+            overflow: hidden;
+        }
+        .plunger-fluid-contrast {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            transition: height 0.1s linear;
+        }
+        .plunger-fluid-saline {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            transition: height 0.1s linear;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: CONSOLA DE INYECCIÓN DE CONTRASTE TC -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-950 border border-amber-500/60 flex items-center justify-center text-amber-400 font-bold text-lg shadow-inner">
+                💉
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-white">BOLUS TRACKING MASTER</span>
+                    <span id="injector-badge" class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.5 rounded mono-console font-bold">INDUCTORA MEDRAD DUAL</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Protocolo: <span id="protocol-title" class="text-amber-400 font-bold">ANGIO-TC DE ARTERIAS PULMONARES (TEP)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Estado del Bolo, Tiempo y Score -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CRONÓMETRO:</span>
+                <span id="stat-timer" class="text-cyan-400 font-black text-sm">0.0 s</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">REALCE PICO:</span>
+                <span id="stat-peak-hu" class="text-amber-400 font-black text-sm">45 HU</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-emerald-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad: Sonido & Manual de Fases -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-bolus-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 text-xs transition font-bold" title="Guía de Fases TC">
+                📖 Fases de Realce
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (VISOR DUAL: CORTE AXIAL DE MONITOREO + GRÁFICO CURVA ATENUACIÓN-TIEMPO) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: VISOR EN TIEMPO REAL (CORTE TOMOGRÁFICO AXIAL + CURVA HU DINÁMICA) -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior del Monitor -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-3">
+                    <span class="text-amber-400 font-bold text-xs flex items-center gap-1.5">
+                        <span>🎯 MONITORIZACIÓN EN VIVO (BOLUS TRACKING)</span>
+                    </span>
+                    <span class="text-slate-500">|</span>
+                    <span id="hud-target-vessel" class="text-slate-300 text-[11px]">ROI: TRONCO DE LA ARTERIA PULMONAR</span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 text-[11px]">UMBRAL DISPARO:</span>
+                    <span id="label-threshold-hud" class="text-emerald-400 font-bold text-xs">120 HU</span>
+                </div>
+            </div>
+
+            <!-- Contenedor de Pantalla Dividida: Arriba Vaso Axial / Abajo Curva Tiempo-Atenuación -->
+            <div class="flex-1 flex flex-col overflow-hidden injector-view">
+                
+                <!-- Mitad Superior: Corte Axial con Vaso Contrastándose y ROI -->
+                <div class="h-1/2 w-full relative border-b border-slate-800 flex items-center justify-center p-3">
+                    <canvas id="vessel-canvas" class="max-h-full max-w-full shadow-2xl rounded-xl"></canvas>
+
+                    <!-- HUD Métricas ROI -->
+                    <div class="absolute top-4 left-4 pointer-events-none text-slate-300 font-mono text-[10px] space-y-0.5 bg-black/80 p-2.5 rounded-xl border border-slate-800 backdrop-blur-sm">
+                        <div>SCANNER: SOMATOM DEFINITION FLASH 128</div>
+                        <div>ROI: DENSIDAD EN VIVO: <strong id="live-roi-hu" class="text-amber-400 text-sm">45 HU</strong></div>
+                        <div id="hud-phase-status" class="text-slate-400 font-bold mt-0.5">ESTADO: LÍNEA DE BASE (SIN YODO)</div>
+                    </div>
+
+                    <!-- Alerta de Extravasación / Presión -->
+                    <div id="pressure-alert" class="absolute top-4 right-4 bg-red-950/90 border border-red-500 px-3 py-1 rounded-lg text-xs mono-console font-bold text-red-200 hidden animate-bounce">
+                        ⚠ PRESIÓN LÍMITE SUPERADA (> 300 PSI)
+                    </div>
+                </div>
+
+                <!-- Mitad Inferior: Curva Dinámica Atenuación (HU) vs Tiempo (Segundos) -->
+                <div class="h-1/2 w-full relative flex items-center justify-center p-3">
+                    <canvas id="curve-canvas" class="w-full h-full"></canvas>
+
+                    <!-- Estado del Disparo -->
+                    <div id="scan-trigger-banner" class="absolute bottom-4 mx-auto px-4 py-1.5 rounded-full font-bold text-xs mono-console border bg-emerald-950/90 text-emerald-300 border-emerald-500 hidden shadow-xl animate-pulse">
+                        ✓ ¡BARRIDO TC ADQUIRIDO EN EL PICO MÁXIMO DE CONTRASTE!
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA DE LA BOMBA INYECTORA BICABEZAL & PARÁMETROS -->
+        <section class="w-full lg:w-[480px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div class="space-y-4">
+                <!-- Ficha del Paciente y Desafío Hemodinámico -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span id="case-badge-type" class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 mono-console">
+                                ANGIO-TC TORÁCICO
+                            </span>
+                            <span id="case-id" class="text-xs text-slate-400 mono-console font-bold">#BOL-601</span>
+                        </div>
+                        <span id="case-weight-access" class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 mono-console">74 kg • Vía 18G Antebrazo</span>
+                    </div>
+                    <h2 id="case-clinical-title" class="text-sm font-bold text-white mb-1">Sospecha de Tromboembolismo Pulmonar Agudo</h2>
+                    <p id="case-clinical-desc" class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+                        Disnea súbita postquirúrgica. Se requiere opacificar intensamente el tronco pulmonar (>300 HU) con lavado salino para evitar el artefacto de endurecimiento del haz por yodo concentrado en la vena cava superior.
+                    </p>
+                </div>
+
+                <!-- BOMBA INYECTORA BICABEZAL: CONTRASTE YODO (A) + SUERO SALINO (B) -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-3">
+                    <span class="text-xs font-bold text-amber-400 uppercase tracking-wider mono-console flex items-center justify-between">
+                        <span>Configuración de Inyectora Bicabezal</span>
+                        <span class="text-[10px] text-slate-400">Jeringa A + B</span>
+                    </span>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <!-- Jeringa A: Yodo -->
+                        <div class="bg-slate-950 p-2.5 rounded-lg border border-amber-500/40">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-bold text-amber-400">JERINGA A (YODO)</span>
+                                <span id="label-vol-contrast" class="text-xs font-mono text-white">65 mL</span>
+                            </div>
+                            <div class="h-20 syringe-barrel rounded-lg mb-2 flex flex-col justify-end">
+                                <div id="fluid-bar-contrast" class="plunger-fluid-contrast w-full" style="height: 75%;"></div>
+                            </div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Volumen Yodo (mL)</label>
+                            <input id="slider-vol-contrast" type="range" min="30" max="110" step="5" value="65" class="w-full h-1.5 bg-slate-800 rounded appearance-none cursor-pointer accent-amber-500">
+                        </div>
+
+                        <!-- Jeringa B: Suero Salino (Flush) -->
+                        <div class="bg-slate-950 p-2.5 rounded-lg border border-sky-500/40">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-bold text-sky-400">JERINGA B (SALINO)</span>
+                                <span id="label-vol-saline" class="text-xs font-mono text-white">40 mL</span>
+                            </div>
+                            <div class="h-20 syringe-barrel rounded-lg mb-2 flex flex-col justify-end">
+                                <div id="fluid-bar-saline" class="plunger-fluid-saline w-full" style="height: 60%;"></div>
+                            </div>
+                            <label class="text-[10px] text-slate-400 block mb-0.5">Bolo Lavado Salino (mL)</label>
+                            <input id="slider-vol-saline" type="range" min="0" max="60" step="5" value="40" class="w-full h-1.5 bg-slate-800 rounded appearance-none cursor-pointer accent-sky-500">
+                        </div>
+                    </div>
+
+                    <!-- Caudal de Inyección (mL/s) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-bold text-slate-300 uppercase tracking-wider mono-console">
+                                Caudal de Inyección (Flujo en mL/s)
+                            </label>
+                            <span id="label-flow-rate" class="text-xs font-bold text-amber-400 mono-console">4.5 mL/s</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button data-flow="2.5" class="btn-flow py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800">2.5 mL/s</button>
+                            <button data-flow="3.5" class="btn-flow py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800">3.5 mL/s</button>
+                            <button data-flow="4.5" class="btn-flow py-1.5 rounded-lg bg-amber-950 border border-amber-500 text-amber-300 font-bold text-xs">4.5 mL/s</button>
+                            <button data-flow="5.5" class="btn-flow py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800">5.5 mL/s</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONFIGURACIÓN DE BOLUS TRACKING & UMBRAL -->
+                <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <span class="text-xs font-bold text-slate-300 uppercase tracking-wider mono-console block">
+                        Parámetros de Bolus Tracking
+                    </span>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">Umbral Disparo (Trigger HU)</label>
+                            <select id="select-threshold" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white mono-console focus:border-amber-500">
+                                <option value="100">100 HU (Precoz)</option>
+                                <option value="120" selected>120 HU (Estándar)</option>
+                                <option value="150">150 HU (Alto Realce)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">Retardo de Mesa (Post-Trigger)</label>
+                            <select id="select-delay" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-xs text-white mono-console focus:border-amber-500">
+                                <option value="2">2 segundos (Angio Rápido)</option>
+                                <option value="4" selected>4 segundos (Estándar)</option>
+                                <option value="8">8 segundos (Arterial Tardía)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BOTONES DE CONTROL DE INYECCIÓN Y DISPARO MANUAL -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button id="btn-start-injection" class="py-3 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-1.5">
+                        <span>▶ INICIAR INYECCIÓN</span>
+                    </button>
+                    <button id="btn-manual-trigger" class="py-3 px-3 rounded-xl bg-cyan-700 hover:bg-cyan-600 font-black text-white text-xs tracking-wider uppercase transition shadow-lg flex items-center justify-center gap-1.5" disabled>
+                        <span>☢ DISPARAR BARRIDO TC</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK FORMATIVO DE BOLUS TRACKING -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Angiografía de Calidad Diagnóstica Máxima!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS DE TÉCNICA CONTRASTADA</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Densidad Alcanzada en el Vaso:</span>
+                    <span id="feedback-hu-achieved" class="font-bold text-emerald-400">385 HU</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Lavado Salino (Chaser):</span>
+                    <span id="feedback-saline-status" class="font-bold text-sky-400">Excelente (Sin artefacto en cava)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Fase Adquirida:</span>
+                    <span id="feedback-phase-status" class="font-bold text-amber-300">Fase Arterial Pura Óptima</span>
+                </div>
+            </div>
+
+            <!-- Perla de Realce Dinámico -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1 mono-console">Perla de Dinámica de Contraste:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    El uso de un bolo salino chaser (lavado con suero fisiológico a 4-5 mL/s inmediatamente después del yodo) empuja el contraste remanente en las venas braquiocefálicas hacia el corazón, aprovechando hasta 15-20 mL extra de yodo y eliminando el artefacto en haz de rayos (*streak artifact*) que oculta embolismos en arterias pulmonares del lóbulo superior derecho.
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-amber-900/30">
+                SIGUIENTE PROTOCOLO DE CONTRASTE ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE FASES DE CONTRASTE TC -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Farmacocinética & Fases de Realce en Tomografía</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-amber-400 block mb-1">CRONOGRAMA DE FASES VASCULARES (Adulto Estándar):</span>
+                    <ul class="list-disc pl-4 space-y-1.5 text-slate-400">
+                        <li><strong>Angio-TC Pulmonar (TEP):</strong> 12 a 15 segundos (Pico en tronco de la arteria pulmonar).</li>
+                        <li><strong>Fase Arterial Temprana:</strong> 15 a 20 segundos (Aorta, polígono de Willis).</li>
+                        <li><strong>Fase Arterial Tardía (Hepatocarcinoma/Hipervascular):</strong> 35 a 40 segundos (Captación arterial de masas hepáticas/pancreáticas antes del retorno portal).</li>
+                        <li><strong>Fase Venosa Portal:</strong> 65 a 75 segundos (Realce homogéneo del parénquima hepático).</li>
+                        <li><strong>Fase Nefrográfica (Corteza y Médula Renal):</strong> 100 segundos.</li>
+                        <li><strong>Fase Excretora (Uro-TC):</strong> 8 a 15 minutos (Eliminación por pelvis renal y uréteres).</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-amber-400 block mb-1">FACTORES QUE MODIFICAN LA CURVA:</span>
+                    <p class="text-slate-400">
+                        El gasto cardíaco influye drásticamente: en pacientes ancianos con insuficiencia cardíaca el pico se retrasa más de 10-15 segundos; en pacientes pediátricos o atletas con frecuencia alta, el pico ocurre mucho más rápido. Por eso, el <strong>Bolus Tracking automático</strong> es el estándar para no fallar.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE FÍSICA Y DINÁMICA DE CONTRASTE -->
+    <script>
+        // --- MOTOR DE AUDIO (Inyectora de Alta Presión & Densitometría) ---
+        class InjectorSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Zumbido continuo de émbolo de inyectora
+            playInjectorMotor() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                gain.gain.setValueAtTime(0.06, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            }
+
+            // Beep del monitor al subir densidad en HU
+            playDensiBeep(frequency = 700) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(frequency, now);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.085);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.35);
+                });
+            }
+
+            playFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.setValueAtTime(170, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new InjectorSoundEngine();
+
+        // --- BANCO DE CASOS DE BOLUS TIMING ---
+        const CASES = [
+            {
+                id: "BOL-601",
+                badgeType: "ANGIO-TC TORÁCICO",
+                title: "Sospecha de Tromboembolismo Pulmonar Agudo",
+                desc: "Disnea súbita postquirúrgica. Se requiere opacificar intensamente el tronco pulmonar (>300 HU) con lavado salino para evitar el artefacto de endurecimiento del haz por yodo concentrado en la vena cava superior.",
+                vessel: "TRONCO DE LA ARTERIA PULMONAR",
+                weight: "74 kg • Vía 18G Antebrazo",
+                transitTimeSec: 12.5,
+                optimalFlowMin: 4.0,
+                optimalFlowMax: 5.5,
+                optimalContrastMin: 55,
+                optimalSalineMin: 30,
+                targetPeakMinHu: 300,
+                targetPeakMaxHu: 500,
+                pearl: "En el Angio-TC pulmonar el flujo debe ser elevado (4.5 a 5 mL/s) para contrarrestar el retorno de sangre no contrastada de la vena cava inferior. El bolo salino chaser empuja el yodo remanente en las venas braquiocefálicas, eliminando artefactos que ocultan trombos en el lóbulo superior derecho.",
+                vesselRadius: 36
+            },
+            {
+                id: "BOL-602",
+                badgeType: "TC MULTIFÁSICO HEPÁTICO",
+                title: "Fase Arterial Tardía para Hepatocarcinoma (HCC)",
+                desc: "Paciente con cirrosis hepática. Se busca captar el hiperrealce de un nódulo hipervascular en la fase arterial tardía (35-40 s) antes de que inicie la fase portal.",
+                vessel: "AORTA ABDOMINAL / TRONCO CELÍACO",
+                weight: "68 kg • Vía 20G",
+                transitTimeSec: 18.0,
+                optimalFlowMin: 3.5,
+                optimalFlowMax: 4.5,
+                optimalContrastMin: 70,
+                optimalSalineMin: 20,
+                targetPeakMinHu: 260,
+                targetPeakMaxHu: 420,
+                pearl: "La fase arterial tardía hepática se adquiere aproximadamente 15 a 18 segundos DESPUÉS del pico de la aorta abdominal. Esto permite que el contraste irrigue el tumor por la arteria hepática antes de que la vena porta comience a teñir el parénquima sano circundante.",
+                vesselRadius: 32
+            },
+            {
+                id: "BOL-603",
+                badgeType: "PACIENTE CON INSUFICIENCIA CARDÍACA",
+                title: "Angio-TC Aorta en Paciente con Fracción Eyección 25%",
+                desc: "Aneurisma de aorta torácica en paciente con cardiopatía dilatada severa y gasto cardíaco bajo. El tiempo de tránsito de la sangre está marcadamente prolongado.",
+                vessel: "AORTA ASCENDENTE DILATADA",
+                weight: "82 kg • Vía 18G",
+                transitTimeSec: 28.0, // Retardo severo por bajo gasto
+                optimalFlowMin: 3.5,
+                optimalFlowMax: 4.5,
+                optimalContrastMin: 80,
+                optimalSalineMin: 40,
+                targetPeakMinHu: 280,
+                targetPeakMaxHu: 450,
+                pearl: "En pacientes con bajo gasto cardíaco o insuficiencia severa, el tiempo de tránsito se duplica (hasta 28-35 segundos). Los protocolos empíricos de tiempo fijo fracasan por completo en estos casos; el Bolus Tracking automático es mandatorio para esperar el pico real.",
+                vesselRadius: 44
+            },
+            {
+                id: "BOL-604",
+                badgeType: "NEUROVASCULAR",
+                title: "Angio-TC de Troncos Supraórticos y Cerebro",
+                desc: "Ataque isquémico transitorio. Se requiere visualizar las arterias carótidas y vertebrales desde el arco aórtico hasta el polígono de Willis sin contaminación venosa yugular.",
+                vessel: "ARTERIA CARÓTIDA COMÚN DERECHA",
+                weight: "65 kg • Vía 20G",
+                transitTimeSec: 14.0,
+                optimalFlowMin: 4.0,
+                optimalFlowMax: 5.0,
+                optimalContrastMin: 60,
+                optimalSalineMin: 40,
+                targetPeakMinHu: 320,
+                targetPeakMaxHu: 480,
+                pearl: "En la angiografía carotídea el disparo debe realizarse con un umbral estricto en carótida común y suero chaser: si la adquisición se retrasa apenas 4 segundos, la opacificación simultánea de la vena yugular interna superpone densidad venosa sobre la bifurcación carotídea.",
+                vesselRadius: 28
+            }
+        ];
+
+        // --- ESTADO DEL SIMULADOR ---
+        let currentCaseIdx = 0;
+        let score = 0;
+        let totalCount = 0;
+        let correctCount = 0;
+
+        let selectedVolContrast = 65;
+        let selectedVolSaline = 40;
+        let selectedFlowRate = 4.5;
+        let selectedThreshold = 120;
+        let selectedDelay = 4;
+
+        let isInjecting = false;
+        let simulationTime = 0.0;
+        let curveData = [];
+        let simulationInterval = null;
+        let triggeredScan = false;
+        let triggerTime = null;
+        let currentHu = 45;
+
+        // Referencias DOM
+        const vCanvas = document.getElementById('vessel-canvas');
+        const vCtx = vCanvas.getContext('2d');
+        const cCanvas = document.getElementById('curve-canvas');
+        const cCtx = cCanvas.getContext('2d');
+
+        // Redimensionar Canvas
+        function resizeCanvases() {
+            const vRect = vCanvas.parentElement.getBoundingClientRect();
+            const vSide = Math.min(vRect.width - 20, vRect.height - 20, 240);
+            vCanvas.width = vSide;
+            vCanvas.height = vSide;
+
+            const cRect = cCanvas.parentElement.getBoundingClientRect();
+            cCanvas.width = cRect.width - 20;
+            cCanvas.height = cRect.height - 20;
+
+            renderVessel();
+            renderCurve();
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // --- RENDERIZADO DEL VASO AXIAL Y DEL CORTE TC ---
+        function renderVessel() {
+            const w = vCanvas.width;
+            const h = vCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIdx];
+            const cx = w / 2;
+            const cy = h / 2;
+
+            vCtx.fillStyle = "#030408";
+            vCtx.fillRect(0, 0, w, h);
+
+            // Tejido de mediastino / tórax alrededor
+            vCtx.fillStyle = "#1e293b";
+            vCtx.beginPath();
+            vCtx.arc(cx, cy, w * 0.45, 0, Math.PI * 2);
+            vCtx.fill();
+
+            // Vaso diana (Lumen circular)
+            vCtx.beginPath();
+            vCtx.arc(cx, cy, c.vesselRadius * (w / 240), 0, Math.PI * 2);
+
+            // Atenuación en escala de grises / blanco según HU
+            // De 45 HU (gris oscuro #334155) a 450 HU (blanco radiante #ffffff)
+            const normBrightness = Math.min(1.0, Math.max(0.15, (currentHu - 40) / 400));
+            const valByte = Math.round(50 + (normBrightness * 205));
+            vCtx.fillStyle = `rgb(${valByte}, ${valByte}, ${valByte})`;
+            vCtx.fill();
+            vCtx.strokeStyle = "#64748b";
+            vCtx.lineWidth = 2;
+            vCtx.stroke();
+
+            // Círculo de ROI de Bolus Tracking (Verde / Ámbar centrado en el lumen)
+            vCtx.strokeStyle = currentHu >= selectedThreshold ? "#10b981" : "#f59e0b";
+            vCtx.lineWidth = 2;
+            vCtx.setLineDash([4, 4]);
+            vCtx.beginPath();
+            vCtx.arc(cx, cy, (c.vesselRadius * 0.6) * (w / 240), 0, Math.PI * 2);
+            vCtx.stroke();
+            vCtx.setLineDash([]);
+
+            // Texto ROI
+            vCtx.fillStyle = "#ffffff";
+            vCtx.font = "bold 10px 'Share Tech Mono', monospace";
+            vCtx.fillText("ROI 1", cx - 12, cy + 3);
+        }
+
+        // --- RENDERIZADO DEL GRÁFICO CURVA ATENUACIÓN-TIEMPO ---
+        function renderCurve() {
+            const w = cCanvas.width;
+            const h = cCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            cCtx.fillStyle = "#000000";
+            cCtx.fillRect(0, 0, w, h);
+
+            // Cuadrícula de Tiempo (Eje X: 0 a 45s) y HU (Eje Y: 0 a 500 HU)
+            cCtx.strokeStyle = "#1e293b";
+            cCtx.lineWidth = 1;
+
+            // Líneas horizontales de HU (100, 200, 300, 400, 500 HU)
+            for (let hu = 100; hu <= 500; hu += 100) {
+                const y = h - (hu / 500) * (h - 30) - 20;
+                cCtx.beginPath();
+                cCtx.moveTo(40, y);
+                cCtx.lineTo(w, y);
+                cCtx.stroke();
+
+                cCtx.fillStyle = "#64748b";
+                cCtx.font = "9px 'Share Tech Mono', monospace";
+                cCtx.fillText(`${hu} HU`, 5, y + 3);
+            }
+
+            // Línea de Umbral de Disparo (Trigger Threshold en verde discontinuo)
+            const thresholdY = h - (selectedThreshold / 500) * (h - 30) - 20;
+            cCtx.strokeStyle = "#10b981";
+            cCtx.lineWidth = 1.5;
+            cCtx.setLineDash([6, 4]);
+            cCtx.beginPath();
+            cCtx.moveTo(40, thresholdY);
+            cCtx.lineTo(w, thresholdY);
+            cCtx.stroke();
+            cCtx.setLineDash([]);
+            cCtx.fillStyle = "#10b981";
+            cCtx.font = "bold 9px 'Share Tech Mono', monospace";
+            cCtx.fillText(`TRIGGER ${selectedThreshold} HU`, w - 100, thresholdY - 4);
+
+            // Eje de Tiempo X (Marcas cada 5 segundos hasta 45s)
+            cCtx.strokeStyle = "#334155";
+            cCtx.lineWidth = 1.5;
+            cCtx.beginPath();
+            cCtx.moveTo(40, h - 20);
+            cCtx.lineTo(w, h - 20);
+            cCtx.stroke();
+
+            for (let t = 0; t <= 45; t += 5) {
+                const x = 40 + (t / 45) * (w - 50);
+                cCtx.beginPath();
+                cCtx.moveTo(x, h - 20);
+                cCtx.lineTo(x, h - 15);
+                cCtx.stroke();
+
+                cCtx.fillStyle = "#64748b";
+                cCtx.font = "9px 'Share Tech Mono', monospace";
+                cCtx.fillText(`${t}s`, x - 6, h - 5);
+            }
+
+            // DIBUJAR CURVA TEMPORAL DE ATENUACIÓN
+            if (curveData.length > 1) {
+                cCtx.beginPath();
+                cCtx.strokeStyle = "#f59e0b";
+                cCtx.lineWidth = 2.5;
+
+                for (let i = 0; i < curveData.length; i++) {
+                    const pt = curveData[i];
+                    const px = 40 + (pt.time / 45) * (w - 50);
+                    const py = h - (pt.hu / 500) * (h - 30) - 20;
+
+                    if (i === 0) cCtx.moveTo(px, py);
+                    else cCtx.lineTo(px, py);
+                }
+                cCtx.stroke();
+            }
+
+            // Marcador del Disparo TC si fue accionado
+            if (triggeredScan && triggerTime !== null) {
+                const tx = 40 + (triggerTime / 45) * (w - 50);
+                cCtx.strokeStyle = "#06b6d4";
+                cCtx.lineWidth = 2;
+                cCtx.beginPath();
+                cCtx.moveTo(tx, 10);
+                cCtx.lineTo(tx, h - 20);
+                cCtx.stroke();
+
+                cCtx.fillStyle = "#06b6d4";
+                cCtx.font = "bold 10px 'Share Tech Mono', monospace";
+                cCtx.fillText("☢ BARRIDO TC", tx - 35, 25);
+            }
+        }
+
+        // --- CÁLCULO FÍSICO DE LA CURVA DE REALCE TEMPORAL ---
+        function calculateCurrentHU(t) {
+            const c = CASES[currentCaseIdx];
+            const transit = c.transitTimeSec;
+
+            // Retardo antes de la llegada del contraste
+            if (t < transit) {
+                return 45 + (Math.random() * 4 - 2); // Línea de base nativa con leve ruido
+            }
+
+            // Duración de la inyección en segundos
+            const injectionDuration = selectedVolContrast / selectedFlowRate;
+
+            // Pico de realce en función del caudal, volumen y concentración
+            const flowFactor = (selectedFlowRate / 4.5);
+            const peakHu = 45 + (380 * flowFactor * (selectedVolContrast / 70));
+
+            // Curva gamma / gaussiana asimétrica de lavado y lavado salino
+            const timeAfterTransit = t - transit;
+            const peakTime = injectionDuration * 0.75;
+            
+            let hu = 45;
+            if (timeAfterTransit < peakTime) {
+                // Fase de ascenso rápido (Wash-in)
+                const progress = timeAfterTransit / peakTime;
+                hu = 45 + (peakHu - 45) * Math.sin((progress * Math.PI) / 2);
+            } else {
+                // Fase de descenso (Wash-out)
+                const decayTime = timeAfterTransit - peakTime;
+                // Si hay salino chaser, la curva se mantiene más alta y compacta
+                const chaserFactor = (selectedVolSaline > 25) ? 0.08 : 0.15;
+                hu = 45 + (peakHu - 45) * Math.exp(-decayTime * chaserFactor);
+            }
+
+            return Math.min(520, Math.max(40, hu));
+        }
+
+        // --- SIMULACIÓN EN TIEMPO REAL ---
+        function startInjectionSimulation() {
+            if (isInjecting) return;
+            isInjecting = true;
+            simulationTime = 0.0;
+            curveData = [];
+            triggeredScan = false;
+            triggerTime = null;
+
+            document.getElementById('btn-start-injection').disabled = true;
+            document.getElementById('btn-manual-trigger').disabled = false;
+            document.getElementById('scan-trigger-banner').classList.add('hidden');
+
+            const c = CASES[currentCaseIdx];
+
+            simulationInterval = setInterval(() => {
+                simulationTime += 0.25;
+                currentHu = Math.round(calculateCurrentHU(simulationTime));
+                curveData.push({ time: simulationTime, hu: currentHu });
+
+                // Actualizar métricas HUD
+                document.getElementById('stat-timer').textContent = `${simulationTime.toFixed(1)} s`;
+                document.getElementById('live-roi-hu').textContent = `${currentHu} HU`;
+
+                const maxHuSoFar = Math.max(...curveData.map(d => d.hu));
+                document.getElementById('stat-peak-hu').textContent = `${maxHuSoFar} HU`;
+
+                // Sonido de inyectora o densitometría
+                if (simulationTime % 1.0 < 0.25) {
+                    soundEngine.playDensiBeep(500 + currentHu * 1.5);
+                }
+
+                // Disparo Automático de Bolus Tracking si supera el umbral
+                if (!triggeredScan && currentHu >= selectedThreshold) {
+                    triggerScanAt(simulationTime + selectedDelay);
+                }
+
+                renderVessel();
+                renderCurve();
+
+                if (simulationTime >= 45.0) {
+                    stopSimulationAndEvaluate();
+                }
+            }, 100); // 100ms = tiempo rápido de simulación
+        }
+
+        function triggerScanAt(time) {
+            triggeredScan = true;
+            triggerTime = time;
+            document.getElementById('btn-manual-trigger').disabled = true;
+            document.getElementById('scan-trigger-banner').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-manual-trigger').addEventListener('click', () => {
+            if (!triggeredScan) {
+                triggerScanAt(simulationTime);
+            }
+        });
+
+        function stopSimulationAndEvaluate() {
+            clearInterval(simulationInterval);
+            isInjecting = false;
+            document.getElementById('btn-start-injection').disabled = false;
+            document.getElementById('btn-manual-trigger').disabled = true;
+
+            evaluateCase();
+        }
+
+        // --- EVALUACIÓN DEL CASO ---
+        function evaluateCase() {
+            const c = CASES[currentCaseIdx];
+            totalCount++;
+
+            const maxHuReached = Math.max(...curveData.map(d => d.hu));
+            const scanTime = triggerTime !== null ? triggerTime : 45;
+            const huAtScan = Math.round(calculateCurrentHU(scanTime));
+
+            const isFlowCorrect = (selectedFlowRate >= c.optimalFlowMin && selectedFlowRate <= c.optimalFlowMax);
+            const isSalineAdequate = (selectedVolSaline >= c.optimalSalineMin);
+            const isHuHighEnough = (huAtScan >= c.targetPeakMinHu);
+
+            const isSuccess = isFlowCorrect && isSalineAdequate && isHuHighEnough;
+
+            let points = 0;
+            if (isHuHighEnough) points += 70;
+            if (isFlowCorrect) points += 40;
+            if (isSalineAdequate) points += 40;
+
+            if (isSuccess) {
+                correctCount++;
+                score += 150;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Angiografía de Calidad Diagnóstica Máxima!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS DE TÉCNICA CONTRASTADA";
+            } else {
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Estudio Subóptimo o Mal Sincronizado";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = `+${points} PUNTOS (FALTA DE OPACIFICACIÓN)`;
+            }
+
+            document.getElementById('stat-score').textContent = `${score} pts`;
+
+            // Modal text
+            document.getElementById('feedback-hu-achieved').textContent = `${huAtScan} HU (Pico: ${maxHuReached} HU)`;
+            document.getElementById('feedback-saline-status').textContent = isSalineAdequate ? "Lavado Salino Correcto (Sin artefacto)" : "Falta Salino Chaser (Artefacto en Cava)";
+            document.getElementById('feedback-phase-status').textContent = huAtScan >= 280 ? "Fase Arterial Diagnóstica Pura" : "Sub-contrastado / Lavado Venoso";
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        }
+
+        // --- CARGA DE CASO ---
+        function loadCase(idx) {
+            currentCaseIdx = idx;
+            const c = CASES[idx];
+
+            if (simulationInterval) clearInterval(simulationInterval);
+            isInjecting = false;
+            simulationTime = 0.0;
+            currentHu = 45;
+            curveData = [];
+            triggeredScan = false;
+            triggerTime = null;
+
+            document.getElementById('case-id').textContent = `#${c.id}`;
+            document.getElementById('case-badge-type').textContent = c.badgeType;
+            document.getElementById('case-clinical-title').textContent = c.title;
+            document.getElementById('case-clinical-desc').textContent = c.desc;
+            document.getElementById('case-weight-access').textContent = c.weight;
+            document.getElementById('protocol-title').textContent = `${c.title.toUpperCase()}`;
+            document.getElementById('hud-target-vessel').textContent = `ROI: ${c.vessel}`;
+
+            document.getElementById('stat-timer').textContent = "0.0 s";
+            document.getElementById('stat-peak-hu').textContent = "45 HU";
+            document.getElementById('live-roi-hu').textContent = "45 HU";
+            document.getElementById('scan-trigger-banner').classList.add('hidden');
+
+            document.getElementById('btn-start-injection').disabled = false;
+            document.getElementById('btn-manual-trigger').disabled = true;
+
+            renderVessel();
+            renderCurve();
+        }
+
+        // --- LISTENERS DE CONTROL DE INYECTORA ---
+        document.getElementById('btn-start-injection').addEventListener('click', () => {
+            soundEngine.playInjectorMotor();
+            startInjectionSimulation();
+        });
+
+        document.getElementById('slider-vol-contrast').addEventListener('input', (e) => {
+            selectedVolContrast = parseInt(e.target.value);
+            document.getElementById('label-vol-contrast').textContent = `${selectedVolContrast} mL`;
+            document.getElementById('fluid-bar-contrast').style.height = `${(selectedVolContrast / 110) * 100}%`;
+        });
+
+        document.getElementById('slider-vol-saline').addEventListener('input', (e) => {
+            selectedVolSaline = parseInt(e.target.value);
+            document.getElementById('label-vol-saline').textContent = `${selectedVolSaline} mL`;
+            document.getElementById('fluid-bar-saline').style.height = `${(selectedVolSaline / 60) * 100}%`;
+        });
+
+        document.querySelectorAll('.btn-flow').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedFlowRate = parseFloat(btn.dataset.flow);
+                document.querySelectorAll('.btn-flow').forEach(b => {
+                    b.className = "btn-flow py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800";
+                });
+                btn.className = "btn-flow py-1.5 rounded-lg bg-amber-950 border border-amber-500 text-amber-300 font-bold text-xs";
+                document.getElementById('label-flow-rate').textContent = `${selectedFlowRate} mL/s`;
+            });
+        });
+
+        document.getElementById('select-threshold').addEventListener('change', (e) => {
+            selectedThreshold = parseInt(e.target.value);
+            document.getElementById('label-threshold-hud').textContent = `${selectedThreshold} HU`;
+            renderCurve();
+        });
+
+        document.getElementById('select-delay').addEventListener('change', (e) => {
+            selectedDelay = parseInt(e.target.value);
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Protocolos de Bolus Tracking!\nPuntaje Total: ${score} pts`);
+                loadCase(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-bolus-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvases();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

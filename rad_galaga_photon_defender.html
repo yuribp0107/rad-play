@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Galaga: Photon Defender | Arcade de Física & Artefactos</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter & Press Start 2P & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        .arcade-font { font-family: 'Press Start 2P', monospace; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        
+        /* CRT Scanline & Curved Glass Arcade Simulation */
+        .arcade-cabinet {
+            position: relative;
+            background: #000000;
+            box-shadow: 0 0 40px rgba(6, 182, 212, 0.25), inset 0 0 80px rgba(0, 0, 0, 0.95);
+            border: 4px solid #1e293b;
+        }
+        .arcade-cabinet::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0.7;
+        }
+        .arcade-cabinet::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: radial-gradient(circle at center, transparent 65%, rgba(0,0,0,0.6) 100%);
+            pointer-events: none;
+            z-index: 21;
+        }
+
+        /* Neon Glows */
+        .neon-text-cyan {
+            text-shadow: 0 0 5px #06b6d4, 0 0 15px #0891b2;
+        }
+        .neon-text-amber {
+            text-shadow: 0 0 5px #f59e0b, 0 0 15px #d97706;
+        }
+        .neon-text-rose {
+            text-shadow: 0 0 5px #f43f5e, 0 0 15px #e11d48;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 select-none overflow-x-hidden">
+
+    <!-- HEADER RETRO ARCADE -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/60 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-lg shadow-cyan-950/50">
+                    👾
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wider uppercase text-white arcade-font text-xs neon-text-cyan">RAD-GALAGA</h1>
+                        <span class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-1.5 py-0.5 rounded mono-console font-bold">PHOTON DEFENDER</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mono-console">Shooter Clásico Espacial de Radiología • Combate Artefactos & Quenches</p>
+                </div>
+            </div>
+
+            <!-- Marcadores Arcade Superiores -->
+            <div class="flex items-center gap-4 arcade-font text-[10px]">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">HIGH SCORE</span>
+                    <span id="high-score-val" class="text-amber-400 font-bold neon-text-amber">050000</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">SCORE 1P</span>
+                    <span id="score-val" class="text-cyan-400 font-bold neon-text-cyan">000000</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[9px] border border-slate-700 transition">
+                    🔊 SFX: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: GABINETE ARCADE & PANEL TÉCNICO -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: GABINETE ARCADE (CANVAS 60 FPS) (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col items-center">
+            
+            <div class="arcade-cabinet rounded-2xl w-full max-w-[640px] aspect-[3/4] relative overflow-hidden flex flex-col items-center justify-center">
+                
+                <!-- HUD de Juego Superior (Dentro del Monitor Arcade) -->
+                <div class="absolute top-3 left-4 right-4 flex justify-between items-center z-30 arcade-font text-[10px] pointer-events-none">
+                    <div class="flex items-center gap-2">
+                        <span class="text-rose-400">VIDAS:</span>
+                        <div id="lives-container" class="flex gap-1.5 text-xs">
+                            <span>🚀</span><span>🚀</span><span>🚀</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-amber-400">FASE:</span>
+                        <span id="stage-val" class="text-white font-bold">1</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-cyan-400">BOMBAS:</span>
+                        <span id="bombs-val" class="text-yellow-400">💣 x2</span>
+                    </div>
+                </div>
+
+                <!-- Canvas de Juego Vertical Clásico Galaga (480 x 640 nativo) -->
+                <canvas id="gameCanvas" width="480" height="640" class="w-full h-full object-contain cursor-crosshair z-10"></canvas>
+
+                <!-- Pantalla de Inicio / Game Over Overlay -->
+                <div id="overlay-screen" class="absolute inset-0 bg-black/85 z-40 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                    <div class="space-y-1">
+                        <h2 id="overlay-title" class="arcade-font text-lg sm:text-xl text-cyan-400 neon-text-cyan leading-relaxed">
+                            RAD-GALAGA
+                        </h2>
+                        <p id="overlay-subtitle" class="arcade-font text-[9px] text-amber-300 neon-text-amber">
+                            PHOTON DEFENDER v1.0
+                        </p>
+                    </div>
+
+                    <div id="overlay-body" class="max-w-md text-xs text-slate-300 mono-console space-y-2 leading-relaxed bg-slate-950/80 p-4 rounded-xl border border-slate-800">
+                        <p class="text-cyan-300 font-bold">¡Los Artefactos Radiológicos amenazan la calidad diagnóstica!</p>
+                        <p>Pilota el <strong>Cañón de Rayos X de Ánodo Giratorio</strong>. Destruye enjambres de <em>Spikes del Espacio K</em>, <em>Aliasing Doppler</em> y <em>Endurecimiento del Haz</em>.</p>
+                        <div class="text-[10px] text-slate-400 pt-2 border-t border-slate-800 space-y-1">
+                            <p>⬅️ ➡️ o [A] [D]: Mover Cañón</p>
+                            <p>[ESPACIO] o Clic: Disparar Fotones</p>
+                            <p>[E]: Cambiar Energía (50 keV Tejido vs 120 keV Hueso)</p>
+                            <p>[B]: Bomba DLIR (Reconstrucción Iterativa)</p>
+                        </div>
+                    </div>
+
+                    <button id="btn-start-game" class="arcade-font text-xs px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-black font-bold rounded-xl shadow-lg shadow-cyan-900/60 transition active:scale-95 animate-pulse">
+                        INSERT COIN / INICIAR MISIÓN
+                    </button>
+                </div>
+
+                <!-- Controles Táctiles en Pantalla para Móviles/Tablets -->
+                <div class="sm:hidden absolute bottom-3 left-3 right-3 flex justify-between items-center z-30 pointer-events-auto">
+                    <div class="flex gap-2">
+                        <button id="touch-left" class="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-cyan-600">⬅️</button>
+                        <button id="touch-right" class="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-cyan-600">➡️</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="touch-energy" class="w-12 h-12 rounded-full bg-purple-900/80 border border-purple-500 text-white font-bold flex items-center justify-center text-[10px] active:bg-purple-600">keV</button>
+                        <button id="touch-bomb" class="w-12 h-12 rounded-full bg-amber-900/80 border border-amber-500 text-white font-bold flex items-center justify-center text-[11px] active:bg-amber-600">💣</button>
+                        <button id="touch-shoot" class="w-14 h-14 rounded-full bg-cyan-600 border border-cyan-400 text-black font-bold flex items-center justify-center active:bg-cyan-400">⚡</button>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: CONSOLA DE FÍSICA RADIOLÓGICA & POWER-UPS (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- PANEL DE ESTADO DEL CAÑÓN DE RAYOS X -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5 arcade-font text-[10px]">
+                        <span>⚡</span> TUBO EMISOR RX
+                    </span>
+                    <span id="beam-status-tag" class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-2 py-0.5 rounded mono-console font-bold">
+                        50 keV (SOFT TISSUE)
+                    </span>
+                </div>
+
+                <!-- Selector de Energía del Fotón (Dual Energy) -->
+                <div class="space-y-1.5 text-xs">
+                    <label class="text-[10px] text-slate-400 mono-console block">Energía de Haz Dual (Tecla [E]):</label>
+                    <div class="grid grid-cols-2 gap-2 font-mono text-[11px]">
+                        <button id="btn-energy-50" class="energy-btn py-1.5 px-2 bg-cyan-950 border border-cyan-500 text-cyan-200 rounded font-bold transition">
+                            🟦 50 keV (Dispersión)
+                        </button>
+                        <button id="btn-energy-120" class="energy-btn py-1.5 px-2 bg-slate-950 border border-slate-800 text-slate-400 rounded hover:text-white transition">
+                            🟨 120 keV (Penetrante)
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-tight">
+                        • <strong>50 keV:</strong> Mayor tasa de disparo y dispersión amplia. Ideal contra <em>Spikes</em> y <em>Aliasing</em>.<br>
+                        • <strong>120 keV:</strong> Disparo concentrado de alta energía. Destruye <em>Artefactos Metálicos</em> y <em>Blindajes densos</em>.
+                    </p>
+                </div>
+
+                <!-- Barra de Calor del Ánodo (Capacidad Térmica) -->
+                <div class="space-y-1 pt-2 border-t border-slate-800">
+                    <div class="flex justify-between text-[10px] mono-console">
+                        <span class="text-slate-400">Calor del Ánodo (HU):</span>
+                        <span id="anode-heat-val" class="text-emerald-400 font-bold">15%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                        <div id="anode-heat-bar" class="h-full bg-emerald-500 transition-all duration-100" style="width: 15%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ENCLOPEDIA DE ARTEFACTOS ENEMIGOS -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                        <span>👾</span> Bestiario de Artefactos Enemigos
+                    </h3>
+                </div>
+
+                <div class="space-y-2 text-[11px]">
+                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center gap-2.5">
+                        <span class="text-xl">🪰</span>
+                        <div>
+                            <strong class="text-cyan-300 block text-xs">Spike del Espacio K (K-Space Bug)</strong>
+                            <span class="text-slate-400 text-[10px]">Vuelo en espiral errático. Vulnerable a 50 keV.</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center gap-2.5">
+                        <span class="text-xl">🌀</span>
+                        <div>
+                            <strong class="text-blue-300 block text-xs">Espectro de Aliasing (Doppler Ghost)</strong>
+                            <span class="text-slate-400 text-[10px]">Cruza los bordes de la pantalla reapareciendo por el lado opuesto.</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center gap-2.5">
+                        <span class="text-xl">⭐</span>
+                        <div>
+                            <strong class="text-amber-300 block text-xs">Artefacto Metálico en Estrella</strong>
+                            <span class="text-slate-400 text-[10px]">Dispara rayos en abanico. Requiere alta penetración (120 keV).</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center gap-2.5">
+                        <span class="text-xl">💀</span>
+                        <div>
+                            <strong class="text-rose-400 block text-xs">Jefe: El Quench Magnético de 3T</strong>
+                            <span class="text-slate-400 text-[10px]">Emite nubes de helio líquido y proyectiles ferromagnéticos.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POWER-UPS RADIOLÓGICOS RECOLECTABLES -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2 font-mono text-xs">
+                <div class="font-bold text-slate-300 text-[11px] border-b border-slate-800 pb-1 flex justify-between">
+                    <span>💊 Cápsulas de Optimización ALARA:</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[10px]">
+                    <div class="bg-slate-950 p-1.5 rounded border border-slate-800">
+                        <span class="text-cyan-400 font-bold block">🛡️ Filtro Aluminio</span>
+                        <span class="text-slate-500">Escudo anti-impactos</span>
+                    </div>
+                    <div class="bg-slate-950 p-1.5 rounded border border-slate-800">
+                        <span class="text-amber-400 font-bold block">⚡ Auto-AEC</span>
+                        <span class="text-slate-500">Metralleta continua</span>
+                    </div>
+                    <div class="bg-slate-950 p-1.5 rounded border border-slate-800">
+                        <span class="text-purple-400 font-bold block">🔬 Grid Antidifusor</span>
+                        <span class="text-slate-500">Disparo triple láser</span>
+                    </div>
+                    <div class="bg-slate-950 p-1.5 rounded border border-slate-800">
+                        <span class="text-yellow-400 font-bold block">💣 Bomba DLIR</span>
+                        <span class="text-slate-500">Limpia toda la pantalla</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- LOGICA JAVASCRIPT DEL JUEGO ARCADE -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO RETRO CHIPTUNE (WEB AUDIO API) ---
+        class ChiptuneAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            shootLaser() {
+                this.playTone(880, 'square', 0.08, 0.08, 220);
+            }
+            shootHeavyLaser() {
+                this.playTone(440, 'sawtooth', 0.12, 0.1, 110);
+            }
+            enemyExplode() {
+                this.playTone(180, 'sawtooth', 0.2, 0.15, 40);
+            }
+            powerUpJingle() {
+                this.playTone(523.25, 'sine', 0.08, 0.1);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.08, 0.1), 70);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.08, 0.1), 140);
+                setTimeout(() => this.playTone(1046.5, 'sine', 0.18, 0.12), 210);
+            }
+            bossAlert() {
+                this.playTone(300, 'sawtooth', 0.25, 0.2, 150);
+                setTimeout(() => this.playTone(300, 'sawtooth', 0.25, 0.2, 150), 280);
+            }
+            bombBlast() {
+                this.playTone(200, 'square', 0.5, 0.25, 30);
+            }
+        }
+
+        const audio = new ChiptuneAudio();
+
+        // --- 2. CONFIGURACIÓN Y ESTADO DEL JUEGO ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameState = "MENU"; // "MENU", "PLAYING", "GAMEOVER"
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('rad_galaga_high_score') || "50000");
+        let lives = 3;
+        let stage = 1;
+        let smartBombs = 2;
+        let energyMode = 50; // 50 keV o 120 keV
+        let anodeHeat = 15; // 0 a 100%
+        let rapidFireTimer = 0;
+        let tripleShotTimer = 0;
+        let shieldHealth = 0; // 0 a 3
+
+        // Referencias DOM
+        const scoreVal = document.getElementById('score-val');
+        const highScoreVal = document.getElementById('high-score-val');
+        const livesContainer = document.getElementById('lives-container');
+        const stageVal = document.getElementById('stage-val');
+        const bombsVal = document.getElementById('bombs-val');
+        const anodeHeatVal = document.getElementById('anode-heat-val');
+        const anodeHeatBar = document.getElementById('anode-heat-bar');
+        const beamStatusTag = document.getElementById('beam-status-tag');
+        const overlayScreen = document.getElementById('overlay-screen');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlaySubtitle = document.getElementById('overlay-subtitle');
+        const overlayBody = document.getElementById('overlay-body');
+        const btnStartGame = document.getElementById('btn-start-game');
+        const btnEnergy50 = document.getElementById('btn-energy-50');
+        const btnEnergy120 = document.getElementById('btn-energy-120');
+
+        highScoreVal.textContent = String(highScore).padStart(6, '0');
+
+        // Nave del Jugador (Tubo de Rayos X)
+        const player = {
+            x: 240,
+            y: 560,
+            width: 36,
+            height: 38,
+            speed: 5.5,
+            shootCooldown: 0,
+            invincibleTimer: 0
+        };
+
+        // Entidades activas en pantalla
+        let stars = [];
+        let bullets = [];
+        let enemyBullets = [];
+        let enemies = [];
+        let powerUps = [];
+        let particles = [];
+        let boss = null;
+        let waveTimer = 0;
+
+        // Teclado
+        const keys = {
+            left: false,
+            right: false,
+            shoot: false
+        };
+
+        // --- 3. GENERACIÓN DE ESTRELLAS DE FONDO (CAMPO DE RADIACIÓN CÓSMICA) ---
+        for (let i = 0; i < 75; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2 + 0.8,
+                speed: Math.random() * 2 + 0.8,
+                color: Math.random() > 0.3 ? "#38bdf8" : (Math.random() > 0.5 ? "#f59e0b" : "#ec4899")
+            });
+        }
+
+        // --- 4. CONTROLADORES DE EVENTOS ---
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'Space') {
+                keys.shoot = true;
+                e.preventDefault();
+            }
+            if (e.code === 'KeyE') toggleEnergy();
+            if (e.code === 'KeyB') triggerBomb();
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'Space') keys.shoot = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (gameState !== "PLAYING") return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const mouseX = (e.clientX - rect.left) * scaleX;
+            player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, mouseX));
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            if (gameState === "PLAYING") keys.shoot = true;
+        });
+
+        window.addEventListener('mouseup', () => {
+            keys.shoot = false;
+        });
+
+        // Controles táctiles
+        const setupTouch = (btnId, onDown, onUp) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); onDown(); });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); onUp(); });
+        };
+
+        setupTouch('touch-left', () => keys.left = true, () => keys.left = false);
+        setupTouch('touch-right', () => keys.right = true, () => keys.right = false);
+        setupTouch('touch-shoot', () => keys.shoot = true, () => keys.shoot = false);
+        document.getElementById('touch-energy')?.addEventListener('click', toggleEnergy);
+        document.getElementById('touch-bomb')?.addEventListener('click', triggerBomb);
+
+        btnEnergy50.addEventListener('click', () => setEnergy(50));
+        btnEnergy120.addEventListener('click', () => setEnergy(120));
+
+        btnStartGame.addEventListener('click', () => {
+            startGame();
+        });
+
+        document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+            audio.enabled = !audio.enabled;
+            e.target.textContent = audio.enabled ? "🔊 SFX: ON" : "🔇 SFX: OFF";
+        });
+
+        function setEnergy(val) {
+            energyMode = val;
+            if (energyMode === 50) {
+                btnEnergy50.className = "energy-btn py-1.5 px-2 bg-cyan-950 border border-cyan-500 text-cyan-200 rounded font-bold transition";
+                btnEnergy120.className = "energy-btn py-1.5 px-2 bg-slate-950 border border-slate-800 text-slate-400 rounded hover:text-white transition";
+                beamStatusTag.textContent = "50 keV (SOFT TISSUE)";
+                beamStatusTag.className = "text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-2 py-0.5 rounded mono-console font-bold";
+            } else {
+                btnEnergy120.className = "energy-btn py-1.5 px-2 bg-amber-950 border border-amber-500 text-amber-200 rounded font-bold transition";
+                btnEnergy50.className = "energy-btn py-1.5 px-2 bg-slate-950 border border-slate-800 text-slate-400 rounded hover:text-white transition";
+                beamStatusTag.textContent = "120 keV (DENSE BONE)";
+                beamStatusTag.className = "text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded mono-console font-bold";
+            }
+            audio.playTone(energyMode === 50 ? 800 : 400, 'sine', 0.05);
+        }
+
+        function toggleEnergy() {
+            setEnergy(energyMode === 50 ? 120 : 50);
+        }
+
+        function triggerBomb() {
+            if (smartBombs <= 0 || gameState !== "PLAYING") return;
+            smartBombs--;
+            bombsVal.textContent = `💣 x${smartBombs}`;
+            audio.bombBlast();
+
+            // Destruir todas las balas enemigas
+            enemyBullets = [];
+
+            // Daño masivo a todos los enemigos en pantalla
+            enemies.forEach(e => {
+                e.hp -= 15;
+                createExplosion(e.x, e.y, "#ffffff", 12);
+            });
+
+            if (boss) {
+                boss.hp -= 40;
+                createExplosion(boss.x, boss.y, "#ffffff", 20);
+            }
+
+            // Destello blanco en canvas
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // --- 5. INICIAR PARTIDA ---
+        function startGame() {
+            score = 0;
+            lives = 3;
+            stage = 1;
+            smartBombs = 2;
+            anodeHeat = 15;
+            rapidFireTimer = 0;
+            tripleShotTimer = 0;
+            shieldHealth = 0;
+            player.x = canvas.width / 2;
+            player.invincibleTimer = 90;
+
+            bullets = [];
+            enemyBullets = [];
+            enemies = [];
+            powerUps = [];
+            particles = [];
+            boss = null;
+            waveTimer = 0;
+
+            updateUI();
+            overlayScreen.classList.add('hidden');
+            gameState = "PLAYING";
+
+            spawnEnemyWave();
+        }
+
+        function updateUI() {
+            scoreVal.textContent = String(score).padStart(6, '0');
+            if (score > highScore) {
+                highScore = score;
+                highScoreVal.textContent = String(highScore).padStart(6, '0');
+                localStorage.setItem('rad_galaga_high_score', highScore);
+            }
+
+            let livesIcons = "";
+            for (let i = 0; i < lives; i++) livesIcons += "🚀";
+            livesContainer.innerHTML = livesIcons || "<span class='text-red-500'>CRÍTICO</span>";
+
+            stageVal.textContent = stage;
+            bombsVal.textContent = `💣 x${smartBombs}`;
+
+            anodeHeatVal.textContent = `${Math.round(anodeHeat)}%`;
+            anodeHeatBar.style.width = `${Math.min(100, anodeHeat)}%`;
+            anodeHeatBar.className = anodeHeat > 80 ? "h-full bg-red-500" : (anodeHeat > 50 ? "h-full bg-amber-500" : "h-full bg-emerald-500");
+        }
+
+        // --- 6. GENERADOR DE OLAS ENEMIGAS (GALAGA STYLE) ---
+        function spawnEnemyWave() {
+            enemies = [];
+            boss = null;
+
+            if (stage % 3 === 0) {
+                // Oleada de Jefe
+                spawnBoss();
+                return;
+            }
+
+            // Formación clásica en grilla (4 filas x 8 columnas)
+            const rows = 4;
+            const cols = 8;
+            const startX = 60;
+            const startY = 70;
+            const spacingX = 48;
+            const spacingY = 38;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let type = "k_spike"; // Fila inferior
+                    let hp = 1;
+                    let points = 100;
+                    let color = "#38bdf8";
+
+                    if (r === 0) {
+                        type = "star_metal"; // Fila superior (resistente)
+                        hp = 4;
+                        points = 400;
+                        color = "#fbbf24";
+                    } else if (r === 1) {
+                        type = "aliasing_ghost";
+                        hp = 2;
+                        points = 250;
+                        color = "#f43f5e";
+                    } else if (r === 2) {
+                        type = "beam_hardening";
+                        hp = 3;
+                        points = 200;
+                        color = "#a855f7";
+                    }
+
+                    enemies.push({
+                        type: type,
+                        homeX: startX + c * spacingX,
+                        homeY: startY + r * spacingY,
+                        x: startX + c * spacingX,
+                        y: -50 - (r * 30 + c * 10), // Entrada desde arriba
+                        width: 24,
+                        height: 24,
+                        hp: hp,
+                        maxHp: hp,
+                        points: points,
+                        color: color,
+                        state: "entering", // entering, formation, diving
+                        diveTimer: Math.random() * 200 + 100,
+                        vx: 0,
+                        vy: 0,
+                        angle: 0
+                    });
+                }
+            }
+        }
+
+        function spawnBoss() {
+            audio.bossAlert();
+            const bossTypes = [
+                { name: "El Monolito del Ruido Cuántico", maxHp: 80, color: "#38bdf8", icon: "🌀" },
+                { name: "El Quench Magnético de 3T", maxHp: 120, color: "#a855f7", icon: "🧲" },
+                { name: "El Megacalcificador BI-RADS 5", maxHp: 160, color: "#f43f5e", icon: "💀" }
+            ];
+
+            const bData = bossTypes[(stage / 3 - 1) % bossTypes.length];
+
+            boss = {
+                name: bData.name,
+                x: canvas.width / 2,
+                y: 110,
+                width: 72,
+                height: 60,
+                hp: bData.maxHp + (stage * 10),
+                maxHp: bData.maxHp + (stage * 10),
+                color: bData.color,
+                icon: bData.icon,
+                vx: 2.2,
+                shootTimer: 0,
+                attackPattern: 0
+            };
+        }
+
+        // --- 7. BUCLE PRINCIPAL DE JUEGO (60 FPS CANVAS) ---
+        function updateGame() {
+            if (gameState === "PLAYING") {
+                // 1. Movimiento del jugador
+                if (keys.left) player.x -= player.speed;
+                if (keys.right) player.x += player.speed;
+                player.x = Math.max(player.width / 2, Math.min(canvas.width - player.width / 2, player.x));
+
+                if (player.invincibleTimer > 0) player.invincibleTimer--;
+
+                // Disparo
+                if (player.shootCooldown > 0) player.shootCooldown--;
+                if (keys.shoot && player.shootCooldown <= 0) {
+                    shootPlayerLaser();
+                }
+
+                // Disipación de calor del ánodo
+                if (anodeHeat > 15) anodeHeat -= 0.08;
+
+                // Timers de power-ups
+                if (rapidFireTimer > 0) rapidFireTimer--;
+                if (tripleShotTimer > 0) tripleShotTimer--;
+
+                // 2. Actualizar balas del jugador
+                for (let i = bullets.length - 1; i >= 0; i--) {
+                    const b = bullets[i];
+                    b.y -= b.speed;
+                    b.x += (b.vx || 0);
+
+                    if (b.y < -10) {
+                        bullets.splice(i, 1);
+                        continue;
+                    }
+
+                    // Colisión con enemigos
+                    let bulletRemoved = false;
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const e = enemies[j];
+                        if (Math.hypot(b.x - e.x, b.y - e.y) < 18) {
+                            e.hp -= b.damage;
+                            createExplosion(b.x, b.y, b.color, 4);
+
+                            if (e.hp <= 0) {
+                                score += e.points;
+                                createExplosion(e.x, e.y, e.color, 14);
+                                audio.enemyExplode();
+
+                                // Probabilidad de soltar Power-Up (15%)
+                                if (Math.random() < 0.15) {
+                                    spawnPowerUp(e.x, e.y);
+                                }
+
+                                enemies.splice(j, 1);
+                            }
+
+                            bullets.splice(i, 1);
+                            bulletRemoved = true;
+                            break;
+                        }
+                    }
+
+                    if (bulletRemoved) continue;
+
+                    // Colisión con el Jefe
+                    if (boss && Math.hypot(b.x - boss.x, b.y - boss.y) < 40) {
+                        boss.hp -= b.damage;
+                        createExplosion(b.x, b.y, "#ffffff", 6);
+                        bullets.splice(i, 1);
+
+                        if (boss.hp <= 0) {
+                            score += 2500 * stage;
+                            createExplosion(boss.x, boss.y, boss.color, 40);
+                            audio.enemyExplode();
+                            boss = null;
+                            stage++;
+                            smartBombs = Math.min(3, smartBombs + 1);
+                            setTimeout(spawnEnemyWave, 1200);
+                        }
+                    }
+                }
+
+                // 3. Actualizar Enemigos y Formaciones
+                updateEnemies();
+
+                // 4. Actualizar Balas Enemigas
+                for (let i = enemyBullets.length - 1; i >= 0; i--) {
+                    const eb = enemyBullets[i];
+                    eb.x += eb.vx;
+                    eb.y += eb.vy;
+
+                    if (eb.y > canvas.height + 10 || eb.x < -10 || eb.x > canvas.width + 10) {
+                        enemyBullets.splice(i, 1);
+                        continue;
+                    }
+
+                    // Colisión con el jugador
+                    if (player.invincibleTimer <= 0 && Math.hypot(eb.x - player.x, eb.y - player.y) < 18) {
+                        enemyBullets.splice(i, 1);
+                        hitPlayer();
+                    }
+                }
+
+                // 5. Actualizar Power-ups
+                for (let i = powerUps.length - 1; i >= 0; i--) {
+                    const p = powerUps[i];
+                    p.y += 2.0;
+
+                    if (Math.hypot(p.x - player.x, p.y - player.y) < 26) {
+                        activatePowerUp(p.type);
+                        audio.powerUpJingle();
+                        powerUps.splice(i, 1);
+                        continue;
+                    }
+
+                    if (p.y > canvas.height + 20) {
+                        powerUps.splice(i, 1);
+                    }
+                }
+
+                // 6. Verificar si se limpió la oleada
+                if (enemies.length === 0 && !boss) {
+                    stage++;
+                    updateUI();
+                    spawnEnemyWave();
+                }
+
+                updateUI();
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.alpha -= 0.03;
+                if (pt.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // Actualizar estrellas de fondo
+            stars.forEach(s => {
+                s.y += s.speed;
+                if (s.y > canvas.height) {
+                    s.y = 0;
+                    s.x = Math.random() * canvas.width;
+                }
+            });
+
+            // Dibujar todo
+            renderFrame();
+
+            requestAnimationFrame(updateGame);
+        }
+
+        function shootPlayerLaser() {
+            const cooldownBase = rapidFireTimer > 0 ? 6 : (energyMode === 50 ? 12 : 18);
+            player.shootCooldown = cooldownBase;
+            anodeHeat = Math.min(100, anodeHeat + 1.2);
+
+            const isTriple = tripleShotTimer > 0;
+
+            if (energyMode === 50) {
+                // 50 keV: Fotón cian rápido con daño 1
+                audio.shootLaser();
+                bullets.push({ x: player.x, y: player.y - 18, speed: 10, damage: 1.2, color: "#38bdf8" });
+                if (isTriple) {
+                    bullets.push({ x: player.x - 12, y: player.y - 12, speed: 9.5, vx: -1.2, damage: 1, color: "#38bdf8" });
+                    bullets.push({ x: player.x + 12, y: player.y - 12, speed: 9.5, vx: 1.2, damage: 1, color: "#38bdf8" });
+                }
+            } else {
+                // 120 keV: Fotón penetrante ámbar con daño 3
+                audio.shootHeavyLaser();
+                bullets.push({ x: player.x, y: player.y - 20, speed: 12, damage: 3.2, color: "#f59e0b" });
+                if (isTriple) {
+                    bullets.push({ x: player.x - 10, y: player.y - 14, speed: 11.5, vx: -0.8, damage: 2.5, color: "#f59e0b" });
+                    bullets.push({ x: player.x + 10, y: player.y - 14, speed: 11.5, vx: 0.8, damage: 2.5, color: "#f59e0b" });
+                }
+            }
+        }
+
+        function updateEnemies() {
+            waveTimer += 0.03;
+
+            enemies.forEach(e => {
+                if (e.state === "entering") {
+                    e.y += 3.5;
+                    if (e.y >= e.homeY) {
+                        e.y = e.homeY;
+                        e.state = "formation";
+                    }
+                } else if (e.state === "formation") {
+                    // Bamboleo clásico de Galaga
+                    e.x = e.homeX + Math.sin(waveTimer * 1.5) * 22;
+                    e.y = e.homeY + Math.cos(waveTimer) * 6;
+
+                    e.diveTimer--;
+                    if (e.diveTimer <= 0) {
+                        e.state = "diving";
+                        e.vx = (player.x - e.x) * 0.02;
+                        e.vy = 3.8;
+                    }
+                } else if (e.state === "diving") {
+                    e.x += e.vx;
+                    e.y += e.vy;
+
+                    // Comportamiento especial de Aliasing (reaparecer al otro lado)
+                    if (e.type === "aliasing_ghost") {
+                        if (e.x < -20) e.x = canvas.width + 10;
+                        if (e.x > canvas.width + 20) e.x = -10;
+                    }
+
+                    // Disparo enemigo aleatorio
+                    if (Math.random() < 0.015) {
+                        enemyBullets.push({ x: e.x, y: e.y + 10, vx: 0, vy: 4.5 });
+                    }
+
+                    // Regresar arriba si pasa el fondo
+                    if (e.y > canvas.height + 30) {
+                        e.y = -30;
+                        e.x = e.homeX;
+                        e.state = "entering";
+                        e.diveTimer = Math.random() * 250 + 100;
+                    }
+
+                    // Colisión directa con el jugador
+                    if (player.invincibleTimer <= 0 && Math.hypot(e.x - player.x, e.y - player.y) < 22) {
+                        hitPlayer();
+                    }
+                }
+            });
+
+            // Movimiento del Jefe
+            if (boss) {
+                boss.x += boss.vx;
+                if (boss.x < 60 || boss.x > canvas.width - 60) boss.vx *= -1;
+
+                boss.shootTimer++;
+                if (boss.shootTimer > 45) {
+                    boss.shootTimer = 0;
+                    // Patrón de disparo del jefe
+                    for (let a = -0.5; a <= 0.5; a += 0.25) {
+                        enemyBullets.push({
+                            x: boss.x,
+                            y: boss.y + 25,
+                            vx: Math.sin(a) * 3.5,
+                            vy: Math.cos(a) * 3.5
+                        });
+                    }
+                }
+            }
+        }
+
+        function hitPlayer() {
+            if (shieldHealth > 0) {
+                shieldHealth--;
+                createExplosion(player.x, player.y, "#06b6d4", 10);
+                player.invincibleTimer = 45;
+                audio.playTone(400, 'sine', 0.1);
+                return;
+            }
+
+            lives--;
+            createExplosion(player.x, player.y, "#f43f5e", 25);
+            audio.enemyExplode();
+            player.x = canvas.width / 2;
+            player.invincibleTimer = 90;
+            updateUI();
+
+            if (lives <= 0) {
+                gameOver();
+            }
+        }
+
+        function gameOver() {
+            gameState = "GAMEOVER";
+            overlayTitle.textContent = "GAME OVER";
+            overlayTitle.className = "arcade-font text-lg sm:text-xl text-rose-500 neon-text-rose leading-relaxed";
+            overlaySubtitle.textContent = `PUNTAJE FINAL: ${score}`;
+            overlayBody.innerHTML = `
+                <p class="text-white font-bold">¡Tubo de Rayos X Sobrecalentado!</p>
+                <p class="text-slate-300">Alcanzaste la <strong>Fase ${stage}</strong> con un puntaje de <strong>${score} PTS</strong>.</p>
+                <p class="text-[10px] text-cyan-300 pt-2 border-t border-slate-800">
+                    💡 <em>Tip de Física:</em> La colimación y el filtrado adecuado aumentan la penetración del haz y reducen la dosis dispersa.
+                </p>
+            `;
+            btnStartGame.textContent = "CONTINUAR (PLAY AGAIN)";
+            overlayScreen.classList.remove('hidden');
+        }
+
+        function spawnPowerUp(x, y) {
+            const types = ["shield", "rapid", "triple", "bomb"];
+            const t = types[Math.floor(Math.random() * types.length)];
+            powerUps.push({ x: x, y: y, type: t });
+        }
+
+        function activatePowerUp(type) {
+            if (type === "shield") {
+                shieldHealth = 3;
+            } else if (type === "rapid") {
+                rapidFireTimer = 400; // ~6.5 segundos
+            } else if (type === "triple") {
+                tripleShotTimer = 400;
+            } else if (type === "bomb") {
+                smartBombs = Math.min(3, smartBombs + 1);
+            }
+            score += 500;
+        }
+
+        function createExplosion(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const spd = Math.random() * 4 + 1;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * spd,
+                    vy: Math.sin(angle) * spd,
+                    color: color,
+                    alpha: 1.0,
+                    size: Math.random() * 3 + 1
+                });
+            }
+        }
+
+        // --- 8. RENDERIZADO VISUAL VECTORIAL / NEÓN ---
+        function renderFrame() {
+            // Limpieza con negro profundo
+            ctx.fillStyle = "#020408";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Estrellas
+            stars.forEach(s => {
+                ctx.fillStyle = s.color;
+                ctx.fillRect(s.x, s.y, s.size, s.size);
+            });
+
+            // Balas del jugador
+            bullets.forEach(b => {
+                ctx.fillStyle = b.color;
+                ctx.shadowColor = b.color;
+                ctx.shadowBlur = 8;
+                ctx.fillRect(b.x - 2, b.y - 8, 4, 16);
+                ctx.shadowBlur = 0;
+            });
+
+            // Balas enemigas
+            ctx.fillStyle = "#f43f5e";
+            ctx.shadowColor = "#f43f5e";
+            ctx.shadowBlur = 6;
+            enemyBullets.forEach(eb => {
+                ctx.beginPath();
+                ctx.arc(eb.x, eb.y, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.shadowBlur = 0;
+
+            // Power-ups
+            powerUps.forEach(p => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+                ctx.fillStyle = "#1e1b4b";
+                ctx.strokeStyle = "#a855f7";
+                ctx.lineWidth = 2;
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = "11px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                let icon = "⚡";
+                if (p.type === "shield") icon = "🛡️";
+                if (p.type === "triple") icon = "🔬";
+                if (p.type === "bomb") icon = "💣";
+                ctx.fillText(icon, p.x, p.y);
+                ctx.restore();
+            });
+
+            // Enemigos
+            enemies.forEach(e => {
+                ctx.save();
+                ctx.translate(e.x, e.y);
+
+                ctx.fillStyle = e.color;
+                ctx.shadowColor = e.color;
+                ctx.shadowBlur = 6;
+
+                // Forma de insecto Galaga / Artefacto
+                if (e.type === "k_spike") {
+                    // Mariposa con antenas en zigzag
+                    ctx.beginPath();
+                    ctx.moveTo(0, -10);
+                    ctx.lineTo(8, -2);
+                    ctx.lineTo(12, 6);
+                    ctx.lineTo(0, 10);
+                    ctx.lineTo(-12, 6);
+                    ctx.lineTo(-8, -2);
+                    ctx.closePath();
+                    ctx.fill();
+                } else if (e.type === "aliasing_ghost") {
+                    // Remolino Doppler
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(-3, -3, 6, 6);
+                } else if (e.type === "star_metal") {
+                    // Estrella de 8 puntas
+                    for (let i = 0; i < 4; i++) {
+                        ctx.rotate(Math.PI / 4);
+                        ctx.fillRect(-2, -10, 4, 20);
+                    }
+                } else {
+                    // Endurecimiento del haz
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.shadowBlur = 0;
+                ctx.restore();
+            });
+
+            // Jefe
+            if (boss) {
+                ctx.save();
+                ctx.translate(boss.x, boss.y);
+                ctx.fillStyle = boss.color;
+                ctx.shadowColor = boss.color;
+                ctx.shadowBlur = 15;
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Barra de vida del jefe
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(-35, -42, 70, 7);
+                ctx.fillStyle = "#ef4444";
+                ctx.fillRect(-35, -42, (boss.hp / boss.maxHp) * 70, 7);
+
+                ctx.font = "24px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(boss.icon, 0, 0);
+
+                ctx.restore();
+            }
+
+            // Jugador (Tubo de Rayos X de ánodo giratorio)
+            if (gameState === "PLAYING") {
+                ctx.save();
+                ctx.translate(player.x, player.y);
+
+                // Parpadeo de invencibilidad
+                if (player.invincibleTimer % 4 > 2) {
+                    ctx.globalAlpha = 0.4;
+                }
+
+                // Escudo protector si está activo
+                if (shieldHealth > 0) {
+                    ctx.strokeStyle = "#38bdf8";
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 26, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                // Carcasa del tubo de rayos X
+                ctx.fillStyle = "#0284c7"; // Azul cian
+                ctx.beginPath();
+                ctx.moveTo(0, -18);
+                ctx.lineTo(16, 14);
+                ctx.lineTo(0, 8);
+                ctx.lineTo(-16, 14);
+                ctx.closePath();
+                ctx.fill();
+
+                // Ánodo giratorio de tungsteno (centro brillante)
+                ctx.fillStyle = energyMode === 50 ? "#38bdf8" : "#f59e0b";
+                ctx.shadowColor = ctx.fillStyle;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(0, -2, 5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Fuego de propulsión
+                ctx.fillStyle = "#f97316";
+                ctx.beginPath();
+                ctx.moveTo(-6, 12);
+                ctx.lineTo(0, 20 + Math.random() * 6);
+                ctx.lineTo(6, 12);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.restore();
+            }
+
+            // Partículas
+            particles.forEach(pt => {
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = pt.alpha;
+                ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+            });
+            ctx.globalAlpha = 1.0;
+        }
+
+        // Iniciar bucle de juego
+        requestAnimationFrame(updateGame);
+    </script>
+</body>
+</html>

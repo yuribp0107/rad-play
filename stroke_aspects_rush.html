@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stroke Rush | Código ACV & ASPECTS Master</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Pantalla PACS de Neurorradiología */
+        .stroke-viewport {
+            background-color: #000000;
+            box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.95), 0 0 25px rgba(239, 68, 68, 0.2);
+            position: relative;
+        }
+
+        /* Región ASPECTS seleccionada */
+        .aspects-btn-pill {
+            transition: all 0.15s ease-in-out;
+        }
+        .aspects-btn-pill.affected {
+            background-color: #ef4444;
+            border-color: #f87171;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 0 10px rgba(239, 68, 68, 0.4);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: CÓDIGO ICTUS / SHOCK ROOM NEUROVASCULAR -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-red-950 border border-red-500/60 flex items-center justify-center text-red-400 font-bold text-lg shadow-inner animate-pulse">
+                🧠
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-white">STROKE RUSH</span>
+                    <span id="code-status-badge" class="text-[10px] bg-red-950 text-red-300 border border-red-700 px-1.5 py-0.5 rounded mono-console font-bold">CÓDIGO ACV ACTIVADO</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Paciente: <span id="patient-code" class="text-amber-400 font-bold">#ACV-201</span> • <span id="patient-time">Ventana: 85 min desde inicio de síntomas</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: ASPECTS Score y Cronómetro Vital -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">ASPECTS SCORE:</span>
+                <span id="stat-aspects-score" class="text-emerald-400 font-black text-sm">10 / 10</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PRECISIÓN:</span>
+                <span id="stat-accuracy" class="text-cyan-400 font-bold">100%</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad: Sonido & Manual ASPECTS -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-aspects-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-red-400 text-xs transition font-bold" title="Mapa ASPECTS">
+                📖 Mapa ASPECTS
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (VISOR NEURORADIOLÓGICO + CONSOLA DE DECISIÓN REPERFUSIÓN) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: VISOR TC CEREBRAL (NIVEL GANGLIONAR & SUPRAGANGLIONAR) -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior de Cortes e Inversión -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 text-[10px]">CORTE AXIAL:</span>
+                    <button id="slice-ganglionic" class="px-2.5 py-1 rounded bg-red-600 text-white font-bold text-[10px]">NIVEL GANGLIOS BASALES</button>
+                    <button id="slice-supraganglionic" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-[10px]">NIVEL SUPRAGANGLIONAR</button>
+                    <button id="slice-angio" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-[10px]">ANGIO-TC VASOS</button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 text-[10px]">VENTANA:</span>
+                    <span class="text-amber-400 font-bold text-[10px]">STROKE (WW: 30 / WL: 30 HU)</span>
+                </div>
+            </div>
+
+            <!-- Canvas de Imagen Cerebral -->
+            <div id="stroke-screen-container" class="flex-1 relative flex items-center justify-center stroke-viewport overflow-hidden">
+                <canvas id="stroke-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+
+                <!-- HUD Indicador de Fase y Hallazgos -->
+                <div class="absolute top-4 left-4 pointer-events-none text-slate-300 font-mono text-[10px] space-y-0.5 bg-black/75 p-2.5 rounded-xl border border-slate-800 backdrop-blur-sm">
+                    <div>MODALIDAD: TC DE CRÁNEO SIN CONTRASTE</div>
+                    <div>RESOLUCIÓN TEMPORAL: 0.28 s • ADQUISICIÓN ULTRA-RÁPIDA</div>
+                    <div id="hud-slice-title" class="text-red-400 font-bold mt-1">CORTE 1: NÚCLEOS DE LA BASE & ÍNSULA</div>
+                </div>
+
+                <!-- Alerta Vital de "Tiempo es Cerebro" -->
+                <div class="absolute bottom-4 left-4 pointer-events-none bg-red-950/80 border border-red-500/70 px-3 py-1.5 rounded-lg text-xs mono-console text-red-200 flex items-center gap-2">
+                    <span class="animate-ping w-2 h-2 rounded-full bg-red-400"></span>
+                    <span>TIEMPO ES CEREBRO: 1.9 MILLONES DE NEURONAS SE PIERDEN POR MINUTO</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA DE CÁLCULO ASPECTS & DECISIÓN TERAPÉUTICA -->
+        <section class="w-full lg:w-[480px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div class="space-y-4">
+                <!-- Ficha Clínica del Paciente -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span id="case-nihss-badge" class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-800 mono-console">
+                                NIHSS: 16 (DÉFICIT SEVERO)
+                            </span>
+                            <span id="case-id" class="text-xs text-slate-400 mono-console font-bold">#ACV-201</span>
+                        </div>
+                        <span id="case-patient-age" class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 mono-console">67a • Varón</span>
+                    </div>
+                    <h2 id="case-clinical-title" class="text-sm font-bold text-white mb-1">Hemiparesia Braquiocrural Derecha & Afasia Aguda</h2>
+                    <p id="case-clinical-desc" class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+                        Inicio súbito hace 85 minutos. Paciente hipertenso. Descarte inicial de hemorragia para definir elegibilidad de trombolisis y trombectomía mecánica.
+                    </p>
+                </div>
+
+                <!-- PASO 1: DESCARTE DE HEMORRAGIA INTRACRANEAL -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        1. ¿Existe Hemorragia Intracraneal Aguda en el TC?
+                    </label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-bleed-no" class="py-2.5 px-3 rounded-lg text-xs font-bold transition mono-console bg-emerald-950 border border-emerald-500 text-emerald-300">
+                            ✓ NO HAY HEMORRAGIA (ISQUÉMICO)
+                        </button>
+                        <button id="btn-bleed-yes" class="py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-400 hover:bg-slate-800 transition mono-console">
+                            ⚠ SÍ, HEMORRAGIA PRESENTE
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 2: MAPA DE LAS 10 REGIONES ASPECTS (TERRITORIO ACM) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-bold text-slate-300 uppercase tracking-wider mono-console">
+                            2. Regiones Isquémicas ASPECTS Afectadas
+                        </label>
+                        <span class="text-[10px] text-slate-400">Haz clic para marcar hipodensidad</span>
+                    </div>
+
+                    <!-- Nivel Ganglios Basales (Subcortical & Cortical M1-M3) -->
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">NIVEL GANGLIONAR:</span>
+                    <div class="grid grid-cols-4 gap-1.5 mb-2">
+                        <button data-region="C" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            C <span class="block text-[8px] text-slate-400">Caudado</span>
+                        </button>
+                        <button data-region="L" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            L <span class="block text-[8px] text-slate-400">Lenticular</span>
+                        </button>
+                        <button data-region="IC" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            IC <span class="block text-[8px] text-slate-400">Cáps. Int.</span>
+                        </button>
+                        <button data-region="I" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            I <span class="block text-[8px] text-slate-400">Ínsula</span>
+                        </button>
+                        <button data-region="M1" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            M1 <span class="block text-[8px] text-slate-400">Ant. ACM</span>
+                        </button>
+                        <button data-region="M2" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            M2 <span class="block text-[8px] text-slate-400">Temporal</span>
+                        </button>
+                        <button data-region="M3" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            M3 <span class="block text-[8px] text-slate-400">Post. ACM</span>
+                        </button>
+                        <button id="btn-reset-aspects" class="py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs text-slate-400 hover:text-white">
+                            ↺ Reset
+                        </button>
+                    </div>
+
+                    <!-- Nivel Supraganglionar (Cortical M4-M6) -->
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">NIVEL SUPRAGANGLIONAR:</span>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-region="M4" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            M4 <span class="block text-[8px] text-slate-400">Ant. Sup.</span>
+                        </button>
+                        <button data-region="M5" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            M5 <span class="block text-[8px] text-slate-400">Lat. Sup.</span>
+                        </button>
+                        <button data-region="M6" class="aspects-btn-pill py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">
+                            M6 <span class="block text-[8px] text-slate-400">Post. Sup.</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 3: DECISIÓN TERAPÉUTICA DE REPERFUSIÓN -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        3. Conducta de Reperfusión de Urgencia
+                    </label>
+                    <select id="select-stroke-action" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-red-500 mono-console">
+                        <option value="thrombolysis_plus_thrombectomy">💉 TROMBOLISIS IV (r-tPA) + TROMBECTOMÍA MECÁNICA (LVO)</option>
+                        <option value="thrombolysis_only">💉 TROMBOLISIS IV EXCLUSIVA (Sin oclusión de gran vaso)</option>
+                        <option value="thrombectomy_only">🧲 TROMBECTOMÍA MECÁNICA DIRECTA (Contraindicación de r-tPA)</option>
+                        <option value="contraindicated_conservative">⛔ CONTRAINDICACIÓN ABSOLUTA: MANEJO CONSERVADOR / NEUROUCI</option>
+                        <option value="neurosurgery_decompressive">🔪 CRANIECTOMÍA DESCOMPRESIVA DE EMERGENCIA</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE EMISIÓN DE DICTAMEN DE CÓDIGO ACV -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-submit-stroke" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-red-600 hover:from-red-500 hover:to-red-400 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-red-900/40 flex items-center justify-center gap-2">
+                    <span>🧠 VALIDAR ASPECTS & ACTIVAR TRATAMIENTO</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK FORMATIVO DE CÓDIGO ACV -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-red-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Reperfusión Salvadora Exitosa!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS NEUROVASCULARES</p>
+                </div>
+            </div>
+
+            <!-- Comparación de Dictamen -->
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Score ASPECTS Calculado:</span>
+                    <span id="feedback-user-aspects" class="font-bold text-white">ASPECTS 8</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Score ASPECTS Patrón Oro:</span>
+                    <span id="feedback-gold-aspects" class="font-bold text-emerald-400">ASPECTS 8</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Terapia Elegida:</span>
+                    <span id="feedback-therapy-status" class="font-bold text-cyan-400">Trombolisis IV + Trombectomía</span>
+                </div>
+            </div>
+
+            <!-- Perla Neurovascular -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-red-400 uppercase tracking-wider mb-1 mono-console">Perla Clínica de Código Ictus:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    Un score ASPECTS $\ge 6$ dentro de las primeras 6 horas avala un volumen de tejido infartado pequeño con amplia penumbra isquémica salvable. Si se confirma oclusión de gran vaso en el Angio-TC (signo del vaso hiperdenso o stop en M1), la combinación de trombolisis con rt-PA y trombectomía mecánica con stent retriever ofrece una tasa de recanalización TICI 2b/3 superior al 85%.
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-red-900/30">
+                SIGUIENTE CÓDIGO ACV ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE CÁLCULO ASPECTS -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-red-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Mapa y Puntuación ASPECTS en Isquemia ACM</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-red-400 block mb-1">¿QUÉ ES EL SCORE ASPECTS?:</span>
+                    <p class="text-slate-400 mb-1">
+                        El <em>Alberta Stroke Program Early CT Score</em> divide el territorio de la arteria cerebral media (ACM) en 10 regiones anatómicas. Se parte de <strong>10 puntos</strong> y se resta 1 punto por cada región con signos tempranos de isquemia:
+                    </p>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>Caudado (C), Lenticular (L), Cápsula Interna (IC).</strong></li>
+                        <li><strong>Corteza Insular (I):</strong> Pérdida del ribete insular (uno de los signos más precoces).</li>
+                        <li><strong>M1, M2, M3:</strong> Corteza anterior, lateral y posterior de la ACM a nivel de ganglios basales.</li>
+                        <li><strong>M4, M5, M6:</strong> Corteza anterior, lateral y posterior de la ACM en el nivel supraganglionar (centros semiovales).</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-red-400 block mb-1">SIGNOS ISQUÉMICOS PRECOCES EN TC:</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li>Pérdida de diferenciación sustancia gris-blanca.</li>
+                        <li>Borramiento del núcleo lenticular o ribete insular por edema citotóxico.</li>
+                        <li>Borramiento de surcos corticales superficiales.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE AUDIO Y LÓGICA DE JUEGO -->
+    <script>
+        // --- MOTOR DE AUDIO SINTETIZADOR DE URGENCIAS ---
+        class StrokeSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playCodeAlarm() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(650, now);
+                osc.frequency.setValueAtTime(850, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.32);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.35);
+                });
+            }
+
+            playFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(250, now);
+                osc.frequency.setValueAtTime(160, now + 0.15);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new StrokeSoundEngine();
+
+        // --- BANCO DE CASOS CLÍNICOS DE CÓDIGO ACV ---
+        const CASES = [
+            {
+                id: "ACV-201",
+                patientAge: "67a • Varón",
+                nihss: 16,
+                timeSinceOnset: "85 minutos",
+                title: "Oclusión de Gran Vaso M1 Izquierda",
+                desc: "Afasia global y hemiplejía derecha súbita de 85 min. En TC simple se observa borramiento temprano del ribete insular (I) y núcleo lenticular (L) izquierdo. Angio-TC demuestra stop abrupto en M1 izquierda.",
+                hasBleed: false,
+                affectedRegions: ["I", "L"], // 2 regiones = ASPECTS 8
+                hasLvo: true,
+                correctAction: "thrombolysis_plus_thrombectomy",
+                pearl: "Paciente en ventana dorada (<4.5h para rt-PA y <6h para trombectomía mecánica). ASPECTS de 8 con afectación de ínsula y lenticular, salvaguardando la mayor parte de la corteza M1-M6. La trombectomía mecánica inmediata es de nivel de evidencia 1A.",
+                graphicType: "ischemia_m1"
+            },
+            {
+                id: "ACV-202",
+                patientAge: "58a • Varón",
+                nihss: 18,
+                timeSinceOnset: "50 minutos",
+                title: "Hemorragia Intraparenquimatosa Gangliobasal",
+                desc: "Cefalea explosiva con deterioro del estado de conciencia y PA 220/120 mmHg. TC simple muestra foco hiperdenso de 65 HU con efecto de masa en ganglios basales derechos.",
+                hasBleed: true,
+                affectedRegions: [], // La hemorragia contraindica ASPECTS
+                hasLvo: false,
+                correctAction: "contraindicated_conservative",
+                pearl: "La visualización de sangre aguda (hiperdensidad espontánea de 50-80 HU) es una CONTRAINDICACIÓN ABSOLUTA e inmediata para trombolisis y anticoagulación. La prioridad es el control estricto de presión arterial (sistólica <140 mmHg) y valoración neuroquirúrgica.",
+                graphicType: "intracranial_hemorrhage"
+            },
+            {
+                id: "ACV-203",
+                patientAge: "74a • Femenino",
+                nihss: 21,
+                timeSinceOnset: "14 horas",
+                title: "Infarto Maligno Extenso Establecido",
+                desc: "Paciente encontrada en el suelo con tiempo de evolución desconocido (>12 horas). TC simple evidencia hipodensidad masiva y borramiento de surcos en C, L, IC, I, M1, M2, M4, M5.",
+                hasBleed: false,
+                affectedRegions: ["C", "L", "IC", "I", "M1", "M2", "M4", "M5"], // 8 afectadas = ASPECTS 2
+                hasLvo: true,
+                correctAction: "contraindicated_conservative",
+                pearl: "Un ASPECTS de 2 refleja un infarto cerebral masivo y no viable. Administrar trombolíticos en tejido necrótico extenso acarrea un riesgo inaceptable de transformación hemorrágica fatal. El paciente requiere vigilancia estrecha ante eventual craniectomía descompresiva por herniación cerebral.",
+                graphicType: "malignant_infarct"
+            },
+            {
+                id: "ACV-204",
+                patientAge: "61a • Femenino",
+                nihss: 6,
+                timeSinceOnset: "110 minutos",
+                title: "Infarto Lacunar Cápsula Interna Pura",
+                desc: "Hemiparesia motora pura derecha sin compromiso cortical ni afasia. TC simple con hipodensidad milimétrica en brazo posterior de cápsula interna izquierda (IC). Angio-TC sin oclusión de gran vaso.",
+                hasBleed: false,
+                affectedRegions: ["IC"], // ASPECTS 9
+                hasLvo: false,
+                correctAction: "thrombolysis_only",
+                pearl: "Los infartos lacunares por microangiopatía oclusiva de arterias lenticuloestriadas profundas se benefician de trombolisis intravenosa dentro de 4.5h, pero NO requieren trombectomía mecánica al estar indemne el árbol arterial mayor.",
+                graphicType: "lacunar_capsule"
+            },
+            {
+                id: "ACV-205",
+                patientAge: "52a • Femenino",
+                nihss: 15,
+                timeSinceOnset: "60 minutos",
+                title: "Código Ictus Hiperagudo con ASPECTS 10",
+                desc: "Paciente joven ingresa a los 60 min de inicio. En TC simple el cerebro parece completamente normal sin hipodensidades visibles (ASPECTS 10). Sin embargo, en el Angio-TC se descubre signo de arteria cerebral media hiperdensa y stop en carótida en T derecha.",
+                hasBleed: false,
+                affectedRegions: [], // ASPECTS 10
+                hasLvo: true,
+                correctAction: "thrombolysis_plus_thrombectomy",
+                pearl: "Un ASPECTS de 10 en la primera hora no descarta un ACV; al contrario, demuestra que el tejido cerebral aún está viable en fase de penumbra isquémica antes de infartarse irreversiblemente. La oclusión de gran vaso amerita trombolisis inmediata puente a trombectomía mecánica.",
+                graphicType: "hyperdense_mca"
+            }
+        ];
+
+        // --- ESTADO GLOBAL ---
+        let currentCaseIdx = 0;
+        let score = 0;
+        let correctCount = 0;
+        let totalCount = 0;
+
+        let activeSlice = "ganglionic"; // "ganglionic", "supraganglionic", "angio"
+        let userSelectedBleed = false;
+        let userAffectedRegions = new Set();
+
+        // Referencias DOM
+        const canvas = document.getElementById('stroke-canvas');
+        const ctx = canvas.getContext('2d');
+        const screenContainer = document.getElementById('stroke-screen-container');
+
+        // Redimensionar Canvas
+        function resizeCanvas() {
+            const rect = screenContainer.getBoundingClientRect();
+            const side = Math.min(rect.width - 20, rect.height - 20, 520);
+            canvas.width = side;
+            canvas.height = side;
+            renderBrainCT();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- RENDERIZADOR DEL CORTE AXIAL DE TC CEREBRAL ---
+        function renderBrainCT() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIdx];
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.fillStyle = "#020408";
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+
+            // Calota ósea hiperdensa
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, w * 0.42, h * 0.45, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 10;
+            ctx.stroke();
+
+            // Parénquima cerebral en ventana stroke
+            ctx.fillStyle = "#334155";
+            ctx.fill();
+
+            // Línea media y ventrículos laterales
+            ctx.strokeStyle = "#090d16";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - h * 0.42);
+            ctx.lineTo(cx, cy + h * 0.42);
+            ctx.stroke();
+
+            if (activeSlice === "ganglionic") {
+                drawGanglionicLevel(cx, cy, w, h, c);
+            } else if (activeSlice === "supraganglionic") {
+                drawSupraganglionicLevel(cx, cy, w, h, c);
+            } else {
+                drawAngioCTLevel(cx, cy, w, h, c);
+            }
+
+            ctx.restore();
+        }
+
+        // Nivel Ganglios Basales
+        function drawGanglionicLevel(cx, cy, w, h, c) {
+            // Ventrículos frontales en astas de mariposa
+            ctx.fillStyle = "#020617";
+            ctx.beginPath();
+            ctx.ellipse(cx - 18, cy - 25, 10, 24, 0.2, 0, Math.PI * 2);
+            ctx.ellipse(cx + 18, cy - 25, 10, 24, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Patologías
+            if (c.hasBleed) {
+                // HEMORRAGIA HIPERDENSA INTENSA (Blanco brillante de hematoma)
+                ctx.beginPath();
+                ctx.ellipse(cx + 45, cy, 32, 24, 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.shadowColor = "#ffffff";
+                ctx.shadowBlur = 12;
+                ctx.fill();
+            } else if (c.graphicType === "malignant_infarct") {
+                // HIPODENSIDAD MASIVA HEMISFÉRICA IZQUIERDA
+                ctx.beginPath();
+                ctx.arc(cx - 55, cy, 65, 0, Math.PI * 2);
+                ctx.fillStyle = "#0f172a"; // hipodenso
+                ctx.fill();
+            } else if (c.affectedRegions.includes("I") || c.affectedRegions.includes("L")) {
+                // ISQUEMIA TEMPRANA: Borramiento de ribete insular e hipodensidad lenticular
+                ctx.beginPath();
+                ctx.ellipse(cx - 48, cy, 18, 14, 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#1e293b"; // sutil hipodensidad
+                ctx.fill();
+            } else if (c.graphicType === "lacunar_capsule") {
+                // Infarto lacunar milimétrico en brazo posterior cápsula interna
+                ctx.beginPath();
+                ctx.arc(cx - 22, cy + 8, 5, 0, Math.PI * 2);
+                ctx.fillStyle = "#0f172a";
+                ctx.fill();
+            }
+        }
+
+        // Nivel Supraganglionar
+        function drawSupraganglionicLevel(cx, cy, w, h, c) {
+            // Centros semiovales (corteza M4-M6)
+            ctx.fillStyle = "#1e293b";
+            if (c.affectedRegions.includes("M4") || c.affectedRegions.includes("M5")) {
+                ctx.beginPath();
+                ctx.ellipse(cx - 50, cy - 30, 40, 60, 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#0f172a"; // hipodensidad supraganglionar
+                ctx.fill();
+            }
+        }
+
+        // Angio-TC
+        function drawAngioCTLevel(cx, cy, w, h, c) {
+            // Polígono de Willis contrastado brillante
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 4;
+            ctx.shadowColor = "#ffffff";
+            ctx.shadowBlur = 8;
+
+            // Carótida derecha y M1 derecha
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 30);
+            ctx.lineTo(cx + 25, cy + 10);
+            ctx.lineTo(cx + 70, cy + 10);
+            ctx.stroke();
+
+            // Carótida izquierda y M1 izquierda (con STOP si tiene LVO)
+            ctx.beginPath();
+            ctx.moveTo(cx, cy + 30);
+            ctx.lineTo(cx - 25, cy + 10);
+            if (c.hasLvo && c.id === "ACV-201") {
+                // Stop abrupto en M1 izquierda (trombo oclusivo)
+                ctx.lineTo(cx - 35, cy + 10);
+                ctx.stroke();
+                ctx.fillStyle = "#ef4444";
+                ctx.beginPath();
+                ctx.arc(cx - 38, cy + 10, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.lineTo(cx - 70, cy + 10);
+                ctx.stroke();
+            }
+        }
+
+        // --- CARGA DE CASO ---
+        function loadCase(idx) {
+            currentCaseIdx = idx;
+            const c = CASES[idx];
+
+            userSelectedBleed = false;
+            userAffectedRegions.clear();
+            activeSlice = "ganglionic";
+
+            document.getElementById('case-id').textContent = `#${c.id}`;
+            document.getElementById('case-patient-age').textContent = c.patientAge;
+            document.getElementById('case-nihss-badge').textContent = `NIHSS: ${c.nihss} (${c.nihss > 15 ? 'SEVERO' : 'MODERADO'})`;
+            document.getElementById('case-clinical-title').textContent = c.title;
+            document.getElementById('case-clinical-desc').textContent = c.desc;
+            document.getElementById('patient-code').textContent = `#${c.id}`;
+            document.getElementById('patient-time').textContent = `Ventana: ${c.timeSinceOnset}`;
+
+            updateSliceButtons();
+            updateBleedButtons();
+            updateAspectsUI();
+            renderBrainCT();
+            soundEngine.playCodeAlarm();
+        }
+
+        function updateSliceButtons() {
+            document.getElementById('slice-ganglionic').className = activeSlice === "ganglionic" ? "px-2.5 py-1 rounded bg-red-600 text-white font-bold text-[10px]" : "px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-[10px]";
+            document.getElementById('slice-supraganglionic').className = activeSlice === "supraganglionic" ? "px-2.5 py-1 rounded bg-red-600 text-white font-bold text-[10px]" : "px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-[10px]";
+            document.getElementById('slice-angio').className = activeSlice === "angio" ? "px-2.5 py-1 rounded bg-red-600 text-white font-bold text-[10px]" : "px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-[10px]";
+
+            const titles = {
+                "ganglionic": "CORTE 1: NÚCLEOS DE LA BASE & ÍNSULA (NIVEL GANGLIONAR)",
+                "supraganglionic": "CORTE 2: CORTEZA SUPRAGANGLIONAR (M4-M6)",
+                "angio": "ANGIO-TC: POLÍGONO DE WILLIS & VASOS DE GRAN CALIBRE (LVO)"
+            };
+            document.getElementById('hud-slice-title').textContent = titles[activeSlice];
+        }
+
+        function updateBleedButtons() {
+            document.getElementById('btn-bleed-no').className = !userSelectedBleed ? "py-2.5 px-3 rounded-lg text-xs font-bold transition mono-console bg-emerald-950 border border-emerald-500 text-emerald-300" : "py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-400 hover:bg-slate-800 transition mono-console";
+            document.getElementById('btn-bleed-yes').className = userSelectedBleed ? "py-2.5 px-3 rounded-lg text-xs font-bold transition mono-console bg-red-950 border border-red-500 text-red-300" : "py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-400 hover:bg-slate-800 transition mono-console";
+        }
+
+        function updateAspectsUI() {
+            document.querySelectorAll('.aspects-btn-pill').forEach(btn => {
+                const reg = btn.dataset.region;
+                btn.classList.toggle('affected', userAffectedRegions.has(reg));
+            });
+
+            const currentScore = 10 - userAffectedRegions.size;
+            document.getElementById('stat-aspects-score').textContent = `${currentScore} / 10`;
+            document.getElementById('stat-aspects-score').className = currentScore >= 7 ? "text-emerald-400 font-black text-sm" : (currentScore >= 5 ? "text-amber-400 font-black text-sm" : "text-rose-500 font-black text-sm");
+        }
+
+        // --- LISTENERS ---
+        document.getElementById('slice-ganglionic').addEventListener('click', () => {
+            activeSlice = "ganglionic";
+            updateSliceButtons();
+            renderBrainCT();
+        });
+        document.getElementById('slice-supraganglionic').addEventListener('click', () => {
+            activeSlice = "supraganglionic";
+            updateSliceButtons();
+            renderBrainCT();
+        });
+        document.getElementById('slice-angio').addEventListener('click', () => {
+            activeSlice = "angio";
+            updateSliceButtons();
+            renderBrainCT();
+        });
+
+        document.getElementById('btn-bleed-no').addEventListener('click', () => {
+            userSelectedBleed = false;
+            updateBleedButtons();
+        });
+        document.getElementById('btn-bleed-yes').addEventListener('click', () => {
+            userSelectedBleed = true;
+            updateBleedButtons();
+        });
+
+        document.querySelectorAll('.aspects-btn-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const reg = btn.dataset.region;
+                if (userAffectedRegions.has(reg)) {
+                    userAffectedRegions.delete(reg);
+                } else {
+                    userAffectedRegions.add(reg);
+                }
+                updateAspectsUI();
+            });
+        });
+
+        document.getElementById('btn-reset-aspects').addEventListener('click', () => {
+            userAffectedRegions.clear();
+            updateAspectsUI();
+        });
+
+        // --- VALIDACIÓN DE CÓDIGO ACV ---
+        document.getElementById('btn-submit-stroke').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            const chosenAction = document.getElementById('select-stroke-action').value;
+            totalCount++;
+
+            const isBleedCorrect = (userSelectedBleed === c.hasBleed);
+            const userScore = 10 - userAffectedRegions.size;
+            const goldScore = 10 - c.affectedRegions.length;
+            const isAspectsExact = (userScore === goldScore);
+            const isActionCorrect = (chosenAction === c.correctAction);
+
+            const isAllPerfect = isBleedCorrect && isAspectsExact && isActionCorrect;
+
+            let points = 0;
+            if (isBleedCorrect) points += 40;
+            if (isAspectsExact) points += 60;
+            if (isActionCorrect) points += 50;
+
+            if (isAllPerfect) {
+                correctCount++;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Reperfusión Salvadora Exitosa!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS NEUROVASCULARES";
+            } else {
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Falla de Triage en Código Ictus";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = `+${points} PUNTOS (DECISIÓN EQUIVOCADA)`;
+            }
+
+            score += points;
+            const accuracy = Math.round((correctCount / totalCount) * 100);
+            document.getElementById('stat-score').textContent = `${score} pts`;
+            document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
+
+            document.getElementById('feedback-user-aspects').textContent = `ASPECTS ${userScore}`;
+            document.getElementById('feedback-gold-aspects').textContent = `ASPECTS ${goldScore}`;
+
+            const actionLabels = {
+                "thrombolysis_plus_thrombectomy": "Trombolisis IV + Trombectomía Mecánica",
+                "thrombolysis_only": "Trombolisis IV Exclusiva",
+                "thrombectomy_only": "Trombectomía Mecánica Directa",
+                "contraindicated_conservative": "Manejo Conservador (Contraindicado)",
+                "neurosurgery_decompressive": "Craniectomía Descompresiva"
+            };
+            document.getElementById('feedback-therapy-status').textContent = actionLabels[c.correctAction];
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Códigos ACV!\nPuntaje Total: ${score} pts\nPrecisión: ${Math.round((correctCount / totalCount) * 100)}%`);
+                loadCase(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-aspects-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvas();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

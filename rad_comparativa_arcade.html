@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RadCompare Arcade - Comparación de Exámenes Médicos</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .game-tab {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .game-tab:hover {
+      transform: translateY(-1px);
+    }
+    .game-tab:active {
+      transform: translateY(1px);
+    }
+    .card-flip-inner {
+      transition: transform 0.4s;
+      transform-style: preserve-3d;
+    }
+    .card-flipped .card-flip-inner {
+      transform: rotateY(180deg);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.08); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.25s ease-out forwards;
+    }
+    .compare-glow:hover {
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+
+  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    
+    <!-- Cabecera estilo Estación PACS Comparativa -->
+    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-indigo-700 text-white flex items-center justify-center font-black text-xl shadow-md border border-cyan-400/30">
+          ⚖️
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
+            RadCompare <span class="text-cyan-500 font-mono text-xs px-1.5 py-0.2 rounded bg-cyan-950/60 border border-cyan-500/30">Arcade</span>
+          </h1>
+          <p class="text-[11px] text-[var(--muted-foreground)]">Aprende comparando exámenes, modalidades y normalidad</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar audio">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <div class="text-[11px] font-mono px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--secondary-foreground)] flex items-center gap-1">
+          <span>🎯</span> <span id="totalPoints">0</span> <span class="text-[9px] text-[var(--muted-foreground)]">PTS</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de Navegación de Juegos Comparativos -->
+    <nav class="flex items-center justify-between gap-1 p-2 bg-[var(--sidebar)] border-b border-[var(--border)] overflow-x-auto text-xs">
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-transparent bg-cyan-600 text-white shadow-sm" data-game="memory">
+        <span class="text-sm">🧠</span>
+        <span class="text-[10px] leading-tight">Memoria Multimodal</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="versus">
+        <span class="text-sm">👁️</span>
+        <span class="text-[10px] leading-tight">Normal vs Patológico</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="gold">
+        <span class="text-sm">🏆</span>
+        <span class="text-[10px] leading-tight">Examen de Elección</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="sequences">
+        <span class="text-sm">🧲</span>
+        <span class="text-[10px] leading-tight">T1 vs T2 vs Contraste</span>
+      </button>
+    </nav>
+
+    <!-- Área Principal de Juegos -->
+    <main class="relative p-3 min-h-[390px] flex flex-col justify-center items-center">
+
+      <!-- ==================== JUEGO 1: MEMORIA COMPARATIVA MULTIMODALIDAD ==================== -->
+      <!-- No emparejas cartas idénticas, sino 2 exámenes distintos de la MISMA patología -->
+      <section id="view-memory" class="game-view w-full flex flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[350px]">
+          <div class="text-[var(--muted-foreground)]">Intentos: <span id="memMoves" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
+          <div class="text-[var(--muted-foreground)]">Comparaciones: <span id="memMatches" class="font-bold text-cyan-400 font-mono">0 / 6</span></div>
+          <button id="memRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div class="w-full max-w-[350px] mb-2 p-1.5 rounded-lg bg-cyan-950/30 border border-cyan-800/40 text-[11px] text-cyan-200 text-center">
+          💡 <strong>Regla:</strong> Empareja dos estudios distintos que muestran la <strong>misma patología</strong> (ej. TAC ↔ RM, o RX ↔ TAC).
+        </div>
+
+        <div id="memGrid" class="grid grid-cols-4 gap-2 w-full max-w-[350px] aspect-[4/3] p-1">
+          <!-- 12 cartas generadas dinámicamente -->
+        </div>
+
+        <div id="memFeedback" class="mt-2.5 text-[11px] p-2 rounded-lg bg-slate-900/60 border border-cyan-900/60 text-slate-200 text-center max-w-[350px] min-h-[38px] flex items-center justify-center">
+          Voltea dos cartas para comparar sus hallazgos...
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 2: NORMAL VS PATOLÓGICO (DOBLE PANTALLA) ==================== -->
+      <section id="view-versus" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[350px]">
+          <span class="text-[var(--muted-foreground)]">Caso <span id="vCaseNum" class="font-bold text-cyan-400 font-mono">1</span> de 5</span>
+          <span class="text-[var(--muted-foreground)]">Aciertos: <span id="vScore" class="font-bold text-emerald-400 font-mono">0</span></span>
+        </div>
+
+        <div class="w-full max-w-[350px] mb-2 text-center">
+          <h3 id="vQuestionTitle" class="font-bold text-xs sm:text-sm text-cyan-100 mb-0.5">Compara ambos exámenes: ¿Cuál presenta la patología?</h3>
+          <p id="vQuestionDesc" class="text-[11px] text-[var(--muted-foreground)]">Haz clic sobre el panel que contiene el hallazgo anormal.</p>
+        </div>
+
+        <!-- Pantalla Dividida Lado a Lado (Comparador PACS) -->
+        <div class="grid grid-cols-2 gap-2.5 w-full max-w-[350px] mb-3">
+          
+          <!-- Panel A -->
+          <button id="panelA" class="compare-glow relative rounded-xl border-2 border-slate-700 bg-slate-900 p-2.5 flex flex-col items-center justify-between text-left transition hover:border-cyan-500 active:scale-95">
+            <span class="w-full flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+              <span>ESTUDIO A</span>
+              <span id="labelModalA" class="text-cyan-400 font-bold">TAC</span>
+            </span>
+            <div id="iconA" class="w-20 h-20 rounded-lg bg-black flex items-center justify-center text-3xl border border-slate-800 shadow-inner my-1">
+              🧠
+            </div>
+            <p id="descA" class="text-[11px] text-slate-200 text-center font-medium mt-1 leading-snug">
+              Simetría de ventrículos laterales y surcos corticales conservados.
+            </p>
+          </button>
+
+          <!-- Panel B -->
+          <button id="panelB" class="compare-glow relative rounded-xl border-2 border-slate-700 bg-slate-900 p-2.5 flex flex-col items-center justify-between text-left transition hover:border-cyan-500 active:scale-95">
+            <span class="w-full flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+              <span>ESTUDIO B</span>
+              <span id="labelModalB" class="text-cyan-400 font-bold">TAC</span>
+            </span>
+            <div id="iconB" class="w-20 h-20 rounded-lg bg-black flex items-center justify-center text-3xl border border-slate-800 shadow-inner my-1">
+              🩸
+            </div>
+            <p id="descB" class="text-[11px] text-slate-200 text-center font-medium mt-1 leading-snug">
+              Colección hiperdensa biconvexa extraaxial que comprime el hemisferio.
+            </p>
+          </button>
+
+        </div>
+
+        <div id="versusFeedback" class="text-xs font-semibold h-6 text-center text-cyan-300"></div>
+      </section>
+
+      <!-- ==================== JUEGO 3: EXAMEN DE ELECCIÓN (GOLD STANDARD VS ALTERNATIVAS) ==================== -->
+      <section id="view-gold" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[340px]">
+          <span class="text-[var(--muted-foreground)]">Pregunta <span id="gCaseNum" class="font-bold text-cyan-400 font-mono">1</span>/5</span>
+          <span class="text-[var(--muted-foreground)]">Racha: <strong id="gStreak" class="text-amber-400 font-mono">0</strong> 🔥</span>
+        </div>
+
+        <div class="w-full max-w-[340px] p-3 rounded-xl bg-slate-900/70 border border-slate-700 mb-3 text-center shadow-md">
+          <span class="text-[10px] uppercase font-bold text-cyan-400 font-mono tracking-wider">CASO CLÍNICO COMPARATIVO</span>
+          <h3 id="gClinicalCase" class="text-xs sm:text-sm font-semibold text-slate-100 mt-1 mb-1 leading-snug"></h3>
+          <p id="gClinicalGoal" class="text-[11px] text-[var(--muted-foreground)]">¿Cuál de estos dos exámenes es el estudio de primera elección?</p>
+        </div>
+
+        <!-- 2 Exámenes Enfrentados -->
+        <div class="grid grid-cols-1 gap-2 w-full max-w-[340px] mb-2" id="goldOptions">
+          <!-- Botones de examen 1 vs examen 2 -->
+        </div>
+
+        <div id="goldFeedback" class="mt-2 text-[11px] p-2 rounded-lg bg-cyan-950/30 border border-cyan-800/40 text-cyan-200 text-center max-w-[340px] min-h-[36px] flex items-center justify-center">
+          Compara riesgo/beneficio, resolución y costo de ambos métodos.
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 4: T1 vs T2 vs CONTRASTE (DISCRIMINACIÓN DE SECUENCIAS) ==================== -->
+      <section id="view-sequences" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[340px]">
+          <span class="text-[var(--muted-foreground)]">Ronda: <span id="sRound" class="font-bold text-cyan-400 font-mono">1</span>/5</span>
+          <span class="text-[var(--muted-foreground)]">Puntuación: <span id="sScore" class="font-bold text-emerald-400 font-mono">0</span></span>
+        </div>
+
+        <div class="w-full max-w-[340px] p-2.5 rounded-xl bg-slate-900/80 border border-cyan-900/60 mb-2.5 text-center">
+          <div class="text-[10px] text-cyan-400 font-mono font-bold uppercase mb-0.5">COMPARACIÓN DE RESONANCIA & TAC</div>
+          <h3 id="sChallengeText" class="text-xs font-bold text-slate-100 leading-snug"></h3>
+          <p id="sChallengeHint" class="text-[11px] text-[var(--muted-foreground)] mt-0.5"></p>
+        </div>
+
+        <div id="seqButtons" class="grid grid-cols-2 gap-2 w-full max-w-[340px]">
+          <!-- Opciones A, B, C, D -->
+        </div>
+
+        <div id="seqFeedback" class="mt-2 text-[11px] p-2 rounded-lg bg-slate-900/50 border border-slate-800 text-slate-300 text-center max-w-[340px] min-h-[32px] flex items-center justify-center">
+          Compara el comportamiento del agua, grasa y contraste en cada secuencia.
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer Clínico -->
+    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+      <span>🏥 Educación Médica Comparativa</span>
+      <span class="flex items-center gap-1">RadCompare v3.0</span>
+    </footer>
+
+  </div>
+
+  <script>
+    // Fallback de tema para visualización externa
+    (function checkThemeFallback() {
+      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+      if (!cardVar) {
+        const root = document.documentElement;
+        root.style.setProperty('--background', '#0a0f1d');
+        root.style.setProperty('--card', '#0f172a');
+        root.style.setProperty('--sidebar', '#020617');
+        root.style.setProperty('--border', '#1e293b');
+        root.style.setProperty('--foreground', '#f1f5f9');
+        root.style.setProperty('--muted-foreground', '#94a3b8');
+        root.style.setProperty('--primary', '#06b6d4');
+        root.style.setProperty('--primary-foreground', '#ffffff');
+        root.style.setProperty('--secondary', '#1e293b');
+        root.style.setProperty('--secondary-foreground', '#f8fafc');
+        root.style.setProperty('--accent', '#334155');
+        root.style.setProperty('--accent-foreground', '#ffffff');
+        document.body.classList.add('bg-slate-950');
+      }
+    })();
+
+    // ==========================================
+    // AUDIO SYNTHESIZER
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sound = {
+      click: () => playTone(600, 'triangle', 0.04, 0.1),
+      correct: () => {
+        playTone(523.25, 'sine', 0.08, 0.15);
+        setTimeout(() => playTone(659.25, 'sine', 0.08, 0.15), 80);
+        setTimeout(() => playTone(783.99, 'sine', 0.15, 0.2), 160);
+      },
+      incorrect: () => {
+        playTone(220, 'sawtooth', 0.15, 0.2);
+        setTimeout(() => playTone(160, 'sawtooth', 0.25, 0.25), 110);
+      },
+      win: () => {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.15, 0.18), i*90));
+      }
+    };
+
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) sound.click();
+    });
+
+    // Puntos Globales
+    let totalPoints = parseInt(localStorage.getItem('radcompare_pts') || '0', 10);
+    const totalPtsEl = document.getElementById('totalPoints');
+    function addPoints(pts) {
+      totalPoints = Math.max(0, totalPoints + pts);
+      totalPtsEl.textContent = totalPoints;
+      localStorage.setItem('radcompare_pts', totalPoints);
+    }
+    totalPtsEl.textContent = totalPoints;
+
+    // ==========================================
+    // SISTEMA DE PESTAÑAS
+    // ==========================================
+    const tabs = document.querySelectorAll('.game-tab');
+    const views = {
+      memory: document.getElementById('view-memory'),
+      versus: document.getElementById('view-versus'),
+      gold: document.getElementById('view-gold'),
+      sequences: document.getElementById('view-sequences')
+    };
+
+    let activeGame = 'memory';
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        sound.click();
+        const target = tab.dataset.game;
+        if (target === activeGame) return;
+
+        tabs.forEach(t => {
+          t.classList.remove('bg-cyan-600', 'text-white', 'shadow-sm');
+          t.classList.add('bg-[var(--card)]', 'text-[var(--muted-foreground)]', 'border-[var(--border)]');
+        });
+        tab.classList.remove('bg-[var(--card)]', 'text-[var(--muted-foreground)]');
+        tab.classList.add('bg-cyan-600', 'text-white', 'shadow-sm');
+
+        Object.keys(views).forEach(key => {
+          if (key === target) {
+            views[key].classList.remove('hidden');
+            views[key].classList.add('flex');
+          } else {
+            views[key].classList.add('hidden');
+            views[key].classList.remove('flex');
+          }
+        });
+
+        activeGame = target;
+
+        if (target === 'memory' && memCards.length === 0) initComparativeMemory();
+        if (target === 'versus') loadVersusCase();
+        if (target === 'gold') loadGoldCase();
+        if (target === 'sequences') loadSequenceCase();
+      });
+    });
+
+    // =========================================================================
+    // JUEGO 1: MEMORICE COMPARATIVO MULTIMODALIDAD (6 PAREJAS DE ESTUDIOS DISTINTOS)
+    // =========================================================================
+    const memGrid = document.getElementById('memGrid');
+    const memMovesEl = document.getElementById('memMoves');
+    const memMatchesEl = document.getElementById('memMatches');
+    const memRestartBtn = document.getElementById('memRestartBtn');
+    const memFeedback = document.getElementById('memFeedback');
+
+    const COMPARATIVE_PAIRS = [
+      {
+        id: 1,
+        pathology: "Hematoma Subdural",
+        examA: { modal: "TAC", label: "Media luna hiperdensa extra-axial", icon: "🩸" },
+        examB: { modal: "RM", label: "Colección laminar hiperintensa T1/T2", icon: "🧠" },
+        comparison: "El TAC es el estándar rápido en urgencias; la RM precisa mejor la edad del sangrado y hemorragias crónicas mínimas."
+      },
+      {
+        id: 2,
+        pathology: "Neumotórax",
+        examA: { modal: "RX", label: "Hiperclaridad apical sin trama vascular", icon: "🫁" },
+        examB: { modal: "TAC", label: "Aire libre en cavidad pleural anterior", icon: "💨" },
+        comparison: "La Rx de tórax detecta la mayoría en bipedestación; el TAC es el patrón oro para neumotórax pequeños u ocultos."
+      },
+      {
+        id: 3,
+        pathology: "Litiasis Biliar",
+        examA: { modal: "ECO", label: "Foco ecogénico con sombra acústica", icon: "🟡" },
+        examB: { modal: "TAC", label: "Cálculo calcificado en vesícula", icon: "⚪" },
+        comparison: "La Ecografía es mucho más sensible que el TAC para colelitiasis (los cálculos de colesterol puro no se ven en TAC simple)."
+      },
+      {
+        id: 4,
+        pathology: "ACV Isquémico Agudo",
+        examA: { modal: "TAC", label: "Signo de arteria cerebral hiperdensa", icon: "⚡" },
+        examB: { modal: "RM", label: "Restricción brillante en difusión (DWI)", icon: "💡" },
+        comparison: "La RM-DWI detecta isquemia en minutos tras el evento, mientras que el TAC puede parecer normal en las primeras 6 horas."
+      },
+      {
+        id: 5,
+        pathology: "Quiste Renal Simple",
+        examA: { modal: "ECO", label: "Lesión anecoica con refuerzo posterior", icon: "💧" },
+        examB: { modal: "RM", label: "Lesión hiperintensa en T2 sin realce", icon: "🫧" },
+        comparison: "Ambos confirman benignidad (Bosniak I): la ecografía por ausencia de ecos internos y la RM por contenido puramente hídrico."
+      },
+      {
+        id: 6,
+        pathology: "Fractura de Escafoides",
+        examA: { modal: "RX", label: "Línea radiolúcida sutil en carpo", icon: "🦴" },
+        examB: { modal: "TAC", label: "Disrupción cortical en reconstrucción 3D", icon: "🔨" },
+        comparison: "Hasta un 20% de fracturas de escafoides no se ven en la Rx inicial; el TAC o RM confirman la solución de continuidad ósea."
+      }
+    ];
+
+    let memCards = [];
+    let flippedMem = [];
+    let memMoves = 0;
+    let memMatches = 0;
+    let memLock = false;
+
+    function initComparativeMemory() {
+      memGrid.innerHTML = '';
+      memMoves = 0;
+      memMatches = 0;
+      memMovesEl.textContent = '0';
+      memMatchesEl.textContent = '0 / 6';
+      memFeedback.innerHTML = 'Voltea dos cartas para comparar sus hallazgos...';
+      flippedMem = [];
+      memLock = false;
+
+      let deck = [];
+      COMPARATIVE_PAIRS.forEach(pair => {
+        deck.push({
+          id: pair.id,
+          pathology: pair.pathology,
+          modal: pair.examA.modal,
+          label: pair.examA.label,
+          icon: pair.examA.icon,
+          comparison: pair.comparison
+        });
+        deck.push({
+          id: pair.id,
+          pathology: pair.pathology,
+          modal: pair.examB.modal,
+          label: pair.examB.label,
+          icon: pair.examB.icon,
+          comparison: pair.comparison
+        });
+      });
+
+      deck.sort(() => Math.random() - 0.5);
+
+      memCards = deck.map((data, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card relative cursor-pointer select-none rounded-xl';
+        card.dataset.id = data.id;
+        card.dataset.comparison = data.comparison;
+        card.dataset.pathology = data.pathology;
+
+        card.innerHTML = `
+          <div class="card-flip-inner w-full h-full relative rounded-xl shadow-sm border border-[var(--border)]">
+            <!-- Reverso -->
+            <div class="backface-hidden absolute inset-0 bg-[var(--secondary)] text-cyan-400 flex flex-col items-center justify-center font-bold text-xs rounded-xl hover:bg-cyan-950/40 transition p-1 text-center">
+              <span class="text-base mb-0.5">⚖️</span>
+              <span class="text-[9px] text-[var(--muted-foreground)]">COMPARAR</span>
+            </div>
+            <!-- Frente con Examen y Modalidad -->
+            <div class="backface-hidden rotate-y-180 absolute inset-0 bg-slate-900 border-2 border-cyan-500/60 flex flex-col items-center justify-between p-1.5 text-center rounded-xl shadow-inner">
+              <span class="text-[9px] font-mono font-bold px-1 py-0.2 rounded bg-cyan-900/60 text-cyan-300">${data.modal}</span>
+              <span class="text-xl my-0.5">${data.icon}</span>
+              <span class="text-[10px] font-medium leading-tight text-slate-200">${data.label}</span>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => flipMemCard(card));
+        memGrid.appendChild(card);
+        return card;
+      });
+    }
+
+    function flipMemCard(card) {
+      if (memLock) return;
+      if (card.classList.contains('card-flipped')) return;
+      initAudio();
+      sound.click();
+
+      card.classList.add('card-flipped');
+      flippedMem.push(card);
+
+      if (flippedMem.length === 2) {
+        memMoves++;
+        memMovesEl.textContent = memMoves;
+        checkMemMatch();
+      }
+    }
+
+    function checkMemMatch() {
+      memLock = true;
+      const [c1, c2] = flippedMem;
+      const isMatch = c1.dataset.id === c2.dataset.id;
+
+      if (isMatch) {
+        sound.correct();
+        c1.classList.add('pointer-events-none');
+        c2.classList.add('pointer-events-none');
+        memMatches++;
+        memMatchesEl.textContent = `${memMatches} / 6`;
+
+        memFeedback.innerHTML = `✅ <strong>${c1.dataset.pathology}:</strong> ${c1.dataset.comparison}`;
+        addPoints(25);
+        flippedMem = [];
+        memLock = false;
+
+        if (memMatches === 6) {
+          setTimeout(() => {
+            sound.win();
+            memFeedback.innerHTML = `🏆 <strong>¡Excelente correlación multimodal!</strong> Dominas la comparación de exámenes clínicos (+60 PTS).`;
+            addPoints(60);
+          }, 400);
+        }
+      } else {
+        sound.incorrect();
+        setTimeout(() => {
+          c1.classList.remove('card-flipped');
+          c2.classList.remove('card-flipped');
+          flippedMem = [];
+          memLock = false;
+        }, 1200);
+      }
+    }
+
+    memRestartBtn.addEventListener('click', () => {
+      sound.click();
+      initComparativeMemory();
+    });
+
+    // =========================================================================
+    // JUEGO 2: NORMAL VS PATOLÓGICO (DOBLE PANTALLA COMPARATIVA)
+    // =========================================================================
+    const vCaseNum = document.getElementById('vCaseNum');
+    const vScoreEl = document.getElementById('vScore');
+    const vQuestionTitle = document.getElementById('vQuestionTitle');
+    const vQuestionDesc = document.getElementById('vQuestionDesc');
+    const panelA = document.getElementById('panelA');
+    const panelB = document.getElementById('panelB');
+    const labelModalA = document.getElementById('labelModalA');
+    const labelModalB = document.getElementById('labelModalB');
+    const iconA = document.getElementById('iconA');
+    const iconB = document.getElementById('iconB');
+    const descA = document.getElementById('descA');
+    const descB = document.getElementById('descB');
+    const versusFeedback = document.getElementById('versusFeedback');
+
+    const VERSUS_CASES = [
+      {
+        modal: "TAC Cerebral",
+        title: "Comparación de TAC de Cráneo: ¿Cuál es el estudio patológico?",
+        normal: { icon: "🧠", desc: "Ventrículos y línea media simétricos. No hay colecciones extra-axiales." },
+        pathol: { icon: "🩸", desc: "Hematoma epidural biconvexo hiperdenso comprimiendo el parénquima." },
+        why: "El estudio patológico muestra una hiperdensidad lenticular característica de rotura de arteria meníngea media."
+      },
+      {
+        modal: "Rx de Tórax",
+        title: "Comparación de Tórax: ¿Cuál placa presenta la enfermedad?",
+        normal: { icon: "🫁", desc: "Senos costofrénicos libres y trama broncovascular bilateral normal." },
+        pathol: { icon: "☁️", desc: "Borramiento de seno costofrénico derecho con curva de Damoisseau." },
+        why: "El estudio patológico evidencia un Derrame Pleural con signo del menisco radiopaco."
+      },
+      {
+        modal: "Ecografía Renal",
+        title: "Comparación Renal: ¿Cuál ecografía presenta alteración?",
+        normal: { icon: "🫘", desc: "Diferenciación cortico-medular nítida y seno renal ecogénico sin dilatación." },
+        pathol: { icon: "🌊", desc: "Cálices y pelvis renal marcadamente anecoicos y dilatados." },
+        why: "El estudio patológico muestra una Hidronefrosis obstructiva por dilatación del sistema excretor."
+      },
+      {
+        modal: "Rx de Abdomen",
+        title: "Comparación Abdominal: ¿En cuál examen hay urgencia quirúrgica?",
+        normal: { icon: "🫧", desc: "Distribución gaseosa habitual en estómago y marco colónico." },
+        pathol: { icon: "🌙", desc: "Semiluna de aire libre subdiafragmático bajo el hemidiafragma derecho." },
+        why: "El estudio patológico muestra un Neumoperitoneo por perforación de víscera hueca."
+      },
+      {
+        modal: "RM de Columna",
+        title: "Comparación de Columna Lumbar: ¿Cuál corte sagital tiene lesión?",
+        normal: { icon: "🦴", desc: "Discos intervertebrales hidratados alineados con el borde posterior vertebral." },
+        pathol: { icon: "💥", desc: "Extrusión discal L5-S1 que oblitera la grasa epidural y comprime el saco dural." },
+        why: "El estudio patológico tiene una Hernia Discal con compromiso radicular severo."
+      }
+    ];
+
+    let currentVersusIndex = 0;
+    let versusScore = 0;
+    let correctPanel = 'B';
+    let versusActive = true;
+
+    function loadVersusCase() {
+      versusActive = true;
+      versusFeedback.textContent = '';
+      panelA.className = "compare-glow relative rounded-xl border-2 border-slate-700 bg-slate-900 p-2.5 flex flex-col items-center justify-between text-left transition hover:border-cyan-500 active:scale-95";
+      panelB.className = "compare-glow relative rounded-xl border-2 border-slate-700 bg-slate-900 p-2.5 flex flex-col items-center justify-between text-left transition hover:border-cyan-500 active:scale-95";
+
+      const c = VERSUS_CASES[currentVersusIndex % VERSUS_CASES.length];
+      vCaseNum.textContent = (currentVersusIndex % VERSUS_CASES.length) + 1;
+      vQuestionTitle.textContent = c.title;
+
+      labelModalA.textContent = c.modal;
+      labelModalB.textContent = c.modal;
+
+      // Asignar aleatoriamente si el patológico es A o B
+      const isAPathol = Math.random() < 0.5;
+      correctPanel = isAPathol ? 'A' : 'B';
+
+      if (isAPathol) {
+        iconA.textContent = c.pathol.icon;
+        descA.textContent = c.pathol.desc;
+        iconB.textContent = c.normal.icon;
+        descB.textContent = c.normal.desc;
+      } else {
+        iconA.textContent = c.normal.icon;
+        descA.textContent = c.normal.desc;
+        iconB.textContent = c.pathol.icon;
+        descB.textContent = c.pathol.desc;
+      }
+    }
+
+    function handleVersusClick(selectedPanel) {
+      if (!versusActive) return;
+      versusActive = false;
+
+      const c = VERSUS_CASES[currentVersusIndex % VERSUS_CASES.length];
+      const isCorrect = selectedPanel === correctPanel;
+
+      if (isCorrect) {
+        sound.correct();
+        versusScore++;
+        vScoreEl.textContent = versusScore;
+        addPoints(20);
+        versusFeedback.textContent = `✅ ¡Correcto! ${c.why}`;
+        versusFeedback.className = "text-xs font-bold h-6 text-center text-emerald-400 animate-pop";
+        
+        const winBtn = selectedPanel === 'A' ? panelA : panelB;
+        winBtn.classList.add('border-emerald-500', 'bg-emerald-950/30');
+      } else {
+        sound.incorrect();
+        versusFeedback.textContent = `❌ Incorrecto: Ese era el estudio normal. ${c.why}`;
+        versusFeedback.className = "text-xs font-bold h-6 text-center text-rose-400";
+        
+        const failBtn = selectedPanel === 'A' ? panelA : panelB;
+        failBtn.classList.add('border-rose-500', 'bg-rose-950/30');
+      }
+
+      setTimeout(() => {
+        currentVersusIndex++;
+        loadVersusCase();
+      }, 2500);
+    }
+
+    panelA.addEventListener('click', () => handleVersusClick('A'));
+    panelB.addEventListener('click', () => handleVersusClick('B'));
+
+    // =========================================================================
+    // JUEGO 3: EXAMEN DE ELECCIÓN (GOLD STANDARD VS ALTERNATIVAS)
+    // =========================================================================
+    const gCaseNum = document.getElementById('gCaseNum');
+    const gStreak = document.getElementById('gStreak');
+    const gClinicalCase = document.getElementById('gClinicalCase');
+    const goldOptions = document.getElementById('goldOptions');
+    const goldFeedback = document.getElementById('goldFeedback');
+
+    const GOLD_CASES = [
+      {
+        clinical: "Mujer de 32 años con dolor intenso en hipocondrio derecho y fiebre. Sospecha de Colecistitis Aguda.",
+        optA: "Ecografía Abdominal",
+        optB: "TAC de Abdomen Simple",
+        correct: 0,
+        explanation: "La Ecografía es la técnica de elección (sensibilidad >95%) para evaluar la pared vesicular, cálculos impactados y signo de Murphy ecográfico."
+      },
+      {
+        clinical: "Hombre de 24 años tras accidente en moto. Coma y traumatismo encéfalo-craneano cerrado agudo.",
+        optA: "Resonancia Magnética Cerebral",
+        optB: "TAC de Cráneo sin Contraste",
+        correct: 1,
+        explanation: "El TAC sin contraste es la primera línea en trauma agudo: es inmediato, detecta hemorragias hiperdensas y fracturas óseas rápidamente."
+      },
+      {
+        clinical: "Paciente con dolor lumbar cólico agudo irradiado a ingle y hematuria. Sospecha de Cólico Nefrítico.",
+        optA: "TAC Helicoidal sin Contraste (Uro-TAC)",
+        optB: "Radiografía Simple de Abdomen (Rx)",
+        correct: 0,
+        explanation: "El Uro-TAC de baja dosis es el Gold Standard: detecta litiasis de cualquier composición y tamaño, además de signos de obstrucción ureteral."
+      },
+      {
+        clinical: "Deportista de 19 años con dolor de rodilla tras giro brusco y bloqueo articular. Sospecha de Rotura Meniscal.",
+        optA: "Resonancia Magnética de Rodilla",
+        optB: "Radiografía de Rodilla AP y Lateral",
+        correct: 0,
+        explanation: "La RM tiene excelente resolución de contraste en partes blandas, indispensable para evaluar ligamentos cruzados y fibrocartílago meniscal."
+      },
+      {
+        clinical: "Mujer de 55 años con disnea súbita, taquicardia y Dímero D muy elevado. Sospecha de Tromboembolismo Pulmonar.",
+        optA: "Angio-TAC de Arterias Pulmonares",
+        optB: "Radiografía de Tórax PA",
+        correct: 0,
+        explanation: "El Angio-TAC pulmonar es el estudio de referencia: visualiza directamente los defectos de repleción intravasculares (trombos)."
+      }
+    ];
+
+    let currentGoldIndex = 0;
+    let streakCount = 0;
+    let goldActive = true;
+
+    function loadGoldCase() {
+      goldActive = true;
+      const g = GOLD_CASES[currentGoldIndex % GOLD_CASES.length];
+      gCaseNum.textContent = (currentGoldIndex % GOLD_CASES.length) + 1;
+      gStreak.textContent = streakCount;
+      gClinicalCase.textContent = g.clinical;
+      goldOptions.innerHTML = '';
+      goldFeedback.innerHTML = 'Compara riesgo/beneficio, resolución y costo de ambos métodos.';
+
+      const opts = [
+        { text: g.optA, idx: 0 },
+        { text: g.optB, idx: 1 }
+      ];
+
+      opts.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = "w-full py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/90 text-left text-xs font-semibold text-slate-100 hover:border-cyan-500 hover:bg-cyan-950/30 transition active:scale-98 flex items-center justify-between";
+        btn.innerHTML = `<span>${opt.text}</span> <span class="text-[10px] text-cyan-400 font-mono">Elegir ➔</span>`;
+        btn.addEventListener('click', () => handleGoldChoice(opt.idx, btn));
+        goldOptions.appendChild(btn);
+      });
+    }
+
+    function handleGoldChoice(chosenIdx, btn) {
+      if (!goldActive) return;
+      goldActive = false;
+
+      const g = GOLD_CASES[currentGoldIndex % GOLD_CASES.length];
+      const isCorrect = chosenIdx === g.correct;
+
+      if (isCorrect) {
+        sound.correct();
+        streakCount++;
+        gStreak.textContent = streakCount;
+        btn.classList.add('border-emerald-500', 'bg-emerald-950/40');
+        goldFeedback.innerHTML = `✅ <strong>¡Correcto!</strong> ${g.explanation}`;
+        addPoints(20);
+      } else {
+        sound.incorrect();
+        streakCount = 0;
+        gStreak.textContent = streakCount;
+        btn.classList.add('border-rose-500', 'bg-rose-950/40');
+        goldFeedback.innerHTML = `❌ <strong>No es el Gold Standard:</strong> ${g.explanation}`;
+      }
+
+      setTimeout(() => {
+        currentGoldIndex++;
+        loadGoldCase();
+      }, 2800);
+    }
+
+    // =========================================================================
+    // JUEGO 4: T1 vs T2 vs CONTRASTE (DISCRIMINACIÓN DE SECUENCIAS)
+    // =========================================================================
+    const sRound = document.getElementById('sRound');
+    const sScoreEl = document.getElementById('sScore');
+    const sChallengeText = document.getElementById('sChallengeText');
+    const sChallengeHint = document.getElementById('sChallengeHint');
+    const seqButtons = document.getElementById('seqButtons');
+    const seqFeedback = document.getElementById('seqFeedback');
+
+    const SEQUENCE_CHALLENGES = [
+      {
+        question: "¿En qué secuencia de RM el Líquido Cefalorraquídeo (LCR) y el agua se ven HIPERINTENSOS (brillantes)?",
+        hint: "Pista: El agua brilla en esta secuencia.",
+        options: ["Secuencia T1", "Secuencia T2", "Secuencia FLAIR", "Secuencia Gradiente"],
+        correct: 1,
+        expl: "En T2 los líquidos tienen tiempo de relajación largo y brillan intensamente (T2 = Agua Blanca)."
+      },
+      {
+        question: "Al inyectar Gadolinio endovenoso en RM, ¿sobre qué secuencia se evalúa el REALCE de la lesión?",
+        hint: "Pista: El contraste acorta el T1 del tejido.",
+        options: ["Ponderada en T1", "Ponderada en T2", "Difusión (DWI)", "T2 FSE"],
+        correct: 0,
+        expl: "El Gadolinio acorta el tiempo T1, produciendo hiperintensidad brillante en las imágenes ponderadas en T1."
+      },
+      {
+        question: "¿Qué técnica de RM suprime selectivamente el LCR libre pero mantiene brillante el edema patológico?",
+        hint: "Pista: Vital para ver lesiones desmielinizantes periventriculares en Esclerosis Múltiple.",
+        options: ["FLAIR", "T1 con Contraste", "STIR", "TOF 3D"],
+        correct: 0,
+        expl: "FLAIR (Fluid Attenuated Inversion Recovery) anula la señal del agua libre para resaltar el agua ligada al tejido."
+      },
+      {
+        question: "En un TAC de abdomen, ¿cómo se diferencia la Fase Arterial de la Fase Portal (Venosa)?",
+        hint: "Pista: Compara la aorta y la corteza renal.",
+        options: ["Por hiperatenuación nítida de la Aorta", "Por ausencia total de contraste", "Porque los huesos se vuelven negros", "Por llenado exclusivo de la vejiga"],
+        correct: 0,
+        expl: "A los 25-30s el contraste opacifica intensamente la Aorta y arterias nutricias antes de pasar al parénquima hepático."
+      },
+      {
+        question: "¿Qué secuencia de RM es la reina indiscutible para detectar un Infarto Cerebral Hiperagudo?",
+        hint: "Pista: Mide el movimiento browniano de las moléculas de agua atrapadas por edema citotóxico.",
+        options: ["Difusión (DWI) / Mapa ADC", "T1 Sagital simple", "Eco de Gradiente", "T2 Axial convencional"],
+        correct: 0,
+        expl: "La Difusión (DWI) detecta la restricción del agua intracelular en menos de 30 minutos desde el inicio del ictus."
+      }
+    ];
+
+    let currentSeqIndex = 0;
+    let seqScore = 0;
+    let seqActive = true;
+
+    function loadSequenceCase() {
+      seqActive = true;
+      const ch = SEQUENCE_CHALLENGES[currentSeqIndex % SEQUENCE_CHALLENGES.length];
+      sRound.textContent = (currentSeqIndex % SEQUENCE_CHALLENGES.length) + 1;
+      sScoreEl.textContent = seqScore;
+      sChallengeText.textContent = ch.question;
+      sChallengeHint.textContent = ch.hint;
+      seqButtons.innerHTML = '';
+      seqFeedback.textContent = 'Compara el comportamiento de la señal y la física del estudio.';
+
+      ch.options.forEach((optText, optIdx) => {
+        const btn = document.createElement('button');
+        btn.className = "p-2.5 rounded-xl border border-slate-700 bg-slate-900 text-xs font-semibold text-slate-100 hover:border-cyan-500 hover:bg-cyan-950/30 transition active:scale-95 text-center";
+        btn.textContent = optText;
+        btn.addEventListener('click', () => handleSeqChoice(optIdx, btn));
+        seqButtons.appendChild(btn);
+      });
+    }
+
+    function handleSeqChoice(chosenIdx, btn) {
+      if (!seqActive) return;
+      seqActive = false;
+
+      const ch = SEQUENCE_CHALLENGES[currentSeqIndex % SEQUENCE_CHALLENGES.length];
+      const isCorrect = chosenIdx === ch.correct;
+
+      if (isCorrect) {
+        sound.correct();
+        seqScore += 20;
+        sScoreEl.textContent = seqScore;
+        btn.classList.add('border-emerald-500', 'bg-emerald-950/40', 'text-emerald-300');
+        seqFeedback.innerHTML = `✅ <strong>¡Exacto!</strong> ${ch.expl}`;
+        addPoints(20);
+      } else {
+        sound.incorrect();
+        btn.classList.add('border-rose-500', 'bg-rose-950/40', 'text-rose-300');
+        seqFeedback.innerHTML = `❌ <strong>Respuesta equivocada:</strong> ${ch.expl}`;
+      }
+
+      setTimeout(() => {
+        currentSeqIndex++;
+        loadSequenceCase();
+      }, 2600);
+    }
+
+    // Inicializar primer juego
+    initComparativeMemory();
+
+  </script>
+</body>
+</html>

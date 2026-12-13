@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>POCUS Master | Simulador de Ecografía de Urgencias & Protocolo eFAST</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Pantalla del Ecógrafo */
+        .us-monitor {
+            background-color: #000000;
+            box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.9), 0 0 25px rgba(14, 165, 233, 0.15);
+        }
+
+        /* Ruido Speckle de Ultrasonido */
+        .ultrasound-speckle {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 4px 4px;
+            pointer-events: none;
+        }
+
+        /* Sonda Ecográfica Arrastrable */
+        #probe-transducer {
+            cursor: grab;
+            transition: transform 0.1s ease;
+            touch-action: none;
+        }
+        #probe-transducer:active {
+            cursor: grabbing;
+            transform: scale(1.08);
+        }
+
+        /* Puntos de referencia anatómicos para la sonda */
+        .acoustic-window-zone {
+            transition: all 0.2s ease;
+        }
+        .acoustic-window-zone:hover {
+            transform: scale(1.15);
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: ESTACIÓN POCUS DE SHOCK ROOM -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
+                📡
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">POCUS MASTER</span>
+                    <span id="protocol-badge" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded mono-console font-bold">PROTOCOLO eFAST</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Paciente: <span id="patient-code" class="text-amber-400 font-bold">#FAST-7701</span> • <span id="patient-brief">Politrauma en Motocicleta • PA 85/50</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Ventanas Exploradas, Tiempo, Presión Arterial -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <!-- Ventanas Evaluadas -->
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">VENTANAS:</span>
+                <span id="stat-windows-counter" class="text-cyan-400 font-bold">0 / 5</span>
+            </div>
+
+            <!-- Frecuencia Cardíaca -->
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-rose-500 animate-pulse">♥</span>
+                <span id="stat-fc" class="text-emerald-400 font-bold">115 lpm</span>
+            </div>
+
+            <!-- Puntos -->
+            <div class="hidden sm:flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">SCORE:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Guía eFAST">
+                📖
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (CAMILLA DE PACIENTE + MONITOR ECOGRÁFICO) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: PACIENTE EN CAMILLA Y CONTROL DE TRANSDUCTOR -->
+        <section class="w-full lg:w-[420px] bg-slate-950 p-4 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div>
+                <!-- Ficha Rápida del Shock Room -->
+                <div class="bg-slate-900/90 border border-amber-500/40 rounded-2xl p-3.5 mb-3 shadow-md">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-amber-400 mono-console block mb-1">
+                        EVALUACIÓN INICIAL DE TRAUMA
+                    </span>
+                    <h3 id="clinical-scenario-title" class="text-xs sm:text-sm font-bold text-white mb-1">
+                        Varón 26a inconsciente con trauma abdominal cerrado
+                    </h3>
+                    <p id="clinical-scenario-text" class="text-xs text-slate-300 font-sans leading-relaxed">
+                        Coloca la sonda sobre los puntos eFAST para descartar hemoperitoneo, taponamiento cardíaco o neumotórax.
+                    </p>
+                </div>
+
+                <!-- Silueta Anatómica del Paciente en Camilla con Zonas FAST -->
+                <div class="relative w-full h-80 bg-slate-900 rounded-2xl border border-slate-800 flex items-center justify-center p-2 overflow-hidden shadow-inner">
+                    
+                    <!-- SVG del Torso del Paciente -->
+                    <svg viewBox="0 0 320 400" class="w-full h-full">
+                        <!-- Camilla -->
+                        <rect x="20" y="10" width="280" height="380" rx="20" fill="#0f172a" stroke="#1e293b" stroke-width="2"/>
+                        <!-- Cuello y Cabeza -->
+                        <circle cx="160" cy="55" r="32" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+                        <!-- Torso y Abdomen -->
+                        <path d="M 110,95 Q 160,85 210,95 L 225,320 Q 160,335 95,320 Z" fill="#1e293b" stroke="#475569" stroke-width="3"/>
+                        <!-- Línea clavicular y rebordes costales -->
+                        <path d="M 115,115 Q 160,125 205,115" stroke="#334155" stroke-width="2" fill="none"/>
+                        <path d="M 120,180 Q 160,205 200,180" stroke="#334155" stroke-width="2" fill="none"/>
+                        <!-- Ombligo -->
+                        <circle cx="160" cy="245" r="3" fill="#0f172a"/>
+
+                        <!-- ZONAS ACÚSTICAS eFAST CLICKABLES / DROP TARGETS -->
+                        <!-- 1. Morrison (Hipocondrio Derecho) -->
+                        <g id="zone-morrison" class="acoustic-window-zone cursor-pointer" transform="translate(125, 200)">
+                            <circle cx="0" cy="0" r="18" fill="rgba(56, 189, 248, 0.25)" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="0" y="3" fill="#38bdf8" font-size="9" font-family="monospace" text-anchor="middle" font-weight="bold">MOR</text>
+                        </g>
+
+                        <!-- 2. Esplenorrenal (Hipocondrio Izquierdo) -->
+                        <g id="zone-splenorenal" class="acoustic-window-zone cursor-pointer" transform="translate(195, 205)">
+                            <circle cx="0" cy="0" r="18" fill="rgba(56, 189, 248, 0.25)" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="0" y="3" fill="#38bdf8" font-size="9" font-family="monospace" text-anchor="middle" font-weight="bold">SPL</text>
+                        </g>
+
+                        <!-- 3. Pelvis / Douglas (Suprapúbico) -->
+                        <g id="zone-pelvis" class="acoustic-window-zone cursor-pointer" transform="translate(160, 290)">
+                            <circle cx="0" cy="0" r="18" fill="rgba(56, 189, 248, 0.25)" stroke="#38bdf8" stroke-width="2"/>
+                            <text x="0" y="3" fill="#38bdf8" font-size="9" font-family="monospace" text-anchor="middle" font-weight="bold">PELV</text>
+                        </g>
+
+                        <!-- 4. Subxifoidea (Ventana Pericárdica / 4 Cámaras) -->
+                        <g id="zone-subxiphoid" class="acoustic-window-zone cursor-pointer" transform="translate(160, 165)">
+                            <circle cx="0" cy="0" r="18" fill="rgba(244, 63, 94, 0.25)" stroke="#f43f5e" stroke-width="2"/>
+                            <text x="0" y="3" fill="#f43f5e" font-size="9" font-family="monospace" text-anchor="middle" font-weight="bold">CARD</text>
+                        </g>
+
+                        <!-- 5. Pleural Pulmonar Derecha (Neumotórax) -->
+                        <g id="zone-pleura" class="acoustic-window-zone cursor-pointer" transform="translate(130, 130)">
+                            <circle cx="0" cy="0" r="16" fill="rgba(16, 185, 129, 0.25)" stroke="#10b981" stroke-width="2"/>
+                            <text x="0" y="3" fill="#10b981" font-size="9" font-family="monospace" text-anchor="middle" font-weight="bold">PULM</text>
+                        </g>
+                    </svg>
+
+                    <!-- Icono flotante del Transductor Convexo activo -->
+                    <div id="probe-marker" class="absolute pointer-events-none transition-all duration-300 flex flex-col items-center" style="left: 110px; top: 180px;">
+                        <div class="w-8 h-10 bg-slate-200 rounded-t-lg rounded-b-sm border-2 border-cyan-400 shadow-xl flex items-center justify-center text-xs">
+                            📡
+                        </div>
+                        <div class="w-12 h-6 border-b-2 border-cyan-400 border-dashed rounded-b-full opacity-60"></div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Botonera de Ventanas Rápida -->
+            <div class="mt-3">
+                <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 mono-console block mb-1.5">
+                    SELECCIONAR VENTANA ACÚSTICA:
+                </span>
+                <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+                    <button class="btn-window-quick p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-bold" data-window="MORRISON">
+                        1. Morrison
+                    </button>
+                    <button class="btn-window-quick p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-bold" data-window="SPLENORENAL">
+                        2. Esplénica
+                    </button>
+                    <button class="btn-window-quick p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-bold" data-window="PELVIS">
+                        3. Pelvis
+                    </button>
+                    <button class="btn-window-quick p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-rose-300 font-bold" data-window="SUBXIPHOID">
+                        4. Pericardio
+                    </button>
+                    <button class="btn-window-quick p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-300 font-bold" data-window="PLEURA">
+                        5. Pleural
+                    </button>
+                    <button id="btn-submit-diagnosis" class="p-2 rounded-lg bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-[10px] uppercase tracking-wider shadow">
+                        ✅ Emitir FAST
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA Y MONITOR DE ULTRASONIDO REAL -->
+        <section class="flex-1 us-monitor relative flex flex-col justify-between p-3 sm:p-5 overflow-hidden">
+            
+            <div class="absolute inset-0 ultrasound-speckle"></div>
+
+            <!-- Cabecera del Monitor Ecográfico DICOM -->
+            <div class="relative z-20 flex justify-between items-center text-[11px] mono-console text-slate-400 border-b border-slate-800/80 pb-2">
+                <div class="flex items-center gap-4">
+                    <span class="text-white font-bold">HOSPITAL SHOCK ROOM</span>
+                    <span>SONDA: <strong class="text-cyan-400">CONVEXA C5-2</strong></span>
+                    <span>VENTANA: <strong id="us-active-window-name" class="text-amber-400">Espacio de Morrison (Hepatorrenal)</strong></span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div>TI: <span class="text-slate-300">0.4</span> • MI: <span class="text-slate-300">1.1</span></div>
+                    <div>FPS: <span class="text-emerald-400">42 Hz</span></div>
+                </div>
+            </div>
+
+            <!-- VISOR CENTRAL DEL CORTE ECOGRÁFICO (CANVAS DEL HAZ SECTORIAL) -->
+            <div class="relative flex-1 flex items-center justify-center p-2 z-10 overflow-hidden">
+                <canvas id="us-screen-canvas" width="640" height="420" class="max-w-full max-h-full rounded-xl shadow-2xl"></canvas>
+
+                <!-- Estado de Freeze / Congelado -->
+                <div id="freeze-indicator" class="hidden absolute top-4 right-4 bg-cyan-950/90 border border-cyan-400 text-cyan-200 px-3 py-1 rounded text-xs font-mono font-bold animate-pulse">
+                    ❄️ CONGELADO (FREEZE)
+                </div>
+            </div>
+
+            <!-- BARRA INFERIOR DE LA CONSOLA (CONTROLES DE GANANCIA, PROFUNDIDAD, DOPPLER, FREEZE) -->
+            <div class="relative z-20 bg-slate-950/90 border border-slate-800 p-3 rounded-2xl flex flex-wrap items-center justify-between gap-3 text-xs mono-console">
+                
+                <!-- Deslizador de Ganancia (Gain) -->
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">GANANCIA:</span>
+                    <input id="slider-gain" type="range" min="30" max="95" value="65" class="w-24 accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded">
+                    <span id="val-gain" class="text-cyan-400 font-bold w-10">65 dB</span>
+                </div>
+
+                <!-- Deslizador de Profundidad (Depth) -->
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">PROFUNDIDAD:</span>
+                    <input id="slider-depth" type="range" min="8" max="22" value="16" class="w-24 accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded">
+                    <span id="val-depth" class="text-cyan-400 font-bold w-10">16 cm</span>
+                </div>
+
+                <!-- Botones de Modo: Modo B, Modo M, Doppler Color, Freeze -->
+                <div class="flex items-center gap-2">
+                    <button id="btn-mode-b" class="px-3 py-1.5 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold">
+                        Modo B
+                    </button>
+                    <button id="btn-mode-m" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white">
+                        Modo M
+                    </button>
+                    <button id="btn-doppler" class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white">
+                        Doppler
+                    </button>
+                    <button id="btn-freeze" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold flex items-center gap-1 active:scale-95 shadow">
+                        <span>❄️</span> <span>FREEZE</span>
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL DE DECISIÓN CLÍNICA: INFORME eFAST -->
+    <div id="modal-diagnosis-decision" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl">
+            <div class="text-5xl mb-2">📋</div>
+            <h2 class="text-xl font-black text-white mb-1">Informe Diagnóstico eFAST</h2>
+            <p class="text-xs text-slate-400 mono-console mb-4">Emite la conducta clínica basada en los hallazgos ecográficos observados</p>
+
+            <div class="space-y-2 mb-5">
+                <button class="btn-fast-option w-full p-3 rounded-xl bg-slate-800 hover:bg-emerald-950/60 border border-slate-700 hover:border-emerald-500 text-left text-xs transition flex justify-between items-center group" data-choice="FAST_NEGATIVE">
+                    <div>
+                        <strong class="text-emerald-400 block mb-0.5">eFAST NEGATIVO (Sin Líquido Libre)</strong>
+                        <span class="text-slate-300 text-[11px]">No hay hemoperitoneo ni neumotórax. Paciente estable a Tomografía (TC).</span>
+                    </div>
+                    <span class="text-emerald-400 font-bold group-hover:translate-x-1 transition">➔</span>
+                </button>
+
+                <button class="btn-fast-option w-full p-3 rounded-xl bg-slate-800 hover:bg-rose-950/60 border border-slate-700 hover:border-rose-500 text-left text-xs transition flex justify-between items-center group" data-choice="HEMOPERITONEUM">
+                    <div>
+                        <strong class="text-rose-400 block mb-0.5">eFAST POSITIVO: Hemoperitoneo / Sangre Libre</strong>
+                        <span class="text-slate-300 text-[11px]">Banda anecoica negra en Morrison/Pelvis. ¡Laparotomía exploradora urgente!</span>
+                    </div>
+                    <span class="text-rose-400 font-bold group-hover:translate-x-1 transition">➔</span>
+                </button>
+
+                <button class="btn-fast-option w-full p-3 rounded-xl bg-slate-800 hover:bg-amber-950/60 border border-slate-700 hover:border-amber-500 text-left text-xs transition flex justify-between items-center group" data-choice="TAMPONADE">
+                    <div>
+                        <strong class="text-amber-400 block mb-0.5">eFAST POSITIVO: Derrame Pericárdico / Taponamiento</strong>
+                        <span class="text-slate-300 text-[11px]">Líquido pericárdico subxifoideo con compromiso hemodinámico. Pericardiocentesis.</span>
+                    </div>
+                    <span class="text-amber-400 font-bold group-hover:translate-x-1 transition">➔</span>
+                </button>
+
+                <button class="btn-fast-option w-full p-3 rounded-xl bg-slate-800 hover:bg-purple-950/60 border border-slate-700 hover:border-purple-500 text-left text-xs transition flex justify-between items-center group" data-choice="PNEUMOTHORAX">
+                    <div>
+                        <strong class="text-purple-400 block mb-0.5">eFAST POSITIVO: Neumotórax Traumático</strong>
+                        <span class="text-slate-300 text-[11px]">Ausencia de deslizamiento pleural y signo del código de barras en Modo M. Tubo pleural.</span>
+                    </div>
+                    <span class="text-purple-400 font-bold group-hover:translate-x-1 transition">➔</span>
+                </button>
+            </div>
+
+            <button id="btn-cancel-diagnosis" class="text-xs text-slate-400 hover:text-white underline">
+                Regresar a explorar ventanas ecográficas
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE RESULTADO / CASO RESUELTO -->
+    <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative">
+            <div id="result-icon" class="text-5xl mb-2">🎉</div>
+            <h2 id="result-title" class="text-xl font-black text-white mb-1">¡Conducta Quirúrgica Impecable!</h2>
+            <div id="result-points" class="text-xs text-emerald-400 mono-console font-bold mb-4">+200 Puntos de Guardia</div>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs space-y-2 mb-5">
+                <span class="text-[10px] text-cyan-400 font-bold uppercase mono-console block">Correlato Anatómico & POCUS:</span>
+                <p id="result-explanation" class="text-slate-300 leading-relaxed font-sans"></p>
+            </div>
+
+            <button id="btn-next-patient" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
+                Siguiente Paciente de Urgencia ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE SIMULADOR ECOGRÁFICO -->
+    <script>
+        // --- MOTOR DE AUDIO SINTETIZADO ---
+        class UltrasoundAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playFreeze() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.setValueAtTime(800, now + 0.05);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            playBeepSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const freqs = [523.25, 659.25, 783.99];
+                freqs.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.18, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.25);
+                });
+            }
+
+            playBeepFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+        }
+
+        const sound = new UltrasoundAudio();
+
+        // --- BANCO DE CASOS CLÍNICOS eFAST ---
+        const CASES_DB = [
+            {
+                id: "FAST-7701",
+                brief: "Accidente de Moto • Hipotensión Severa",
+                title: "Varón 26a con dolor en hipocondrio derecho y shock hemodinámico",
+                text: "Evalúa las 5 ventanas ecográficas para determinar el origen del sangrado libre.",
+                correctChoice: "HEMOPERITONEUM",
+                explanation: "En la ventana de Morrison (espacio hepatorrenal) se visualiza una nítida franja anecoica negra correspondiente a hemoperitoneo libre entre el hígado y el riñón derecho. En un paciente inestable, esto es indicación de laparotomía quirúrgica inmediata.",
+                windowsData: {
+                    MORRISON: { hasFluid: true, desc: "Franja anecoica negra (>1.5 cm) en el espacio de Morrison" },
+                    SPLENORENAL: { hasFluid: false, desc: "Espacio esplenorrenal libre sin líquido" },
+                    PELVIS: { hasFluid: true, desc: "Líquido libre anecoico en fondo de saco retrovesical" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Sin derrame pericárdico. Contractilidad adecuada" },
+                    PLEURA: { hasFluid: false, desc: "Deslizamiento pleural bilateral normal en Modo B y M" }
+                }
+            },
+            {
+                id: "FAST-7702",
+                brief: "Impacto con Volante • Ingurgitación Yugular",
+                title: "Mujer 48a con traumatismo torácico anterior y ruidos cardíacos apagados",
+                text: "Triada de Beck clínica. Revisa cuidadosamente la ventana pericárdica subxifoidea.",
+                correctChoice: "TAMPONADE",
+                explanation: "En la ventana subxifoidea cardíaca se observa una colección líquida anecoica circunferencial en el saco pericárdico con colapso diastólico de la pared libre del ventrículo derecho, confirmando taponamiento cardíaco traumático por hemopericardio.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Morrison libre de líquido" },
+                    SPLENORENAL: { hasFluid: false, desc: "Esplenorrenal normal" },
+                    PELVIS: { hasFluid: false, desc: "Vejiga con orina, sin líquido libre pélvico" },
+                    SUBXIPHOID: { hasFluid: true, desc: "Derrame pericárdico anecoico severo con colapso de cavidades" },
+                    PLEURA: { hasFluid: false, desc: "Pleura con deslizamiento normal" }
+                }
+            },
+            {
+                id: "FAST-7703",
+                brief: "Herida por Arma Blanca en Hemitórax • Disnea",
+                title: "Varón 21a con taquipnea súbita y timpanismo a la percusión torácica",
+                text: "Explora la pleura con la sonda y evalúa el deslizamiento en Modo B y Modo M.",
+                correctChoice: "PNEUMOTHORAX",
+                explanation: "En la ventana pleural anterior se observa ausencia de deslizamiento pleural (lung sliding) en Modo B. Al activar Modo M se visualiza el clásico signo de la estratosfera / código de barras (en lugar de la orilla de playa normal), certificando neumotórax traumático que requiere descompresión torácica.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Sin líquido intraabdominal" },
+                    SPLENORENAL: { hasFluid: false, desc: "Normal" },
+                    PELVIS: { hasFluid: false, desc: "Normal" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Corazón sin derrame" },
+                    PLEURA: { hasFluid: true, desc: "Ausencia de lung sliding; signo del código de barras en Modo M" }
+                }
+            },
+            {
+                id: "FAST-7704",
+                brief: "Contusión Abdominal • Paciente Estable",
+                title: "Mujer 32a tras caída por escalera. Dolor leve localizado, signos vitales normales.",
+                text: "Realiza el rastreo completo de las 5 ventanas eFAST.",
+                correctChoice: "FAST_NEGATIVE",
+                explanation: "El rastreo de las 5 ventanas eFAST es rigurosamente negativo: interfase hepatorrenal y esplenorrenal secas, sin líquido en pelvis, pericardio normal y deslizamiento pleural presente bilateralmente. Al estar estable, puede completarse estudio con TC abdominal.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Interfase hepatorrenal brillante sin líquido" },
+                    SPLENORENAL: { hasFluid: false, desc: "Esplenorrenal seco" },
+                    PELVIS: { hasFluid: false, desc: "Pelvis sin líquido" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Sin derrame pericárdico" },
+                    PLEURA: { hasFluid: false, desc: "Deslizamiento pleural normal" }
+                }
+            }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const state = {
+            currentCaseIndex: 0,
+            activeWindow: "MORRISON",
+            isFrozen: false,
+            currentMode: "B", // B, M, DOPPLER
+            gain: 65,
+            depth: 16,
+            windowsEvaluated: new Set(),
+            score: 0
+        };
+
+        // --- ELEMENTOS DOM ---
+        const canvas = document.getElementById('us-screen-canvas');
+        const ctx = canvas.getContext('2d');
+        const dom = {
+            patientCode: document.getElementById('patient-code'),
+            patientBrief: document.getElementById('patient-brief'),
+            clinicalScenarioTitle: document.getElementById('clinical-scenario-title'),
+            clinicalScenarioText: document.getElementById('clinical-scenario-text'),
+            statWindowsCounter: document.getElementById('stat-windows-counter'),
+            statScore: document.getElementById('stat-score'),
+            usActiveWindowName: document.getElementById('us-active-window-name'),
+            freezeIndicator: document.getElementById('freeze-indicator'),
+            probeMarker: document.getElementById('probe-marker'),
+            sliderGain: document.getElementById('slider-gain'),
+            valGain: document.getElementById('val-gain'),
+            sliderDepth: document.getElementById('slider-depth'),
+            valDepth: document.getElementById('val-depth'),
+            btnModeB: document.getElementById('btn-mode-b'),
+            btnModeM: document.getElementById('btn-mode-m'),
+            btnDoppler: document.getElementById('btn-doppler'),
+            btnFreeze: document.getElementById('btn-freeze'),
+            btnSubmitDiagnosis: document.getElementById('btn-submit-diagnosis'),
+            modalDiagnosisDecision: document.getElementById('modal-diagnosis-decision'),
+            btnCancelDiagnosis: document.getElementById('btn-cancel-diagnosis'),
+            modalResult: document.getElementById('modal-result'),
+            resultIcon: document.getElementById('result-icon'),
+            resultTitle: document.getElementById('result-title'),
+            resultPoints: document.getElementById('result-points'),
+            resultExplanation: document.getElementById('result-explanation'),
+            btnNextPatient: document.getElementById('btn-next-patient'),
+            btnSound: document.getElementById('btn-sound')
+        };
+
+        // Coordenadas del marcador de sonda en la silueta anatómica
+        const PROBE_POSITIONS = {
+            MORRISON: { left: "105px", top: "180px", label: "Espacio de Morrison (Hepatorrenal)" },
+            SPLENORENAL: { left: "175px", top: "185px", label: "Espacio Esplenorrenal" },
+            PELVIS: { left: "140px", top: "270px", label: "Pelvis / Fondo de Saco (Douglas)" },
+            SUBXIPHOID: { left: "140px", top: "145px", label: "Subxifoidea (Ventana Cardíaca)" },
+            PLEURA: { left: "110px", top: "110px", label: "Ventana Pleural Anterior" }
+        };
+
+        // Cargar un Caso Clínico
+        function loadCase(index) {
+            state.currentCaseIndex = index % CASES_DB.length;
+            const c = CASES_DB[state.currentCaseIndex];
+            state.windowsEvaluated.clear();
+            state.isFrozen = false;
+            dom.freezeIndicator.classList.add('hidden');
+            dom.modalResult.classList.add('hidden');
+            dom.modalDiagnosisDecision.classList.add('hidden');
+
+            dom.patientCode.innerText = `#${c.id}`;
+            dom.patientBrief.innerText = c.brief;
+            dom.clinicalScenarioTitle.innerText = c.title;
+            dom.clinicalScenarioText.innerText = c.text;
+            dom.statWindowsCounter.innerText = `0 / 5`;
+
+            switchWindow("MORRISON");
+        }
+
+        // Cambiar Ventana Ecográfica Activa
+        function switchWindow(windowKey) {
+            state.activeWindow = windowKey;
+            state.windowsEvaluated.add(windowKey);
+            dom.statWindowsCounter.innerText = `${state.windowsEvaluated.size} / 5`;
+
+            const pos = PROBE_POSITIONS[windowKey];
+            dom.probeMarker.style.left = pos.left;
+            dom.probeMarker.style.top = pos.top;
+            dom.usActiveWindowName.innerText = pos.label;
+
+            // Actualizar botones rápidos
+            document.querySelectorAll('.btn-window-quick').forEach(b => {
+                if (b.dataset.window === windowKey) {
+                    b.classList.add('border-cyan-400', 'bg-cyan-950/80');
+                } else {
+                    b.classList.remove('border-cyan-400', 'bg-cyan-950/80');
+                }
+            });
+        }
+
+        // --- RENDERIZADO DEL CORTE ECOGRÁFICO EN CANVAS ---
+        function renderUltrasoundScreen() {
+            if (state.isFrozen) {
+                requestAnimationFrame(renderUltrasoundScreen);
+                return;
+            }
+
+            const w = canvas.width;
+            const h = canvas.height;
+            const currentCase = CASES_DB[state.currentCaseIndex];
+            const winData = currentCase.windowsData[state.activeWindow];
+
+            // Fondo negro absoluto
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, w, h);
+
+            // Escala de profundidad lateral (puntos cada centímetro)
+            ctx.fillStyle = '#64748b';
+            ctx.font = '9px monospace';
+            for (let cm = 2; cm <= state.depth; cm += 2) {
+                const yPos = (cm / state.depth) * (h - 60) + 40;
+                ctx.fillRect(w - 15, yPos, 8, 1);
+                ctx.fillText(`${cm}`, w - 30, yPos + 3);
+            }
+
+            // DIBUJAR HAZ SECTORIAL CONVEXO (ÁREA DE EXPLORACIÓN)
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(w / 2, 20);
+            ctx.arc(w / 2, 20, h - 30, Math.PI * 0.28, Math.PI * 0.72);
+            ctx.closePath();
+            ctx.clip();
+
+            // Fondo gris ecogénico con speckle noise
+            const gainFactor = state.gain / 100;
+            ctx.fillStyle = `rgba(20, 28, 40, ${gainFactor * 0.8})`;
+            ctx.fillRect(0, 0, w, h);
+
+            // Renderizar según la Ventana Acústica Activa:
+            if (state.activeWindow === "MORRISON") {
+                renderMorrisonWindow(winData.hasFluid, gainFactor);
+            } else if (state.activeWindow === "SPLENORENAL") {
+                renderSplenorenalWindow(winData.hasFluid, gainFactor);
+            } else if (state.activeWindow === "PELVIS") {
+                renderPelvisWindow(winData.hasFluid, gainFactor);
+            } else if (state.activeWindow === "SUBXIPHOID") {
+                renderSubxiphoidWindow(winData.hasFluid, gainFactor);
+            } else if (state.activeWindow === "PLEURA") {
+                renderPleuralWindow(winData.hasFluid, gainFactor);
+            }
+
+            ctx.restore();
+
+            requestAnimationFrame(renderUltrasoundScreen);
+        }
+
+        // 1. Ventana de Morrison (Hígado y Riñón Derecho)
+        function renderMorrisonWindow(hasFluid, gain) {
+            const cx = canvas.width / 2;
+
+            // Hígado (Parénquima homogéneo ecogénico superior)
+            ctx.fillStyle = `rgba(148, 163, 184, ${gain * 0.75})`;
+            ctx.beginPath();
+            ctx.moveTo(cx - 160, 60);
+            ctx.quadraticCurveTo(cx, 80, cx + 180, 100);
+            ctx.quadraticCurveTo(cx + 80, 240, cx - 140, 200);
+            ctx.fill();
+
+            // Riñón Derecho (Corteza y Médula hipoecoica con seno renal hiperecoico)
+            ctx.fillStyle = `rgba(71, 85, 105, ${gain * 0.6})`;
+            ctx.beginPath();
+            ctx.ellipse(cx + 30, 270, 75, 45, -0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Seno renal central brillante
+            ctx.fillStyle = `rgba(248, 250, 252, ${gain * 0.9})`;
+            ctx.beginPath();
+            ctx.ellipse(cx + 30, 270, 35, 15, -0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (hasFluid) {
+                // ¡LÍQUIDO LIBRE ANILINEA NEGRO (ANECOICO) EN ESPACIO HEPATORRENAL!
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.moveTo(cx - 50, 215);
+                ctx.quadraticCurveTo(cx + 30, 210, cx + 110, 235);
+                ctx.quadraticCurveTo(cx + 40, 230, cx - 50, 235);
+                ctx.fill();
+
+                // Caliper / Flecha indicadora médica
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText("▲ LÍQUIDO LIBRE (HEMOPERITONEO)", cx - 40, 195);
+            }
+        }
+
+        // 2. Ventana Esplenorrenal (Bazo y Riñón Izquierdo)
+        function renderSplenorenalWindow(hasFluid, gain) {
+            const cx = canvas.width / 2;
+            // Bazo
+            ctx.fillStyle = `rgba(148, 163, 184, ${gain * 0.7})`;
+            ctx.beginPath();
+            ctx.arc(cx - 40, 150, 80, 0, Math.PI * 2);
+            ctx.fill();
+            // Riñón
+            ctx.fillStyle = `rgba(71, 85, 105, ${gain * 0.6})`;
+            ctx.beginPath();
+            ctx.ellipse(cx + 40, 260, 70, 42, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 3. Ventana Pélvica / Douglas (Vejiga y Fondo de Saco)
+        function renderPelvisWindow(hasFluid, gain) {
+            const cx = canvas.width / 2;
+            // Vejiga llena de orina (Gran cavidad anecoica negra normal)
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.ellipse(cx, 160, 95, 65, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = `rgba(248, 250, 252, ${gain * 0.8})`;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            if (hasFluid) {
+                // Líquido libre retrovesical / Douglas (Negro detrás de la pared posterior)
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.ellipse(cx, 260, 60, 22, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 10px monospace';
+                ctx.fillText("▲ LÍQUIDO RETROVESICAL", cx - 60, 295);
+            }
+        }
+
+        // 4. Ventana Subxifoidea (Corazón 4 Cámaras y Pericardio)
+        function renderSubxiphoidWindow(hasFluid, gain) {
+            const cx = canvas.width / 2;
+            // Hígado como ventana acústica superior
+            ctx.fillStyle = `rgba(100, 116, 139, ${gain * 0.5})`;
+            ctx.fillRect(cx - 150, 40, 300, 50);
+
+            // Ventrículos y Aurículas
+            ctx.fillStyle = `rgba(30, 41, 59, ${gain * 0.8})`;
+            ctx.beginPath();
+            ctx.ellipse(cx, 200, 85, 65, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            if (hasFluid) {
+                // Espacio pericárdico distendido por sangre negra anecoica
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.arc(cx, 200, 105, 0, Math.PI * 2);
+                ctx.arc(cx, 200, 85, Math.PI * 2, 0, true);
+                ctx.fill();
+                ctx.fillStyle = '#f43f5e';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText("DERRAME PERICÁRDICO ANECOICO", cx - 90, 325);
+            }
+        }
+
+        // 5. Ventana Pleural (Deslizamiento Pleural o Neumotórax)
+        function renderPleuralWindow(hasPneumothorax, gain) {
+            const cx = canvas.width / 2;
+
+            if (state.currentMode === "M") {
+                // Modo M
+                if (hasPneumothorax) {
+                    // Signo del Código de Barras / Estratosfera (Líneas horizontales continuas sin granos)
+                    for (let y = 50; y < canvas.height - 40; y += 8) {
+                        ctx.fillStyle = (y % 16 === 0) ? '#ffffff' : '#475569';
+                        ctx.fillRect(80, y, canvas.width - 160, 3);
+                    }
+                    ctx.fillStyle = '#a855f7';
+                    ctx.font = 'bold 12px monospace';
+                    ctx.fillText("MODO M: CÓDIGO DE BARRAS / ESTRATÓSFERA (NEUMOTÓRAX)", cx - 180, 35);
+                } else {
+                    // Signo de la Orilla de Playa (Líneas arriba, grano de arena abajo)
+                    for (let y = 50; y < 160; y += 8) {
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.fillRect(80, y, canvas.width - 160, 2);
+                    }
+                    // Grano de arena punteado inferior
+                    ctx.fillStyle = `rgba(226, 232, 240, ${gain * 0.6})`;
+                    for (let i = 0; i < 400; i++) {
+                        const rx = 80 + Math.random() * (canvas.width - 160);
+                        const ry = 170 + Math.random() * 150;
+                        ctx.fillRect(rx, ry, 2, 2);
+                    }
+                    ctx.fillStyle = '#10b981';
+                    ctx.font = 'bold 12px monospace';
+                    ctx.fillText("MODO M: SIGNO DE LA ORILLA DE PLAYA (NORMAL)", cx - 150, 35);
+                }
+            } else {
+                // Modo B normal
+                // Sombras acústicas de dos costillas
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(cx - 130, 110, 45, 200); // Sombra costilla izquierda
+                ctx.fillRect(cx + 85, 110, 45, 200);  // Sombra costilla derecha
+
+                // Línea pleural brillante hiperecoica
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx - 150, 110);
+                ctx.lineTo(cx + 150, 110);
+                ctx.stroke();
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.font = '10px monospace';
+                ctx.fillText("LÍNEA PLEURAL", cx - 40, 100);
+            }
+        }
+
+        // --- MANEJADORES DE EVENTOS ---
+
+        // Clic en Zonas de la Silueta
+        document.getElementById('zone-morrison').addEventListener('click', () => switchWindow("MORRISON"));
+        document.getElementById('zone-splenorenal').addEventListener('click', () => switchWindow("SPLENORENAL"));
+        document.getElementById('zone-pelvis').addEventListener('click', () => switchWindow("PELVIS"));
+        document.getElementById('zone-subxiphoid').addEventListener('click', () => switchWindow("SUBXIPHOID"));
+        document.getElementById('zone-pleura').addEventListener('click', () => switchWindow("PLEURA"));
+
+        // Botones Rápidos de Ventana
+        document.querySelectorAll('.btn-window-quick').forEach(btn => {
+            btn.addEventListener('click', () => switchWindow(btn.dataset.window));
+        });
+
+        // Controles de Consola: Ganancia y Profundidad
+        dom.sliderGain.addEventListener('input', (e) => {
+            state.gain = e.target.value;
+            dom.valGain.innerText = `${state.gain} dB`;
+        });
+
+        dom.sliderDepth.addEventListener('input', (e) => {
+            state.depth = e.target.value;
+            dom.valDepth.innerText = `${state.depth} cm`;
+        });
+
+        // Modos: B y M
+        dom.btnModeB.addEventListener('click', () => {
+            state.currentMode = "B";
+            dom.btnModeB.className = 'px-3 py-1.5 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
+            dom.btnModeM.className = 'px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white';
+        });
+
+        dom.btnModeM.addEventListener('click', () => {
+            state.currentMode = "M";
+            dom.btnModeM.className = 'px-3 py-1.5 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
+            dom.btnModeB.className = 'px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300 hover:text-white';
+        });
+
+        // Congelar (Freeze)
+        dom.btnFreeze.addEventListener('click', () => {
+            sound.playFreeze();
+            state.isFrozen = !state.isFrozen;
+            dom.freezeIndicator.classList.toggle('hidden', !state.isFrozen);
+        });
+
+        // Abrir Modal de Decisión Diagnóstica
+        dom.btnSubmitDiagnosis.addEventListener('click', () => {
+            dom.modalDiagnosisDecision.classList.remove('hidden');
+        });
+        dom.btnCancelDiagnosis.addEventListener('click', () => {
+            dom.modalDiagnosisDecision.classList.add('hidden');
+        });
+
+        // Evaluación de la Conducta Diagnóstica
+        document.querySelectorAll('.btn-fast-option').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const choice = btn.dataset.choice;
+                const c = CASES_DB[state.currentCaseIndex];
+                dom.modalDiagnosisDecision.classList.add('hidden');
+
+                if (choice === c.correctChoice) {
+                    // ¡Correcto!
+                    sound.playBeepSuccess();
+                    state.score += 200;
+                    dom.statScore.innerText = `${state.score} pts`;
+                    dom.resultIcon.innerText = '🎯';
+                    dom.resultTitle.innerText = '¡Conducta Médica Perfecta!';
+                    dom.resultPoints.innerText = '+200 Puntos (Diagnóstico Certero)';
+                } else {
+                    // Fallo clínico
+                    sound.playBeepFail();
+                    dom.resultIcon.innerText = '⚠️';
+                    dom.resultTitle.innerText = 'Conducta Clínica Errónea';
+                    dom.resultPoints.innerText = '0 Puntos (Revisa las ventanas ecográficas)';
+                }
+
+                dom.resultExplanation.innerText = c.explanation;
+                dom.modalResult.classList.remove('hidden');
+            });
+        });
+
+        // Siguiente Paciente
+        dom.btnNextPatient.addEventListener('click', () => {
+            loadCase(state.currentCaseIndex + 1);
+        });
+
+        // Toggle Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCase(0);
+            renderUltrasoundScreen();
+        });
+    </script>
+</body>
+</html>

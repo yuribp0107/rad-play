@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rad-Quest: Crónicas del Gantry | RPG de Fantasía & Radiología Médica</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow: hidden;
+            background-color: #030712;
+        }
+
+        .rpg-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Scanlines y bordes retro JRPG */
+        .rpg-box {
+            background: linear-gradient(180deg, #090e1c 0%, #030611 100%);
+            border: 3px double #38bdf8;
+            box-shadow: inset 0 0 15px rgba(56, 189, 248, 0.15), 0 8px 25px rgba(0, 0, 0, 0.8);
+        }
+
+        .rpg-box-gold {
+            background: linear-gradient(180deg, #1c1505 0%, #0c0902 100%);
+            border: 3px double #f59e0b;
+            box-shadow: inset 0 0 15px rgba(245, 158, 11, 0.15), 0 8px 25px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Efecto de pantalla temblorosa en golpe crítico */
+        @keyframes battle-shake {
+            0%, 100% { transform: translate(0, 0); }
+            20%, 60% { transform: translate(-6px, 4px); }
+            40%, 80% { transform: translate(6px, -4px); }
+        }
+        .shake-screen {
+            animation: battle-shake 0.35s ease-in-out;
+        }
+
+        /* Destello de magia / ataque */
+        @keyframes flash-attack {
+            0% { filter: brightness(1); }
+            50% { filter: brightness(3); }
+            100% { filter: brightness(1); }
+        }
+        .flash-anim {
+            animation: flash-attack 0.3s ease-out;
+        }
+    </style>
+</head>
+<body id="app-body" class="h-full w-full flex flex-col bg-[#02050e] text-slate-100 antialiased overflow-hidden">
+
+    <!-- HEADER / HUD DEL GRUPO (PARTY) -->
+    <header class="border-b-2 border-slate-800 bg-slate-950/90 px-3 py-2 flex items-center justify-between gap-3 z-30 shadow-lg">
+        <div class="flex items-center gap-2">
+            <span class="text-xl">⚔️</span>
+            <div>
+                <h1 class="rpg-font text-[10px] sm:text-xs text-amber-400 tracking-wider">RAD-QUEST</h1>
+                <div class="text-[9px] text-cyan-400 mono-console font-bold">LAS CRÓNICAS DEL GANTRY • ACTO I</div>
+            </div>
+        </div>
+
+        <!-- Métricas del Grupo: Oro, Zona y Nivel -->
+        <div class="flex items-center gap-4 text-xs mono-console">
+            <div class="hidden sm:flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg">
+                <span class="text-amber-400">🪙</span>
+                <span id="hud-gold" class="font-bold text-amber-300">120 Oro</span>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg">
+                <span class="text-cyan-400">📍</span>
+                <span id="hud-zone" class="font-bold text-slate-200">Sótano Búquer TC</span>
+            </div>
+        </div>
+
+        <!-- Controles -->
+        <div class="flex items-center gap-1.5">
+            <button onclick="toggleAudio()" id="btn-sound" class="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
+                🔊
+            </button>
+            <button onclick="openInventoryModal()" title="Inventario & Grupo" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-xs font-bold transition flex items-center gap-1">
+                🎒 Grupo
+            </button>
+            <a href="index.html" title="Hub Principal" class="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
+                🚪
+            </a>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: VISTA DE EXPLORACIÓN / COMBATE -->
+    <main class="flex-1 relative overflow-hidden flex items-center justify-center bg-black">
+        
+        <!-- PANTALLA 1: MODO EXPLORACIÓN DE MAZMORRA (DUNGEON CRAWLER) -->
+        <div id="view-dungeon" class="absolute inset-0 flex flex-col">
+            <canvas id="dungeon-canvas" class="flex-1 block w-full h-full cursor-pointer"></canvas>
+            
+            <!-- CONTROLES TÁCTILES / D-PAD VIRTUAL PARA MÓVIL O MOUSE -->
+            <div class="absolute bottom-4 left-4 z-20 flex flex-col items-center gap-1 bg-slate-950/70 p-2 rounded-2xl border border-slate-800/80 backdrop-blur pointer-events-auto">
+                <button onclick="movePlayer('up')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">▲</button>
+                <div class="flex gap-2">
+                    <button onclick="movePlayer('left')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">◀</button>
+                    <button onclick="movePlayer('down')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">▼</button>
+                    <button onclick="movePlayer('right')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">▶</button>
+                </div>
+            </div>
+
+            <!-- INSTRUCCIÓN SUPERIOR EN EXPLORACIÓN -->
+            <div class="absolute top-3 left-1/2 transform -translate-x-1/2 bg-slate-950/80 border border-slate-800 px-3 py-1 rounded-full text-[10px] text-slate-400 mono-console pointer-events-none">
+                Usa <b class="text-white">WASD / Flechas</b> para explorar el servicio subterráneo
+            </div>
+        </div>
+
+        <!-- PANTALLA 2: MODO COMBATE POR TURNOS (JRPG BATTLE SCENE) -->
+        <div id="view-battle" class="hidden absolute inset-0 flex flex-col bg-slate-950/95 z-20">
+            <!-- ARENA DE COMBATE (CANVAS 2D) -->
+            <div class="flex-1 relative flex items-center justify-center overflow-hidden border-b-2 border-slate-800">
+                <canvas id="battle-canvas" class="w-full h-full block"></canvas>
+
+                <!-- DATOS DEL ENEMIGO FLOTANTE -->
+                <div class="absolute top-4 right-4 bg-slate-950/90 border border-rose-500/60 p-3 rounded-2xl flex flex-col gap-1 min-w-[200px] shadow-2xl">
+                    <div class="flex justify-between items-center text-xs">
+                        <span id="enemy-name" class="font-black text-rose-400">Titán del Quench 7T</span>
+                        <span id="enemy-level" class="text-[10px] mono-console text-slate-400">Nv. 3</span>
+                    </div>
+                    <!-- Barra de Vida del Enemigo -->
+                    <div class="w-full bg-slate-900 border border-slate-800 rounded-full h-2.5 overflow-hidden">
+                        <div id="enemy-hp-bar" class="bg-rose-500 h-2.5 rounded-full transition-all duration-300" style="width: 100%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] mono-console text-slate-400">
+                        <span>ESTADO: HOSTIL</span>
+                        <span id="enemy-hp-text">240 / 240 PV</span>
+                    </div>
+                </div>
+
+                <!-- NOTIFICACIÓN DE DAÑO / TEXTO FLOTANTE -->
+                <div id="battle-floating-text" class="hidden absolute text-2xl font-black text-amber-300 rpg-font drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] animate-bounce">
+                    ¡-45 PV!
+                </div>
+            </div>
+
+            <!-- PANEL INFERIOR: COMANDOS DE BATALLA Y ESTADO DEL GRUPO -->
+            <div class="h-56 sm:h-64 bg-slate-950 grid grid-cols-1 md:grid-cols-12 p-3 gap-3">
+                <!-- COLUMNA IZQUIERDA: MENÚ DE COMANDOS JRPG (5 de 12 col) -->
+                <div class="md:col-span-5 rpg-box p-3 flex flex-col justify-between rounded-xl">
+                    <div class="text-[10px] text-cyan-400 rpg-font mb-2">
+                        TURNO DE: <span id="active-hero-turn" class="text-white">TECNÓLOGO</span>
+                    </div>
+                    
+                    <!-- Submenú de Acciones Principales -->
+                    <div id="battle-main-menu" class="grid grid-cols-2 gap-2 text-xs font-bold">
+                        <button onclick="battleAction('attack')" class="p-2 rounded-lg bg-slate-800 hover:bg-cyan-600 hover:text-slate-950 border border-slate-700 transition flex items-center gap-1.5">
+                            <span>⚔️</span> <span>Atacar</span>
+                        </button>
+                        <button onclick="openSkillsMenu()" class="p-2 rounded-lg bg-slate-800 hover:bg-purple-600 hover:text-white border border-slate-700 transition flex items-center gap-1.5">
+                            <span>✨</span> <span>Habilidad</span>
+                        </button>
+                        <button onclick="openItemsMenu()" class="p-2 rounded-lg bg-slate-800 hover:bg-emerald-600 hover:text-slate-950 border border-slate-700 transition flex items-center gap-1.5">
+                            <span>🧪</span> <span>Objeto</span>
+                        </button>
+                        <button onclick="battleAction('defend')" class="p-2 rounded-lg bg-slate-800 hover:bg-amber-600 hover:text-slate-950 border border-slate-700 transition flex items-center gap-1.5">
+                            <span>🛡️</span> <span>Defender</span>
+                        </button>
+                    </div>
+
+                    <!-- Submenú de Habilidades (Oculto inicialmente) -->
+                    <div id="battle-skills-menu" class="hidden flex flex-col gap-1.5 max-h-[110px] overflow-y-auto text-xs">
+                        <!-- Inyectado dinámicamente -->
+                    </div>
+
+                    <!-- Bitácora de combate -->
+                    <div id="battle-log-text" class="text-[11px] mono-console text-slate-300 mt-2 bg-black/60 p-1.5 rounded border border-slate-800 truncate">
+                        ¡Comienza el encuentro!
+                    </div>
+                </div>
+
+                <!-- COLUMNA DERECHA: ESTADO DE LA COMITIVA (7 de 12 col) -->
+                <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <!-- HÉROE 1: TECNÓLOGO -->
+                    <div id="hero-card-0" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xl">🛡️</span>
+                            <div>
+                                <div class="font-bold text-white text-xs">TM. Soto</div>
+                                <div class="text-[9px] text-cyan-400">Paladín de Plomo</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1 mt-1">
+                            <div class="text-[9px] mono-console flex justify-between">
+                                <span>PV:</span> <span id="hero-hp-0" class="text-emerald-400 font-bold">120/120</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hero-hp-bar-0" class="bg-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                            <div class="text-[9px] mono-console flex justify-between">
+                                <span>mAs:</span> <span id="hero-mp-0" class="text-cyan-400 font-bold">40/40</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hero-mp-bar-0" class="bg-cyan-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- HÉROE 2: RADIÓLOGO -->
+                    <div id="hero-card-1" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xl">🔍</span>
+                            <div>
+                                <div class="font-bold text-white text-xs">Dr. Vega</div>
+                                <div class="text-[9px] text-amber-400">Erudito DICOM</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1 mt-1">
+                            <div class="text-[9px] mono-console flex justify-between">
+                                <span>PV:</span> <span id="hero-hp-1" class="text-emerald-400 font-bold">85/85</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hero-hp-bar-1" class="bg-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                            <div class="text-[9px] mono-console flex justify-between">
+                                <span>mAs:</span> <span id="hero-mp-1" class="text-purple-400 font-bold">70/70</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hero-mp-bar-1" class="bg-purple-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- HÉROE 3: FÍSICO MÉDICO -->
+                    <div id="hero-card-2" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xl">⚡</span>
+                            <div>
+                                <div class="font-bold text-white text-xs">Fís. Durán</div>
+                                <div class="text-[9px] text-rose-400">Archimago Cuántico</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-col gap-1 mt-1">
+                            <div class="text-[9px] mono-console flex justify-between">
+                                <span>PV:</span> <span id="hero-hp-2" class="text-emerald-400 font-bold">95/95</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hero-hp-bar-2" class="bg-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                            <div class="text-[9px] mono-console flex justify-between">
+                                <span>mAs:</span> <span id="hero-mp-2" class="text-yellow-400 font-bold">60/60</span>
+                            </div>
+                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="hero-mp-bar-2" class="bg-yellow-500 h-1.5 rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL DE INVENTARIO Y FICHA DEL GRUPO -->
+    <div id="inventory-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="rpg-box-gold max-w-lg w-full p-5 rounded-2xl flex flex-col gap-4 text-xs">
+            <div class="flex items-center justify-between border-b border-amber-500/40 pb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🎒</span>
+                    <h3 class="rpg-font text-xs text-amber-400">INVENTARIO DEL GRUPO</h3>
+                </div>
+                <button onclick="closeInventoryModal()" class="text-slate-400 hover:text-white font-bold text-sm">✕</button>
+            </div>
+
+            <!-- Lista de Objetos Médicos -->
+            <div id="inventory-items-list" class="flex flex-col gap-2 max-h-[240px] overflow-y-auto">
+                <!-- Inyectado dinámicamente -->
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-[11px] mono-console">
+                <span class="text-slate-400">Total ítems: <span id="inv-total-count" class="text-white font-bold">3</span></span>
+                <button onclick="closeInventoryModal()" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 font-black">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 border border-amber-400/80 text-amber-200 px-4 py-2 rounded-xl shadow-2xl text-xs flex items-center gap-2">
+        <span id="toast-icon">ℹ️</span>
+        <span id="toast-text">Mensaje</span>
+    </div>
+
+    <!-- MOTOR RPG COMPLETO ES6 -->
+    <script>
+        // ==========================================
+        // SISTEMA DE AUDIO SINTETIZADO JRPG
+        // ==========================================
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+        }
+
+        function playSound(freq, type = 'square', duration = 0.1, vol = 0.1) {
+            if (isAudioMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxAttack() {
+            playSound(160, 'sawtooth', 0.1, 0.15);
+            setTimeout(() => playSound(80, 'noise', 0.15, 0.1), 50);
+        }
+
+        function sfxMagic() {
+            playSound(523, 'sine', 0.1, 0.12);
+            setTimeout(() => playSound(784, 'sine', 0.12, 0.12), 70);
+            setTimeout(() => playSound(1046, 'sine', 0.2, 0.15), 140);
+        }
+
+        function sfxHeal() {
+            playSound(440, 'triangle', 0.1, 0.1);
+            setTimeout(() => playSound(554, 'triangle', 0.1, 0.1), 80);
+            setTimeout(() => playSound(659, 'triangle', 0.18, 0.12), 160);
+        }
+
+        function sfxVictoryFanfare() {
+            playSound(523, 'square', 0.12, 0.15); // C5
+            setTimeout(() => playSound(523, 'square', 0.12, 0.15), 130);
+            setTimeout(() => playSound(523, 'square', 0.12, 0.15), 260);
+            setTimeout(() => playSound(659, 'square', 0.25, 0.2), 390); // E5
+            setTimeout(() => playSound(784, 'square', 0.4, 0.22), 650); // G5
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
+            showToast(isAudioMuted ? 'Audio silenciado' : 'Audio activado', isAudioMuted ? '🔇' : '🔊');
+        }
+
+        // ==========================================
+        // MODELO DE DATOS DE HÉROES Y HABILIDADES
+        // ==========================================
+        const party = [
+            {
+                name: 'TM. Soto',
+                role: 'Paladín de Plomo',
+                avatar: '🛡️',
+                hp: 120,
+                maxHp: 120,
+                mp: 40,
+                maxMp: 40,
+                attack: 32,
+                defense: 25,
+                skills: [
+                    { name: 'Colimación Estricta', mpCost: 12, power: 55, type: 'damage', desc: 'Concentra el haz para infligir gran daño penetrante.' },
+                    { name: 'Blindaje Plomado 0.5', mpCost: 15, power: 20, type: 'shield', desc: 'Aumenta la defensa de todo el grupo.' }
+                ]
+            },
+            {
+                name: 'Dr. Vega',
+                role: 'Erudito DICOM',
+                avatar: '🔍',
+                hp: 85,
+                maxHp: 85,
+                mp: 70,
+                maxMp: 70,
+                attack: 18,
+                defense: 14,
+                skills: [
+                    { name: 'Diagnóstico Certero', mpCost: 20, power: 65, type: 'magic_damage', desc: 'Ataque de deducción pura que ignora el blindaje.' },
+                    { name: 'Segunda Opinión (Cura)', mpCost: 18, power: 45, type: 'heal', desc: 'Cura a un miembro herido del grupo.' }
+                ]
+            },
+            {
+                name: 'Fís. Durán',
+                role: 'Archimago Cuántico',
+                avatar: '⚡',
+                hp: 95,
+                maxHp: 95,
+                mp: 60,
+                maxMp: 60,
+                attack: 22,
+                defense: 18,
+                skills: [
+                    { name: 'Descarga de kVp Alto', mpCost: 22, power: 75, type: 'magic_damage', desc: 'Disparo de rayos X de máxima energía.' },
+                    { name: 'Pulso de Resonancia 180°', mpCost: 25, power: 40, type: 'stun', desc: 'Aturde al enemigo con campo magnético.' }
+                ]
+            }
+        ];
+
+        let inventory = [
+            { id: 'saline_ampoule', name: 'Ampolla de Suero Salino', count: 3, icon: '🧪', desc: 'Restaura 50 PV a un héroe.' },
+            { id: 'gadolinium_elixir', name: 'Elixir de Gadolinio', count: 2, icon: '✨', desc: 'Restaura 30 mAs (energía) a un héroe.' },
+            { id: 'lead_shield_orb', name: 'Esfera de Bismuto', count: 1, icon: '🛡️', desc: 'Otorga inmunidad temporal a estados alterados.' }
+        ];
+
+        let gold = 120;
+
+        // Enemigos Posibles en Mazmorra
+        const ENEMIES_DB = [
+            { name: 'Espectro del Tubo Quemado', hp: 110, maxHp: 110, attack: 18, xp: 45, gold: 35, icon: '🔥', desc: 'Ánodo recalentado que emite radiación de frenado errática.' },
+            { name: 'Hidra de Artefactos de Movimiento', hp: 150, maxHp: 150, attack: 24, xp: 70, gold: 50, icon: '〰️', desc: 'Sombras fantasmales que degradan la resolución espacial.' },
+            { name: 'Golem de Ruido Cuántico', hp: 180, maxHp: 180, attack: 28, xp: 95, gold: 65, icon: '🗿', desc: 'Entidad masiva de baja dosis que resiste el daño físico.' },
+            { name: 'Titán del Quench de 7.0 Tesla', hp: 280, maxHp: 280, attack: 38, xp: 200, gold: 150, icon: '🧲', desc: 'Jefe Supremo: Criostato colapsado que expulsa helio gélido.' }
+        ];
+
+        // ==========================================
+        // MOTOR DE EXPLORACIÓN DE MAZMORRA (CANVAS 2D)
+        // ==========================================
+        const dungeonCanvas = document.getElementById('dungeon-canvas');
+        const dCtx = dungeonCanvas.getContext('2d');
+
+        const mapCols = 15;
+        const mapRows = 11;
+        let tileSize = 48;
+
+        // 0 = Suelo, 1 = Muro plomado, 2 = Cofre de Ítem, 3 = Portal al Boss
+        const dungeonMap = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,1,0,0,0,0,0,1,0,0,2,1],
+            [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1],
+            [1,0,1,0,0,0,0,2,1,0,0,0,1,0,1],
+            [1,0,1,1,1,1,0,1,1,1,1,0,1,0,1],
+            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+            [1,1,1,0,1,1,1,0,1,1,1,0,1,1,1],
+            [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
+            [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1],
+            [1,2,1,0,0,0,0,3,0,0,0,0,1,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        let playerPos = { x: 1, y: 1 };
+        let stepsSinceLastBattle = 0;
+
+        function resizeDungeon() {
+            dungeonCanvas.width = dungeonCanvas.parentElement.clientWidth;
+            dungeonCanvas.height = dungeonCanvas.parentElement.clientHeight;
+            tileSize = Math.min(dungeonCanvas.width / mapCols, dungeonCanvas.height / mapRows);
+            drawDungeon();
+        }
+        window.addEventListener('resize', resizeDungeon);
+
+        function drawDungeon() {
+            if (!dCtx) return;
+            dCtx.clearRect(0, 0, dungeonCanvas.width, dungeonCanvas.height);
+
+            const offsetX = (dungeonCanvas.width - (mapCols * tileSize)) / 2;
+            const offsetY = (dungeonCanvas.height - (mapRows * tileSize)) / 2;
+
+            for (let r = 0; r < mapRows; r++) {
+                for (let c = 0; c < mapCols; c++) {
+                    const tile = dungeonMap[r][c];
+                    const x = offsetX + (c * tileSize);
+                    const y = offsetY + (r * tileSize);
+
+                    if (tile === 1) {
+                        // Muro Plomado
+                        dCtx.fillStyle = '#1e293b';
+                        dCtx.fillRect(x, y, tileSize, tileSize);
+                        dCtx.strokeStyle = '#334155';
+                        dCtx.lineWidth = 1.5;
+                        dCtx.strokeRect(x, y, tileSize, tileSize);
+                    } else {
+                        // Suelo de sala de examen
+                        dCtx.fillStyle = '#090d16';
+                        dCtx.fillRect(x, y, tileSize, tileSize);
+                        dCtx.strokeStyle = '#0f172a';
+                        dCtx.strokeRect(x, y, tileSize, tileSize);
+
+                        if (tile === 2) {
+                            // Cofre de botín
+                            dCtx.font = `${tileSize * 0.55}px sans-serif`;
+                            dCtx.textAlign = 'center';
+                            dCtx.textBaseline = 'middle';
+                            dCtx.fillText('🎁', x + tileSize / 2, y + tileSize / 2);
+                        } else if (tile === 3) {
+                            // Portal al Jefe
+                            dCtx.font = `${tileSize * 0.6}px sans-serif`;
+                            dCtx.textAlign = 'center';
+                            dCtx.textBaseline = 'middle';
+                            dCtx.fillText('🌀', x + tileSize / 2, y + tileSize / 2);
+                        }
+                    }
+                }
+            }
+
+            // Dibujar al Jugador (Líder del Grupo)
+            const px = offsetX + (playerPos.x * tileSize) + tileSize / 2;
+            const py = offsetY + (playerPos.y * tileSize) + tileSize / 2;
+
+            dCtx.font = `${tileSize * 0.65}px sans-serif`;
+            dCtx.textAlign = 'center';
+            dCtx.textBaseline = 'middle';
+            dCtx.fillText('🧑‍⚕️', px, py);
+        }
+
+        function movePlayer(dir) {
+            let targetX = playerPos.x;
+            let targetY = playerPos.y;
+
+            if (dir === 'up') targetY--;
+            if (dir === 'down') targetY++;
+            if (dir === 'left') targetX--;
+            if (dir === 'right') targetX++;
+
+            if (targetX >= 0 && targetX < mapCols && targetY >= 0 && targetY < mapRows) {
+                const targetTile = dungeonMap[targetY][targetX];
+                if (targetTile !== 1) {
+                    playerPos.x = targetX;
+                    playerPos.y = targetY;
+                    playSound(220, 'sine', 0.04, 0.04);
+
+                    // Recompensa en Cofre
+                    if (targetTile === 2) {
+                        dungeonMap[targetY][targetX] = 0;
+                        collectChestReward();
+                    } else if (targetTile === 3) {
+                        // Encuentro con el Jefe
+                        startBattle(ENEMIES_DB[3]);
+                        return;
+                    }
+
+                    drawDungeon();
+                    stepsSinceLastBattle++;
+
+                    // Probabilidad de encuentro aleatorio (12% tras dar 3 pasos)
+                    if (stepsSinceLastBattle > 3 && Math.random() < 0.16) {
+                        stepsSinceLastBattle = 0;
+                        const randomEnemy = ENEMIES_DB[Math.floor(Math.random() * (ENEMIES_DB.length - 1))];
+                        startBattle(randomEnemy);
+                    }
+                }
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (document.getElementById('view-dungeon').classList.contains('hidden')) return;
+            if (e.key === 'w' || e.key === 'ArrowUp') movePlayer('up');
+            if (e.key === 's' || e.key === 'ArrowDown') movePlayer('down');
+            if (e.key === 'a' || e.key === 'ArrowLeft') movePlayer('left');
+            if (e.key === 'd' || e.key === 'ArrowRight') movePlayer('right');
+        });
+
+        function collectChestReward() {
+            gold += 45;
+            inventory[0].count += 1;
+            playSound(780, 'triangle', 0.15, 0.15);
+            showToast('¡Abriste un contenedor estéril! +45 Oro y +1 Ampolla Salina', '🎁');
+            document.getElementById('hud-gold').innerText = `${gold} Oro`;
+        }
+
+        // ==========================================
+        // MOTOR DE COMBATE POR TURNOS (JRPG BATTLE)
+        // ==========================================
+        let currentEnemy = null;
+        let currentTurnHeroIdx = 0;
+        let isPlayerTurn = true;
+
+        const battleCanvas = document.getElementById('battle-canvas');
+        const bCtx = battleCanvas.getContext('2d');
+
+        function resizeBattleCanvas() {
+            battleCanvas.width = battleCanvas.parentElement.clientWidth;
+            battleCanvas.height = battleCanvas.parentElement.clientHeight;
+            drawBattleScene();
+        }
+        window.addEventListener('resize', resizeBattleCanvas);
+
+        function startBattle(enemyTemplate) {
+            initAudio();
+            currentEnemy = { ...enemyTemplate, hp: enemyTemplate.maxHp };
+            currentTurnHeroIdx = 0;
+            isPlayerTurn = true;
+
+            document.getElementById('view-dungeon').classList.add('hidden');
+            document.getElementById('view-battle').classList.remove('hidden');
+
+            document.getElementById('enemy-name').innerText = currentEnemy.name;
+            updateEnemyHpBar();
+            updatePartyHUD();
+            showBattleLog(`¡Un ${currentEnemy.name} se interpone en tu camino!`);
+
+            resizeBattleCanvas();
+            sfxAttack();
+        }
+
+        function drawBattleScene() {
+            if (!bCtx || !currentEnemy) return;
+            bCtx.clearRect(0, 0, battleCanvas.width, battleCanvas.height);
+
+            const w = battleCanvas.width;
+            const h = battleCanvas.height;
+
+            // Fondo de la arena de combate
+            const grad = bCtx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w / 1.5);
+            grad.addColorStop(0, '#0f172a');
+            grad.addColorStop(1, '#020617');
+            bCtx.fillStyle = grad;
+            bCtx.fillRect(0, 0, w, h);
+
+            // Plataforma del Enemigo
+            bCtx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+            bCtx.beginPath();
+            bCtx.ellipse(w / 2, h / 2 + 50, 90, 25, 0, 0, Math.PI * 2);
+            bCtx.fill();
+
+            // Dibujar Sprite del Enemigo
+            bCtx.font = `${Math.min(w, h) * 0.28}px sans-serif`;
+            bCtx.textAlign = 'center';
+            bCtx.textBaseline = 'middle';
+            bCtx.fillText(currentEnemy.icon, w / 2, h / 2);
+        }
+
+        function updateEnemyHpBar() {
+            const pct = Math.max(0, Math.min(100, (currentEnemy.hp / currentEnemy.maxHp) * 100));
+            document.getElementById('enemy-hp-bar').style.width = `${pct}%`;
+            document.getElementById('enemy-hp-text').innerText = `${Math.max(0, currentEnemy.hp)} / ${currentEnemy.maxHp} PV`;
+        }
+
+        function updatePartyHUD() {
+            party.forEach((hero, idx) => {
+                const hpPct = (hero.hp / hero.maxHp) * 100;
+                const mpPct = (hero.mp / hero.maxMp) * 100;
+
+                document.getElementById(`hero-hp-${idx}`).innerText = `${hero.hp}/${hero.maxHp}`;
+                document.getElementById(`hero-hp-bar-${idx}`).style.width = `${hpPct}%`;
+
+                document.getElementById(`hero-mp-${idx}`).innerText = `${hero.mp}/${hero.maxMp}`;
+                document.getElementById(`hero-mp-bar-${idx}`).style.width = `${mpPct}%`;
+
+                const card = document.getElementById(`hero-card-${idx}`);
+                if (idx === currentTurnHeroIdx && isPlayerTurn) {
+                    card.classList.add('border-cyan-400', 'scale-[1.02]');
+                } else {
+                    card.classList.remove('border-cyan-400', 'scale-[1.02]');
+                }
+            });
+
+            document.getElementById('active-hero-turn').innerText = party[currentTurnHeroIdx].name.toUpperCase();
+        }
+
+        function battleAction(actionType) {
+            if (!isPlayerTurn) return;
+
+            const hero = party[currentTurnHeroIdx];
+
+            if (actionType === 'attack') {
+                const damage = Math.round(hero.attack * (0.9 + Math.random() * 0.3));
+                currentEnemy.hp -= damage;
+                sfxAttack();
+                shakeBattleScreen();
+                showFloatingDamage(`-${damage} PV`, '#f87171');
+                showBattleLog(`¡${hero.name} ataca con Bucky Blade causando ${damage} de daño!`);
+                updateEnemyHpBar();
+
+                checkEnemyDefeated();
+            } else if (actionType === 'defend') {
+                hero.isDefending = true;
+                playSound(320, 'triangle', 0.1, 0.1);
+                showBattleLog(`¡${hero.name} alza su blindaje de plomo en posición defensiva!`);
+                advanceTurn();
+            }
+        }
+
+        function openSkillsMenu() {
+            const hero = party[currentTurnHeroIdx];
+            const menu = document.getElementById('battle-skills-menu');
+            const main = document.getElementById('battle-main-menu');
+            menu.innerHTML = '';
+
+            hero.skills.forEach(sk => {
+                const canUse = hero.mp >= sk.mpCost;
+                const btn = document.createElement('button');
+                btn.className = `p-1.5 rounded-lg border text-left flex justify-between items-center transition ${canUse ? 'bg-slate-800 border-slate-700 hover:border-purple-400 text-slate-100' : 'bg-slate-900 border-slate-900 text-slate-600 cursor-not-allowed'}`;
+                btn.disabled = !canUse;
+                btn.onclick = () => executeSkill(sk);
+
+                btn.innerHTML = `
+                    <div>
+                        <div class="font-bold">${sk.name}</div>
+                        <div class="text-[9px] text-slate-400">${sk.desc}</div>
+                    </div>
+                    <span class="mono-console text-purple-300 font-bold shrink-0 ml-2">${sk.mpCost} mAs</span>
+                `;
+                menu.appendChild(btn);
+            });
+
+            const backBtn = document.createElement('button');
+            backBtn.className = 'text-[10px] text-slate-400 hover:text-white mt-1';
+            backBtn.innerText = '◀ Volver';
+            backBtn.onclick = () => {
+                menu.classList.add('hidden');
+                main.classList.remove('hidden');
+            };
+            menu.appendChild(backBtn);
+
+            main.classList.add('hidden');
+            menu.classList.remove('hidden');
+        }
+
+        function executeSkill(skill) {
+            const hero = party[currentTurnHeroIdx];
+            hero.mp -= skill.mpCost;
+
+            document.getElementById('battle-skills-menu').classList.add('hidden');
+            document.getElementById('battle-main-menu').classList.remove('hidden');
+
+            if (skill.type === 'heal') {
+                // Curar al héroe con menos vida
+                const target = party.reduce((prev, curr) => (curr.hp / curr.maxHp < prev.hp / prev.maxHp ? curr : prev));
+                target.hp = Math.min(target.maxHp, target.hp + skill.power);
+                sfxHeal();
+                showFloatingDamage(`+${skill.power} PV`, '#34d399');
+                showBattleLog(`¡${hero.name} usó ${skill.name} sanando ${skill.power} PV a ${target.name}!`);
+                updatePartyHUD();
+                advanceTurn();
+            } else {
+                // Daño mágico
+                const damage = Math.round(skill.power * (0.9 + Math.random() * 0.3));
+                currentEnemy.hp -= damage;
+                sfxMagic();
+                shakeBattleScreen();
+                showFloatingDamage(`¡${damage} MAGIA!`, '#c084fc');
+                showBattleLog(`¡${hero.name} desata ${skill.name} causando ${damage} de daño!`);
+                updateEnemyHpBar();
+                updatePartyHUD();
+                checkEnemyDefeated();
+            }
+        }
+
+        function openItemsMenu() {
+            const modal = document.getElementById('inventory-modal');
+            renderInventoryList(true); // true = modo batalla
+            modal.classList.remove('hidden');
+        }
+
+        function checkEnemyDefeated() {
+            if (currentEnemy.hp <= 0) {
+                currentEnemy.hp = 0;
+                updateEnemyHpBar();
+                sfxVictoryFanfare();
+                showBattleLog(`¡${currentEnemy.name} ha sido disuelto en fotones! Victoria del grupo.`);
+
+                setTimeout(() => {
+                    gold += currentEnemy.gold;
+                    showToast(`¡Victoria! Recibiste +${currentEnemy.gold} Oro y +${currentEnemy.xp} EXP`, '🏆');
+                    document.getElementById('hud-gold').innerText = `${gold} Oro`;
+                    document.getElementById('view-battle').classList.add('hidden');
+                    document.getElementById('view-dungeon').classList.remove('hidden');
+                    drawDungeon();
+                }, 1800);
+            } else {
+                advanceTurn();
+            }
+        }
+
+        function advanceTurn() {
+            currentTurnHeroIdx++;
+            if (currentTurnHeroIdx >= party.length) {
+                // Turno del Enemigo
+                currentTurnHeroIdx = 0;
+                isPlayerTurn = false;
+                updatePartyHUD();
+                setTimeout(enemyTurn, 1000);
+            } else {
+                updatePartyHUD();
+            }
+        }
+
+        function enemyTurn() {
+            if (currentEnemy.hp <= 0) return;
+
+            // Elegir un héroe al azar
+            const livingHeroes = party.filter(h => h.hp > 0);
+            if (livingHeroes.length === 0) {
+                alert('¡Todo tu equipo ha caído en combate! Regresando al hospital...');
+                location.reload();
+                return;
+            }
+
+            const targetHero = livingHeroes[Math.floor(Math.random() * livingHeroes.length)];
+            let damage = Math.round(currentEnemy.attack * (0.8 + Math.random() * 0.4));
+            if (targetHero.isDefending) {
+                damage = Math.round(damage * 0.5);
+                targetHero.isDefending = false;
+            }
+
+            targetHero.hp = Math.max(0, targetHero.hp - damage);
+            sfxAttack();
+            shakeBattleScreen();
+            showBattleLog(`¡${currentEnemy.name} ataca a ${targetHero.name} infligiendo ${damage} de daño!`);
+            updatePartyHUD();
+
+            isPlayerTurn = true;
+            updatePartyHUD();
+        }
+
+        function shakeBattleScreen() {
+            const body = document.getElementById('app-body');
+            body.classList.add('shake-screen');
+            setTimeout(() => body.classList.remove('shake-screen'), 350);
+        }
+
+        function showFloatingDamage(text, color) {
+            const el = document.getElementById('battle-floating-text');
+            el.innerText = text;
+            el.style.color = color;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 900);
+        }
+
+        function showBattleLog(msg) {
+            document.getElementById('battle-log-text').innerText = msg;
+        }
+
+        // ==========================================
+        // GESTIÓN DE INVENTARIO
+        // ==========================================
+        function openInventoryModal() {
+            renderInventoryList(false);
+            document.getElementById('inventory-modal').classList.remove('hidden');
+        }
+
+        function closeInventoryModal() {
+            document.getElementById('inventory-modal').classList.add('hidden');
+        }
+
+        function renderInventoryList(isBattleMode = false) {
+            const list = document.getElementById('inventory-items-list');
+            list.innerHTML = '';
+            document.getElementById('inv-total-count').innerText = inventory.reduce((sum, i) => sum + i.count, 0);
+
+            inventory.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-xs';
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xl">${item.icon}</span>
+                        <div>
+                            <div class="font-bold text-white">${item.name} (x${item.count})</div>
+                            <div class="text-[10px] text-slate-400">${item.desc}</div>
+                        </div>
+                    </div>
+                    <button onclick="useItem('${item.id}', ${isBattleMode})" ${item.count > 0 ? '' : 'disabled'} class="px-2.5 py-1 rounded-lg ${item.count > 0 ? 'bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-500'} text-[11px]">
+                        Usar
+                    </button>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function useItem(itemId, isBattleMode) {
+            const item = inventory.find(i => i.id === itemId);
+            if (!item || item.count <= 0) return;
+
+            item.count--;
+
+            if (itemId === 'saline_ampoule') {
+                const target = party.reduce((prev, curr) => (curr.hp / curr.maxHp < prev.hp / prev.maxHp ? curr : prev));
+                target.hp = Math.min(target.maxHp, target.hp + 50);
+                sfxHeal();
+                showToast(`Usaste ${item.name} en ${target.name} (+50 PV)`, '🧪');
+            } else if (itemId === 'gadolinium_elixir') {
+                const target = party.reduce((prev, curr) => (curr.mp / curr.maxMp < prev.mp / prev.maxMp ? curr : prev));
+                target.mp = Math.min(target.maxMp, target.mp + 30);
+                sfxMagic();
+                showToast(`Usaste ${item.name} en ${target.name} (+30 mAs)`, '✨');
+            }
+
+            closeInventoryModal();
+            updatePartyHUD();
+
+            if (isBattleMode) {
+                advanceTurn();
+            }
+        }
+
+        function showToast(text, icon = 'ℹ️') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').innerText = icon;
+            document.getElementById('toast-text').innerText = text;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 2500);
+        }
+
+        // ==========================================
+        // ARRANQUE AUTOMÁTICO
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            resizeDungeon();
+            updatePartyHUD();
+        });
+    </script>
+</body>
+</html>

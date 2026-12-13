@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Artifact Buster | Simulador Técnico de Consola RM & TC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #050811;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Consola de Operador */
+        .gantry-screen {
+            background-color: #000000;
+            box-shadow: inset 0 0 40px rgba(0, 255, 204, 0.05), 0 0 25px rgba(0, 0, 0, 0.8);
+        }
+
+        /* Scanline CRT sutil de monitor médico */
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Barra de reconstrucción en progreso */
+        @keyframes scanSweep {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(500%); }
+        }
+
+        .scan-laser {
+            animation: scanSweep 1.2s ease-in-out infinite;
+        }
+
+        /* Botón de consola médica */
+        .console-btn {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: all 0.15s ease;
+        }
+        .console-btn:hover {
+            filter: brightness(1.15);
+        }
+        .console-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- BARRA SUPERIOR: CONSOLA DE ADQUISICIÓN Y CONTROL -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <!-- Info del Escáner -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
+                🧲
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">SCANNER WORKSTATION 3.0T</span>
+                    <span id="scanner-modality-badge" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded mono-console font-bold">RM 3T</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Secuencia: <span id="current-seq-name" class="text-amber-400 font-bold">T2 FSE Axial Cerebro</span> • Paciente: <span id="current-patient-id" class="text-slate-200">#RM-9021</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Eficiencia, Calidad Diagnóstica (SNR) -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <!-- Calidad Diagnóstica / SNR -->
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CALIDAD:</span>
+                <span id="stat-snr" class="text-rose-400 font-bold text-base">25% (INSUFICIENTE)</span>
+            </div>
+
+            <!-- Prestigio / Puntos -->
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-emerald-400 font-bold text-base">0 pts</span>
+            </div>
+
+            <!-- Progreso de Casos -->
+            <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="case-counter" class="text-cyan-400 font-bold">1 / 6</span>
+            </div>
+        </div>
+
+        <!-- Controles -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-rules" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Manual de Físicos">
+                📖
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (INTERFAZ DE CONSOLA DUAL) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- MONITOR IZQUIERDO: VISOR DE IMAGEN CON SCANLINES -->
+        <section class="flex-1 gantry-screen relative flex items-center justify-center p-4 overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Scanlines CRT -->
+            <div class="absolute inset-0 scanlines z-10 pointer-events-none"></div>
+
+            <!-- Láser de Escaneo durante Reconstrucción -->
+            <div id="scan-laser" class="hidden absolute left-0 right-0 h-1 bg-cyan-400 shadow-[0_0_15px_#22d3ee] z-20 scan-laser"></div>
+
+            <!-- Contenedor SVG de la Imagen Adquirida -->
+            <div id="image-display" class="relative w-full h-full max-w-xl max-h-[75vh] flex items-center justify-center transition-all duration-300">
+                <!-- SVG inyectado con o sin artefacto -->
+            </div>
+
+            <!-- Alerta Flotante de Artefacto No Resuelto -->
+            <div id="artifact-status-banner" class="absolute top-4 left-4 z-20 bg-black/80 backdrop-blur border border-rose-500/80 px-3 py-1.5 rounded-xl text-xs mono-console flex items-center gap-2 text-rose-300">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                <span>ARTEFACTO DETECTADO: <strong id="detected-artifact-name" class="text-white">Aliasing / Envoltura de Fase</strong></span>
+            </div>
+
+            <!-- Información Técnica de la Imagen en Esquinas -->
+            <div class="absolute bottom-4 left-4 z-20 text-[10px] mono-console text-slate-500 space-y-0.5 pointer-events-none">
+                <div>TE: <span id="disp-te">90ms</span> • TR: <span id="disp-tr">3500ms</span></div>
+                <div>FOV: <span id="disp-fov">220 mm</span> • MATRIZ: <span id="disp-matrix">256x256</span></div>
+                <div>FASE: <span id="disp-phase">RL</span> • TÉCNICA: <span id="disp-tech">Estándar</span></div>
+            </div>
+
+        </section>
+
+        <!-- PANEL DERECHO: CONSOLA DE CONTROL DE PARÁMETROS -->
+        <aside class="w-full lg:w-96 bg-slate-950 p-4 flex flex-col justify-between shrink-0 overflow-y-auto border-t lg:border-t-0 border-slate-800">
+            
+            <div class="space-y-4">
+                
+                <!-- Desafío Clínico / Resumen del Problema -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-md">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-cyan-400 mono-console block mb-1">
+                        SITUACIÓN TÉCNICA
+                    </span>
+                    <h3 id="task-title" class="text-sm font-bold text-white mb-1">
+                        La nuca del paciente se proyecta sobre su lóbulo frontal
+                    </h3>
+                    <p id="task-description" class="text-xs text-slate-300 font-sans leading-relaxed">
+                        El campo de visión (FOV) es más pequeño que la anatomía en la dirección de codificación de fase, produciendo solapamiento de señales (wrap-around).
+                    </p>
+                </div>
+
+                <!-- CONTROLES ACTIVOS DE LA CONSOLA (CONMUTADORES & PARÁMETROS) -->
+                <div>
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 mono-console block mb-2">
+                        PARÁMETROS DE LA SECUENCIA
+                    </span>
+
+                    <div id="controls-container" class="space-y-3 text-xs mono-console">
+                        <!-- Los controles interactivos específicos del caso se inyectan dinámicamente -->
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BOTÓN PRINCIPAL DE ADQUISICIÓN / RECONSTRUCCIÓN -->
+            <div class="mt-4 pt-3 border-t border-slate-800 flex flex-col gap-2">
+                <button id="btn-reacquire" class="console-btn w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-3.5 px-4 rounded-xl text-sm transition shadow-lg active:scale-95 flex items-center justify-center gap-2">
+                    <span class="text-base">⚡</span>
+                    <span>EJECUTAR NUEVA RECONSTRUCCIÓN</span>
+                </button>
+                <div class="text-[10px] text-center text-slate-500 mono-console">
+                    Ajusta los mandos técnicos correctos y presiona Reconstruir
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- MODAL DE CASO RESUELTO (EXPLICACIÓN FÍSICA DETALLADA) -->
+    <div id="modal-success" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative">
+            <div class="text-5xl mb-2">🧲</div>
+            <h2 class="text-xl sm:text-2xl font-black text-cyan-300 mb-1">
+                ¡ARTEFACTO CORREGIDO!
+            </h2>
+            <div class="text-xs text-emerald-400 mono-console font-bold mb-4">
+                Calidad Diagnóstica: 100% (+150 Puntos)
+            </div>
+
+            <!-- Explicación de Física Médica -->
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs space-y-2 mb-5">
+                <span class="text-[10px] text-cyan-400 font-bold uppercase mono-console block">Física del Artefacto & Solución Técnica:</span>
+                <h4 id="success-artifact-title" class="font-bold text-white text-sm"></h4>
+                <p id="success-artifact-explanation" class="text-slate-300 leading-relaxed font-sans"></p>
+            </div>
+
+            <button id="btn-next-case" class="w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
+                Siguiente Adquisición ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE MANUAL DE ARTEFACTOS Y FÍSICA -->
+    <div id="modal-rules" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-6 text-slate-200 text-xs shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-3">
+                <h3 class="font-bold text-base text-cyan-300 flex items-center gap-2">
+                    <span>📖</span> Manual de Artefactos de RM & TC
+                </h3>
+                <button id="btn-close-rules" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto space-y-3 pr-1 text-slate-300 leading-relaxed">
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <strong class="text-amber-300 block mb-1">1. Aliasing / Wrap-around (Envoltura de fase):</strong>
+                    Ocurre en RM cuando la anatomía excede el FOV en la dirección de fase. Se corrige aumentando el FOV, activando <em>No-Phase-Wrap / Oversampling</em>, o cambiando la dirección de codificación de fase (ej. de RL a AP).
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <strong class="text-cyan-300 block mb-1">2. Artefacto de Truncamiento / Gibbs:</strong>
+                    Bandas u ondulaciones paralelas que simulan una falsa siringomielia en la médula o desgarro meniscal. Se debe a un muestreo insuficiente del espacio K. Se corrige <em>aumentando la matriz de adquisición</em> (ej. de 128 a 256 o 512).
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <strong class="text-purple-300 block mb-1">3. Susceptibilidad Magnética (Implante metálico):</strong>
+                    Pérdida de señal negra en cometa y distorsión geométrica alrededor de metales ferromagnéticos. Se reduce cambiando de secuencias de Eco de Gradiente (GRE) a <em>Spin Echo (FSE/TSE)</em> y <em>aumentando el ancho de banda (Receiver Bandwidth)</em>.
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <strong class="text-emerald-300 block mb-1">4. Movimiento Fisiológico / Ghosting:</strong>
+                    Fantasmas repetidos a lo largo de la dirección de codificación de fase por respiración o deglución. Se corrige usando adquisición radial de espacio K (<em>PROPELLER / BLADE / MultiVane</em>).
+                </div>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+                    <strong class="text-rose-300 block mb-1">5. Endurecimiento de Haz Metálico (TC):</strong>
+                    Rayas blancas y negras que emanan de una prótesis articular en Tomografía. Se corrige activando algoritmos de reconstrucción iterativa para metal (<em>MAR / iMAR / SEMAR / O-MAR</em>).
+                </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-800 text-right">
+                <button id="btn-ok-rules" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-5 rounded-xl transition text-xs">
+                    Entendido
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE LÓGICA DEL JUEGO -->
+    <script>
+        // --- MOTOR DE AUDIO SINTETIZADO (SONIDOS DE GANTRY Y GRADIENTES) ---
+        class ScannerAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Chirp de gradientes de Resonancia Magnética (bip-bip-chirp rítmico)
+            playGradientPulse() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [120, 240, 180, 320, 200].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.08, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.06);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.06);
+                });
+            }
+
+            // Acierto / Fanfarria de Calidad 100%
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25, 880].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.2, now + i * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.09);
+                    osc.stop(now + i * 0.09 + 0.3);
+                });
+            }
+
+            // Error / Buzz de artefacto persistente
+            playBuzz() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(110, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+        }
+
+        const sound = new ScannerAudio();
+
+        // --- BANCO DE CASOS TÉCNICOS DE ARTEFACTOS ---
+        const CASES_DB = [
+            {
+                id: "RM-9021",
+                modality: "RM 3T",
+                seqName: "T2 TSE Axial Cerebro",
+                patientId: "Paciente #RM-9021",
+                artifactName: "Aliasing / Envoltura de Fase (Wrap-around)",
+                taskTitle: "La nuca del paciente se solapa sobre el lóbulo frontal",
+                taskDesc: "El campo de visión (FOV) es más pequeño que el cráneo en la dirección de codificación de fase actual (Antero-Posterior), causando solapamiento de la señal fuera del FOV.",
+                explanation: "El aliasing ocurre cuando las señales fuera del FOV son submuestreadas e interpretadas erróneamente en el extremo opuesto de la imagen. Al activar el Sobremuestreo de Fase (No-Phase Wrap) o rotar la dirección de fase de AP a Derecha-Izquierda (RL), se elimina por completo la envoltura.",
+                parameters: [
+                    {
+                        key: "phaseDir",
+                        label: "Dirección de Codificación de Fase",
+                        options: [
+                            { label: "Antero-Posterior (AP)", value: "AP" },
+                            { label: "Derecha-Izquierda (RL)", value: "RL" }
+                        ],
+                        current: "AP"
+                    },
+                    {
+                        key: "noPhaseWrap",
+                        label: "Sobremuestreo de Fase (No-Phase-Wrap)",
+                        options: [
+                            { label: "Desactivado (0% Oversampling)", value: "OFF" },
+                            { label: "Activado (+100% Phase Oversampling)", value: "ON" }
+                        ],
+                        current: "OFF"
+                    }
+                ],
+                // Condición para resolver: activar NoPhaseWrap O cambiar dirección a RL
+                isResolved: (p) => p.noPhaseWrap === "ON" || p.phaseDir === "RL",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <!-- Marco de FOV de Adquisición -->
+                        <rect x="50" y="50" width="300" height="300" rx="15" fill="#0b0f19" stroke="#334155" stroke-width="2"/>
+                        <!-- Cráneo y cerebro normal -->
+                        <ellipse cx="200" cy="200" rx="110" ry="130" fill="#1e293b" stroke="#f8fafc" stroke-width="4"/>
+                        <line x1="200" y1="80" x2="200" y2="320" stroke="#0f172a" stroke-width="3"/>
+                        <path d="M 190,170 Q 180,200 190,230" stroke="#020617" stroke-width="6" fill="none"/>
+                        <path d="M 210,170 Q 220,200 210,230" stroke="#020617" stroke-width="6" fill="none"/>
+                        
+                        ${!resolved ? `
+                            <!-- ARTEFACTO: Nuca solapada sobre lóbulo frontal (Aliasing) -->
+                            <g fill="#94a3b8" fill-opacity="0.45" stroke="#e2e8f0" stroke-width="2">
+                                <path d="M 140,80 Q 200,120 260,80 Q 200,60 140,80 Z"/>
+                                <text x="145" y="115" fill="#f43f5e" font-size="11" font-family="monospace">NUCA SOLAPADA (ALIASING)</text>
+                            </g>
+                        ` : `
+                            <!-- SOLUCIONADO: Imagen limpia sin envoltura -->
+                            <text x="150" y="380" fill="#10b981" font-size="11" font-family="monospace">FOV OPTIMIZADO - SIN SOLAPAMIENTO</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "RM-9022",
+                modality: "RM 1.5T",
+                seqName: "T1 Sagital Columna Cervical",
+                patientId: "Paciente #RM-9022",
+                artifactName: "Artefacto de Gibbs / Truncamiento",
+                taskTitle: "Falsa banda líquida longitudinal en la médula cervical",
+                taskDesc: "Se visualiza una línea radiolúcida que cruza el centro de la médula espinal simulando una siringomielia. La matriz de codificación de fase es muy baja (128).",
+                explanation: "El artefacto de truncamiento (o fenómeno de Gibbs) ocurre por la aproximación finita de Fourier de una interfase de contraste abrupto (médula y LCR). Aumentar la matriz de adquisición (a 256 o 512) incrementa la frecuencia de muestreo y elimina las ondulaciones parasitarias.",
+                parameters: [
+                    {
+                        key: "matrixSize",
+                        label: "Matriz de Adquisición (Frecuencia x Fase)",
+                        options: [
+                            { label: "128 x 128 (Baja resolución)", value: "128" },
+                            { label: "256 x 256 (Estándar)", value: "256" },
+                            { label: "512 x 512 (Alta resolución)", value: "512" }
+                        ],
+                        current: "128"
+                    }
+                ],
+                isResolved: (p) => p.matrixSize === "256" || p.matrixSize === "512",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <rect x="50" y="30" width="300" height="340" rx="10" fill="#0b0f19" stroke="#334155" stroke-width="2"/>
+                        <!-- Cuerpos vertebrales cervicales (Sagital) -->
+                        <g fill="#1e293b" stroke="#64748b" stroke-width="2">
+                            <rect x="90" y="70" width="45" height="35" rx="4"/>
+                            <rect x="90" y="115" width="45" height="35" rx="4"/>
+                            <rect x="90" y="160" width="45" height="35" rx="4"/>
+                            <rect x="90" y="205" width="45" height="35" rx="4"/>
+                            <rect x="90" y="250" width="45" height="35" rx="4"/>
+                        </g>
+                        <!-- Canal espinal y médula -->
+                        <rect x="155" y="50" width="40" height="280" fill="#020617"/> <!-- LCR oscuro en T1 -->
+                        <rect x="165" y="50" width="20" height="280" fill="#475569"/> <!-- Parénquima medular -->
+                        
+                        ${!resolved ? `
+                            <!-- ARTEFACTO DE GIBBS: Ondulación en el centro de la médula -->
+                            <line x1="175" y1="60" x2="175" y2="320" stroke="#000000" stroke-width="3" stroke-dasharray="1,1"/>
+                            <path d="M 172,70 Q 175,90 178,110 Q 175,130 172,150 Q 175,170 178,190" stroke="#38bdf8" stroke-width="2" fill="none"/>
+                            <text x="210" y="180" fill="#f43f5e" font-size="11" font-family="monospace">FALSA SIRINGOMIELIA (GIBBS)</text>
+                        ` : `
+                            <text x="210" y="180" fill="#10b981" font-size="11" font-family="monospace">MÉDULA HOMOGÉNEA (CORREGIDO)</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "RM-9023",
+                modality: "RM 3T",
+                seqName: "T2* Gradiente (GRE) Órbitas / Macizo Facial",
+                patientId: "Paciente #RM-9023",
+                artifactName: "Susceptibilidad Magnética por Implante Dental",
+                taskTitle: "Gran distorsión negra en cometa en la base del cráneo",
+                taskDesc: "El paciente porta brackets y pernos dentales metálicos. La secuencia actual es Eco de Gradiente (GRE), la cual es hiper-sensible a las distorsiones del campo magnético local.",
+                explanation: "Las secuencias de Eco de Gradiente (GRE) no tienen un pulso de refasamiento de 180°, por lo que sufren gran desfasamiento T2* alrededor del metal. Cambiar a Spin Echo rápido (FSE) y aumentar el ancho de banda del receptor minimiza drásticamente la distorsión.",
+                parameters: [
+                    {
+                        key: "pulseSeq",
+                        label: "Tipo de Secuencia de Pulso",
+                        options: [
+                            { label: "Eco de Gradiente (GRE / FFE)", value: "GRE" },
+                            { label: "Fast Spin Echo (FSE / TSE)", value: "FSE" }
+                        ],
+                        current: "GRE"
+                    },
+                    {
+                        key: "bandwidth",
+                        label: "Ancho de Banda de Recepción (Receiver Bandwidth)",
+                        options: [
+                            { label: "Estándar (150 Hz/pixel)", value: "LOW" },
+                            { label: "Alto Ancho de Banda (450 Hz/pixel)", value: "HIGH" }
+                        ],
+                        current: "LOW"
+                    }
+                ],
+                isResolved: (p) => p.pulseSeq === "FSE" && p.bandwidth === "HIGH",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <!-- Cráneo y Órbitas -->
+                        <ellipse cx="200" cy="200" rx="120" ry="140" fill="#1e293b" stroke="#f8fafc" stroke-width="4"/>
+                        <!-- Globos oculares -->
+                        <circle cx="160" cy="120" r="24" fill="#020617" stroke="#94a3b8" stroke-width="2"/>
+                        <circle cx="240" cy="120" r="24" fill="#020617" stroke="#94a3b8" stroke-width="2"/>
+                        
+                        ${!resolved ? `
+                            <!-- ARTEFACTO: Enorme mancha negra de susceptibilidad que borra todo -->
+                            <path d="M 200,220 C 130,220 100,280 120,330 C 160,370 240,370 280,330 C 300,280 270,220 200,220 Z" fill="#000000" stroke="#f43f5e" stroke-width="3"/>
+                            <!-- Anillo brillante en la frontera -->
+                            <path d="M 120,330 Q 200,375 280,330" stroke="#ffffff" stroke-width="5" fill="none"/>
+                            <text x="110" y="280" fill="#f43f5e" font-size="11" font-family="monospace">PÉRDIDA DE SEÑAL POR METAL</text>
+                        ` : `
+                            <!-- CORREGIDO: Anatomía visible con mínimo artefacto puntual -->
+                            <circle cx="200" cy="310" r="12" fill="#000000" stroke="#10b981" stroke-width="2"/>
+                            <text x="135" y="350" fill="#10b981" font-size="11" font-family="monospace">DISTORSIÓN CONTROLADA (FSE)</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "TC-5011",
+                modality: "TC MULTICORTE",
+                seqName: "TC Pelvis y Caderas",
+                patientId: "Paciente #TC-5011",
+                artifactName: "Endurecimiento del Haz por Prótesis Metálica",
+                taskTitle: "Rayas negras y blancas en estrella que impiden ver la vejiga",
+                taskDesc: "El paciente tiene una artroplastia total de cadera con prótesis de titanio. Los rayos X de baja energía son absorbidos completamente por el metal denso, generando bandas hiper e hipodensas (starburst).",
+                explanation: "Los metales de alto número atómico provocan atenuación extrema y endurecimiento del haz. Los algoritmos dedicados de reducción de metal (MAR / SEMAR / iMAR) reemplazan la información de proyección corrompida por el metal con datos corregidos mediante iteración.",
+                parameters: [
+                    {
+                        key: "metalAlgorithm",
+                        label: "Algoritmo de Reducción de Artefacto Metálico (MAR)",
+                        options: [
+                            { label: "Filtrado Estándar (Sin MAR)", value: "OFF" },
+                            { label: "Algoritmo Iterativo iMAR / SEMAR Activado", value: "ON" }
+                        ],
+                        current: "OFF"
+                    }
+                ],
+                isResolved: (p) => p.metalAlgorithm === "ON",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <ellipse cx="200" cy="200" rx="140" ry="120" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                        <!-- Vejiga en el centro -->
+                        <ellipse cx="200" cy="180" rx="40" ry="30" fill="#090d16" stroke="#475569" stroke-width="2"/>
+                        <!-- Cadera Derecha normal -->
+                        <circle cx="110" cy="230" r="25" fill="#e2e8f0"/>
+                        <!-- Prótesis Metálica en Cadera Izquierda -->
+                        <circle cx="290" cy="230" r="28" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+                        
+                        ${!resolved ? `
+                            <!-- RAYOS DE ENDURECIMIENTO DE HAZ (STARBURST) -->
+                            <g stroke="#ffffff" stroke-width="3" opacity="0.8">
+                                <line x1="290" y1="230" x2="60" y2="170"/>
+                                <line x1="290" y1="230" x2="80" y2="280"/>
+                                <line x1="290" y1="230" x2="160" y2="80"/>
+                                <line x1="290" y1="230" x2="350" y2="90"/>
+                            </g>
+                            <g stroke="#000000" stroke-width="8" opacity="0.9">
+                                <line x1="290" y1="230" x2="110" y2="230"/>
+                                <line x1="290" y1="230" x2="200" y2="180"/>
+                            </g>
+                            <text x="85" y="340" fill="#f43f5e" font-size="11" font-family="monospace">ENDURECIMIENTO DEL HAZ (STARBURST)</text>
+                        ` : `
+                            <text x="120" y="340" fill="#10b981" font-size="11" font-family="monospace">ALGORITMO MAR: VEJIGA VISIBLE</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "RM-9024",
+                modality: "RM 1.5T",
+                seqName: "T2 Abdomen Superior (Hígado)",
+                patientId: "Paciente #RM-9024",
+                artifactName: "Artefacto de Movimiento Respiratorio (Ghosting)",
+                taskTitle: "Imágenes fantasma repetidas de la pared abdominal",
+                taskDesc: "El paciente tiene dificultad para mantener la apnea respiratoria. La adquisición cartesiana estándar distribuye las perturbaciones de fase como réplicas fantasma sobre el hígado.",
+                explanation: "La adquisición radial del espacio K (PROPELLER / BLADE / MultiVane) sobremuestrea continuamente el centro del espacio K en cada disparo. Esto permite corregir matemáticamente el movimiento del paciente sin necesidad de que contenga la respiración.",
+                parameters: [
+                    {
+                        key: "kspaceTrajectory",
+                        label: "Trayectoria de Llenado del Espacio K",
+                        options: [
+                            { label: "Muestreo Cartesiano Lineal Estándar", value: "CARTESIAN" },
+                            { label: "Muestreo Radial K-Space (PROPELLER / BLADE)", value: "PROPELLER" }
+                        ],
+                        current: "CARTESIAN"
+                    }
+                ],
+                isResolved: (p) => p.kspaceTrajectory === "PROPELLER",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <!-- Contorno Abdominal -->
+                        <path d="M 80,180 Q 200,90 320,180 Q 320,300 200,320 Q 80,300 80,180 Z" fill="#1e293b" stroke="#f8fafc" stroke-width="3"/>
+                        <!-- Hígado -->
+                        <path d="M 100,180 Q 180,140 220,190 L 210,270 Q 140,280 100,240 Z" fill="#334155"/>
+                        <!-- Lesión hepática focal sospechosa -->
+                        <circle cx="160" cy="210" r="14" fill="#64748b" stroke="#94a3b8" stroke-width="2"/>
+                        
+                        ${!resolved ? `
+                            <!-- FANTASMAS (GHOSTING) DE MOVIMIENTO EN DIRECCIÓN DE FASE -->
+                            <g stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,4" fill="none" opacity="0.6">
+                                <path d="M 80,140 Q 200,50 320,140"/>
+                                <path d="M 80,220 Q 200,130 320,220"/>
+                                <path d="M 80,260 Q 200,170 320,260"/>
+                            </g>
+                            <text x="100" y="70" fill="#f43f5e" font-size="11" font-family="monospace">GHOSTING RESPIRATORIO (BORROSO)</text>
+                        ` : `
+                            <text x="130" y="70" fill="#10b981" font-size="11" font-family="monospace">PROPELLER: NÍTIDO Y ESTABLE</text>
+                        `}
+                    </svg>
+                `
+            }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const state = {
+            currentCaseIndex: 0,
+            currentCase: null,
+            paramValues: {},
+            score: 0,
+            isLocked: false
+        };
+
+        // --- ELEMENTOS DOM ---
+        const dom = {
+            scannerModalityBadge: document.getElementById('scanner-modality-badge'),
+            currentSeqName: document.getElementById('current-seq-name'),
+            currentPatientId: document.getElementById('current-patient-id'),
+            statSnr: document.getElementById('stat-snr'),
+            statScore: document.getElementById('stat-score'),
+            caseCounter: document.getElementById('case-counter'),
+            imageDisplay: document.getElementById('image-display'),
+            scanLaser: document.getElementById('scan-laser'),
+            artifactStatusBanner: document.getElementById('artifact-status-banner'),
+            detectedArtifactName: document.getElementById('detected-artifact-name'),
+            taskTitle: document.getElementById('task-title'),
+            taskDescription: document.getElementById('task-description'),
+            controlsContainer: document.getElementById('controls-container'),
+            btnReacquire: document.getElementById('btn-reacquire'),
+            btnSound: document.getElementById('btn-sound'),
+            btnRules: document.getElementById('btn-rules'),
+            modalRules: document.getElementById('modal-rules'),
+            btnCloseRules: document.getElementById('btn-close-rules'),
+            btnOkRules: document.getElementById('btn-ok-rules'),
+            modalSuccess: document.getElementById('modal-success'),
+            successArtifactTitle: document.getElementById('success-artifact-title'),
+            successArtifactExplanation: document.getElementById('success-artifact-explanation'),
+            btnNextCase: document.getElementById('btn-next-case')
+        };
+
+        // Cargar Caso Técnico
+        function loadCase(index) {
+            state.isLocked = false;
+            dom.modalSuccess.classList.add('hidden');
+            const c = CASES_DB[index];
+            state.currentCase = c;
+            state.paramValues = {};
+
+            // Rellenar cabecera
+            dom.scannerModalityBadge.innerText = c.modality;
+            dom.currentSeqName.innerText = c.seqName;
+            dom.currentPatientId.innerText = c.patientId;
+            dom.detectedArtifactName.innerText = c.artifactName;
+            dom.taskTitle.innerText = c.taskTitle;
+            dom.taskDescription.innerText = c.taskDesc;
+            dom.caseCounter.innerText = `${index + 1} / ${CASES_DB.length}`;
+
+            // Estado inicial: no resuelto
+            dom.statSnr.innerText = "25% (INSUFICIENTE)";
+            dom.statSnr.className = "text-rose-400 font-bold text-base";
+            dom.artifactStatusBanner.classList.remove('hidden');
+
+            // Renderizar SVG con artefacto
+            dom.imageDisplay.innerHTML = c.getSvg(false);
+
+            // Inyectar Controles en el Panel
+            dom.controlsContainer.innerHTML = '';
+            c.parameters.forEach(param => {
+                state.paramValues[param.key] = param.current;
+
+                const box = document.createElement('div');
+                box.className = 'bg-slate-900/90 border border-slate-800 p-3 rounded-xl space-y-2';
+                box.innerHTML = `
+                    <label class="text-[11px] font-bold text-slate-300 block">${param.label}</label>
+                    <div class="grid grid-cols-1 gap-1.5" id="group-${param.key}"></div>
+                `;
+
+                const btnGroup = box.querySelector(`#group-${param.key}`);
+                param.options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const isSelected = opt.value === param.current;
+                    btn.className = `p-2 rounded-lg text-left text-xs transition border flex items-center justify-between ${
+                        isSelected 
+                            ? 'bg-cyan-950 border-cyan-500 text-cyan-200 font-bold shadow-sm' 
+                            : 'bg-slate-800/80 border-slate-700 text-slate-300 hover:border-slate-500'
+                    }`;
+                    btn.innerHTML = `
+                        <span>${opt.label}</span>
+                        <span class="indicator text-cyan-400 text-xs">${isSelected ? '●' : '○'}</span>
+                    `;
+                    btn.onclick = () => {
+                        state.paramValues[param.key] = opt.value;
+                        // Actualizar estilo de botones del grupo
+                        btnGroup.querySelectorAll('button').forEach(b => {
+                            b.className = 'p-2 rounded-lg text-left text-xs transition border flex items-center justify-between bg-slate-800/80 border-slate-700 text-slate-300 hover:border-slate-500';
+                            b.querySelector('.indicator').innerText = '○';
+                        });
+                        btn.className = 'p-2 rounded-lg text-left text-xs transition border flex items-center justify-between bg-cyan-950 border-cyan-500 text-cyan-200 font-bold shadow-sm';
+                        btn.querySelector('.indicator').innerText = '●';
+                    };
+                    btnGroup.appendChild(btn);
+                });
+
+                dom.controlsContainer.appendChild(box);
+            });
+        }
+
+        // Ejecutar Reconstrucción / Re-adquirir
+        dom.btnReacquire.addEventListener('click', () => {
+            if (state.isLocked) return;
+            state.isLocked = true;
+
+            // Animación de barrido láser y sonido de gantry
+            sound.playGradientPulse();
+            dom.scanLaser.classList.remove('hidden');
+            dom.btnReacquire.disabled = true;
+
+            setTimeout(() => {
+                dom.scanLaser.classList.add('hidden');
+                dom.btnReacquire.disabled = false;
+                state.isLocked = false;
+
+                const c = state.currentCase;
+                const solved = c.isResolved(state.paramValues);
+
+                if (solved) {
+                    // ¡Éxito!
+                    sound.playSuccess();
+                    dom.statSnr.innerText = "100% (DIAGNÓSTICO)";
+                    dom.statSnr.className = "text-emerald-400 font-bold text-base";
+                    dom.artifactStatusBanner.classList.add('hidden');
+                    dom.imageDisplay.innerHTML = c.getSvg(true);
+
+                    state.score += 150;
+                    dom.statScore.innerText = `${state.score} pts`;
+
+                    setTimeout(() => {
+                        dom.successArtifactTitle.innerText = c.artifactName;
+                        dom.successArtifactExplanation.innerText = c.explanation;
+                        dom.modalSuccess.classList.remove('hidden');
+                    }, 500);
+
+                } else {
+                    // Sigue habiendo artefacto
+                    sound.playBuzz();
+                    dom.statSnr.innerText = "30% (REMANENTE)";
+                    dom.statSnr.className = "text-rose-400 font-bold text-base";
+                    dom.imageDisplay.innerHTML = c.getSvg(false);
+
+                    // Mensaje temporal
+                    dom.detectedArtifactName.innerText = `${c.artifactName} (Ajuste incorrecto)`;
+                }
+            }, 1200);
+        });
+
+        // Siguiente Caso
+        dom.btnNextCase.addEventListener('click', () => {
+            state.currentCaseIndex = (state.currentCaseIndex + 1) % CASES_DB.length;
+            loadCase(state.currentCaseIndex);
+        });
+
+        // Toggle Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Modal de Reglas
+        dom.btnRules.addEventListener('click', () => dom.modalRules.classList.remove('hidden'));
+        dom.btnCloseRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+        dom.btnOkRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+
+        // Carga inicial
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCase(0);
+        });
+    </script>
+</body>
+</html>

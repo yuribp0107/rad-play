@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chest Silhouette Solver | Signo de la Silueta de Felson & Anatomía Lobar</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Pantalla del Negatoscopio Digital */
+        .cxr-viewport {
+            background-color: #000000;
+            box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.95), 0 0 25px rgba(16, 185, 129, 0.15);
+            cursor: crosshair;
+        }
+
+        /* Lupa de Aumento Digital */
+        #cxr-magnifier {
+            position: absolute;
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            border: 2px solid #10b981;
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.45), inset 0 0 20px rgba(0,0,0,0.7);
+            pointer-events: none;
+            display: none;
+            overflow: hidden;
+            z-index: 50;
+            background-color: #050505;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: ESTACIÓN DE RADIOGRAFÍA DE TÓRAX DE ALTA RESOLUCIÓN -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-950 border border-emerald-500/60 flex items-center justify-center text-emerald-400 font-bold text-lg shadow-inner">
+                🫁
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-white">CHEST SILHOUETTE SOLVER</span>
+                    <span id="protocol-badge" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-700 px-1.5 py-0.5 rounded mono-console font-bold">RX TÓRAX DIGITAL</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Caso: <span id="case-code" class="text-amber-400 font-bold">#CXR-501</span> • <span id="case-patient">Tos productiva y fiebre • Sospecha de Neumonía</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Casos, Precisión y Score -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="stat-case-idx" class="text-emerald-400 font-bold">1 / 6</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PRECISIÓN:</span>
+                <span id="stat-accuracy" class="text-cyan-400 font-bold">100%</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad: Sonido & Manual de la Silueta -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-felson-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-emerald-400 text-xs transition font-bold" title="Leyes de Felson">
+                📖 Leyes de Felson
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (VISOR RX PA/LATERAL + CONSOLA DE BORDES ANATÓMICOS) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: VISOR RADIOGRÁFICO DE TÓRAX CON LUPA -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior de Herramientas -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-2">
+                    <button id="tool-zoom" class="px-2.5 py-1 rounded bg-emerald-950 border border-emerald-600/70 text-emerald-300 font-bold flex items-center gap-1 hover:bg-emerald-900 transition text-[11px]">
+                        🔍 LUPA 2.5X
+                    </button>
+                    <button id="tool-invert" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 flex items-center gap-1 hover:bg-slate-800 transition text-[11px]">
+                        🌓 INVERTIR
+                    </button>
+                </div>
+
+                <!-- Proyección PA vs Lateral -->
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-slate-400 text-[10px]">VISTA:</span>
+                        <button id="proj-pa" class="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-600 text-white">POSTEROANTERIOR (PA)</button>
+                        <button id="proj-lat" class="px-2 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white">LATERAL (PERFIL)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas del Negatoscopio -->
+            <div id="cxr-screen-container" class="flex-1 relative flex items-center justify-center cxr-viewport overflow-hidden">
+                <canvas id="cxr-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+                
+                <!-- Lupa interactiva -->
+                <div id="cxr-magnifier">
+                    <canvas id="magnifier-canvas" width="160" height="160"></canvas>
+                </div>
+
+                <!-- HUD Orientación -->
+                <div class="absolute top-4 left-4 pointer-events-none text-slate-400 font-mono text-[10px] space-y-0.5 bg-black/75 p-2 rounded-lg border border-slate-800">
+                    <div>RESOLUCIÓN DETECTOR: 3000 x 3000 • 16-BIT DICOM</div>
+                    <div id="hud-view-name" class="text-emerald-400 font-bold">PROYECCIÓN PA (BIPEDESTACIÓN)</div>
+                </div>
+
+                <!-- Tip de Silueta en Pantalla -->
+                <div class="absolute bottom-4 left-4 pointer-events-none bg-black/75 px-3 py-1.5 rounded-lg border border-slate-800 text-[11px] mono-console text-slate-400">
+                    💡 <span class="text-emerald-300">Pasa el cursor</span> para magnificar bordes mediastínicos y diafragmáticos.
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA DE INSPECCIÓN DE BORDES & LOCALIZACIÓN LOBAR -->
+        <section class="w-full lg:w-[480px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div class="space-y-4">
+                <!-- Ficha Clínica del Paciente -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span id="case-category-badge" class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 mono-console">
+                                PATOLOGÍA INFECCIOSA
+                            </span>
+                            <span id="case-id" class="text-xs text-slate-400 mono-console font-bold">#CXR-501</span>
+                        </div>
+                        <span id="case-age" class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 mono-console">48a • Varón</span>
+                    </div>
+                    <h2 id="case-clinical-title" class="text-sm font-bold text-white mb-1">Fiebre de 3 días con dolor torácico pleurítico</h2>
+                    <p id="case-clinical-desc" class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+                        Auscultación con crépitos en hemitórax derecho. Se observa una opacidad alveolar. Evalúa qué contornos anatómicos normales se conservan y cuáles se han borrado para deducir el lóbulo afectado.
+                    </p>
+                </div>
+
+                <!-- PASO 1: CHECKLIST DE LA SILUETA (ESTADO DE LOS BORDES ANATÓMICOS) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console flex items-center justify-between">
+                        <span>1. Inspección del Signo de la Silueta</span>
+                        <span class="text-[10px] text-emerald-400">¿Qué bordes se borran?</span>
+                    </label>
+
+                    <div class="space-y-2 text-xs">
+                        <!-- Borde Cardíaco Derecho -->
+                        <div class="bg-slate-900 border border-slate-800 p-2 rounded-lg flex items-center justify-between">
+                            <span class="text-slate-300 font-semibold">Borde Cardíaco Derecho (Aurícula Der.):</span>
+                            <div class="flex gap-1.5">
+                                <button data-border="rcb" data-state="preserved" class="btn-border px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-bold hover:bg-slate-800">CONSERVADO</button>
+                                <button data-border="rcb" data-state="erased" class="btn-border px-2 py-1 rounded bg-emerald-950 border border-emerald-500 text-[10px] text-emerald-300 font-bold">BORRADO</button>
+                            </div>
+                        </div>
+
+                        <!-- Hemidiafragma Derecho -->
+                        <div class="bg-slate-900 border border-slate-800 p-2 rounded-lg flex items-center justify-between">
+                            <span class="text-slate-300 font-semibold">Cúpula Hemidiafragma Derecho:</span>
+                            <div class="flex gap-1.5">
+                                <button data-border="rdia" data-state="preserved" class="btn-border px-2 py-1 rounded bg-emerald-950 border border-emerald-500 text-[10px] text-emerald-300 font-bold">CONSERVADO</button>
+                                <button data-border="rdia" data-state="erased" class="btn-border px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-bold hover:bg-slate-800">BORRADO</button>
+                            </div>
+                        </div>
+
+                        <!-- Borde Cardíaco Izquierdo / Língula -->
+                        <div class="bg-slate-900 border border-slate-800 p-2 rounded-lg flex items-center justify-between">
+                            <span class="text-slate-300 font-semibold">Borde Cardíaco Izquierdo (Ventrículo Izq.):</span>
+                            <div class="flex gap-1.5">
+                                <button data-border="lcb" data-state="preserved" class="btn-border px-2 py-1 rounded bg-emerald-950 border border-emerald-500 text-[10px] text-emerald-300 font-bold">CONSERVADO</button>
+                                <button data-border="lcb" data-state="erased" class="btn-border px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-bold hover:bg-slate-800">BORRADO</button>
+                            </div>
+                        </div>
+
+                        <!-- Hemidiafragma Izquierdo -->
+                        <div class="bg-slate-900 border border-slate-800 p-2 rounded-lg flex items-center justify-between">
+                            <span class="text-slate-300 font-semibold">Cúpula Hemidiafragma Izquierdo:</span>
+                            <div class="flex gap-1.5">
+                                <button data-border="ldia" data-state="preserved" class="btn-border px-2 py-1 rounded bg-emerald-950 border border-emerald-500 text-[10px] text-emerald-300 font-bold">CONSERVADO</button>
+                                <button data-border="ldia" data-state="erased" class="btn-border px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-bold hover:bg-slate-800">BORRADO</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PASO 2: ASIGNACIÓN ANATÓMICA DEL LÓBULO AFECTADO -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        2. Lóbulo o Segmento Pulmonar Afectado
+                    </label>
+                    <div class="grid grid-cols-3 gap-1.5 text-center text-xs">
+                        <button data-lobe="RUL" class="btn-lobe py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">
+                            LSD <span class="block text-[8px] text-slate-400">Superior Der.</span>
+                        </button>
+                        <button data-lobe="RML" class="btn-lobe py-2 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold">
+                            LM <span class="block text-[8px] text-emerald-400">Lóbulo Medio</span>
+                        </button>
+                        <button data-lobe="RLL" class="btn-lobe py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">
+                            LID <span class="block text-[8px] text-slate-400">Inferior Der.</span>
+                        </button>
+                        <button data-lobe="LUL" class="btn-lobe py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">
+                            LSI <span class="block text-[8px] text-slate-400">Superior Izq.</span>
+                        </button>
+                        <button data-lobe="LINGULA" class="btn-lobe py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">
+                            LÍNGULA <span class="block text-[8px] text-slate-400">Ant. Izquierdo</span>
+                        </button>
+                        <button data-lobe="LLL" class="btn-lobe py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800">
+                            LII <span class="block text-[8px] text-slate-400">Inferior Izq.</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 3: SIGNO RADIOLÓGICO ESPECIAL -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        3. Signo Radiológico Patognomónico Asociado
+                    </label>
+                    <select id="select-special-sign" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500 mono-console">
+                        <option value="silhouette_cardiac_right">Signo de la Silueta con Borde Cardíaco Derecho (Lóbulo Medio)</option>
+                        <option value="silhouette_diaphragm_right">Signo de la Silueta con Hemidiafragma Derecho (Lóbulo Inferior)</option>
+                        <option value="silhouette_lingula">Signo de la Silueta con Borde Cardíaco Izquierdo (Língula)</option>
+                        <option value="golden_s_sign">Signo de la S de Golden (Atelectasia LSD por masa central)</option>
+                        <option value="spine_sign">Signo de la Columna en Lateral (Spine Sign / Opacidad Basal)</option>
+                        <option value="deep_sulcus">Signo del Surco Profundo (Neumotórax en decúbito supino)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE EMISIÓN DE DICTAMEN DE TÓRAX -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-submit-cxr" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-emerald-600 hover:from-emerald-500 hover:to-emerald-400 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-emerald-900/40 flex items-center justify-center gap-2">
+                    <span>🫁 VALIDAR RECONOCIMIENTO & LOCALIZACIÓN LOBAR</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK FORMATIVO DE RADIOGRAFÍA DE TÓRAX -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Deducción Anatómica Exacta!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS DE RADIOLOGÍA TORÁCICA</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Lóbulo Afectado:</span>
+                    <span id="feedback-lobe-status" class="font-bold text-emerald-400">Lóbulo Medio (LM)</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Borde Clave Silueteado:</span>
+                    <span id="feedback-border-status" class="font-bold text-white">Borde Cardíaco Derecho Borrado</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Signo Radiológico:</span>
+                    <span id="feedback-sign-status" class="font-bold text-cyan-400">Signo de la Silueta de Felson</span>
+                </div>
+            </div>
+
+            <!-- Perla de Felson -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1 mono-console">Ley de la Silueta de Benjamín Felson:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    Una opacidad intratorácica que contacta anatómicamente con el borde cardíaco derecho se encuentra obligatoriamente en el Lóbulo Medio, ya que ambos son anteriores y están en el mismo plano. Por el contrario, si la opacidad estuviera en el Lóbulo Inferior Derecho (posterior), el borde cardíaco derecho se vería nítido y preservado a través de ella.
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-emerald-900/30">
+                SIGUIENTE RADIOGRAFÍA DE TÓRAX ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE LEYES DE FELSON -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-emerald-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Leyes de Felson & Borde Anatómico en RX de Tórax</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-emerald-400 block mb-1">EL PRINCIPIO DE LA SILUETA:</span>
+                    <p class="text-slate-400 mb-1">
+                        Un borde radiológico solo es visible cuando hay una interfaz entre dos densidades distintas (ej. aire pulmonar hipodenso vs músculo cardíaco con densidad agua).
+                    </p>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>Borde Cardíaco Derecho Borrado:</strong> Lóbulo Medio (Segmento medial).</li>
+                        <li><strong>Hemidiafragma Derecho Borrado:</strong> Lóbulo Inferior Derecho (Segmentos basales).</li>
+                        <li><strong>Borde Cardíaco Izquierdo Borrado:</strong> Língula del Lóbulo Superior Izquierdo.</li>
+                        <li><strong>Botón Aórtico Borrado:</strong> Segmento apicoposterior del Lóbulo Superior Izquierdo.</li>
+                        <li><strong>Hemidiafragma Izquierdo Borrado:</strong> Lóbulo Inferior Izquierdo.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-emerald-400 block mb-1">SIGNOS RADIOLÓGICOS CLÁSICOS:</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>Signo de la S de Golden:</strong> Atelectasia del lóbulo superior derecho por tumor central en el bronquio principal (la cisura menor forma una 'S' invertida).</li>
+                        <li><strong>Signo de la Columna (Spine Sign en lateral):</strong> En la vista de perfil, la columna dorsal debe verse más negra/radiolúcida hacia abajo. Si las vértebras inferiores se ven blancas/densas, hay consolidación en el lóbulo inferior.</li>
+                        <li><strong>Signo del Surco Profundo (Deep Sulcus Sign):</strong> En pacientes en cama/supino, el aire de un neumotórax se va hacia adelante y abajo, profundizando anormalmente el seno costofrénico.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE RENDERIZADO Y LÓGICA DE JUEGO -->
+    <script>
+        // --- MOTOR DE AUDIO ---
+        class CXRSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playBeep() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                gain.gain.setValueAtTime(0.06, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.065);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.35);
+                });
+            }
+
+            playFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.setValueAtTime(170, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new CXRSoundEngine();
+
+        // --- BANCO DE CASOS DE RADIOGRAFÍA DE TÓRAX ---
+        const CASES = [
+            {
+                id: "CXR-501",
+                badgeCategory: "PATOLOGÍA INFECCIOSA",
+                patientAge: "48a • Varón",
+                title: "Consolidación Alveolar en Hemitórax Derecho",
+                desc: "Fiebre aguda y tos con expectoración purulenta. En la proyección PA se aprecia una opacidad homogénea adyacente a la silueta cardíaca derecha.",
+                targetLobe: "RML", // Lóbulo Medio
+                borders: {
+                    rcb: "erased",    // Borde Cardíaco Derecho BORRADO
+                    rdia: "preserved", // Diafragma derecho CONSERVADO
+                    lcb: "preserved",
+                    ldia: "preserved"
+                },
+                targetSign: "silhouette_cardiac_right",
+                pearl: "El borramiento nítido del borde cardíaco derecho con conservación de la cúpula diafragmática derecha es el signo patognomónico de la consolidación del Lóbulo Medio. Ambos comparten plano anatómico anterior.",
+                graphicType: "rml_pneumonia"
+            },
+            {
+                id: "CXR-502",
+                badgeCategory: "CONSOLIDACIÓN BASAL",
+                patientAge: "64a • Femenino",
+                title: "Neumonía Basal Derecha Típica",
+                desc: "Paciente anciana con crepitaciones basales derechas. La radiografía PA muestra condensación basal que oculta el hemidiafragma derecho.",
+                targetLobe: "RLL", // Lóbulo Inferior Derecho
+                borders: {
+                    rcb: "preserved", // Borde cardíaco derecho CONSERVADO
+                    rdia: "erased",   // Diafragma derecho BORRADO
+                    lcb: "preserved",
+                    ldia: "preserved"
+                },
+                targetSign: "silhouette_diaphragm_right",
+                pearl: "Cuando una consolidación borra el hemidiafragma derecho pero PERMITE VER el contorno de la aurícula derecha a través de ella, la lesión se ubica obligatoriamente en el Lóbulo Inferior Derecho (posterior), respetando el lóbulo medio anterior.",
+                graphicType: "rll_pneumonia"
+            },
+            {
+                id: "CXR-503",
+                badgeCategory: "PATOLOGÍA INFECCIOSA",
+                patientAge: "37a • Femenino",
+                title: "Opacidad Paracardíaca Izquierda en Mujer Joven",
+                desc: "Dolor en punta de costado izquierdo y febrícula. En la proyección PA se pierde la nitidez del ventrículo izquierdo.",
+                targetLobe: "LINGULA", // Língula
+                borders: {
+                    rcb: "preserved",
+                    rdia: "preserved",
+                    lcb: "erased",   // Borde Cardíaco Izquierdo BORRADO
+                    ldia: "preserved"
+                },
+                targetSign: "silhouette_lingula",
+                pearl: "La língula es el equivalente anatómico del lóbulo medio en el pulmón izquierdo. Al ser anterior y adosarse al ventrículo izquierdo, cualquier proceso que la ocupe borra la silueta del borde cardíaco izquierdo respetando el diafragma.",
+                graphicType: "lingula_pneumonia"
+            },
+            {
+                id: "CXR-504",
+                badgeCategory: "ATELECTASIA TUMORAL",
+                patientAge: "69a • Fumador Severo",
+                title: "Atelectasia de Lóbulo Superior con Masa Hiliar",
+                desc: "Tos crónica con hemoptisis. Se observa elevación y desplazamiento de la cisura menor con convexidad inferior medial.",
+                targetLobe: "RUL", // Lóbulo Superior Derecho
+                borders: {
+                    rcb: "preserved",
+                    rdia: "preserved",
+                    lcb: "preserved",
+                    ldia: "preserved"
+                },
+                targetSign: "golden_s_sign",
+                pearl: "El signo de la S de Golden se produce por el colapso del lóbulo superior derecho alrededor de una masa hiliar central obstructiva (usualmente carcinoma broncogénico). La cisura menor se arquea cóncava hacia arriba en la periferia y convexa hacia abajo en el hilio.",
+                graphicType: "golden_s"
+            },
+            {
+                id: "CXR-505",
+                badgeCategory: "NEUMOTÓRAX TRAUMÁTICO",
+                patientAge: "26a • Politrauma",
+                title: "Trauma Torácico Cerrado en Paciente Supino",
+                desc: "Ingresa en camilla tras accidente vehicular. En la radiografía en decúbito supino se aprecia profundización exagerada y radiolucidez del receso costofrénico derecho.",
+                targetLobe: "RLL",
+                borders: {
+                    rcb: "preserved",
+                    rdia: "preserved",
+                    lcb: "preserved",
+                    ldia: "preserved"
+                },
+                targetSign: "deep_sulcus",
+                pearl: "En un paciente en decúbito supino, el aire pleural libre no asciende al vértice sino que se acumula anteriormente y en la base, proyectando un seno costofrénico anormalmente profundo y agudo: el signo del surco profundo (Deep Sulcus Sign), diagnóstico de neumotórax en camilla.",
+                graphicType: "deep_sulcus"
+            },
+            {
+                id: "CXR-506",
+                badgeCategory: "PROYECCIÓN LATERAL",
+                patientAge: "55a • Varón",
+                title: "Sospecha de Neumonía Retrocardíaca Oculta",
+                desc: "En la radiografía lateral, los cuerpos vertebrales dorsales inferiores aumentan de densidad y se tornan patológicamente radiopacos hacia la base.",
+                targetLobe: "LLL", // Lóbulo Inferior Izquierdo
+                borders: {
+                    rcb: "preserved",
+                    rdia: "preserved",
+                    lcb: "preserved",
+                    ldia: "erased"
+                },
+                targetSign: "spine_sign",
+                pearl: "El signo de la columna en la proyección lateral (Spine Sign) es vital: normalmente la columna debe verse progresivamente más oscura/radiolúcida hacia el diafragma. Si los cuerpos vertebrales inferiores se vuelven más densos/blancos, delata una consolidación en el lóbulo inferior oculta tras el corazón.",
+                graphicType: "spine_sign"
+            }
+        ];
+
+        // --- ESTADO GLOBAL ---
+        let currentCaseIdx = 0;
+        let score = 0;
+        let correctCount = 0;
+        let totalCount = 0;
+
+        let activeProj = "PA";
+        let isInverted = false;
+        let isMagnifierActive = true;
+
+        let userBorders = {
+            rcb: "erased",
+            rdia: "preserved",
+            lcb: "preserved",
+            ldia: "preserved"
+        };
+        let userSelectedLobe = "RML";
+
+        // Referencias DOM
+        const canvas = document.getElementById('cxr-canvas');
+        const ctx = canvas.getContext('2d');
+        const magCanvas = document.getElementById('magnifier-canvas');
+        const magCtx = magCanvas.getContext('2d');
+        const magnifierGlass = document.getElementById('cxr-magnifier');
+        const screenContainer = document.getElementById('cxr-screen-container');
+
+        // Redimensionar Canvas
+        function resizeCanvas() {
+            const rect = screenContainer.getBoundingClientRect();
+            const targetH = Math.min(rect.height - 20, 680);
+            const targetW = targetH * 0.75;
+            canvas.width = targetW;
+            canvas.height = targetH;
+            renderCXR();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- RENDERIZADO FOTORREALISTA DE RADIOGRAFÍA DE TÓRAX EN CANVAS ---
+        function renderCXR() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIdx];
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // 1. Fondo de chasis
+            ctx.fillStyle = isInverted ? "#f8fafc" : "#020408";
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            if (activeProj === "PA") {
+                renderPAView(w, h, cx, cy, c);
+            } else {
+                renderLateralView(w, h, cx, cy, c);
+            }
+            ctx.restore();
+
+            if (isMagnifierActive && lastMouseX !== null) {
+                updateMagnifier(lastMouseX, lastMouseY);
+            }
+        }
+
+        function renderPAView(w, h, cx, cy, c) {
+            // Campos pulmonares hiperlúcidos
+            const lungColor = isInverted ? "#e2e8f0" : "#090d16";
+            ctx.fillStyle = lungColor;
+
+            // Pulmón derecho e izquierdo
+            ctx.beginPath();
+            ctx.ellipse(cx - w * 0.22, cy, w * 0.2, h * 0.38, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx + w * 0.22, cy, w * 0.2, h * 0.38, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Costillas torácicas posteriores y anteriores
+            ctx.strokeStyle = isInverted ? "#94a3b8" : "#334155";
+            ctx.lineWidth = 3.5;
+            for (let i = 0; i < 9; i++) {
+                ctx.beginPath();
+                ctx.ellipse(cx - w * 0.22, cy - h * 0.25 + i * 36, w * 0.18, 16, 0.1, 0, Math.PI);
+                ctx.ellipse(cx + w * 0.22, cy - h * 0.25 + i * 36, w * 0.18, 16, -0.1, 0, Math.PI);
+                ctx.stroke();
+            }
+
+            // Columna dorsal central y clavículas
+            ctx.fillStyle = isInverted ? "#64748b" : "#cbd5e1";
+            ctx.fillRect(cx - 10, cy - h * 0.45, 20, h * 0.9);
+
+            // Clavículas
+            ctx.beginPath();
+            ctx.moveTo(cx - 15, cy - h * 0.3); ctx.lineTo(cx - w * 0.35, cy - h * 0.33);
+            ctx.moveTo(cx + 15, cy - h * 0.3); ctx.lineTo(cx + w * 0.35, cy - h * 0.33);
+            ctx.lineWidth = 8;
+            ctx.stroke();
+
+            // Diafragmas (Cúpulas)
+            const diaColor = isInverted ? "#475569" : "#cbd5e1";
+            ctx.fillStyle = diaColor;
+
+            // Hemidiafragma derecho (ligeramente más alto por el hígado)
+            if (c.borders.rdia === "erased") {
+                // Borrado / Densidad agua continuo
+                ctx.fillStyle = isInverted ? "#0f172a" : "#f1f5f9";
+            } else {
+                ctx.fillStyle = diaColor;
+            }
+            ctx.beginPath();
+            ctx.ellipse(cx - w * 0.22, cy + h * 0.35, w * 0.22, 45, 0, Math.PI, 0);
+            ctx.fill();
+
+            // Hemidiafragma izquierdo
+            ctx.fillStyle = diaColor;
+            ctx.beginPath();
+            ctx.ellipse(cx + w * 0.22, cy + h * 0.38, w * 0.22, 45, 0, Math.PI, 0);
+            ctx.fill();
+
+            // Silueta cardíaca y botón aórtico
+            const heartColor = isInverted ? "#334155" : "#e2e8f0";
+            ctx.fillStyle = heartColor;
+
+            // Borde Cardíaco Derecho (Aurícula Derecha)
+            ctx.beginPath();
+            ctx.ellipse(cx - 10, cy + 20, 48, 70, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ventrículo Izquierdo (Borde Cardíaco Izquierdo)
+            ctx.beginPath();
+            ctx.ellipse(cx + 40, cy + 35, 75, 80, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Botón aórtico superior izquierdo
+            ctx.beginPath();
+            ctx.arc(cx + 25, cy - 75, 24, 0, Math.PI * 2);
+            ctx.fill();
+
+            // DIBUJAR LA PATOLOGÍA ESPECÍFICA (CONSOLIDADOS Y SILUETAS)
+            drawCasePathology(w, h, cx, cy, c);
+        }
+
+        function drawCasePathology(w, h, cx, cy, c) {
+            ctx.save();
+            const opacColor = isInverted ? "#020617" : "#f8fafc";
+            ctx.fillStyle = opacColor;
+
+            if (c.graphicType === "rml_pneumonia") {
+                // NEUMONÍA LÓBULO MEDIO: Borra borde cardíaco derecho, respeta diafragma
+                ctx.beginPath();
+                ctx.ellipse(cx - 45, cy + 25, 45, 40, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (c.graphicType === "rll_pneumonia") {
+                // NEUMONÍA LÓBULO INFERIOR DERECHO: Borra diafragma, respeta borde cardíaco
+                ctx.beginPath();
+                ctx.ellipse(cx - w * 0.22, cy + h * 0.32, 60, 45, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (c.graphicType === "lingula_pneumonia") {
+                // NEUMONÍA DE LA LÍNGULA: Borra borde cardíaco izquierdo
+                ctx.beginPath();
+                ctx.ellipse(cx + 60, cy + 30, 50, 45, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (c.graphicType === "golden_s") {
+                // SIGNO DE LA S DE GOLDEN: Colapso LSD con masa hiliar
+                ctx.beginPath();
+                ctx.moveTo(cx - 15, cy - h * 0.25);
+                ctx.bezierCurveTo(cx - 50, cy - h * 0.12, cx - 70, cy - h * 0.18, cx - w * 0.35, cy - h * 0.25);
+                ctx.lineTo(cx - 15, cy - h * 0.4);
+                ctx.closePath();
+                ctx.fill();
+                // Masa central hiliar
+                ctx.beginPath();
+                ctx.arc(cx - 35, cy - h * 0.14, 22, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (c.graphicType === "deep_sulcus") {
+                // SIGNO DEL SURCO PROFUNDO (Deep Sulcus)
+                ctx.strokeStyle = isInverted ? "#020617" : "#f8fafc";
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx - w * 0.38, cy + h * 0.25);
+                ctx.lineTo(cx - w * 0.42, cy + h * 0.46); // seno costofrénico extremadamente profundo y afilado
+                ctx.lineTo(cx - w * 0.25, cy + h * 0.42);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function renderLateralView(w, h, cx, cy, c) {
+            // Radiografía Lateral de Tórax
+            ctx.fillStyle = isInverted ? "#e2e8f0" : "#090d16";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, w * 0.32, h * 0.4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Esternón anterior
+            ctx.fillStyle = isInverted ? "#64748b" : "#cbd5e1";
+            ctx.fillRect(cx - w * 0.28, cy - h * 0.28, 12, h * 0.55);
+
+            // Columna dorsal posterior (Cuerpos vertebrales)
+            for (let v = 0; v < 8; v++) {
+                const vy = cy - h * 0.28 + v * 35;
+                // En columna normal, las vértebras se vuelven MÁS NEGRAS (radiolúcidas) hacia abajo
+                // Si c.graphicType === "spine_sign", las inferiores se vuelven BLANCAS
+                let vBrightness = Math.max(0.2, 0.8 - (v * 0.08));
+                if (c.graphicType === "spine_sign" && v >= 5) {
+                    vBrightness = 0.95; // SIGNO DE LA COLUMNA POSITIVO
+                }
+                const bByte = Math.round(vBrightness * 255);
+                ctx.fillStyle = isInverted ? `rgb(${255 - bByte}, ${255 - bByte}, ${255 - bByte})` : `rgb(${bByte}, ${bByte}, ${bByte})`;
+                ctx.fillRect(cx + w * 0.18, vy, 35, 28);
+            }
+
+            // Silueta Cardíaca
+            ctx.fillStyle = isInverted ? "#475569" : "#cbd5e1";
+            ctx.beginPath();
+            ctx.ellipse(cx - 20, cy + 30, 65, 80, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // --- SISTEMA DE LUPA ---
+        let lastMouseX = null;
+        let lastMouseY = null;
+
+        function updateMagnifier(mx, my) {
+            if (!isMagnifierActive) {
+                magnifierGlass.style.display = 'none';
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            if (mx < rect.left || mx > rect.right || my < rect.top || my > rect.bottom) {
+                magnifierGlass.style.display = 'none';
+                return;
+            }
+
+            magnifierGlass.style.display = 'block';
+            magnifierGlass.style.left = `${mx - rect.left - 80}px`;
+            magnifierGlass.style.top = `${my - rect.top - 80}px`;
+
+            const factor = 2.5;
+            const srcSize = 160 / factor;
+            const srcX = (mx - rect.left) * (canvas.width / rect.width) - (srcSize / 2);
+            const srcY = (my - rect.top) * (canvas.height / rect.height) - (srcSize / 2);
+
+            magCtx.clearRect(0, 0, 160, 160);
+            magCtx.drawImage(
+                canvas,
+                Math.max(0, srcX), Math.max(0, srcY), srcSize, srcSize,
+                0, 0, 160, 160
+            );
+
+            // Retícula circular
+            magCtx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+            magCtx.lineWidth = 1;
+            magCtx.beginPath();
+            magCtx.arc(80, 80, 75, 0, Math.PI * 2);
+            magCtx.stroke();
+        }
+
+        screenContainer.addEventListener('mousemove', (e) => {
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+            updateMagnifier(e.clientX, e.clientY);
+        });
+
+        screenContainer.addEventListener('mouseleave', () => {
+            magnifierGlass.style.display = 'none';
+        });
+
+        // --- CARGA DE CASO ---
+        function loadCase(idx) {
+            currentCaseIdx = idx;
+            const c = CASES[idx];
+
+            activeProj = "PA";
+            document.getElementById('case-id').textContent = `#${c.id}`;
+            document.getElementById('case-category-badge').textContent = c.badgeCategory;
+            document.getElementById('case-age').textContent = c.patientAge;
+            document.getElementById('case-clinical-title').textContent = c.title;
+            document.getElementById('case-clinical-desc').textContent = c.desc;
+            document.getElementById('case-code').textContent = `#${c.id}`;
+            document.getElementById('case-patient').textContent = `${c.patientAge} • ${c.title}`;
+            document.getElementById('stat-case-idx').textContent = `${idx + 1} / ${CASES.length}`;
+
+            document.getElementById('proj-pa').className = "px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-600 text-white";
+            document.getElementById('proj-lat').className = "px-2 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+            document.getElementById('hud-view-name').textContent = "PROYECCIÓN PA (BIPEDESTACIÓN)";
+
+            userBorders = {
+                rcb: "preserved",
+                rdia: "preserved",
+                lcb: "preserved",
+                ldia: "preserved"
+            };
+            userSelectedLobe = "RML";
+
+            updateBorderButtonsUI();
+            updateLobeButtonsUI();
+            renderCXR();
+            soundEngine.playBeep();
+        }
+
+        function updateBorderButtonsUI() {
+            document.querySelectorAll('.btn-border').forEach(btn => {
+                const borderKey = btn.dataset.border;
+                const state = btn.dataset.state;
+                const isSelected = (userBorders[borderKey] === state);
+
+                if (isSelected) {
+                    btn.className = "btn-border px-2 py-1 rounded bg-emerald-950 border border-emerald-500 text-[10px] text-emerald-300 font-bold";
+                } else {
+                    btn.className = "btn-border px-2 py-1 rounded bg-slate-950 border border-slate-800 text-[10px] text-slate-400 font-bold hover:bg-slate-800";
+                }
+            });
+        }
+
+        function updateLobeButtonsUI() {
+            document.querySelectorAll('.btn-lobe').forEach(btn => {
+                const lobeKey = btn.dataset.lobe;
+                const isSelected = (userSelectedLobe === lobeKey);
+                if (isSelected) {
+                    btn.className = "btn-lobe py-2 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold";
+                } else {
+                    btn.className = "btn-lobe py-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800";
+                }
+            });
+        }
+
+        // --- LISTENERS ---
+        document.getElementById('proj-pa').addEventListener('click', () => {
+            activeProj = "PA";
+            document.getElementById('proj-pa').className = "px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-600 text-white";
+            document.getElementById('proj-lat').className = "px-2 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+            document.getElementById('hud-view-name').textContent = "PROYECCIÓN PA (BIPEDESTACIÓN)";
+            renderCXR();
+        });
+
+        document.getElementById('proj-lat').addEventListener('click', () => {
+            activeProj = "LAT";
+            document.getElementById('proj-lat').className = "px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-600 text-white";
+            document.getElementById('proj-pa').className = "px-2 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+            document.getElementById('hud-view-name').textContent = "PROYECCIÓN LATERAL (PERFIL)";
+            renderCXR();
+        });
+
+        document.getElementById('tool-invert').addEventListener('click', () => {
+            isInverted = !isInverted;
+            renderCXR();
+        });
+
+        document.getElementById('tool-zoom').addEventListener('click', () => {
+            isMagnifierActive = !isMagnifierActive;
+            if (!isMagnifierActive) magnifierGlass.style.display = 'none';
+        });
+
+        document.querySelectorAll('.btn-border').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const borderKey = btn.dataset.border;
+                const state = btn.dataset.state;
+                userBorders[borderKey] = state;
+                soundEngine.playBeep();
+                updateBorderButtonsUI();
+            });
+        });
+
+        document.querySelectorAll('.btn-lobe').forEach(btn => {
+            btn.addEventListener('click', () => {
+                userSelectedLobe = btn.dataset.lobe;
+                soundEngine.playBeep();
+                updateLobeButtonsUI();
+            });
+        });
+
+        // --- VALIDACIÓN DE DICTAMEN TORÁCICO ---
+        document.getElementById('btn-submit-cxr').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            const chosenSign = document.getElementById('select-special-sign').value;
+            totalCount++;
+
+            const isLobeCorrect = (userSelectedLobe === c.targetLobe);
+            const isSignCorrect = (chosenSign === c.targetSign);
+
+            // Comprobar silueta correcta
+            let bordersMatched = true;
+            for (let k in c.borders) {
+                if (userBorders[k] !== c.borders[k]) {
+                    bordersMatched = false;
+                    break;
+                }
+            }
+
+            const isAllPerfect = isLobeCorrect && isSignCorrect && bordersMatched;
+
+            let points = 0;
+            if (isLobeCorrect) points += 60;
+            if (isSignCorrect) points += 50;
+            if (bordersMatched) points += 40;
+
+            if (isAllPerfect) {
+                correctCount++;
+                score += 150;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Deducción Anatómica Exacta!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS DE RADIOLOGÍA TORÁCICA";
+            } else {
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Falla en el Signo de la Silueta";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = `+${points} PUNTOS (LOCALIZACIÓN INEXACTA)`;
+            }
+
+            score += points;
+            const accuracy = Math.round((correctCount / totalCount) * 100);
+            document.getElementById('stat-score').textContent = `${score} pts`;
+            document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
+
+            const lobeLabels = {
+                "RUL": "Lóbulo Superior Derecho (LSD)",
+                "RML": "Lóbulo Medio (LM)",
+                "RLL": "Lóbulo Inferior Derecho (LID)",
+                "LUL": "Lóbulo Superior Izquierdo (LSI)",
+                "LINGULA": "Língula (Segmento Lingular)",
+                "LLL": "Lóbulo Inferior Izquierdo (LII)"
+            };
+            document.getElementById('feedback-lobe-status').textContent = lobeLabels[c.targetLobe];
+
+            const signLabels = {
+                "silhouette_cardiac_right": "Signo de la Silueta Borde Cardíaco Derecho",
+                "silhouette_diaphragm_right": "Signo de la Silueta Hemidiafragma Derecho",
+                "silhouette_lingula": "Signo de la Silueta Borde Cardíaco Izquierdo",
+                "golden_s_sign": "Signo de la S de Golden",
+                "spine_sign": "Signo de la Columna en Lateral (Spine Sign)",
+                "deep_sulcus": "Signo del Surco Profundo (Deep Sulcus)"
+            };
+            document.getElementById('feedback-sign-status').textContent = signLabels[c.targetSign];
+            document.getElementById('feedback-border-status').textContent = c.borders.rcb === "erased" ? "Borde Cardíaco Derecho Borrado" : (c.borders.rdia === "erased" ? "Hemidiafragma Derecho Borrado" : "Borde Cardíaco Izquierdo Borrado");
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Casos de Radiografía de Tórax!\nPuntaje Total: ${score} pts\nPrecisión: ${Math.round((correctCount / totalCount) * 100)}%`);
+                loadCase(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-felson-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvas();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

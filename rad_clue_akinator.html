@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rad-Detective: Medical Clue | Deducción & Diagnóstico Diferencial</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Special+Elite&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .typewriter-font {
+            font-family: 'Special Elite', cursive, monospace;
+        }
+
+        /* Pizarra de Detective (Corkboard) */
+        .corkboard {
+            background-color: #0d1117;
+            background-image: 
+                radial-gradient(rgba(245, 158, 11, 0.08) 1px, transparent 1px),
+                radial-gradient(rgba(14, 165, 233, 0.05) 1px, transparent 1px);
+            background-size: 24px 24px, 12px 12px;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.95);
+        }
+
+        /* Tarjeta de Sospechoso */
+        .suspect-card {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .suspect-card.eliminated {
+            opacity: 0.35;
+            filter: grayscale(100%);
+            transform: scale(0.96);
+            pointer-events: none;
+        }
+        .suspect-card.accused {
+            border-color: #f59e0b;
+            background-color: rgba(245, 158, 11, 0.2);
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.35);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: MESA DE DEDUCCIÓN RADIOLÓGICA -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-amber-400 font-bold text-lg shadow-inner">
+                🕵️‍♂️
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">RAD-DETECTIVE: MEDICAL CLUE</span>
+                    <span id="case-badge" class="text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 rounded mono-console font-bold">CASO CERRADO N° 1</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Expediente: <span id="case-file-num" class="text-amber-400 font-bold">#EXP-101</span> • <span id="case-brief">Masa Hepática en Paciente con Hepatopatía</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Pistas Disponibles y Reputación -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PISTAS DISPONIBLES:</span>
+                <span id="stat-clues-left" class="text-amber-400 font-bold">3 / 3</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">SOSPECHOSOS ACTIVOS:</span>
+                <span id="stat-suspects-active" class="text-cyan-400 font-bold">5</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-emerald-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Utilidades: Sonido & Manual de Criterios -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 text-xs transition font-bold" title="Reglas">
+                📖 Deducción
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (PIZARRA DE INVESTIGACIÓN + IMAGEN E INTERROGATORIO) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: EXPEDIENTE CLÍNICO & IMAGEN RADIOLÓGICA CLAVE -->
+        <section class="flex-1 flex flex-col bg-slate-950 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior del Expediente -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 text-[11px]">MODALIDAD CLAVE:</span>
+                    <span id="hud-modality" class="text-amber-400 font-bold text-xs">TC MULTIFÁSICO DINÁMICO (3 FASES)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500 text-[11px]">EVIDENCIA GRÁFICA #1</span>
+                </div>
+            </div>
+
+            <!-- Área del Canvas Radiológico del Caso -->
+            <div class="flex-1 relative flex items-center justify-center p-4 bg-black overflow-hidden">
+                <canvas id="clue-canvas" class="max-h-full max-w-full shadow-2xl rounded-xl border border-slate-800"></canvas>
+
+                <!-- Tarjeta Flotante con Historia Clínica de la Víctima/Paciente -->
+                <div class="absolute top-6 left-6 max-w-sm bg-black/85 border border-slate-800 p-3.5 rounded-xl backdrop-blur-md text-xs shadow-2xl">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] font-bold text-amber-400 mono-console uppercase tracking-wider">HISTORIA DEL PACIENTE</span>
+                        <span id="hud-patient-age" class="text-slate-400 mono-console">59 años • Varón</span>
+                    </div>
+                    <p id="hud-patient-history" class="text-slate-300 leading-relaxed text-[11px]">
+                        Cirrosis hepática por VHC en control. Screening ecográfico detecta nódulo de 28 mm en segmento VII. Se solicita TC multifásico de abdomen con contraste intravenoso.
+                    </p>
+                </div>
+
+                <!-- Historial de Respuestas a las Preguntas / Pistas Obtenidas -->
+                <div id="clues-log-container" class="absolute bottom-6 left-6 right-6 max-h-36 overflow-y-auto bg-slate-950/90 border border-slate-800 p-3 rounded-xl backdrop-blur-md space-y-1.5 text-xs">
+                    <div class="text-[10px] font-bold text-cyan-400 mono-console uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                        <span>🔍 CUADERNO DE NOTAS DEL DETECTIVE (PISTAS DESCUBIERTAS):</span>
+                    </div>
+                    <div id="clues-log-list" class="space-y-1 text-slate-300 text-[11px]">
+                        <p class="text-slate-500 italic">Formula preguntas abajo para interrogar la semiología de la lesión...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: PIZARRA DE SOSPECHOSOS & PREGUNTAS DEDUCTIVAS -->
+        <section class="w-full lg:w-[500px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto corkboard">
+            
+            <div class="space-y-4">
+                <!-- TÍTULO DE LA PIZARRA -->
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <div>
+                        <h2 class="text-xs font-black text-amber-400 uppercase tracking-widest mono-console">
+                            PIZARRA DE DIAGNÓSTICOS DIFERENCIALES
+                        </h2>
+                        <span class="text-[11px] text-slate-400">Selecciona al culpable o descarta usando tus pistas</span>
+                    </div>
+                    <span class="text-xl">📌</span>
+                </div>
+
+                <!-- LISTA DE SOSPECHOSOS CLÍNICOS -->
+                <div id="suspects-list" class="space-y-2">
+                    <!-- Generado dinámicamente -->
+                </div>
+
+                <!-- INTERROGATORIO SEMIOLÓGICO: FORMULAR PREGUNTA -->
+                <div class="bg-slate-900/95 border border-slate-800 rounded-xl p-3 shadow-md">
+                    <label class="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-1.5 mono-console flex items-center justify-between">
+                        <span>Interrogar Semiología de Imagen (Gasta 1 Pista)</span>
+                        <span id="clue-cost-badge" class="text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 rounded font-mono font-bold">1 PISTA</span>
+                    </label>
+
+                    <div class="space-y-1.5" id="questions-container">
+                        <!-- Botones de preguntas generados dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE ACUSACIÓN FORMAL / DICTAMEN FINAL -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-accuse-verdict" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-400 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-amber-900/40 flex items-center justify-center gap-2">
+                    <span>⚖️ FORMULAR ACUSACIÓN DIAGNÓSTICA DEFINITIVA</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE VEREDICTO FINAL -->
+    <div id="modal-verdict" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Caso Resuelto, Detective!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS DE RAZONAMIENTO CLÍNICO</p>
+                </div>
+            </div>
+
+            <!-- Veredicto de la Acusación -->
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Tu Sospechoso Acusado:</span>
+                    <span id="feedback-user-accused" class="font-bold text-white">Hepatocarcinoma (HCC)</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Verdadero Diagnóstico Culpable:</span>
+                    <span id="feedback-gold-culprit" class="font-bold text-emerald-400">Hepatocarcinoma (HCC)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Criterio Llave:</span>
+                    <span id="feedback-key-clue" class="font-bold text-amber-300">Washout Precoz & Cápsula LI-RADS 5</span>
+                </div>
+            </div>
+
+            <!-- Perla Fisiopatológica -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1 mono-console">Justificación Semiológica:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    En el hígado cirrótico, una masa $\ge 20\text{ mm}$ que muestra hiperrealce en fase arterial y lavado (washout) en fase portal o tardía con realce capsular cumple estrictamente los criterios LI-RADS 5, permitiendo el diagnóstico certero de Hepatocarcinoma sin necesidad de biopsia invasiva.
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-amber-900/30">
+                SIGUIENTE EXPEDIENTE MISTERIOSO ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE REGLAS DE DEDUCCIÓN -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Metodología de Deducción en Imagenología</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-amber-400 block mb-1">CÓMO RESOLVER EL CASO:</span>
+                    <ul class="list-disc pl-4 space-y-1.5 text-slate-400">
+                        <li><strong>1. Estudia el Expediente:</strong> Edad, sexo, factores de riesgo y la imagen anatómica clave.</li>
+                        <li><strong>2. Formula Preguntas Inteligentes:</strong> Dispones de 3 pistas para interrogar fases de contraste, secuencias de RM (difusión/DWI, fuera de fase) o laboratorio.</li>
+                        <li><strong>3. Observa las Eliminaciones:</strong> Cada respuesta descartará entidades incompatibles en tu pizarra de corcho.</li>
+                        <li><strong>4. Formula la Acusación:</strong> Haz clic en el sospechoso definitivo y emite tu veredicto.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-amber-400 block mb-1">LOS GRANDES SIGNOS DIFERENCIALES:</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>Washout venoso:</strong> Signo de neovascularización tumoral maligna en órganos sólidos.</li>
+                        <li><strong>Restricción a la difusión (DWI/ADC):</strong> Refleja alta celularidad (linfoma, meduloblastoma) o pus viscoso hipercelular (abscesos).</li>
+                        <li><strong>Caída en fuera de fase:</strong> Grasa intracelular microscópica (adenoma suprarrenal, esteatosis focal).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE AUDIO Y LÓGICA DE DEDUCCIÓN -->
+    <script>
+        // --- MOTOR DE AUDIO SINTETIZADOR DETECTIVE (Web Audio API) ---
+        class ClueSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playTypewriterKey() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.02;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.12, now);
+                noise.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playEliminateStamp() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(160, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25, 880].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.35);
+                });
+            }
+
+            playFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.setValueAtTime(180, now + 0.15);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new ClueSoundEngine();
+
+        // --- BANCO DE EXPEDIENTES Y MISTERIOS DIAGNÓSTICOS ---
+        const CASES = [
+            {
+                id: "EXP-101",
+                badge: "CASO 1: HEPATOLOGÍA",
+                title: "Masa Hepática en Paciente Cirrótico",
+                modality: "TC MULTIFÁSICO DINÁMICO (3 FASES)",
+                patientAge: "59 años • Varón",
+                history: "Paciente con cirrosis hepática por VHC en screening semestral. Ecografía detecta nódulo de 28 mm en segmento VII. Se realiza TC trifásico con contraste.",
+                culpritId: "hcc",
+                keyClueText: "Washout Precoz en Fase Portal & Realce Capsular (LI-RADS 5)",
+                pearl: "El Hepatocarcinoma en hígado cirrótico presenta la clásica 'huella dactilar' hemodinámica: recibe flujo casi exclusivo de ramas de la arteria hepática (hipercaptación en fase arterial precoz) y lava el contraste tempranamente en la fase venosa portal/tardía frente al parénquima cirrótico circundante.",
+                suspects: [
+                    { id: "hcc", name: "Hepatocarcinoma (HCC)", desc: "Neoplasia primaria del hepatocito", isCulprit: true },
+                    { id: "hemangioma", name: "Hemangioma Cavernoso", desc: "Tumor benigno vascular con realce periférico", isCulprit: false },
+                    { id: "fnh", name: "Hiperplasia Nodular Focal (HNF)", desc: "Lesión benigna con cicatriz central estrellada", isCulprit: false },
+                    { id: "abscess", name: "Absceso Hepático Piógeno", desc: "Colección infecciosa con signo del doble blanco", isCulprit: false },
+                    { id: "cholangio", name: "Colangiocarcinoma Intrahepático", desc: "Realce progresivo tardío con retracción capsular", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Cómo se comporta el contraste en la Fase Arterial y Portal?",
+                        answer: "Muestra realce arterial vigoroso con 'lavado' (washout) rápido hipodenso en fase venosa portal y pseudocápsula periférica.",
+                        eliminates: ["hemangioma", "cholangio"] // descarta hemangioma (que realza centrípeto) y colangio (que realza tardío)
+                    },
+                    {
+                        text: "¿Presenta cicatriz central estrellada con realce tardío?",
+                        answer: "NO, el centro es homogéneamente tumoral sin cicatriz estrellada.",
+                        eliminates: ["fnh"]
+                    },
+                    {
+                        text: "¿El paciente tiene fiebre o clínica de infección aguda?",
+                        answer: "NO, afebril, hemograma sin leucocitosis. No hay aspecto de colección purulenta.",
+                        eliminates: ["abscess"]
+                    }
+                ],
+                graphicType: "liver_washout"
+            },
+            {
+                id: "EXP-102",
+                badge: "CASO 2: NEURORADIOLOGÍA",
+                title: "Lesión Quística con Realce en Fosa Posterior",
+                modality: "RESONANCIA MAGNÉTICA CEREBRAL 3T CON GADOLINIO",
+                patientAge: "33 años • Femenino",
+                history: "Cefalea suboccipital y ataxia de la marcha de 2 meses. Se realiza RM de cerebro con secuencias T1, T2, FLAIR y contraste.",
+                culpritId: "hemangioblastoma",
+                keyClueText: "Nódulo Mural Hipervascular en Pared de Gran Quiste (Von Hippel-Lindau)",
+                pearl: "El hemangioblastoma cerebeloso en adultos jóvenes suele presentarse como un gran quiste con un nódulo mural intensamente vascularizado que contacta con la piamadre. Es la manifestación característica de la enfermedad de Von Hippel-Lindau.",
+                suspects: [
+                    { id: "hemangioblastoma", name: "Hemangioblastoma Quístico", desc: "Nódulo mural hipercaptante en fosa posterior", isCulprit: true },
+                    { id: "pilocytic", name: "Astrocitoma Pilocítico", desc: "Común en niños <15a, no en adultos de 33a", isCulprit: false },
+                    { id: "medulloblastoma", name: "Meduloblastoma", desc: "Masa sólida en techo del IV ventrículo", isCulprit: false },
+                    { id: "arachnoid_cyst", name: "Quiste Aracnoideo", desc: "Quiste congénito sin ningún realce con contraste", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿El nódulo mural capta intensamente gadolinio?",
+                        answer: "SÍ, presenta un nódulo mural de 12 mm que realza ávidamente con vasos de drenaje prominentes.",
+                        eliminates: ["arachnoid_cyst"]
+                    },
+                    {
+                        text: "¿La lesión restringe marcadamente en la Difusión (DWI)?",
+                        answer: "NO, la difusión es libre tanto en el quiste como en el nódulo (no es un meduloblastoma celular).",
+                        eliminates: ["medulloblastoma"]
+                    },
+                    {
+                        text: "¿Edad y contexto genético de la paciente?",
+                        answer: "Adulta de 33 años con antecedente familiar de quistes renales (sospecha de Von Hippel-Lindau).",
+                        eliminates: ["pilocytic"]
+                    }
+                ],
+                graphicType: "posterior_fossa"
+            },
+            {
+                id: "EXP-103",
+                badge: "CASO 3: INCIDENTALOMA",
+                title: "Nódulo Suprarrenal Asintomático",
+                modality: "TC Y RM SUPRARRENAL CON DESPLAZAMIENTO QUÍMICO",
+                patientAge: "51 años • Femenino",
+                history: "Hallazgo incidental en TC de tórax. Nódulo homogéneo de 22 mm en glándula suprarrenal izquierda sin clínica endocrina.",
+                culpritId: "adenoma_lipid",
+                keyClueText: "Atenuación <10 HU & Caída de Señal en Fuera de Fase (Chemical Shift)",
+                pearl: "Los adenomas suprarrenales ricos en lípidos contienen abundantes gotas de lípidos intracelulares microscópicos. En el TC simple marcan <10 HU y en la RM con técnica Chemical Shift sufren una caída drástica de señal en las secuencias fuera de fase (out-of-phase), confirmando benignidad con 100% de especificidad.",
+                suspects: [
+                    { id: "adenoma_lipid", name: "Adenoma Suprarrenal Rico en Lípidos", desc: "Benigno, lípidos intracelulares microscópicos", isCulprit: true },
+                    { id: "pheo", name: "Feocromocitoma", desc: "Tumor cromafín muy vascularizado e hipertenso", isCulprit: false },
+                    { id: "myelolipoma", name: "Mielolipoma Suprarrenal", desc: "Contiene grasa macroscópica masiva (-50 a -100 HU)", isCulprit: false },
+                    { id: "adrenal_met", name: "Metástasis Suprarrenal", desc: "Lesión maligna pobre en lípidos (>20 HU)", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Cuál es la atenuación basal en Unidades Hounsfield (HU)?",
+                        answer: "Mide +2 HU en la TC sin contraste (menor a 10 HU).",
+                        eliminates: ["adrenal_met", "pheo"]
+                    },
+                    {
+                        text: "¿Presenta grasa macroscópica con densidades de -50 a -100 HU?",
+                        answer: "NO, la grasa es puramente microscópica intracelular, no hay tejido adiposo maduro visible.",
+                        eliminates: ["myelolipoma"]
+                    },
+                    {
+                        text: "¿Qué ocurre en la secuencia Chemical Shift fuera de fase en RM?",
+                        answer: "Muestra una caída de señal simétrica y uniforme superior al 45% respecto a la fase en-fase.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "adrenal_nodule"
+            },
+            {
+                id: "EXP-104",
+                badge: "CASO 4: NEUROCIRUGÍA",
+                title: "Lesión Cerebral con Realce en Anillo",
+                modality: "RM DE CEREBRO 3T CON DIFUSIÓN (DWI/ADC)",
+                patientAge: "44 años • Varón",
+                history: "Cefalea progresiva, fiebre intermitente y hemiparesia braquiocrural izquierda. Lesión focal subcortical con marcado edema perilesional.",
+                culpritId: "abscess",
+                keyClueText: "Restricción Intensa Central en DWI (Pus Hipercelular) con Anillo Fino",
+                pearl: "El absceso cerebral piogénico presenta una cápsula colágena delgada y lisa que capta contraste, rodeada de abundante edema. El signo patognomónico es la restricción intensa y homogénea en el centro necrótico en DWI (blanco brillante) con caída profunda en el mapa ADC, debido a la alta viscosidad del pus y leucocitos.",
+                suspects: [
+                    { id: "abscess", name: "Absceso Cerebral Bacteriano", desc: "Colección purulenta con restricción central en DWI", isCulprit: true },
+                    { id: "gbm", name: "Glioblastoma Multiforme (GBM)", desc: "Masa maligna con realce en anillo irregular grueso", isCulprit: false },
+                    { id: "necrotic_met", name: "Metástasis Cerebral Necrótica", desc: "Múltiples lesiones en unión corticosubcortical", isCulprit: false },
+                    { id: "demyelinating", name: "Placa Desmielinizante Tumefacta", desc: "Realce en anillo incompleto abierto a la corteza", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Cómo se visualiza el centro de la lesión en Difusión (DWI)?",
+                        answer: "¡Restricción extrema y brillante en DWI con ADC muy bajo (<0.5) en todo el contenido central!",
+                        eliminates: ["gbm", "necrotic_met"] // el centro necrótico de tumores no restringe (difusión libre)
+                    },
+                    {
+                        text: "¿El anillo de realce es completo y liso o abierto en herradura?",
+                        answer: "Es un anillo completo, fino y regular en su borde medial.",
+                        eliminates: ["demyelinating"]
+                    },
+                    {
+                        text: "¿Existen antecedentes de infección o cardiopatía?",
+                        answer: "Antecedente de extracción dental hace 3 semanas y foco febril.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "brain_ring"
+            }
+        ];
+
+        // --- ESTADO DEL DETECTIVE ---
+        let currentCaseIdx = 0;
+        let score = 0;
+        let correctCount = 0;
+        let totalCount = 0;
+
+        let cluesRemaining = 3;
+        let activeSuspects = [];
+        let eliminatedSuspects = new Set();
+        let accusedSuspectId = null;
+
+        // Referencias DOM
+        const canvas = document.getElementById('clue-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Redimensionar Canvas
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const side = Math.min(rect.width - 40, rect.height - 40, 520);
+            canvas.width = side;
+            canvas.height = side;
+            renderCaseImage();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- RENDERIZADOR DE IMAGEN EN CANVAS ---
+        function renderCaseImage() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIdx];
+            const cx = w / 2;
+            const cy = h / 2;
+
+            ctx.fillStyle = "#030408";
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            if (c.graphicType === "liver_washout") {
+                // Silueta de Hígado cirrótico micronodular
+                ctx.beginPath();
+                ctx.ellipse(cx + 40, cy, w * 0.38, h * 0.42, 0.2, 0, Math.PI * 2);
+                ctx.fillStyle = "#334155";
+                ctx.fill();
+
+                // Nódulo HCC hipervascular con cápsula
+                ctx.beginPath();
+                ctx.arc(cx + 50, cy - 20, 36, 0, Math.PI * 2);
+                ctx.fillStyle = "#64748b";
+                ctx.fill();
+                // Cápsula periférica
+                ctx.strokeStyle = "#f59e0b";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            } else if (c.graphicType === "posterior_fossa") {
+                // Calota y fosa posterior
+                ctx.beginPath();
+                ctx.arc(cx, cy, w * 0.42, 0, Math.PI * 2);
+                ctx.strokeStyle = "#cbd5e1";
+                ctx.lineWidth = 4;
+                ctx.stroke();
+
+                // Hemisferio cerebeloso con gran quiste
+                ctx.beginPath();
+                ctx.arc(cx + 45, cy + 30, 48, 0, Math.PI * 2);
+                ctx.fillStyle = "#0f172a"; // quiste hipodenso/hipointenso
+                ctx.fill();
+
+                // Nódulo mural adosado a piamadre
+                ctx.beginPath();
+                ctx.arc(cx + 85, cy + 30, 14, 0, Math.PI * 2);
+                ctx.fillStyle = "#ef4444"; // realce ávido
+                ctx.shadowColor = "#ef4444";
+                ctx.shadowBlur = 12;
+                ctx.fill();
+            } else if (c.graphicType === "adrenal_nodule") {
+                // Riñón izquierdo y nódulo suprarrenal
+                ctx.beginPath();
+                ctx.ellipse(cx + 30, cy + 60, 50, 75, 0.2, 0, Math.PI * 2);
+                ctx.fillStyle = "#334155";
+                ctx.fill();
+
+                // Nódulo suprarrenal homogéneo de baja atenuación
+                ctx.beginPath();
+                ctx.arc(cx + 10, cy - 40, 24, 0, Math.PI * 2);
+                ctx.fillStyle = "#1e293b";
+                ctx.fill();
+                ctx.strokeStyle = "#f59e0b";
+                ctx.stroke();
+            } else if (c.graphicType === "brain_ring") {
+                // Encéfalo axial
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, w * 0.4, h * 0.44, 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#1e293b";
+                ctx.fill();
+                ctx.strokeStyle = "#cbd5e1";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Lesión con realce en anillo
+                const lx = cx - 45;
+                const ly = cy - 20;
+
+                // Edema vasogénico perilesional en dedos de guante
+                ctx.beginPath();
+                ctx.arc(lx, ly, 55, 0, Math.PI * 2);
+                ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+                ctx.fill();
+
+                // Anillo fino captante
+                ctx.beginPath();
+                ctx.arc(lx, ly, 30, 0, Math.PI * 2);
+                ctx.fillStyle = "#f8fafc"; // centro brillante en DWI (pus viscoso)
+                ctx.shadowColor = "#f8fafc";
+                ctx.shadowBlur = 10;
+                ctx.fill();
+                ctx.strokeStyle = "#f59e0b";
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // --- CARGA DE CASO ---
+        function loadCase(idx) {
+            currentCaseIdx = idx;
+            const c = CASES[idx];
+
+            cluesRemaining = 3;
+            eliminatedSuspects.clear();
+            accusedSuspectId = null;
+
+            document.getElementById('case-file-num').textContent = `#${c.id}`;
+            document.getElementById('case-badge').textContent = c.badge;
+            document.getElementById('case-brief').textContent = c.title;
+            document.getElementById('hud-modality').textContent = c.modality;
+            document.getElementById('hud-patient-age').textContent = c.patientAge;
+            document.getElementById('hud-patient-history').textContent = c.history;
+
+            document.getElementById('stat-clues-left').textContent = "3 / 3";
+            document.getElementById('stat-suspects-active').textContent = `${c.suspects.length}`;
+
+            // Reset cuaderno de notas
+            const notesContainer = document.getElementById('clues-log-list');
+            notesContainer.innerHTML = '<p class="text-slate-500 italic">Formula preguntas abajo para interrogar la semiología de la lesión...</p>';
+
+            // Generar lista de sospechosos en la pizarra
+            renderSuspectsBoard(c);
+
+            // Generar botones de preguntas
+            renderQuestionsList(c);
+
+            renderCaseImage();
+            soundEngine.playTypewriterKey();
+        }
+
+        // Renderizado de las tarjetas de sospechosos
+        function renderSuspectsBoard(c) {
+            const list = document.getElementById('suspects-list');
+            list.innerHTML = '';
+
+            c.suspects.forEach(s => {
+                const card = document.createElement('div');
+                const isEliminated = eliminatedSuspects.has(s.id);
+                const isAccused = (accusedSuspectId === s.id);
+
+                card.className = `suspect-card bg-slate-900 border rounded-xl p-2.5 cursor-pointer flex items-center justify-between text-xs ${
+                    isEliminated ? 'eliminated border-slate-800' : (isAccused ? 'accused border-amber-500 bg-amber-950/40' : 'border-slate-800 hover:border-slate-700')
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-base">${isEliminated ? '❌' : (isAccused ? '🎯' : '🏷️')}</span>
+                        <div>
+                            <span class="font-bold block ${isAccused ? 'text-amber-300' : 'text-slate-200'}">${s.name}</span>
+                            <span class="text-[10px] text-slate-400">${s.desc}</span>
+                        </div>
+                    </div>
+                    <div>
+                        ${isEliminated ? '<span class="text-[9px] font-black text-rose-500 mono-console px-1.5 py-0.5 rounded border border-rose-900 bg-rose-950">DESCARTADO</span>' :
+                          (isAccused ? '<span class="text-[9px] font-black text-amber-400 mono-console px-1.5 py-0.5 rounded border border-amber-600 bg-amber-950 animate-pulse">ACUSADO</span>' : 
+                          '<span class="text-[9px] font-bold text-slate-500 mono-console">ELEGIR</span>')}
+                    </div>
+                `;
+
+                if (!isEliminated) {
+                    card.addEventListener('click', () => {
+                        accusedSuspectId = s.id;
+                        soundEngine.playTypewriterKey();
+                        renderSuspectsBoard(c);
+                    });
+                }
+
+                list.appendChild(card);
+            });
+
+            const activeCount = c.suspects.length - eliminatedSuspects.size;
+            document.getElementById('stat-suspects-active').textContent = `${activeCount}`;
+        }
+
+        // Generar preguntas
+        function renderQuestionsList(c) {
+            const container = document.getElementById('questions-container');
+            container.innerHTML = '';
+
+            c.questions.forEach((q, qIdx) => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left py-2 px-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs text-slate-300 transition flex items-center justify-between";
+                btn.innerHTML = `
+                    <span class="flex-1">${q.text}</span>
+                    <span class="text-[10px] text-amber-400 mono-console font-bold ml-2">PREGUNTAR ➔</span>
+                `;
+
+                btn.addEventListener('click', () => {
+                    askQuestion(q, qIdx, btn);
+                });
+
+                container.appendChild(btn);
+            });
+        }
+
+        // --- FORMULAR PREGUNTA / OBTENER PISTA ---
+        function askQuestion(q, qIdx, btnElement) {
+            if (cluesRemaining <= 0) {
+                alert("⚠ No te quedan pistas disponibles en este expediente. ¡Debes formular tu acusación!");
+                return;
+            }
+
+            cluesRemaining--;
+            document.getElementById('stat-clues-left').textContent = `${cluesRemaining} / 3`;
+            soundEngine.playTypewriterKey();
+
+            // Deshabilitar botón
+            btnElement.disabled = true;
+            btnElement.className = "w-full text-left py-2 px-2.5 rounded-lg bg-slate-900/50 border border-slate-800/50 text-xs text-slate-500 opacity-60 cursor-not-allowed flex items-center justify-between";
+
+            // Agregar al cuaderno de notas
+            const notesContainer = document.getElementById('clues-log-list');
+            if (notesContainer.querySelector('p.italic')) {
+                notesContainer.innerHTML = '';
+            }
+
+            const noteItem = document.createElement('div');
+            noteItem.className = "border-l-2 border-amber-500 pl-2 py-0.5";
+            noteItem.innerHTML = `
+                <strong class="text-amber-400 block">${q.text}</strong>
+                <span class="text-slate-200">${q.answer}</span>
+            `;
+            notesContainer.appendChild(noteItem);
+            notesContainer.scrollTop = notesContainer.scrollHeight;
+
+            // Descartar sospechosos eliminados por esta pregunta
+            if (q.eliminates && q.eliminates.length > 0) {
+                setTimeout(() => {
+                    soundEngine.playEliminateStamp();
+                    q.eliminates.forEach(sId => eliminatedSuspects.add(sId));
+                    renderSuspectsBoard(CASES[currentCaseIdx]);
+                }, 300);
+            }
+        }
+
+        // --- FORMULAR ACUSACIÓN FORMAL Y EMITIR VEREDICTO ---
+        document.getElementById('btn-accuse-verdict').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            totalCount++;
+
+            if (!accusedSuspectId) {
+                alert("⚠ Debes seleccionar un sospechoso en la pizarra antes de formular la acusación.");
+                return;
+            }
+
+            const isCorrect = (accusedSuspectId === c.culpritId);
+
+            if (isCorrect) {
+                correctCount++;
+                score += 150;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Caso Resuelto con Éxito!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS DE RAZONAMIENTO CLÍNICO";
+            } else {
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Acusación Errónea (Diagnóstico Falso)";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "✕";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+0 PUNTOS (VEREDICTO EQUIVOCADO)";
+            }
+
+            const chosenObj = c.suspects.find(s => s.id === accusedSuspectId);
+            const goldObj = c.suspects.find(s => s.id === c.culpritId);
+
+            document.getElementById('feedback-user-accused').textContent = chosenObj ? chosenObj.name : "Nadie";
+            document.getElementById('feedback-gold-culprit').textContent = goldObj.name;
+            document.getElementById('feedback-key-clue').textContent = c.keyClueText;
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            document.getElementById('stat-score').textContent = `${score} pts`;
+
+            document.getElementById('modal-verdict').classList.remove('hidden');
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-verdict').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Expedientes de Deducción Radiológica!\nPuntaje Total: ${score} pts\nCasos Resueltos: ${correctCount} / ${totalCount}`);
+                loadCase(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvas();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

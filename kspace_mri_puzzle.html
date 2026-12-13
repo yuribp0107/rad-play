@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>K-Space Puzzle | El Tetris del Espacio K en Resonancia Magnética</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Pantallas del Laboratorio de Física */
+        .kspace-matrix-view {
+            background-color: #000000;
+            box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.95), 0 0 25px rgba(168, 85, 247, 0.15);
+            cursor: pointer;
+        }
+
+        .reconstructed-image-view {
+            background-color: #000000;
+            box-shadow: inset 0 0 35px rgba(0, 0, 0, 0.95), 0 0 25px rgba(14, 165, 233, 0.15);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: LABORATORIO DE FÍSICA DE RESONANCIA MAGNÉTICA -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-purple-950 border border-purple-500/60 flex items-center justify-center text-purple-400 font-bold text-lg shadow-inner">
+                🧩
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-white">K-SPACE PUZZLE</span>
+                    <span id="lab-badge" class="text-[10px] bg-purple-950 text-purple-300 border border-purple-800 px-1.5 py-0.5 rounded mono-console font-bold">RECONSTRUCTOR 2D-FFT</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Dominio de Frecuencia Espacial ($k_x, k_y$) ➔ Dominio de Imagen Reconstruida
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Desafío, Matriz y Score -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">DESAFÍO:</span>
+                <span id="stat-challenge-idx" class="text-purple-400 font-bold">1 / 5</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">MATRIZ:</span>
+                <span id="stat-matrix-res" class="text-cyan-400 font-bold">256 x 256</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad: Sonido & Manual de Física K-Space -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-kspace-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-purple-400 text-xs transition font-bold" title="Física del K-Space">
+                📖 Física K-Space
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (PANTALLA DUAL: ESPACIO K A LA IZQUIERDA + IMAGEN RECONSTRUIDA A LA DERECHA) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: MATRIZ DEL ESPACIO K (DOMINIO DE FRECUENCIA ESPACIAL) -->
+        <section class="flex-1 flex flex-col bg-slate-950 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior del Espacio K -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-3">
+                    <span class="text-purple-400 font-bold text-xs flex items-center gap-1.5">
+                        <span>🟣 ESPACIO K (RAW DATA)</span>
+                    </span>
+                    <span class="text-slate-500">|</span>
+                    <span class="text-slate-400 text-[11px]">Centro = Contraste • Periferia = Detalle</span>
+                </div>
+
+                <!-- Botones de Muestreo Rápido -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-sample-all" class="px-2 py-0.5 rounded bg-purple-950 border border-purple-700 text-purple-300 text-[10px] font-bold hover:bg-purple-900">100% COMPLETO</button>
+                    <button id="btn-sample-center" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px] hover:text-white">SOLO CENTRO</button>
+                    <button id="btn-sample-edges" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px] hover:text-white">SOLO PERIFERIA</button>
+                    <button id="btn-sample-half" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px] hover:text-white">HALF FOURIER</button>
+                </div>
+            </div>
+
+            <!-- Canvas del Espacio K -->
+            <div id="kspace-container" class="flex-1 relative flex items-center justify-center kspace-matrix-view overflow-hidden">
+                <canvas id="kspace-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+
+                <!-- HUD Indicadores de Coordenadas de Frecuencia -->
+                <div class="absolute top-3 left-4 pointer-events-none text-slate-400 font-mono text-[10px] space-y-0.5 bg-black/75 p-2 rounded-lg border border-slate-800">
+                    <div>EJE KY: CODIFICACIÓN DE FASE (-k_max a +k_max)</div>
+                    <div>EJE KX: CODIFICACIÓN DE FRECUENCIA</div>
+                    <div id="hud-kspace-sampling" class="text-purple-400 font-bold">MUESTREO: 100% COMPLETO (NYQUIST)</div>
+                </div>
+
+                <!-- Instrucción Flotante -->
+                <div class="absolute bottom-3 left-4 pointer-events-none bg-black/75 px-3 py-1.5 rounded-lg border border-slate-800 text-[11px] mono-console text-slate-400">
+                    💡 <span class="text-purple-300">Arrastra o haz clic</span> sobre la matriz para activar/desactivar líneas de fase.
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: IMAGEN RECONSTRUIDA EN TIEMPO REAL (DOMINIO ANATÓMICO 2D IFFT) -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior de Imagen Reconstruida -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-cyan-400 font-bold text-xs flex items-center gap-1.5">
+                        <span>🖼️ IMAGEN CLÍNICA (2D IFFT)</span>
+                    </span>
+                    <span class="text-slate-500">|</span>
+                    <span id="hud-anatomy-title" class="text-slate-300 text-[11px]">ENCÉFALO AXIAL T2 / FLAIR</span>
+                </div>
+
+                <div class="flex items-center gap-2 text-[11px] mono-console">
+                    <span class="text-slate-400">SNR:</span> <span id="val-snr" class="text-emerald-400 font-bold">100%</span>
+                    <span class="text-slate-500">|</span>
+                    <span class="text-slate-400">NITIDEZ:</span> <span id="val-sharpness" class="text-cyan-400 font-bold">100%</span>
+                </div>
+            </div>
+
+            <!-- Canvas de Imagen Reconstruida -->
+            <div id="image-container" class="flex-1 relative flex items-center justify-center reconstructed-image-view overflow-hidden">
+                <canvas id="reconstructed-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+
+                <!-- Alerta de Artefacto Activo -->
+                <div id="artifact-alert-banner" class="absolute bottom-4 mx-auto px-4 py-1.5 rounded-full font-bold text-xs mono-console border bg-rose-950/90 text-rose-300 border-rose-500 hidden animate-bounce shadow-xl">
+                    ⚠ ALIASING POR SUBMUESTREO: IMAGEN PLEGADA SOBRE SÍ MISMA
+                </div>
+            </div>
+        </section>
+
+        <!-- PANEL LATERAL DERECHO: CONSOLA DE DESAFÍOS & CONTROL DE PARÁMETROS -->
+        <section class="w-full lg:w-[420px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto border-t lg:border-t-0 border-slate-800">
+            
+            <div class="space-y-4">
+                <!-- Tarjeta del Desafío de Física RM -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span id="challenge-badge-num" class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 mono-console">
+                            DESAFÍO 1 DE 5
+                        </span>
+                        <span class="text-xs text-amber-400 font-bold mono-console">+150 PTS</span>
+                    </div>
+                    <h2 id="challenge-title" class="text-sm font-bold text-white mb-1">Centro vs Periferia del Espacio K</h2>
+                    <p id="challenge-desc" class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+                        Demuestra que entiendes el papel de las frecuencias: Llena únicamente el centro del espacio K (bajas frecuencias) para obtener el contraste tisular sin bordes, y luego añade las frecuencias periféricas para afinar la resolución.
+                    </p>
+                </div>
+
+                <!-- CONTROLES DE ADQUISICIÓN Y ACELERACIÓN -->
+                <div class="space-y-3">
+                    <!-- Factor de Aceleración (Parallel Imaging R) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-bold text-slate-300 uppercase tracking-wider mono-console">
+                                Aceleración SENSE / GRAPPA (Factor R)
+                            </label>
+                            <span id="label-factor-r" class="text-xs font-bold text-cyan-400 mono-console">R = 1 (Sin submuestreo)</span>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <button data-r="1" class="btn-factor-r py-1.5 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold text-xs">R=1</button>
+                            <button data-r="2" class="btn-factor-r py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800">R=2 (50% TA)</button>
+                            <button data-r="3" class="btn-factor-r py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800">R=3 (33% TA)</button>
+                            <button data-r="4" class="btn-factor-r py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800">R=4 (25% TA)</button>
+                        </div>
+                    </div>
+
+                    <!-- Filtros y Opciones de Reconstrucción -->
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl space-y-2">
+                        <span class="text-xs font-bold text-slate-300 uppercase tracking-wider mono-console block">
+                            Moduladores del Espacio K
+                        </span>
+                        
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-300">Simulación Spike de Ruido (Herringbone)</span>
+                            <button id="btn-toggle-spike" class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold">DESACTIVADO</button>
+                        </div>
+
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-300">Filtro de Truncación (Anti-Gibbs)</span>
+                            <button id="btn-toggle-gibbs" class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold">DESACTIVADO</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PREGUNTA DE VERIFICACIÓN FÍSICA -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+                    <label id="physics-question-label" class="block text-xs font-bold text-amber-400 uppercase tracking-wider mb-2 mono-console">
+                        ¿Qué información determina predominantemente las líneas centrales del Espacio K?
+                    </label>
+                    <div id="physics-options-container" class="space-y-1.5 text-xs">
+                        <!-- Opciones inyectadas dinámicamente -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE VALIDACIÓN DE DESAFÍO -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-verify-challenge" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-purple-500 to-purple-600 hover:from-purple-500 hover:to-purple-400 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-purple-900/40 flex items-center justify-center gap-2">
+                    <span>🧩 VALIDAR RECONSTRUCCIÓN & RESOLVER DESAFÍO</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK FORMATIVO DE FÍSICA K-SPACE -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Reconstrucción Perfecta!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS DE FÍSICA RM</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">SNR Resultante:</span>
+                    <span id="feedback-snr-status" class="font-bold text-emerald-400">Óptimo (100%)</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Resolución de Bordes:</span>
+                    <span id="feedback-res-status" class="font-bold text-cyan-400">Nítida (Sin borrosidad)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Control de Artefactos:</span>
+                    <span id="feedback-artifact-status" class="font-bold text-purple-400">Sin Aliasing ni Espiga</span>
+                </div>
+            </div>
+
+            <!-- Perla de Física de Resonancia -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-purple-400 uppercase tracking-wider mb-1 mono-console">Ley Física del Espacio K:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    El centro del espacio K contiene las señales de eco con máxima amplitud (amplitud del eco en gradiente de fase cero), las cuales definen el contraste tisular general (T1, T2 o DP). La periferia contiene ecos de débil amplitud pero rápida oscilación espacial que aportan las altas frecuencias necesarias para delinear bordes anatómicos microscópicos.
+                </p>
+            </div>
+
+            <button id="btn-next-challenge" class="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-purple-900/30">
+                SIGUIENTE DESAFÍO FÍSICO ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE FÍSICA DEL ESPACIO K -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-purple-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Física y Reconstrucción del Espacio K (2D-IFFT)</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-purple-400 block mb-1">PROPIEDADES FUNDAMENTALES:</span>
+                    <ul class="list-disc pl-4 space-y-1.5 text-slate-400">
+                        <li><strong>Centro del Espacio K (Bajas Frecuencias):</strong> Proporciona el contraste general de la imagen y la mayor parte de la relación señal-ruido (SNR).</li>
+                        <li><strong>Periferia del Espacio K (Altas Frecuencias):</strong> Proporciona la resolución espacial, definición de bordes finos y nitidez anatómica.</li>
+                        <li><strong>Submuestreo (Saltar líneas de fase):</strong> Reduce el tiempo de exploración pero genera aliasing/wrap-around si no se compensa con bobinas multicanal (Parallel Imaging SENSE/GRAPPA).</li>
+                        <li><strong>Simetría Hermitiana Conjugada:</strong> Permite técnicas de Half-Fourier (adquirir ~60% de líneas y calcular el resto matemáticamente).</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-purple-400 block mb-1">ARTEFACTOS DEL ESPACIO K:</span>
+                    <p class="text-slate-400 mb-1">
+                        <strong>Artefacto de Truncación / Gibbs:</strong> Ondas o bandas paralelas a bordes de alto contraste cuando la matriz es pequeña (ej. simula siringomielia medular). Se soluciona aumentando la matriz de fase.
+                    </p>
+                    <p class="text-slate-400">
+                        <strong>Spike de Ruido (Herringbone / Corduroy):</strong> Un solo dato corrupto en el espacio K genera un patrón de rayas de tejido en toda la imagen reconstruida debido a la naturaleza global de la Transformada de Fourier.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE FÍSICA Y RENDERIZADO DEL ESPACIO K -->
+    <script>
+        // --- MOTOR DE AUDIO DE GRADIENTES RM ---
+        class KSpaceSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Click rítmico de gradiente de codificación de fase
+            playGradientClick() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(75, now + 0.04);
+
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.045);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.35);
+                });
+            }
+
+            playFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(260, now);
+                osc.frequency.setValueAtTime(170, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new KSpaceSoundEngine();
+
+        // --- BANCO DE DESAFÍOS DE FÍSICA K-SPACE ---
+        const CHALLENGES = [
+            {
+                id: 1,
+                title: "Centro vs Periferia del Espacio K",
+                desc: "Configura el espacio K muestreando únicamente el centro (bajas frecuencias) para ver el contraste sin nitidez, y responde qué información define predominantemente el centro.",
+                correctQuestionChoice: 0,
+                questionText: "¿Qué propiedad de la imagen determinan principalmente las líneas centrales del Espacio K?",
+                options: [
+                    "El contraste tisular general y la mayor parte de la señal (SNR)",
+                    "La resolución espacial microscópica y los bordes finos",
+                    "El tiempo de relajación longitudinal T1 exclusivamente",
+                    "La presencia de artefactos de flujo intravascular"
+                ],
+                targetMode: "center_only",
+                pearl: "El centro del espacio K contiene los ecos con mayor amplitud (bajas frecuencias espaciales), responsables del contraste de la imagen y la señal global. La periferia contiene las altas frecuencias espaciales que delimitan bordes nítidos."
+            },
+            {
+                id: 2,
+                title: "Aceleración SENSE / GRAPPA (Parallel Imaging R=2)",
+                desc: "En una secuencia acelerada se adquiere solo 1 de cada 2 líneas (R=2). Observa el artefacto de plegamiento (aliasing) y responde cómo se elimina en clínica.",
+                correctQuestionChoice: 1,
+                questionText: "¿Cómo se resuelve el aliasing al submuestrear el espacio K en Parallel Imaging?",
+                options: [
+                    "Aumentando el tiempo de eco (TE) al doble",
+                    "Utilizando la sensibilidad espacial de un arreglo de bobinas multicanal (Phased-Array)",
+                    "Aplicando mayor número de excitaciones (NEX/NSA)",
+                    "Filtrando la imagen con una ventana de Hanning"
+                ],
+                targetMode: "undersampled_r2",
+                pearl: "Técnicas como SENSE y GRAPPA permiten duplicar la velocidad adquiriendo la mitad de las líneas del espacio K. El aliasing generado se desenrolla matemáticamente combinando los perfiles de sensibilidad independientes de cada bobina receptora."
+            },
+            {
+                id: 3,
+                title: "Caza-Picos: Eliminación del Spike de Ruido (Herringbone)",
+                desc: "Un pico de voltaje anómalo (spike) ha corrompido un punto del espacio K. Observa el artefacto de tejido/corduroy en la imagen y responde a qué se debe su extensión global.",
+                correctQuestionChoice: 2,
+                questionText: "¿Por qué un único punto corrupto en el espacio K arruina toda la imagen cerebral?",
+                options: [
+                    "Porque destruye el campo magnético B0 del gantry",
+                    "Porque satura la bobina de radiofrecuencia corporal",
+                    "Porque cada punto del espacio K contiene información que contribuye a TODOS los píxeles de la imagen vía 2D-FFT",
+                    "Porque altera los gradientes de desfasaje de difusión"
+                ],
+                targetMode: "spike_active",
+                pearl: "En la Transformada de Fourier, cada punto del espacio K es una onda senoidal bidimensional que se extiende por TODA la imagen. Por ello, un solo 'spike' de ruido eléctrico se propaga como un tramado de espiga en damero sobre toda la anatomía."
+            },
+            {
+                id: 4,
+                title: "Artefacto de Gibbs (Truncación en Médula Espinal)",
+                desc: "Al utilizar una matriz de codificación de fase muy pequeña, se generan bandas oscuras paralelas en bordes de alto contraste simulando una siringomielia.",
+                correctQuestionChoice: 0,
+                questionText: "¿Cuál es la solución técnica para eliminar el artefacto de truncación de Gibbs?",
+                options: [
+                    "Aumentar el número de pasos de codificación de fase (aumentar la matriz a 256 o 512)",
+                    "Reducir el Field of View (FOV) a la mitad",
+                    "Administrar gadolinio intravenoso a dosis doble",
+                    "Cambiar el ángulo de inclinación del plano sagital"
+                ],
+                targetMode: "gibbs_active",
+                pearl: "El fenómeno de Gibbs surge por truncar bruscamente la serie de Fourier en matrices pequeñas. En la columna cervical, la interfaz entre el LCR brillante y la médula oscura genera ondas que simulan una cavidad siringomiélica; aumentar la matriz de fase a 256 o 384 elimina el artefacto."
+            },
+            {
+                id: 5,
+                title: "Half-Fourier (Simetría Hermitiana)",
+                desc: "Activa el modo Half-Fourier. Observa cómo adquirir solo el 60% de las líneas ahorra casi la mitad del tiempo de examen sin perder contraste.",
+                correctQuestionChoice: 1,
+                questionText: "¿Qué propiedad matemática permite reconstruir la imagen adquiriendo solo la mitad del Espacio K?",
+                options: [
+                    "La ley de decaimiento libre de inducción (FID)",
+                    "La simetría conjugada hermitiana: S(-kx, -ky) = S*(kx, ky)",
+                    "El principio de incertidumbre de Heisenberg",
+                    "La ecuación de Larmor del protón de hidrógeno"
+                ],
+                targetMode: "half_fourier",
+                pearl: "El espacio K de una imagen real tiene simetría hermitiana conjugada: los cuadrantes diagonales son copias conjugadas entre sí. Secuencias ultra-rápidas como HASTE adquieren solo ~60% de las líneas y calculan el resto por simetría, congelando el movimiento fetal o respiratorio."
+            }
+        ];
+
+        // --- ESTADO GLOBAL ---
+        let currentChallengeIdx = 0;
+        let score = 0;
+        let totalMatrixLines = 64; // Líneas de visualización en canvas
+        let activeLines = new Array(64).fill(true);
+        let accelerationR = 1;
+        let isSpikeActive = false;
+        let isGibbsActive = false;
+        let selectedQuestionChoice = null;
+
+        // Referencias DOM
+        const kCanvas = document.getElementById('kspace-canvas');
+        const kCtx = kCanvas.getContext('2d');
+        const imgCanvas = document.getElementById('reconstructed-canvas');
+        const imgCtx = imgCanvas.getContext('2d');
+
+        // Redimensionar Canvas
+        function resizeCanvases() {
+            const side = Math.min(kCanvas.parentElement.getBoundingClientRect().width - 20, kCanvas.parentElement.getBoundingClientRect().height - 20, 480);
+            kCanvas.width = side;
+            kCanvas.height = side;
+            imgCanvas.width = side;
+            imgCanvas.height = side;
+            renderAll();
+        }
+        window.addEventListener('resize', resizeCanvases);
+
+        // --- RENDERIZADO DEL ESPACIO K Y DE LA IMAGEN 2D IFFT ---
+        function renderAll() {
+            renderKSpace();
+            renderReconstructedImage();
+        }
+
+        // Renderizado del Espacio K
+        function renderKSpace() {
+            const w = kCanvas.width;
+            const h = kCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            kCtx.fillStyle = "#030408";
+            kCtx.fillRect(0, 0, w, h);
+
+            const lineH = h / totalMatrixLines;
+
+            // Dibujar cada línea de codificación de fase ky
+            for (let i = 0; i < totalMatrixLines; i++) {
+                const y = i * lineH;
+                const isCenter = Math.abs(i - totalMatrixLines / 2) < totalMatrixLines * 0.18;
+
+                if (activeLines[i]) {
+                    // Gradiente de intensidad del eco (centro muy brillante, periferia tenue)
+                    const distFromCenter = Math.abs(i - totalMatrixLines / 2) / (totalMatrixLines / 2);
+                    const brightness = Math.max(0.12, 1 - Math.pow(distFromCenter, 1.4));
+
+                    const grad = kCtx.createLinearGradient(0, y, w, y);
+                    grad.addColorStop(0, `rgba(168, 85, 247, ${brightness * 0.3})`);
+                    grad.addColorStop(0.5, `rgba(250, 250, 250, ${brightness * 0.95})`);
+                    grad.addColorStop(1, `rgba(168, 85, 247, ${brightness * 0.3})`);
+
+                    kCtx.fillStyle = grad;
+                    kCtx.fillRect(0, y, w, lineH - 0.5);
+                } else {
+                    // Línea no muestreada (vacía)
+                    kCtx.fillStyle = "#090d16";
+                    kCtx.fillRect(0, y, w, lineH - 0.5);
+                }
+            }
+
+            // Si hay un spike activo de ruido, dibujar un punto hiperbrillante
+            if (isSpikeActive) {
+                const spikeX = w * 0.65;
+                const spikeY = h * 0.35;
+                kCtx.beginPath();
+                kCtx.arc(spikeX, spikeY, 6, 0, Math.PI * 2);
+                kCtx.fillStyle = "#ffffff";
+                kCtx.shadowColor = "#ffffff";
+                kCtx.shadowBlur = 15;
+                kCtx.fill();
+            }
+
+            // Ejes centrales ky y kx
+            kCtx.strokeStyle = "rgba(147, 51, 234, 0.4)";
+            kCtx.lineWidth = 1;
+            kCtx.beginPath();
+            kCtx.moveTo(w / 2, 0); kCtx.lineTo(w / 2, h);
+            kCtx.moveTo(0, h / 2); kCtx.lineTo(w, h / 2);
+            kCtx.stroke();
+        }
+
+        // Renderizado de la Imagen Reconstruida (Simulación de IFFT)
+        function renderReconstructedImage() {
+            const w = imgCanvas.width;
+            const h = imgCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            const cx = w / 2;
+            const cy = h / 2;
+
+            imgCtx.fillStyle = "#020408";
+            imgCtx.fillRect(0, 0, w, h);
+
+            // Calcular métricas físicas de muestreo
+            let centerCount = 0;
+            let edgeCount = 0;
+            let totalSampled = 0;
+            const centerBand = Math.floor(totalMatrixLines * 0.18);
+
+            for (let i = 0; i < totalMatrixLines; i++) {
+                if (activeLines[i]) {
+                    totalSampled++;
+                    if (Math.abs(i - totalMatrixLines / 2) < centerBand) {
+                        centerCount++;
+                    } else {
+                        edgeCount++;
+                    }
+                }
+            }
+
+            const snrLevel = Math.min(100, Math.round((centerCount / (centerBand * 2)) * 100));
+            const sharpnessLevel = Math.min(100, Math.round((edgeCount / (totalMatrixLines - centerBand * 2)) * 100));
+
+            document.getElementById('val-snr').textContent = `${snrLevel}%`;
+            document.getElementById('val-sharpness').textContent = `${sharpnessLevel}%`;
+
+            // Detectar si hay Aliasing por submuestreo
+            const hasAliasing = (accelerationR > 1 && totalSampled < totalMatrixLines * 0.7);
+            document.getElementById('artifact-alert-banner').classList.toggle('hidden', !hasAliasing);
+
+            imgCtx.save();
+
+            // Dibujar silueta cerebral
+            const blurAmount = Math.max(0, (100 - sharpnessLevel) * 0.08);
+            if (blurAmount > 0.5) {
+                imgCtx.filter = `blur(${blurAmount}px)`;
+            }
+
+            // 1. Calota craneal
+            imgCtx.beginPath();
+            imgCtx.ellipse(cx, cy, w * 0.38, h * 0.44, 0, 0, Math.PI * 2);
+            imgCtx.strokeStyle = `rgba(248, 250, 252, ${snrLevel / 100})`;
+            imgCtx.lineWidth = 4;
+            imgCtx.stroke();
+
+            // 2. Parénquima cerebral (Sustancia gris / blanca)
+            if (snrLevel > 15) {
+                imgCtx.beginPath();
+                imgCtx.ellipse(cx, cy, w * 0.36, h * 0.42, 0, 0, Math.PI * 2);
+                imgCtx.fillStyle = `rgba(51, 65, 85, ${snrLevel / 100})`;
+                imgCtx.fill();
+
+                // Ventrículos laterales (astrópodos)
+                imgCtx.fillStyle = "#020617";
+                imgCtx.beginPath();
+                imgCtx.ellipse(cx - 20, cy - 15, 12, 28, 0.2, 0, Math.PI * 2);
+                imgCtx.ellipse(cx + 20, cy - 15, 12, 28, -0.2, 0, Math.PI * 2);
+                imgCtx.fill();
+            }
+
+            imgCtx.restore();
+
+            // 3. Si hay Aliasing (Wrap-around), dibujar copia fantasma superpuesta
+            if (hasAliasing) {
+                imgCtx.save();
+                imgCtx.globalAlpha = 0.45;
+                imgCtx.beginPath();
+                // Desplazar verticalmente la mitad
+                imgCtx.ellipse(cx, cy - h * 0.32, w * 0.36, h * 0.42, 0, 0, Math.PI * 2);
+                imgCtx.fillStyle = "#64748b";
+                imgCtx.fill();
+                imgCtx.restore();
+            }
+
+            // 4. Si hay Spike de ruido (Herringbone / Corduroy artifact)
+            if (isSpikeActive) {
+                imgCtx.save();
+                imgCtx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+                imgCtx.lineWidth = 1.5;
+                for (let k = -w; k < w * 2; k += 12) {
+                    imgCtx.beginPath();
+                    imgCtx.moveTo(k, 0);
+                    imgCtx.lineTo(k + h, h);
+                    imgCtx.stroke();
+                }
+                imgCtx.restore();
+            }
+
+            // 5. Si hay artefacto de Gibbs (ondulaciones concéntricas)
+            if (isGibbsActive) {
+                imgCtx.save();
+                imgCtx.strokeStyle = "rgba(255, 255, 255, 0.4)";
+                imgCtx.lineWidth = 1;
+                for (let g = 1; g <= 4; g++) {
+                    imgCtx.beginPath();
+                    imgCtx.ellipse(cx, cy, (w * 0.38) - g * 8, (h * 0.44) - g * 8, 0, 0, Math.PI * 2);
+                    imgCtx.stroke();
+                }
+                imgCtx.restore();
+            }
+        }
+
+        // --- CARGA DE DESAFÍOS ---
+        function loadChallenge(idx) {
+            currentChallengeIdx = idx;
+            const ch = CHALLENGES[idx];
+
+            document.getElementById('stat-challenge-idx').textContent = `${idx + 1} / ${CHALLENGES.length}`;
+            document.getElementById('challenge-badge-num').textContent = `DESAFÍO ${idx + 1} DE ${CHALLENGES.length}`;
+            document.getElementById('challenge-title').textContent = ch.title;
+            document.getElementById('challenge-desc').textContent = ch.desc;
+            document.getElementById('physics-question-label').textContent = ch.questionText;
+
+            // Reset de parámetros
+            accelerationR = 1;
+            isSpikeActive = (ch.targetMode === "spike_active");
+            isGibbsActive = (ch.targetMode === "gibbs_active");
+            selectedQuestionChoice = null;
+
+            document.getElementById('btn-toggle-spike').textContent = isSpikeActive ? "ACTIVADO" : "DESACTIVADO";
+            document.getElementById('btn-toggle-spike').className = isSpikeActive ? "px-2.5 py-1 rounded bg-rose-950 border border-rose-600 text-rose-300 text-[10px] font-bold" : "px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold";
+
+            document.getElementById('btn-toggle-gibbs').textContent = isGibbsActive ? "ACTIVADO" : "DESACTIVADO";
+            document.getElementById('btn-toggle-gibbs').className = isGibbsActive ? "px-2.5 py-1 rounded bg-amber-950 border border-amber-600 text-amber-300 text-[10px] font-bold" : "px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold";
+
+            // Configurar patrón del K-space según desafío
+            if (ch.targetMode === "center_only") {
+                setCenterOnlySampling();
+            } else if (ch.targetMode === "undersampled_r2") {
+                setUndersampledR2();
+            } else if (ch.targetMode === "half_fourier") {
+                setHalfFourierSampling();
+            } else {
+                setFullSampling();
+            }
+
+            renderPhysicsOptions(ch);
+            renderAll();
+        }
+
+        function renderPhysicsOptions(ch) {
+            const container = document.getElementById('physics-options-container');
+            container.innerHTML = '';
+
+            ch.options.forEach((opt, optIdx) => {
+                const optBtn = document.createElement('button');
+                optBtn.className = "w-full text-left py-2 px-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 transition flex items-center gap-2";
+                optBtn.innerHTML = `
+                    <span class="w-4 h-4 rounded-full border border-slate-600 flex items-center justify-center text-[10px] shrink-0 font-bold">${String.fromCharCode(65 + optIdx)}</span>
+                    <span class="flex-1">${opt}</span>
+                `;
+
+                optBtn.addEventListener('click', () => {
+                    selectedQuestionChoice = optIdx;
+                    soundEngine.playGradientClick();
+                    document.querySelectorAll('#physics-options-container button').forEach((b, idx) => {
+                        if (idx === optIdx) {
+                            b.className = "w-full text-left py-2 px-2.5 rounded-lg bg-purple-950 border border-purple-500 text-purple-200 transition font-bold flex items-center gap-2";
+                        } else {
+                            b.className = "w-full text-left py-2 px-2.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 transition flex items-center gap-2";
+                        }
+                    });
+                });
+
+                container.appendChild(optBtn);
+            });
+        }
+
+        // Modos de muestreo
+        function setFullSampling() {
+            activeLines.fill(true);
+            accelerationR = 1;
+            updateRButtons();
+        }
+
+        function setCenterOnlySampling() {
+            activeLines.fill(false);
+            const centerStart = Math.floor(totalMatrixLines * 0.35);
+            const centerEnd = Math.floor(totalMatrixLines * 0.65);
+            for (let i = centerStart; i <= centerEnd; i++) activeLines[i] = true;
+            accelerationR = 1;
+            updateRButtons();
+        }
+
+        function setEdgesOnlySampling() {
+            activeLines.fill(true);
+            const centerStart = Math.floor(totalMatrixLines * 0.35);
+            const centerEnd = Math.floor(totalMatrixLines * 0.65);
+            for (let i = centerStart; i <= centerEnd; i++) activeLines[i] = false;
+            accelerationR = 1;
+            updateRButtons();
+        }
+
+        function setHalfFourierSampling() {
+            activeLines.fill(false);
+            // Muestrear 60% de las líneas (de 0 a 60%)
+            for (let i = 0; i < Math.floor(totalMatrixLines * 0.62); i++) activeLines[i] = true;
+            accelerationR = 1;
+            updateRButtons();
+        }
+
+        function setUndersampledR2() {
+            for (let i = 0; i < totalMatrixLines; i++) {
+                activeLines[i] = (i % 2 === 0);
+            }
+            accelerationR = 2;
+            updateRButtons();
+        }
+
+        function updateRButtons() {
+            document.querySelectorAll('.btn-factor-r').forEach(btn => {
+                const rVal = parseInt(btn.dataset.r);
+                if (rVal === accelerationR) {
+                    btn.className = "btn-factor-r py-1.5 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold text-xs";
+                } else {
+                    btn.className = "btn-factor-r py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs hover:bg-slate-800";
+                }
+            });
+            document.getElementById('label-factor-r').textContent = `R = ${accelerationR} (${accelerationR === 1 ? 'Sin submuestreo' : Math.round(100/accelerationR) + '% TA'})`;
+        }
+
+        // --- LISTENERS ---
+        document.getElementById('btn-sample-all').addEventListener('click', () => {
+            soundEngine.playGradientClick();
+            setFullSampling();
+            renderAll();
+        });
+        document.getElementById('btn-sample-center').addEventListener('click', () => {
+            soundEngine.playGradientClick();
+            setCenterOnlySampling();
+            renderAll();
+        });
+        document.getElementById('btn-sample-edges').addEventListener('click', () => {
+            soundEngine.playGradientClick();
+            setEdgesOnlySampling();
+            renderAll();
+        });
+        document.getElementById('btn-sample-half').addEventListener('click', () => {
+            soundEngine.playGradientClick();
+            setHalfFourierSampling();
+            renderAll();
+        });
+
+        document.querySelectorAll('.btn-factor-r').forEach(btn => {
+            btn.addEventListener('click', () => {
+                accelerationR = parseInt(btn.dataset.r);
+                soundEngine.playGradientClick();
+                for (let i = 0; i < totalMatrixLines; i++) {
+                    activeLines[i] = (i % accelerationR === 0);
+                }
+                updateRButtons();
+                renderAll();
+            });
+        });
+
+        document.getElementById('btn-toggle-spike').addEventListener('click', () => {
+            isSpikeActive = !isSpikeActive;
+            soundEngine.playGradientClick();
+            document.getElementById('btn-toggle-spike').textContent = isSpikeActive ? "ACTIVADO" : "DESACTIVADO";
+            document.getElementById('btn-toggle-spike').className = isSpikeActive ? "px-2.5 py-1 rounded bg-rose-950 border border-rose-600 text-rose-300 text-[10px] font-bold" : "px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold";
+            renderAll();
+        });
+
+        document.getElementById('btn-toggle-gibbs').addEventListener('click', () => {
+            isGibbsActive = !isGibbsActive;
+            soundEngine.playGradientClick();
+            document.getElementById('btn-toggle-gibbs').textContent = isGibbsActive ? "ACTIVADO" : "DESACTIVADO";
+            document.getElementById('btn-toggle-gibbs').className = isGibbsActive ? "px-2.5 py-1 rounded bg-amber-950 border border-amber-600 text-amber-300 text-[10px] font-bold" : "px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold";
+            renderAll();
+        });
+
+        // Interacción manual con el K-Space (clic y arrastre)
+        kCanvas.addEventListener('click', (e) => {
+            const rect = kCanvas.getBoundingClientRect();
+            const my = e.clientY - rect.top;
+            const lineIdx = Math.floor((my / rect.height) * totalMatrixLines);
+            if (lineIdx >= 0 && lineIdx < totalMatrixLines) {
+                activeLines[lineIdx] = !activeLines[lineIdx];
+                soundEngine.playGradientClick();
+                renderAll();
+            }
+        });
+
+        // --- VALIDACIÓN DE DESAFÍO ---
+        document.getElementById('btn-verify-challenge').addEventListener('click', () => {
+            const ch = CHALLENGES[currentChallengeIdx];
+
+            if (selectedQuestionChoice === null) {
+                alert("⚠ Debes responder la pregunta de física RM antes de validar el desafío.");
+                return;
+            }
+
+            const isAnswerCorrect = (selectedQuestionChoice === ch.correctQuestionChoice);
+
+            if (isAnswerCorrect) {
+                score += 150;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Reconstrucción y Principio Físico Exactos!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS DE FÍSICA RM";
+            } else {
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Concepto Físico Inexacto";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+30 PUNTOS DE PARTICIPACIÓN";
+            }
+
+            document.getElementById('stat-score').textContent = `${score} pts`;
+            document.getElementById('feedback-pearl').textContent = ch.pearl;
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        });
+
+        // Siguiente Desafío
+        document.getElementById('btn-next-challenge').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentChallengeIdx < CHALLENGES.length - 1) {
+                loadChallenge(currentChallengeIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Desafíos de Física del Espacio K!\nPuntaje Total: ${score} pts`);
+                loadChallenge(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-kspace-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvases();
+            loadChallenge(0);
+        }, 100);
+    </script>
+</body>
+</html>

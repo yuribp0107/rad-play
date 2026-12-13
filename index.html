@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rad-Play | Hub de Simulación & Gamificación en Imagenología</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            color: #f1f5f9;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Efecto Glow en tarjetas de juegos */
+        .game-card {
+            transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(3, 7, 18, 0.95) 100%);
+        }
+        .game-card:hover {
+            transform: translateY(-4px);
+            border-color: #38bdf8;
+            box-shadow: 0 12px 30px -10px rgba(14, 165, 233, 0.3);
+        }
+
+        /* Pestaña activa */
+        .tab-btn-active {
+            background-color: #0284c7;
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 0 15px rgba(14, 165, 233, 0.4);
+            border-color: #38bdf8;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-full w-full bg-slate-950 text-slate-100">
+
+    <!-- HEADER PRINCIPAL DEL HUB -->
+    <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur-md px-6 py-4 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+            
+            <div class="flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-cyan-950 border border-cyan-500/60 flex items-center justify-center text-cyan-400 text-2xl shadow-lg shadow-cyan-950/50">
+                    ☢️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-black text-lg tracking-wider uppercase text-white">RAD-PLAY LAUNCHER</h1>
+                        <span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-2 py-0.5 rounded-full mono-console font-bold">SUITE V2.5</span>
+                    </div>
+                    <p class="text-xs text-slate-400">
+                        Centro de Simulación Clínica & Videojuegos Formativos en Imagenología Médica
+                    </p>
+                </div>
+            </div>
+
+            <!-- Métricas Globales del Servicio -->
+            <div class="flex items-center gap-3 sm:gap-6 mono-console text-xs">
+                <div class="bg-slate-900 border border-slate-800 px-3.5 py-1.5 rounded-xl">
+                    <span class="text-slate-400 block text-[10px]">TOTAL APLICACIONES</span>
+                    <span id="metric-total-games" class="text-cyan-400 font-bold text-sm">44 MÓDULOS</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 px-3.5 py-1.5 rounded-xl">
+                    <span class="text-slate-400 block text-[10px]">MODALIDADES</span>
+                    <span class="text-emerald-400 font-bold text-sm">TC • RM • ECO • PET • RX</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 px-3.5 py-1.5 rounded-xl hidden sm:block">
+                    <span class="text-slate-400 block text-[10px]">ESTADO SISTEMA</span>
+                    <span class="text-amber-400 font-bold text-sm">100% OFFLINE LOCAL</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA DE CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+        <!-- BARRA DE BÚSQUEDA Y FILTRADO POR MODALIDAD / CATEGORÍA -->
+        <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl backdrop-blur-sm space-y-4">
+            
+            <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
+                <!-- Buscador en tiempo real -->
+                <div class="relative w-full sm:w-96">
+                    <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm">🔍</span>
+                    <input id="search-input" type="text" placeholder="Buscar por título, modalidad o concepto (ej. Doppler, BI-RADS, eFAST)..." 
+                           class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition mono-console">
+                </div>
+
+                <!-- Contador de resultados -->
+                <div class="text-xs text-slate-400 mono-console">
+                    Mostrando <strong id="visible-count" class="text-cyan-400">44</strong> aplicaciones interactivas
+                </div>
+            </div>
+
+            <!-- Filtros por Categoría -->
+            <div class="flex flex-wrap gap-2 pt-1 border-t border-slate-800/80 text-xs">
+                <button data-cat="all" class="tab-filter-btn tab-btn-active px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:text-white transition">
+                    🌟 Todos (44)
+                </button>
+                <button data-cat="simulators" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🔬 Simuladores & Consolas Clínicas (18)
+                </button>
+                <button data-cat="arcade" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🎮 Arcade & Juegos de Mesa (16)
+                </button>
+                <button data-cat="urgency" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🚨 Urgencias & Triage Vital (7)
+                </button>
+                <button data-cat="tools" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🛠️ Herramientas & Scrapers (3)
+                </button>
+            </div>
+        </section>
+
+        <!-- GRILLA DE JUEGOS Y APLICACIONES -->
+        <section id="games-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <!-- Tarjetas inyectadas dinámicamente -->
+        </section>
+    </main>
+
+    <!-- FOOTER INFORMATIVO -->
+    <footer class="border-t border-slate-800 bg-slate-950 px-6 py-4 text-center text-xs text-slate-500 mono-console">
+        Biblioteca de Gamificación & Simulación en Imagenología • C:\Users\Imagenologia\Saved Games • Todos los módulos son Single-Page Apps autónomas.
+    </footer>
+
+    <!-- SCRIPT DEL LAUNCHER Y BASE DE DATOS DE APLICACIONES -->
+    <script>
+        // --- BASE DE DATOS MAESTRA DE LAS 32 APLICACIONES ---
+        const GAMES_DATABASE = [
+            // --- NUEVOS SIMULADORES Y AVANZADOS ---
+            {
+                title: "Rad-Pinball",
+                subtitle: "Acelerador Ciclotrón de Partículas",
+                file: "rad_pinball_cyclotron.html",
+                category: "arcade",
+                modality: "FLIPPERS & FÍSICA CINÉTICA",
+                badgeColor: "bg-orange-950 text-orange-300 border-orange-800",
+                icon: "⚡",
+                desc: "Mesa arcade clásica de Pinball en un acelerador ciclotrón médico. Controla paletas mecánicas, carga el resorte lanzador, activa bobinas de radiofrecuencia (bumpers) y acumula cientos de miles de puntos.",
+                target: "Flippers, Reflejos & Física de Pinball",
+                isNew: true
+            },
+            {
+                title: "Rad-Pool 8-Ball",
+                subtitle: "Billar de Dispersión Compton",
+                file: "rad_pool_billiards.html",
+                category: "arcade",
+                modality: "FÍSICA ELÁSTICA & BILLAR",
+                badgeColor: "bg-teal-950 text-teal-300 border-teal-800",
+                icon: "🎱",
+                desc: "Juego de billar / pool 8-Ball con física elástica de dispersión Compton. Apunta con haz colimador láser, ajusta la potencia en kVp y emboca las 15 partículas isotópicas y la Bola 8 de Plomo.",
+                target: "Física de Colisiones, Geometría & Precisión",
+                isNew: true
+            },
+            {
+                title: "Metal Lead Solid",
+                subtitle: "Sigilo e Infiltración estilo Metal Gear",
+                file: "metal_lead_solid_stealth.html",
+                category: "arcade",
+                modality: "SIGILO TÁCTICO & ESPIONAJE",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "🥷",
+                desc: "Juego de infiltración táctica en vista cenital estilo Metal Gear Solid. Conos de visión enemiga, radar Soliton, caja de cartón plomada, dardos tranquilizantes y comunicador CODEC para infiltrarte en el búnker subterráneo.",
+                target: "Sigilo, Táctica & Infiltración",
+                isNew: true
+            },
+            {
+                title: "PACS-Man",
+                subtitle: "Laberinto Arcade Clásico estilo Pac-Man",
+                file: "pacsman_arcade_labyrinth.html",
+                category: "arcade",
+                modality: "LABERINTO RETRO & AGILIDAD",
+                badgeColor: "bg-yellow-950 text-yellow-300 border-yellow-800",
+                icon: "ᗧ",
+                desc: "Clásico laberinto arcade retro en la red hospitalaria PACS. Devora píxeles de contraste y bolos de contraste yodado para activar el modo sustracción digital y cazar a los 4 artefactos parásitos (Blinky, Pinky, Inky y Clyde).",
+                target: "Laberinto, Reflejos & Estrategia Arcade",
+                isNew: true
+            },
+            {
+                title: "Rad-Beat Hero",
+                subtitle: "Ritmo Musical estilo Guitar Hero",
+                file: "rad_beat_hero_rhythm.html",
+                category: "arcade",
+                modality: "RITMO & RESONANCIA",
+                badgeColor: "bg-fuchsia-950 text-fuchsia-300 border-fuchsia-800",
+                icon: "🎸",
+                desc: "Juego de ritmo musical en perspectiva 3D estilo Guitar Hero. Pulsa pulsos de RF 90°, gradientes Gx, Gy y ecos Gz en sincronía con ritmos sintetizados para evitar el Magnet Quench y desatar el Hyper-Resonance Overdrive.",
+                target: "Ritmo, Reflejos & Audio Procedural",
+                isNew: true
+            },
+            {
+                title: "Angry Photons",
+                subtitle: "Catapulta de Física estilo Angry Birds",
+                file: "angry_photons_catapult.html",
+                category: "arcade",
+                modality: "FÍSICA & DESTRUCCIÓN",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "☢️",
+                desc: "Catapulta de colimación con física de proyectiles. Arrastra la honda elástica, calcula parábolas balísticas y dispara fotones Alfa, haces triples y bombas de contraste contra fortalezas y artefactos parásitos.",
+                target: "Física Balística, Destreza & Destrucción",
+                isNew: true
+            },
+            {
+                title: "Shields vs. Scatters",
+                subtitle: "Estrategia por Carriles estilo Plants vs. Zombies",
+                file: "rad_defense_plants_vs_photons.html",
+                category: "arcade",
+                modality: "DEFENSA POR CARRILES",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "🌻",
+                desc: "Juego de estrategia en 5 carriles estilo Plants vs. Zombies. Recolecta energía mAs, planta dosímetros, colimadores láser y muros de plomo para frenar oleadas masivas de fotones invasores.",
+                target: "Estrategia, Gestión & Defensa",
+                isNew: true
+            },
+            {
+                title: "Rad-Ninja Slicer",
+                subtitle: "Corte Anatómico & Bisturí Láser",
+                file: "rad_ninja_anatomy_slicer.html",
+                category: "arcade",
+                modality: "DESTREZA / SLICER",
+                badgeColor: "bg-teal-950 text-teal-300 border-teal-800",
+                icon: "🗡️",
+                desc: "Juego de corte y precisión estilo Fruit Ninja. Desliza el bisturí láser para rebanar litiasis, tumores y quistes en el aire, evita marcapasos incompatibles y encadena combos de corte.",
+                target: "Reflejos, Precisión & Combos",
+                isNew: true
+            },
+            {
+                title: "Super Rad-Boy",
+                subtitle: "Plataformas 2D & Aventura en el Gantry",
+                file: "rad_platformer_adventure.html",
+                category: "arcade",
+                modality: "PLATAFORMAS 2D",
+                badgeColor: "bg-blue-950 text-blue-300 border-blue-800",
+                icon: "🧑‍🚀",
+                desc: "Juego clásico de plataformas 2D estilo Super Mario. Corre y salta por el búnker hospitalario, esquiva radiación dispersa, recolecta monedas de plomo (Pb) y alcanza la meta PACS.",
+                target: "Saltos, Plataformas & Destreza",
+                isNew: true
+            },
+            {
+                title: "Rad-Kart Grand Prix",
+                subtitle: "Carreras de Emergencia & Desafío en Pista",
+                file: "rad_kart_grand_prix.html",
+                category: "arcade",
+                modality: "CARRERAS KART",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "🏎️",
+                desc: "Juego de carreras arcade estilo Mario Kart. Conduce ambulancias SAMU, móviles criogénicos o carros de paro por el pabellón hospitalario, derrapa en curvas cerradas y usa power-ups médicos.",
+                target: "Velocidad, Derrapes & Adrenalina",
+                isNew: true
+            },
+            {
+                title: "Rad-Fighter II",
+                subtitle: "Clash of Modalities & Arcade 2D Versus",
+                file: "rad_fighter_versus.html",
+                category: "arcade",
+                modality: "PELEAS 2D",
+                badgeColor: "bg-rose-950 text-rose-300 border-rose-800",
+                icon: "🥊",
+                desc: "Juego de peleas arcade 2D estilo Street Fighter. Elige entre Resonancia 3T, TC Multicorte, Doppler y Rayos X para batallar en el Gantry con combos, proyectiles y ataques Ultra.",
+                target: "Peleas Arcade, Reflejos & Combos",
+                isNew: true
+            },
+            {
+                title: "Rad-Quest RPG",
+                subtitle: "Crónicas del Gantry & Mazmorra Hospitalaria",
+                file: "rad_rpg_chronicles.html",
+                category: "arcade",
+                modality: "RPG DE ROL",
+                badgeColor: "bg-purple-950 text-purple-300 border-purple-800",
+                icon: "⚔️",
+                desc: "JRPG clásico por turnos y exploración de mazmorras. Dirige a un Tecnólogo, Radiólogo y Físico Médico por los túneles del hospital enfrentando anomalías cuánticas y jefes criogénicos.",
+                target: "Estrategia, Rol & Aventura JRPG",
+                isNew: true
+            },
+            {
+                title: "Rad-Survivors",
+                subtitle: "Bullet Hell & Protección Radiológica",
+                file: "rad_survivors_bullet_hell.html",
+                category: "arcade",
+                modality: "FÍSICA MÉDICA",
+                badgeColor: "bg-cyan-950 text-cyan-300 border-cyan-800",
+                icon: "☢️",
+                desc: "Juego estilo Vampire Survivors. Sobrevive a oleadas de fotones Compton y radiación dispersa, recoge cristales de dosimetría y equipa blindajes plomados orbitales.",
+                target: "Reflejos, Física & Acción Arcade",
+                isNew: true
+            },
+            {
+                title: "DICOM Detective",
+                subtitle: "Caso Clínico & Deducción Pericial",
+                file: "dicom_detective_case_files.html",
+                category: "urgency",
+                modality: "AUDITORÍA CLÍNICA",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "⚖️",
+                desc: "Aventura pericial estilo Ace Attorney. Interroga testimonios médicos negligentes, examina estudios DICOM y presenta pruebas ante contradicciones diagnósticas graves.",
+                target: "Peritaje & Diagnóstico Diferencial",
+                isNew: true
+            },
+            {
+                title: "Radiology Tycoon",
+                subtitle: "Gestión Sanitaria & Hospital Imaging Center",
+                file: "radiology_tycoon_manager.html",
+                category: "simulators",
+                modality: "GESTIÓN CLÍNICA",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "🏥",
+                desc: "Construye y administra tu departamento de radiología: adquiere resonadores 3T y escáneres TC, contrata especialistas, atiende emergencias Código ACV y optimiza el rendimiento del servicio.",
+                target: "Estrategia & Dirección Médica",
+                isNew: true
+            },
+            {
+                title: "BI-RADS Detective",
+                subtitle: "Screening Mamográfico & Criterios ACR",
+                file: "birads_detective_mammo.html",
+                category: "simulators",
+                modality: "MAMOGRAFÍA",
+                badgeColor: "bg-rose-950 text-rose-300 border-rose-800",
+                icon: "🎀",
+                desc: "Workstation mamográfica con lupa de magnificación 3X, modo tomosíntesis 3D y evaluación estructurada BI-RADS 0-5.",
+                target: "Especialista / Residente",
+                isNew: true
+            },
+            {
+                title: "MRI Zone IV: Safety Guard",
+                subtitle: "Oficial de Seguridad RM & Efecto Misil",
+                file: "mri_zone4_safety_guard.html",
+                category: "simulators",
+                modality: "RESONANCIA MAGNÉTICA",
+                badgeColor: "bg-cyan-950 text-cyan-300 border-cyan-800",
+                icon: "🧲",
+                desc: "Inspección estilo Papers, Please en frontera de Zona IV. Detector Ferroguard, implantes ASTM F2503 y botón de Quench.",
+                target: "Tecnólogo / MRSO",
+                isNew: true
+            },
+            {
+                title: "ALARA Master",
+                subtitle: "Dosimetría & Optimización de TC",
+                file: "alara_dose_optimizer.html",
+                category: "simulators",
+                modality: "TOMOGRAFÍA COMPUTADA",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "☢️",
+                desc: "Cálculo en vivo de CTDIvol, DLP y Dosis Efectiva (mSv). Simulación de ruido cuántico, modulación AEC y algoritmos Deep Learning.",
+                target: "Tecnólogo / Físico Médico",
+                isNew: true
+            },
+            {
+                title: "Doppler Flow Clinic",
+                subtitle: "Ultrasonido Vascular & Espectral",
+                file: "doppler_spectral_flow.html",
+                category: "simulators",
+                modality: "ECOGRAFÍA VASCULAR",
+                badgeColor: "bg-blue-950 text-blue-300 border-blue-800",
+                icon: "🌊",
+                desc: "Simulador dúplex con corrección de ángulo θ ≤ 60°, control de aliasing (Nyquist), cálculo de PSV/EDV/IR y audio pulsátil.",
+                target: "Ecografista / Residente",
+                isNew: true
+            },
+            {
+                title: "PET-CT SUV Blaster",
+                subtitle: "Fusión Molecular 18F-FDG & Deauville",
+                file: "pet_ct_suv_blaster.html",
+                category: "simulators",
+                modality: "MEDICINA NUCLEAR",
+                badgeColor: "bg-purple-950 text-purple-300 border-purple-800",
+                icon: "✨",
+                desc: "Workstation de fusión TC anatómico + PET metabólico, medición de SUVmax por ROI, criterios Deauville y sonido Geiger.",
+                target: "Oncología / Medicina Nuclear",
+                isNew: true
+            },
+            {
+                title: "Pediatric Rad Patrol",
+                subtitle: "Urgencias Infantiles & Cuerpos Extraños",
+                file: "pediatric_rad_patrol.html",
+                category: "urgency",
+                modality: "PEDIATRÍA / RX",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "👶",
+                desc: "Triage vital: Pila de botón vs moneda (doble halo/escalón), intususcepción (donut), fracturas en rodete e imanes.",
+                target: "Urgencias / Pediatría",
+                isNew: true
+            },
+            {
+                title: "Rad-Detective: Medical Clue",
+                subtitle: "Deducción & Diagnóstico Diferencial",
+                file: "rad_clue_akinator.html",
+                category: "arcade",
+                modality: "MULTIMODALIDAD",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "🕵️‍♂️",
+                desc: "Pizarra de detective estilo Clue/Akinator. Interroga fases dinámicas, secuencias de RM y formula acusaciones diagnósticas.",
+                target: "Residentes / Médicos",
+                isNew: true
+            },
+            {
+                title: "Stroke Rush",
+                subtitle: "Código ACV & ASPECTS Master",
+                file: "stroke_aspects_rush.html",
+                category: "urgency",
+                modality: "NEURORADIOLOGÍA",
+                badgeColor: "bg-red-950 text-red-300 border-red-700",
+                icon: "🧠",
+                desc: "Protocolo de Código Ictus contrarreloj. Descarte de hemorragia, cálculo interactivo de las 10 regiones ASPECTS y angio-TC para LVO.",
+                target: "Urgencias / Neurorradiología",
+                isNew: true
+            },
+            {
+                title: "K-Space Puzzle",
+                subtitle: "El Tetris del Espacio K en Resonancia",
+                file: "kspace_mri_puzzle.html",
+                category: "simulators",
+                modality: "FÍSICA RM / FFT",
+                badgeColor: "bg-purple-950 text-purple-300 border-purple-700",
+                icon: "🧩",
+                desc: "Laboratorio de reconstrucción 2D-IFFT. Centro vs periferia, aceleración SENSE/GRAPPA R=2, spike de ruido y simetría de Half-Fourier.",
+                target: "Física Médica / Tecnólogos",
+                isNew: true
+            },
+            {
+                title: "Bolus Tracking Master",
+                subtitle: "Inyectora Bicabezal & Curvas de Realce TC",
+                file: "contrast_bolus_tracker.html",
+                category: "simulators",
+                modality: "TOMOGRAFÍA CONTRASTADA",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-700",
+                icon: "💉",
+                desc: "Simulador de bomba inyectora dual (yodo + salino chaser). Monitoreo dinámico con ROI, umbrales de trigger y curvas de realce arterial y venoso.",
+                target: "Tecnólogos / Radiología",
+                isNew: true
+            },
+            {
+                title: "Chest Silhouette Solver",
+                subtitle: "Signo de la Silueta de Felson & Atelectasias",
+                file: "chest_silhouette_solver.html",
+                category: "simulators",
+                modality: "RADIOGRAFÍA DE TÓRAX",
+                badgeColor: "bg-blue-950 text-blue-300 border-blue-700",
+                icon: "🫁",
+                desc: "Consola de lectura de tórax AP y Lateral. Signo de la silueta de Felson, colapso lobar (signo de Golden), signo de la columna y botón aórtico.",
+                target: "Medicina Interna / Neumología / Residencia",
+                isNew: true
+            },
+            {
+                title: "MSK Ultrasound Clinic",
+                subtitle: "Tendones & Anisotropía Dinámica",
+                file: "msk_ultrasound_clinic.html",
+                category: "simulators",
+                modality: "ECOGRAFÍA MSK",
+                badgeColor: "bg-cyan-950 text-cyan-300 border-cyan-700",
+                icon: "🦴",
+                desc: "Simulador de ecografía musculoesquelética de 18 MHz. Corrección de anisotropía con báscula (Heel-Toe), roturas PASTA, transfixiantes y Power Doppler.",
+                target: "Traumatología / Fisiatría / Radiología",
+                isNew: true
+            },
+            {
+                title: "Cardio-SPECT Polar Map",
+                subtitle: "17 Segmentos AHA & Medicina Nuclear",
+                file: "cardio_spect_polar_map.html",
+                category: "simulators",
+                modality: "CARDIOLOGÍA NUCLEAR",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-700",
+                icon: "☢️",
+                desc: "Workstation de perfusión miocárdica (99mTc-MIBI). Mapas polares de esfuerzo y reposo (Bull's eye), cálculo de SSS/SRS/SDS, dilatación transitoria (TID) y modo Ciné Gated.",
+                target: "Cardiología / Medicina Nuclear / Residentes",
+                isNew: true
+            },
+            {
+                title: "C-Arm Scatter Shield",
+                subtitle: "Radioprotección Quirúrgica & Simulación Dosimétrica",
+                file: "c_arm_scatter_shield.html",
+                category: "simulators",
+                modality: "FLUOROSCOPÍA / ARCO EN C",
+                badgeColor: "bg-yellow-950 text-yellow-300 border-yellow-700",
+                icon: "🛡️",
+                desc: "Simulador de quirófano en vivo con cálculo de dispersión Compton ($1/d^2$). Tubo bajo vs sobre camilla, faldón plomado, biombo acrílico y dosímetros en tiempo real para todo el equipo.",
+                target: "Cirujanos / Anestesistas / Tecnólogos / Enfermería",
+                isNew: true
+            },
+            {
+                title: "Don't Call It A Tumor!",
+                subtitle: "Variantes Anatómicas & Lesiones 'No Tocar'",
+                file: "dont_call_it_a_tumor.html",
+                category: "arcade",
+                modality: "MULTIMODALIDAD / ONCOLOGÍA",
+                badgeColor: "bg-purple-950 text-purple-300 border-purple-700",
+                icon: "🛑",
+                desc: "Comité de Tumores interactivo. Identifica y desestima biopsias iatrogénicas en defectos de Stafne, enostosis, lóbulo de la ácigos, miositis osificante y tumores fantasma.",
+                target: "Comité Oncológico / Cirugía / Traumatología / Radiología",
+                isNew: true
+            },
+            {
+                title: "Rad-Galaga: Photon Defender",
+                subtitle: "Arcade de Física de Rayos X & Artefactos",
+                file: "rad_galaga_photon_defender.html",
+                category: "arcade",
+                modality: "FÍSICA MÉDICA / RETRO ARCADE",
+                badgeColor: "bg-cyan-950 text-cyan-300 border-cyan-700",
+                icon: "👾",
+                desc: "Shooter vertical clásico estilo Galaga. Pilota el cañón de ánodo giratorio, modula 50 vs 120 keV, recolecta filtros de aluminio y destruye enjambres de Spikes de K-Space, Aliasing y Quenches magnéticos.",
+                target: "Tecnólogos / Físicos Médicos / Gamers",
+                isNew: true
+            },
+            {
+                title: "Rad-Racer: Vascular Grand Prix",
+                subtitle: "Carreras de Contraste Yodado & Código Ictus",
+                file: "rad_racer_vascular_grand_prix.html",
+                category: "arcade",
+                modality: "ANGIOGRAFÍA / RETRO RACER",
+                badgeColor: "bg-red-950 text-red-300 border-red-700",
+                icon: "🏎️",
+                desc: "Juego de carreras pseudo-3D estilo OutRun/Rad Racer. Conduce el bólido de contraste por la autopista aórtica a 300 PSI, esquiva placas de ateroma calcificadas y activa el nitro salino para llegar a tiempo a la bifurcación ilíaca.",
+                target: "Hemodinamistas / Urgencias / Gamers",
+                isNew: true
+            },
+            {
+                title: "Rad-Pinball: The Gantry Wizard",
+                subtitle: "Pinball Electromecánico de Radiología",
+                file: "radiology_pinball_wizard.html",
+                category: "arcade",
+                modality: "FÍSICA MÉDICA / RETRO PINBALL",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-700",
+                icon: "⚡",
+                desc: "Mesa de pinball electromecánica a 60 FPS con física realista. Bumpers de ánodo giratorio de tungsteno, drop targets A-L-A-R-A, pozo de quench magnético 3.0T, rampa de gantry helicoidal y Multi-Ball de 511 keV.",
+                target: "Gamers / Estudiantes / Especialistas",
+                isNew: true
+            },
+            {
+                title: "Rad-Man: The PACS Maze",
+                subtitle: "El Pac-Man Clásico de Radiología",
+                file: "rad_pacman_pacs_maze.html",
+                category: "arcade",
+                modality: "SISTEMAS PACS / RETRO ARCADE",
+                badgeColor: "bg-yellow-950 text-yellow-300 border-yellow-700",
+                icon: "🟡",
+                desc: "El clásico juego arcade Pac-Man a 60 FPS. Come todos los paquetes de señal DICOM en el laberinto del servidor PACS, huye de los 4 fantasmas (Ruido Cuántico, Aliasing, Movimiento y Endurecimiento del Haz) y activa los Filtros de Reconstrucción Iterativa (Energizers) para cazarlos.",
+                target: "Gamers / Todo Público / Informática Médica",
+                isNew: true
+            },
+
+            // --- SIMULADORES Y CLÍNICOS PREVIOS ---
+            {
+                title: "POCUS Master",
+                subtitle: "Ecografía de Urgencias & Protocolo eFAST",
+                file: "pocus_fast_simulator.html",
+                category: "urgency",
+                modality: "ULTRASONIDO POCUS",
+                badgeColor: "bg-cyan-950 text-cyan-300 border-cyan-800",
+                icon: "📡",
+                desc: "Simulador con transductor interactivo para explorar las 5 ventanas eFAST en shock room con líquido libre peritoneal.",
+                target: "Urgenciólogos / Residentes"
+            },
+            {
+                title: "Angio Navigator",
+                subtitle: "Radiología Intervencionista & Hemodinamia",
+                file: "angio_navigator.html",
+                category: "simulators",
+                modality: "INTERVENCIONISMO",
+                badgeColor: "bg-rose-950 text-rose-300 border-rose-800",
+                icon: "🩸",
+                desc: "Navegación de guías y catéteres en árbol vascular coronario y aórtico bajo control fluoroscópico simulado.",
+                target: "Hemodinamistas / Tecnólogos"
+            },
+            {
+                title: "Cardio CT: Rhythm Master",
+                subtitle: "Sincronización Cardíaca & Gating",
+                file: "cardio_ct_rhythm.html",
+                category: "simulators",
+                modality: "TOMOGRAFÍA CARDÍACA",
+                badgeColor: "bg-red-950 text-red-300 border-red-800",
+                icon: "❤️",
+                desc: "Control de gating retrospectivo y prospectivo en TC coronaria ante arritmias y taquicardia.",
+                target: "Cardioradiología / Tecnólogos"
+            },
+            {
+                title: "Artifact Buster",
+                subtitle: "Consola Técnica de Artefactos TC & RM",
+                file: "artifact_buster_console.html",
+                category: "simulators",
+                modality: "TC & RM CONSOLA",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "🛠️",
+                desc: "Reconoce y elimina artefactos técnicos: aliasing, endurecimiento de haz, movimiento y susceptibilidad magnética.",
+                target: "Tecnólogos Médicos"
+            },
+            {
+                title: "CT Slice Scroller",
+                subtitle: "Rastreador de Cortes PACS 3D",
+                file: "ct_slice_scroller.html",
+                category: "simulators",
+                modality: "TOMOGRAFÍA COMPUTADA",
+                badgeColor: "bg-blue-950 text-blue-300 border-blue-800",
+                icon: "📑",
+                desc: "Navegación fluida por cortes tomográficos axiales y multiplanares para detectar lesiones ocultas.",
+                target: "Residentes / Tecnólogos"
+            },
+            {
+                title: "Simulador PACS Ventanas",
+                subtitle: "Maestro de Ventanas TAC",
+                file: "simulador_pacs_radiologia.html",
+                category: "simulators",
+                modality: "TOMOGRAFÍA COMPUTADA",
+                badgeColor: "bg-slate-900 text-slate-300 border-slate-700",
+                icon: "🖥️",
+                desc: "Entrena el ajuste manual del Window Width (WW) y Window Level (WL) para mediastino, pulmón y hueso.",
+                target: "Estudiantes / Tecnólogos"
+            },
+            {
+                title: "Trauma Room",
+                subtitle: "Spot the Finding en Urgencias",
+                file: "trauma_room_spot_the_finding.html",
+                category: "urgency",
+                modality: "URGENCIAS / TRAUMA",
+                badgeColor: "bg-red-950 text-red-300 border-red-800",
+                icon: "🚑",
+                desc: "Detección rápida contrarreloj de hallazgos críticos de trauma en radiología convencional y TC.",
+                target: "Urgencias / Residentes"
+            },
+            {
+                title: "Radiology Triage Rush",
+                subtitle: "Protocol & Safety Inspector",
+                file: "radiology_triage_rush.html",
+                category: "urgency",
+                modality: "GESTIÓN CLÍNICA",
+                badgeColor: "bg-orange-950 text-orange-300 border-orange-800",
+                icon: "⏱️",
+                desc: "Priorización ágil de solicitudes de imagen, compatibilidad de contraste yodado y creatinina.",
+                target: "Recepción / Triage"
+            },
+
+            // --- ARCADE, QUIZZES Y JUEGOS DE MESA ---
+            {
+                title: "RadioPoly",
+                subtitle: "Monopoly de Imagenología Médica",
+                file: "radiology_monopoly.html",
+                category: "arcade",
+                modality: "JUEGO DE MESA",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "🎲",
+                desc: "Compra resonadores, centros de escaneo y gestiona contratos de radiología en una partida multijugador.",
+                target: "Todos los niveles"
+            },
+            {
+                title: "Radiology Millionaire",
+                subtitle: "¿Quién Quiere Ser Radiólogo Millonario?",
+                file: "radiology_millionaire.html",
+                category: "arcade",
+                modality: "TRIVIA CLÍNICA",
+                badgeColor: "bg-yellow-950 text-yellow-300 border-yellow-800",
+                icon: "💰",
+                desc: "Concurso de preguntas diagnósticas por niveles, comodín del 50:50 y llamada al especialista senior.",
+                target: "Estudiantes / Residentes"
+            },
+            {
+                title: "Radiordle",
+                subtitle: "Adivina el Signo Radiològico",
+                file: "radiordle.html",
+                category: "arcade",
+                modality: "WORDLE MÉDICO",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "🟩",
+                desc: "El clásico juego de palabras adaptado a signos diagnósticos, epónimos y conceptos de imagenología.",
+                target: "Todos los niveles"
+            },
+            {
+                title: "Imaging Tower Defense",
+                subtitle: "Tower Defense del Servicio Radiológico",
+                file: "imaging_tower_defense.html",
+                category: "arcade",
+                modality: "ESTRATEGIA",
+                badgeColor: "bg-indigo-950 text-indigo-300 border-indigo-800",
+                icon: "🏰",
+                desc: "Defiende el flujo de trabajo del servicio construyendo estaciones de informe, consolas y teleradiología.",
+                target: "Arcade / Estrategia"
+            },
+            {
+                title: "Rad-Sweeper",
+                subtitle: "Buscaminas & Detector de Metástasis",
+                file: "rad_sweeper_buscaminas.html",
+                category: "arcade",
+                modality: "BUSCAMINAS",
+                badgeColor: "bg-amber-950 text-amber-300 border-amber-800",
+                icon: "💣",
+                desc: "Despeja el parénquima identificando lesiones secundarias sin detonar artefactos de confusión.",
+                target: "Arcade / Lógica"
+            },
+            {
+                title: "Radiology Orders Chef",
+                subtitle: "Pedidos & Urgencias PACS",
+                file: "radiology_orders_chef.html",
+                category: "arcade",
+                modality: "TIME MANAGEMENT",
+                badgeColor: "bg-rose-950 text-rose-300 border-rose-800",
+                icon: "👨‍🍳",
+                desc: "Juego de cocina adaptado a la preparación y entrega contra el tiempo de exámenes de urgencia.",
+                target: "Arcade / Agilidad"
+            },
+            {
+                title: "Radiology Tile Match",
+                subtitle: "Emparejamiento de Fichas Médicas",
+                file: "radiology_tile_match_medica.html",
+                category: "arcade",
+                modality: "PUZZLE",
+                badgeColor: "bg-purple-950 text-purple-300 border-purple-800",
+                icon: "🧩",
+                desc: "Combina ternas de modalidades y anatomías idénticas para despejar el tablero.",
+                target: "Arcade / Casual"
+            },
+            {
+                title: "Rad-Bubble",
+                subtitle: "Puzzle Bobble de Imagenología",
+                file: "rad_puzzle_bobble.html",
+                category: "arcade",
+                modality: "BUBBLE SHOOTER",
+                badgeColor: "bg-cyan-950 text-cyan-300 border-cyan-800",
+                icon: "🫧",
+                desc: "Dispara burbujas de modalidades médicas reales emparejando grupos de colores.",
+                target: "Arcade / Casual"
+            },
+            {
+                title: "Memorice de Resonancia",
+                subtitle: "Pares de Secuencias T1, T2 & FLAIR",
+                file: "memory_game.html",
+                category: "arcade",
+                modality: "MEMORICE",
+                badgeColor: "bg-slate-900 text-slate-300 border-slate-700",
+                icon: "🧠",
+                desc: "Encuentra las parejas de secuencias de resonancia magnética correlacionando contraste de líquidos y grasa.",
+                target: "Estudiantes / Principiantes"
+            },
+            {
+                title: "Sopa de Letras Radiológica",
+                subtitle: "RadSearch Terminología Médica",
+                file: "sopa_letras_radiologia.html",
+                category: "arcade",
+                modality: "SOPA DE LETRAS",
+                badgeColor: "bg-slate-900 text-slate-300 border-slate-700",
+                icon: "🔤",
+                desc: "Descubre términos de anatomía, signos y patologías ocultos en la sopa de letras.",
+                target: "Estudiantes"
+            },
+            {
+                title: "RadAnatomía Arcade",
+                subtitle: "Mini Juegos Anatómicos",
+                file: "rad_anatomia_arcade.html",
+                category: "arcade",
+                modality: "ANATOMÍA",
+                badgeColor: "bg-emerald-950 text-emerald-300 border-emerald-800",
+                icon: "🦴",
+                desc: "Identificación anatómica veloz de estructuras óseas y viscerales.",
+                target: "Estudiantes"
+            },
+            {
+                title: "RadCompare Arcade",
+                subtitle: "Comparación de Exámenes Médicos",
+                file: "rad_comparativa_arcade.html",
+                category: "arcade",
+                modality: "COMPARATIVA",
+                badgeColor: "bg-blue-950 text-blue-300 border-blue-800",
+                icon: "⚖️",
+                desc: "Detecta diferencias entre estudios previos y actuales de control.",
+                target: "Residentes"
+            },
+            {
+                title: "RadGames Lab",
+                subtitle: "Laboratorio de Mini-Juegos",
+                file: "rad_games_lab.html",
+                category: "arcade",
+                modality: "COLECCIÓN",
+                badgeColor: "bg-indigo-950 text-indigo-300 border-indigo-800",
+                icon: "🧪",
+                desc: "Centro de experimentación y prototipos interactivos de aprendizaje.",
+                target: "Todos los niveles"
+            },
+            {
+                title: "Arcade Mini Games",
+                subtitle: "Hub Clásico de Mini-Juegos",
+                file: "mini_games_arcade.html",
+                category: "arcade",
+                modality: "COLECCIÓN",
+                badgeColor: "bg-slate-900 text-slate-300 border-slate-700",
+                icon: "🕹️",
+                desc: "Recopilación arcade original de desafíos de rapidez diagnóstica.",
+                target: "Todos los niveles"
+            },
+
+            // --- HERRAMIENTAS Y SCRAPERS ---
+            {
+                title: "Radiopaedia Downloader (MD)",
+                subtitle: "Reporte de Casos en Markdown",
+                file: "radiopaedia_downloader_tool.html",
+                category: "tools",
+                modality: "UTILIDAD WEB",
+                badgeColor: "bg-slate-900 text-slate-400 border-slate-800",
+                icon: "📥",
+                desc: "Extractor de casos clínicos de Radiopaedia para generar documentación de estudio en formato Markdown.",
+                target: "Docencia / Estudio"
+            },
+            {
+                title: "Radiopaedia Downloader (JSON)",
+                subtitle: "Exportador de Casos en JSON",
+                file: "radiopaedia_downloader_tool_json.html",
+                category: "tools",
+                modality: "UTILIDAD DATOS",
+                badgeColor: "bg-slate-900 text-slate-400 border-slate-800",
+                icon: "📊",
+                desc: "Herramienta técnica para exportar casos estructurados de Radiopaedia en esquemas JSON.",
+                target: "Desarrollo / Datos"
+            },
+            {
+                title: "MRIMaster Downloader",
+                subtitle: "Extractor de Protocolos RM (JSON)",
+                file: "mrimaster_downloader_tool_json.html",
+                category: "tools",
+                modality: "UTILIDAD DATOS",
+                badgeColor: "bg-slate-900 text-slate-400 border-slate-800",
+                icon: "💾",
+                desc: "Descarga protocolos y secuencias de resonancia magnética organizadas desde MRIMaster.",
+                target: "Protocolos / Tecnólogos"
+            }
+        ];
+
+        // --- RENDERIZADOR DE LA GRILLA DE APLICACIONES ---
+        let currentFilter = "all";
+        let searchQuery = "";
+
+        function renderGrid() {
+            const grid = document.getElementById('games-grid');
+            grid.innerHTML = '';
+
+            const filtered = GAMES_DATABASE.filter(g => {
+                const matchCategory = (currentFilter === "all" || g.category === currentFilter);
+                const query = searchQuery.toLowerCase().trim();
+                const matchSearch = query === "" || 
+                    g.title.toLowerCase().includes(query) ||
+                    g.subtitle.toLowerCase().includes(query) ||
+                    g.modality.toLowerCase().includes(query) ||
+                    g.desc.toLowerCase().includes(query);
+                return matchCategory && matchSearch;
+            });
+
+            document.getElementById('visible-count').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full py-16 text-center text-slate-500 mono-console">
+                        <span class="text-3xl block mb-2">🔍</span>
+                        No se encontraron aplicaciones con el criterio "${searchQuery}".
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach(g => {
+                const card = document.createElement('div');
+                card.className = "game-card border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between relative shadow-lg";
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Header de la tarjeta con Modalidad y Badge Nuevo -->
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded border mono-console ${g.badgeColor}">
+                                ${g.modality}
+                            </span>
+                            ${g.isNew ? '<span class="text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-700 px-1.5 py-0.5 rounded font-black mono-console animate-pulse">NUEVO</span>' : ''}
+                        </div>
+
+                        <!-- Título e Icono -->
+                        <div class="flex items-start gap-3 mb-2.5">
+                            <span class="text-2xl p-2 rounded-xl bg-slate-900 border border-slate-800 shrink-0 shadow-inner">${g.icon}</span>
+                            <div>
+                                <h3 class="font-bold text-sm text-white leading-tight group-hover:text-cyan-400 transition">${g.title}</h3>
+                                <p class="text-[11px] text-cyan-400 font-semibold">${g.subtitle}</p>
+                            </div>
+                        </div>
+
+                        <!-- Descripción breve -->
+                        <p class="text-xs text-slate-400 leading-relaxed mb-4">
+                            ${g.desc}
+                        </p>
+                    </div>
+
+                    <!-- Footer de tarjeta: Target y Botón de Apertura -->
+                    <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 mt-auto">
+                        <span class="text-[10px] text-slate-500 mono-console truncate">
+                            🎯 ${g.target}
+                        </span>
+                        <a href="${g.file}" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-bold text-slate-950 text-xs tracking-wider uppercase transition shadow-md shadow-cyan-950/40 flex items-center gap-1 shrink-0">
+                            <span>ABRIR</span>
+                            <span>➔</span>
+                        </a>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        // --- LISTENERS DE FILTROS Y BÚSQUEDA ---
+        document.querySelectorAll('.tab-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-filter-btn').forEach(b => {
+                    b.classList.remove('tab-btn-active');
+                    b.classList.add('bg-slate-950', 'text-slate-400', 'border-slate-800');
+                });
+                btn.classList.add('tab-btn-active');
+                btn.classList.remove('bg-slate-950', 'text-slate-400', 'border-slate-800');
+
+                currentFilter = btn.dataset.cat;
+                renderGrid();
+            });
+        });
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderGrid();
+        });
+
+        // Inicializar
+        renderGrid();
+    </script>
+</body>
+</html>

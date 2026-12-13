@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Pool: Billar de Dispersión Compton</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', monospace, sans-serif;
+        }
+        .felt-pattern {
+            background-color: #064e3b;
+            background-image: radial-gradient(circle at 50% 50%, #047857 0%, #064e3b 85%, #022c22 100%);
+        }
+        .table-cushion {
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.7);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between">
+
+    <!-- BARRA SUPERIOR TÁCTICA -->
+    <header class="bg-slate-900 border-b border-emerald-800/60 px-4 py-2 flex items-center justify-between z-20">
+        <div class="flex items-center space-x-3">
+            <a href="index.html" class="bg-slate-800 hover:bg-emerald-950 text-emerald-400 hover:text-white px-3 py-1.5 rounded-lg border border-emerald-700/60 text-xs font-bold flex items-center transition">
+                <span>◀ Salir al Hub</span>
+            </a>
+            <div class="border-l border-slate-700 h-6"></div>
+            <div>
+                <h1 class="text-sm md:text-base font-orbitron text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 tracking-wider flex items-center gap-2">
+                    <span>🎱</span> RAD-POOL 8-BALL: <span class="text-amber-400 font-sans text-xs md:text-sm font-black uppercase">Compton Scatter</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- INFORMACIÓN DE TIROS Y PUNTUACIÓN -->
+        <div class="flex items-center space-x-6">
+            <div class="text-center font-orbitron">
+                <span class="text-[9px] text-slate-400 block uppercase">Tiros Realizados</span>
+                <span id="shots-display" class="text-xs md:text-sm text-cyan-300 font-bold">0</span>
+            </div>
+            <div class="text-center font-orbitron">
+                <span class="text-[9px] text-slate-400 block uppercase">Partículas Embocadas</span>
+                <span id="pocketed-display" class="text-xs md:text-sm text-emerald-400 font-bold">0 / 15</span>
+            </div>
+            <div class="text-center font-orbitron">
+                <span class="text-[9px] text-slate-400 block uppercase">Puntuación</span>
+                <span id="score-display" class="text-sm md:text-base text-amber-300 font-black">0</span>
+            </div>
+        </div>
+
+        <!-- CONTROLES -->
+        <div class="flex items-center space-x-2">
+            <button id="btn-sound" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 p-2 rounded-lg border border-slate-700 text-xs" title="Sonido">
+                <span id="sound-icon">🔊</span>
+            </button>
+            <button id="btn-rerack" class="bg-emerald-900 hover:bg-emerald-800 text-emerald-200 px-3 py-1.5 rounded-lg border border-emerald-600 text-xs font-bold transition flex items-center gap-1">
+                <span>🔄</span> Re-Armar Mesa
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA DE JUEGO PRINCIPAL -->
+    <main class="relative flex-1 w-full h-full flex flex-col items-center justify-center bg-slate-950 overflow-hidden p-2">
+        
+        <!-- CANVAS DE LA MESA DE BILLAR -->
+        <div class="relative flex items-center justify-center max-w-full max-h-full">
+            <canvas id="poolCanvas" class="block rounded-3xl border-8 border-amber-950 shadow-2xl table-cushion cursor-crosshair"></canvas>
+        </div>
+
+        <!-- BANNER DE CONSEJOS / ESTADO DE TIRO -->
+        <div id="status-banner" class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-slate-900/90 border border-emerald-500/60 rounded-full px-5 py-1 text-xs md:text-sm font-semibold text-emerald-200 pointer-events-none shadow-lg flex items-center gap-2">
+            <span>💡</span> Mueve el ratón para apuntar el haz láser colimador. Arrastra la barra de potencia y suelta para tirar.
+        </div>
+
+        <!-- PANEL INFERIOR DE POTENCIA Y EFECTO DE TIRO -->
+        <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl px-6 py-2.5 flex items-center space-x-6 shadow-2xl z-20">
+            <!-- Selector de Potencia -->
+            <div class="flex items-center space-x-3">
+                <span class="text-xs font-orbitron font-bold text-amber-400 uppercase">Potencia (kVp):</span>
+                <input type="range" id="power-slider" min="15" max="100" value="50" class="w-32 md:w-48 accent-emerald-500 cursor-pointer">
+                <span id="power-label" class="font-orbitron font-bold text-xs text-emerald-300 w-10">50%</span>
+            </div>
+
+            <div class="border-l border-slate-700 h-8"></div>
+
+            <!-- Botón de Disparo Rápido -->
+            <button id="btn-shoot" class="bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-orbitron font-black text-xs md:text-sm px-5 py-2 rounded-xl shadow-lg transition transform active:scale-95">
+                DISPARAR ⚡
+            </button>
+        </div>
+
+        <!-- MODAL OVERLAY: VICTORIA / DERROTA -->
+        <div id="game-over-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-40 p-4 text-center">
+            <div class="bg-slate-900 border-2 border-emerald-500 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+                <div id="modal-icon" class="text-6xl mb-2">🏆</div>
+                <h2 id="modal-title" class="font-orbitron text-2xl md:text-3xl text-emerald-400 font-black mb-1">¡MESA DESCONTAMINADA!</h2>
+                <p id="modal-subtitle" class="text-slate-300 text-xs mb-4">Has embocado todas las partículas con dispersión elástica perfecta.</p>
+
+                <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700 mb-6 space-y-2 text-xs md:text-sm font-mono">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Tiros Totales:</span>
+                        <span id="modal-shots" class="font-bold text-cyan-300">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Efectividad Compton:</span>
+                        <span id="modal-accuracy" class="font-bold text-emerald-400">92%</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Puntaje Final:</span>
+                        <span id="modal-score" class="font-bold text-amber-300 text-base">0</span>
+                    </div>
+                </div>
+
+                <button id="modal-btn-replay" class="w-full bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-slate-950 font-orbitron font-black py-3 rounded-xl shadow-lg transition">
+                    JUGAR OTRA PARTIDA 🔄
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- MOTOR DE FÍSICA Y RENDERIZADO DEL BILLAR -->
+    <script>
+    /* ==========================================================================
+       RAD-POOL 8-BALL: COMPTON SCATTER BILLIARDS
+       Motor físico 2D de colisiones elásticas, conservación de momento e impulsos.
+       ========================================================================== */
+
+    // --- SÍNTESIS DE AUDIO PROCEDURAL ---
+    class PoolAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        // Golpe de taco a bola blanca
+        playCueHit(power) {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(240, t);
+            osc.frequency.exponentialRampToValueAtTime(70, t + 0.1);
+
+            const vol = Math.min(0.6, 0.15 + (power / 100) * 0.45);
+            gain.gain.setValueAtTime(vol, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.1);
+        }
+
+        // Choque elástico entre bolas (Clack de resina)
+        playBallBallHit(relativeSpeed) {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            // Frecuencia alta y percusiva
+            const freq = 1200 + Math.random() * 300;
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(300, t + 0.04);
+
+            const vol = Math.min(0.5, 0.05 + (relativeSpeed / 600) * 0.45);
+            gain.gain.setValueAtTime(vol, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.04);
+        }
+
+        // Rebote en banda amortiguadora de goma
+        playCushionHit(speed) {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(120, t);
+            osc.frequency.exponentialRampToValueAtTime(45, t + 0.08);
+
+            const vol = Math.min(0.35, 0.05 + (speed / 500) * 0.3);
+            gain.gain.setValueAtTime(vol, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.08);
+        }
+
+        // Bola embocada en la tronera
+        playPocketDrop() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(180, t);
+            osc.frequency.exponentialRampToValueAtTime(60, t + 0.22);
+
+            gain.gain.setValueAtTime(0.4, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.22);
+        }
+
+        // Fanfarria de victoria
+        playVictory() {
+            if (this.muted) return;
+            this.init();
+            const notes = [392.00, 523.25, 659.25, 783.99];
+            notes.forEach((f, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, this.ctx.currentTime + i * 0.12);
+                gain.gain.setValueAtTime(0.25, this.ctx.currentTime + i * 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + i * 0.12 + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + i * 0.12);
+                osc.stop(this.ctx.currentTime + i * 0.12 + 0.3);
+            });
+        }
+    }
+
+    const audio = new PoolAudioEngine();
+
+    // --- PROPIEDADES DE LAS 16 BOLAS DE BILLAR ---
+    const BALL_DATA = [
+        { num: 0,  type: 'CUE',    color: '#ffffff', name: 'Fotón Incidente', isotope: 'hν (0)' },
+        { num: 1,  type: 'SOLID',  color: '#eab308', name: 'Tecnecio-99m',    isotope: '99mTc' },
+        { num: 2,  type: 'SOLID',  color: '#2563eb', name: 'Flúor-18',        isotope: '18F' },
+        { num: 3,  type: 'SOLID',  color: '#dc2626', name: 'Yodo-131',        isotope: '131I' },
+        { num: 4,  type: 'SOLID',  color: '#9333ea', name: 'Galio-67',        isotope: '67Ga' },
+        { num: 5,  type: 'SOLID',  color: '#ea580c', name: 'Lutecio-177',     isotope: '177Lu' },
+        { num: 6,  type: 'SOLID',  color: '#16a34a', name: 'Cobalto-60',      isotope: '60Co' },
+        { num: 7,  type: 'SOLID',  color: '#7f1d1d', name: 'Cesio-137',       isotope: '137Cs' },
+        { num: 8,  type: 'EIGHT',  color: '#0f172a', name: 'Plomo-208',       isotope: '208Pb' },
+        { num: 9,  type: 'STRIPE', color: '#eab308', name: 'Rayos X K-Alfa',   isotope: 'Kα1' },
+        { num: 10, type: 'STRIPE', color: '#2563eb', name: 'Bremsstrahlung',  isotope: 'Brems' },
+        { num: 11, type: 'STRIPE', color: '#dc2626', name: 'Gamma 511 keV',   isotope: '511keV' },
+        { num: 12, type: 'STRIPE', color: '#9333ea', name: 'Rayos X K-Beta',   isotope: 'Kβ' },
+        { num: 13, type: 'STRIPE', color: '#ea580c', name: 'Dispersión Thomson',isotope: 'Thoms' },
+        { num: 14, type: 'STRIPE', color: '#16a34a', name: 'Efecto Fotoeléctrico', isotope: 'P-Elec' },
+        { num: 15, type: 'STRIPE', color: '#7f1d1d', name: 'Dispersión Compton', isotope: 'Compt' }
+    ];
+
+    // --- CLASE: BOLA DE BILLAR / PARTÍCULA ---
+    class Ball {
+        constructor(num, x, y, radius = 13) {
+            this.num = num;
+            this.data = BALL_DATA[num];
+            this.x = x;
+            this.y = y;
+            this.vx = 0;
+            this.vy = 0;
+            this.radius = radius;
+            this.mass = (num === 8) ? 1.15 : 1.0; // La bola 8 de plomo es ligeramente más densa
+            this.pocketed = false;
+            this.inPocketAnimation = 0; // Temporizador de succión
+        }
+
+        update(dt, friction) {
+            if (this.pocketed) return;
+
+            // Integración de velocidad
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+
+            // Fricción de la mesa (deceleración gradual)
+            this.vx *= Math.pow(friction, dt * 60);
+            this.vy *= Math.pow(friction, dt * 60);
+
+            // Detención total en velocidades ínfimas
+            if (Math.hypot(this.vx, this.vy) < 1.5) {
+                this.vx = 0;
+                this.vy = 0;
+            }
+        }
+
+        draw(ctx) {
+            if (this.pocketed) return;
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Sombra en el paño
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(2, 3, this.radius, this.radius * 0.85, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Esfera sólida
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = (this.data.type === 'STRIPE') ? '#f8fafc' : this.data.color;
+            ctx.fill();
+
+            // Si es rayada, pintar la franja central de color
+            if (this.data.type === 'STRIPE') {
+                ctx.beginPath();
+                ctx.rect(-this.radius, -this.radius * 0.55, this.radius * 2, this.radius * 1.1);
+                ctx.fillStyle = this.data.color;
+                ctx.fill();
+            }
+
+            // Borde sutil
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Círculo blanco central para el número (excepto la blanca)
+            if (this.num !== 0) {
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius * 0.48, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Número
+                ctx.fillStyle = '#0f172a';
+                ctx.font = 'bold 8px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.num.toString(), 0, 0.5);
+            }
+
+            // Reflejo especular de luz superior
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+            ctx.beginPath();
+            ctx.arc(-this.radius * 0.35, -this.radius * 0.35, this.radius * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    // --- CONTROLADOR PRINCIPAL DEL JUEGO DE BILLAR ---
+    class RadPoolGame {
+        constructor() {
+            this.canvas = document.getElementById('poolCanvas');
+            this.ctx = this.canvas.getContext('2d');
+
+            // Dimensiones internas de la mesa
+            this.tableW = 860;
+            this.tableH = 430;
+            this.cushionSize = 36;
+            this.pocketRadius = 24;
+
+            this.tableX = this.cushionSize;
+            this.tableY = this.cushionSize;
+
+            this.friction = 0.988; // Coeficiente de fricción con el paño verde
+
+            this.balls = [];
+            this.pockets = [];
+
+            this.shotsCount = 0;
+            this.pocketedCount = 0;
+            this.score = 0;
+
+            // Puntero y apuntado del taco
+            this.aimAngle = 0;
+            this.power = 50;
+            this.isDraggingCue = false;
+
+            this.lastTime = performance.now();
+
+            this.initPockets();
+            this.initTable();
+            this.resize();
+            this.bindEvents();
+            this.loop();
+        }
+
+        initPockets() {
+            const x1 = this.tableX;
+            const x2 = this.tableX + this.tableW / 2;
+            const x3 = this.tableX + this.tableW;
+
+            const y1 = this.tableY;
+            const y2 = this.tableY + this.tableH;
+
+            // 6 Troneras (Esquinas y centros laterales)
+            this.pockets = [
+                { x: x1, y: y1 }, { x: x2, y: y1 }, { x: x3, y: y1 },
+                { x: x1, y: y2 }, { x: x2, y: y2 }, { x: x3, y: y2 }
+            ];
+        }
+
+        initTable() {
+            this.balls = [];
+            const ballRadius = 12.5;
+
+            // 1. BOLA BLANCA (FOTÓN INCIDENTE) en el punto de saque izquierdo
+            const cueX = this.tableX + this.tableW * 0.25;
+            const cueY = this.tableY + this.tableH * 0.5;
+            this.cueBall = new Ball(0, cueX, cueY, ballRadius);
+            this.balls.push(this.cueBall);
+
+            // 2. RACK TRIANGULAR DE 15 BOLAS en el punto de pié derecho
+            const rackStartX = this.tableX + this.tableW * 0.72;
+            const rackCenterY = this.tableY + this.tableH * 0.5;
+
+            // Orden estándar de billar con bola 8 en el centro de la 3ª fila
+            const rackOrder = [
+                1,
+                9, 2,
+                3, 8, 10,
+                11, 4, 12, 5,
+                6, 13, 7, 14, 15
+            ];
+
+            let ballIdx = 0;
+            const rowSpacing = ballRadius * Math.sqrt(3) + 0.8;
+            const colSpacing = ballRadius * 2 + 0.8;
+
+            for (let row = 0; row < 5; row++) {
+                const rx = rackStartX + row * rowSpacing;
+                const startY = rackCenterY - (row * colSpacing) / 2;
+
+                for (let col = 0; col <= row; col++) {
+                    const ry = startY + col * colSpacing;
+                    const num = rackOrder[ballIdx++];
+                    this.balls.push(new Ball(num, rx, ry, ballRadius));
+                }
+            }
+
+            this.updateHud();
+        }
+
+        resize() {
+            const container = this.canvas.parentElement;
+            const totalWidth = this.tableW + this.cushionSize * 2;
+            const totalHeight = this.tableH + this.cushionSize * 2;
+
+            const scale = Math.min(
+                (window.innerWidth - 32) / totalWidth,
+                (window.innerHeight - 180) / totalHeight
+            );
+
+            this.canvas.width = totalWidth * scale;
+            this.canvas.height = totalHeight * scale;
+            this.scale = scale;
+        }
+
+        areBallsMoving() {
+            for (let b of this.balls) {
+                if (!b.pocketed && Math.hypot(b.vx, b.vy) > 2) return true;
+            }
+            return false;
+        }
+
+        shoot() {
+            if (this.areBallsMoving() || this.cueBall.pocketed) return;
+
+            audio.init();
+            this.shotsCount++;
+            audio.playCueHit(this.power);
+
+            // Impulso según ángulo de tiro y potencia
+            const impulse = (this.power / 100) * 1100 + 150;
+            this.cueBall.vx = Math.cos(this.aimAngle) * impulse;
+            this.cueBall.vy = Math.sin(this.aimAngle) * impulse;
+
+            this.updateHud();
+        }
+
+        bindEvents() {
+            window.addEventListener('resize', () => this.resize());
+
+            // Movimiento del ratón para apuntar el taco
+            const onPointerMove = (e) => {
+                if (this.areBallsMoving() || this.cueBall.pocketed) return;
+
+                const rect = this.canvas.getBoundingClientRect();
+                const mouseX = (e.clientX - rect.left) / this.scale;
+                const mouseY = (e.clientY - rect.top) / this.scale;
+
+                this.aimAngle = Math.atan2(mouseY - this.cueBall.y, mouseX - this.cueBall.x);
+            };
+
+            this.canvas.addEventListener('mousemove', onPointerMove);
+
+            // Slider de potencia
+            const slider = document.getElementById('power-slider');
+            slider.addEventListener('input', (e) => {
+                this.power = parseInt(e.target.value);
+                document.getElementById('power-label').textContent = `${this.power}%`;
+            });
+
+            // Botón de disparo
+            document.getElementById('btn-shoot').addEventListener('click', () => this.shoot());
+
+            // Clic directo en el canvas para disparar
+            this.canvas.addEventListener('click', (e) => {
+                onPointerMove(e);
+                this.shoot();
+            });
+
+            // Re-armar mesa
+            document.getElementById('btn-rerack').addEventListener('click', () => {
+                this.shotsCount = 0;
+                this.pocketedCount = 0;
+                this.score = 0;
+                this.initTable();
+                document.getElementById('game-over-modal').classList.add('hidden');
+            });
+
+            document.getElementById('modal-btn-replay').addEventListener('click', () => {
+                this.shotsCount = 0;
+                this.pocketedCount = 0;
+                this.score = 0;
+                this.initTable();
+                document.getElementById('game-over-modal').classList.add('hidden');
+            });
+
+            // Audio
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                audio.muted = !audio.muted;
+                document.getElementById('sound-icon').textContent = audio.muted ? '🔇' : '🔊';
+            });
+        }
+
+        updateHud() {
+            document.getElementById('shots-display').textContent = this.shotsCount;
+            const pocketed = this.balls.filter(b => b.num !== 0 && b.pocketed).length;
+            document.getElementById('pocketed-display').textContent = `${pocketed} / 15`;
+            document.getElementById('score-display').textContent = this.score.toLocaleString();
+        }
+
+        update(dt) {
+            const left = this.tableX;
+            const right = this.tableX + this.tableW;
+            const top = this.tableY;
+            const bottom = this.tableY + this.tableH;
+
+            // 1. ACTUALIZAR POSICIONES Y REBOTES EN BANDAS
+            for (let b of this.balls) {
+                if (b.pocketed) continue;
+
+                b.update(dt, this.friction);
+
+                // Rebotes en bandas elásticas con restitución (0.85)
+                const restitution = 0.85;
+
+                if (b.x - b.radius < left) {
+                    b.x = left + b.radius;
+                    b.vx = -b.vx * restitution;
+                    audio.playCushionHit(Math.abs(b.vx));
+                } else if (b.x + b.radius > right) {
+                    b.x = right - b.radius;
+                    b.vx = -b.vx * restitution;
+                    audio.playCushionHit(Math.abs(b.vx));
+                }
+
+                if (b.y - b.radius < top) {
+                    b.y = top + b.radius;
+                    b.vy = -b.vy * restitution;
+                    audio.playCushionHit(Math.abs(b.vy));
+                } else if (b.y + b.radius > bottom) {
+                    b.y = bottom - b.radius;
+                    b.vy = -b.vy * restitution;
+                    audio.playCushionHit(Math.abs(b.vy));
+                }
+
+                // Chequear si cae en alguna de las 6 troneras
+                for (let p of this.pockets) {
+                    const distToPocket = Math.hypot(b.x - p.x, b.y - p.y);
+                    if (distToPocket < this.pocketRadius) {
+                        b.pocketed = true;
+                        b.vx = 0;
+                        b.vy = 0;
+                        audio.playPocketDrop();
+
+                        if (b.num === 0) {
+                            // ¡Falta! Se embocó la bola blanca
+                            setTimeout(() => this.respawnCueBall(), 800);
+                        } else if (b.num === 8) {
+                            // Embocó la bola 8 de plomo
+                            this.score += 2500;
+                            setTimeout(() => this.checkWinCondition(), 800);
+                        } else {
+                            this.score += 500;
+                        }
+                        this.updateHud();
+                        break;
+                    }
+                }
+            }
+
+            // 2. COLISIONES ELÁSTICAS ENTRE BOLAS (CONSERVACIÓN DE MOMENTO)
+            for (let i = 0; i < this.balls.length; i++) {
+                const b1 = this.balls[i];
+                if (b1.pocketed) continue;
+
+                for (let j = i + 1; j < this.balls.length; j++) {
+                    const b2 = this.balls[j];
+                    if (b2.pocketed) continue;
+
+                    const dx = b2.x - b1.x;
+                    const dy = b2.y - b1.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minDist = b1.radius + b2.radius;
+
+                    if (dist < minDist && dist > 0) {
+                        // Vector normal y tangente
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+
+                        // Separar para evitar superposición
+                        const overlap = minDist - dist;
+                        b1.x -= nx * overlap * 0.5;
+                        b1.y -= ny * overlap * 0.5;
+                        b2.x += nx * overlap * 0.5;
+                        b2.y += ny * overlap * 0.5;
+
+                        // Velocidad relativa a lo largo de la normal
+                        const kx = b1.vx - b2.vx;
+                        const ky = b1.vy - b2.vy;
+                        const p = 2 * (nx * kx + ny * ky) / (b1.mass + b2.mass);
+
+                        if (nx * kx + ny * ky > 0) {
+                            b1.vx -= p * b2.mass * nx;
+                            b1.vy -= p * b2.mass * ny;
+                            b2.vx += p * b1.mass * nx;
+                            b2.vy += p * b1.mass * ny;
+
+                            const relSpeed = Math.hypot(kx, ky);
+                            audio.playBallBallHit(relSpeed);
+                        }
+                    }
+                }
+            }
+        }
+
+        respawnCueBall() {
+            this.cueBall.pocketed = false;
+            this.cueBall.x = this.tableX + this.tableW * 0.25;
+            this.cueBall.y = this.tableY + this.tableH * 0.5;
+            this.cueBall.vx = 0;
+            this.cueBall.vy = 0;
+        }
+
+        checkWinCondition() {
+            const remaining = this.balls.filter(b => b.num !== 0 && !b.pocketed).length;
+            audio.playVictory();
+
+            const modal = document.getElementById('game-over-modal');
+            modal.classList.remove('hidden');
+
+            document.getElementById('modal-shots').textContent = this.shotsCount;
+            const accuracy = this.shotsCount > 0 ? Math.min(100, Math.round((15 / this.shotsCount) * 100)) : 100;
+            document.getElementById('modal-accuracy').textContent = `${accuracy}%`;
+            document.getElementById('modal-score').textContent = this.score.toLocaleString();
+        }
+
+        draw() {
+            const ctx = this.ctx;
+            ctx.save();
+            ctx.scale(this.scale, this.scale);
+
+            const totalW = this.tableW + this.cushionSize * 2;
+            const totalH = this.tableH + this.cushionSize * 2;
+
+            ctx.clearRect(0, 0, totalW, totalH);
+
+            // 1. MARCO DE MADERA MACIZA Y BLINDAJE PLOMADO
+            ctx.fillStyle = '#1c1917';
+            ctx.fillRect(0, 0, totalW, totalH);
+
+            // Bisel y diamantes de referencia en las bandas
+            ctx.strokeStyle = '#44403c';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(4, 4, totalW - 8, totalH - 8);
+
+            // Diamantes incrustados (Marcadores de ángulo)
+            ctx.fillStyle = '#fbbf24';
+            for (let i = 1; i < 8; i++) {
+                if (i !== 4) { // Evitar posición de tronera central
+                    // Superior e inferior
+                    ctx.beginPath();
+                    ctx.arc(this.tableX + (this.tableW / 8) * i, 16, 3, 0, Math.PI * 2);
+                    ctx.arc(this.tableX + (this.tableW / 8) * i, totalH - 16, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            for (let j = 1; j < 4; j++) {
+                // Laterales
+                ctx.beginPath();
+                ctx.arc(16, this.tableY + (this.tableH / 4) * j, 3, 0, Math.PI * 2);
+                ctx.arc(totalW - 16, this.tableY + (this.tableH / 4) * j, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 2. PAÑO VERDE CLÁSICO CON RESPLANDOR
+            const feltGrad = ctx.createRadialGradient(
+                totalW / 2, totalH / 2, 50,
+                totalW / 2, totalH / 2, totalW * 0.6
+            );
+            feltGrad.addColorStop(0, '#047857');
+            feltGrad.addColorStop(0.85, '#064e3b');
+            feltGrad.addColorStop(1, '#022c22');
+            ctx.fillStyle = feltGrad;
+            ctx.fillRect(this.tableX, this.tableY, this.tableW, this.tableH);
+
+            // Línea de cabecera y punto de salida (Head String)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(this.tableX + this.tableW * 0.25, this.tableY);
+            ctx.lineTo(this.tableX + this.tableW * 0.25, this.tableY + this.tableH);
+            ctx.stroke();
+
+            // 3. TRONERAS (6 AGUJEROS NEGROS)
+            this.pockets.forEach(p => {
+                ctx.fillStyle = '#020617';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, this.pocketRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Anillo exterior de reborde metálico
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            });
+
+            // 4. LÍNEA LÁSER DE APUNTADO Y PREDICCIÓN DE IMPACTO
+            if (!this.areBallsMoving() && !this.cueBall.pocketed) {
+                this.drawAimGuide(ctx);
+            }
+
+            // 5. DIBUJAR TODAS LAS BOLAS
+            this.balls.forEach(b => b.draw(ctx));
+
+            // 6. DIBUJAR TACO DE BILLAR COLIMADO
+            if (!this.areBallsMoving() && !this.cueBall.pocketed) {
+                this.drawCueStick(ctx);
+            }
+
+            ctx.restore();
+        }
+
+        drawAimGuide(ctx) {
+            const startX = this.cueBall.x;
+            const startY = this.cueBall.y;
+            const maxDist = 700;
+
+            let endX = startX + Math.cos(this.aimAngle) * maxDist;
+            let endY = startY + Math.sin(this.aimAngle) * maxDist;
+
+            // Detección de primera bola que interceptará la línea de tiro
+            let closestBall = null;
+            let minDistance = maxDist;
+
+            for (let b of this.balls) {
+                if (b.num === 0 || b.pocketed) continue;
+
+                // Proyección del vector centro de bola en la línea de tiro
+                const dx = b.x - startX;
+                const dy = b.y - startY;
+                const dot = dx * Math.cos(this.aimAngle) + dy * Math.sin(this.aimAngle);
+
+                if (dot > 0) {
+                    // Distancia perpendicular
+                    const perpDist = Math.abs(-Math.sin(this.aimAngle) * dx + Math.cos(this.aimAngle) * dy);
+                    const touchDist = this.cueBall.radius + b.radius;
+
+                    if (perpDist < touchDist) {
+                        const distToCollision = dot - Math.sqrt(touchDist * touchDist - perpDist * perpDist);
+                        if (distToCollision < minDistance && distToCollision > 0) {
+                            minDistance = distToCollision;
+                            closestBall = b;
+                        }
+                    }
+                }
+            }
+
+            if (closestBall) {
+                endX = startX + Math.cos(this.aimAngle) * minDistance;
+                endY = startY + Math.sin(this.aimAngle) * minDistance;
+
+                // Dibujar fantasma de bola blanca en el punto de contacto
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.arc(endX, endY, this.cueBall.radius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Vector de dispersión Compton proyectado sobre la bola impactada
+                const scatterAngle = Math.atan2(closestBall.y - endY, closestBall.x - endX);
+                ctx.strokeStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.moveTo(closestBall.x, closestBall.y);
+                ctx.lineTo(closestBall.x + Math.cos(scatterAngle) * 55, closestBall.y + Math.sin(scatterAngle) * 55);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Rayo láser de puntería
+            ctx.save();
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        drawCueStick(ctx) {
+            ctx.save();
+            ctx.translate(this.cueBall.x, this.cueBall.y);
+            ctx.rotate(this.aimAngle);
+
+            // Retroceso del taco proporcional a la potencia seleccionada
+            const pullback = 18 + (this.power / 100) * 32;
+
+            // Taco cilíndrico de madera pulida y grafito
+            const cueLength = 240;
+            const cueWidthTip = 4;
+            const cueWidthButt = 9;
+
+            ctx.beginPath();
+            ctx.moveTo(-pullback, -cueWidthTip / 2);
+            ctx.lineTo(-pullback - cueLength, -cueWidthButt / 2);
+            ctx.lineTo(-pullback - cueLength, cueWidthButt / 2);
+            ctx.lineTo(-pullback, cueWidthTip / 2);
+            ctx.closePath();
+
+            const woodGrad = ctx.createLinearGradient(-pullback, 0, -pullback - cueLength, 0);
+            woodGrad.addColorStop(0, '#fde68a'); // Punta clara de arce
+            woodGrad.addColorStop(0.35, '#d97706');
+            woodGrad.addColorStop(1, '#1e293b'); // Empuñadura de grafito oscuro
+            ctx.fillStyle = woodGrad;
+            ctx.fill();
+
+            // Suela de cuero en la punta
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillRect(-pullback - 4, -cueWidthTip / 2, 4, cueWidthTip);
+
+            ctx.restore();
+        }
+
+        loop() {
+            const now = performance.now();
+            const dt = Math.min((now - this.lastTime) / 1000, 0.04);
+            this.lastTime = now;
+
+            this.update(dt);
+            this.draw();
+
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // --- ARRANQUE ---
+    let game;
+    window.addEventListener('DOMContentLoaded', () => {
+        game = new RadPoolGame();
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ALARA Master | Simulador de Dosimetría & Optimización de TC</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Monitor de Reconstrucción TC */
+        .ct-monitor-view {
+            background-color: #000000;
+            box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.95), 0 0 25px rgba(245, 158, 11, 0.15);
+        }
+
+        /* Ruido cuántico dinámico */
+        .quantum-noise-layer {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            mix-blend-mode: screen;
+        }
+
+        /* Indicador de barra ALARA */
+        .gauge-bar {
+            transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.25s ease;
+        }
+
+        /* Botón de toggle activo */
+        .btn-param-active {
+            border-color: #f59e0b;
+            background-color: rgba(245, 158, 11, 0.2);
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.25);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: CONSOLA DE ADQUISICIÓN TC & DOSIMETRÍA ALARA -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-amber-400 font-bold text-lg shadow-inner">
+                ☢️
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">ALARA MASTER</span>
+                    <span id="scanner-badge" class="text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.5 rounded mono-console font-bold">TC MULTIDETECTOR 128 CORTES</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Protocolo: <span id="protocol-title" class="text-amber-400 font-bold">CÓLICO RENAL • ULTRA-LOW DOSE</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Casos, Precisión y Score -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="stat-case-idx" class="text-amber-400 font-bold">1 / 8</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">EFICACIA ALARA:</span>
+                <span id="stat-efficiency" class="text-emerald-400 font-bold">100%</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Utilidades: Sonido, Guía Dosimétrica -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-alara-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 text-xs transition font-bold" title="Guía Dosimétrica">
+                📖 Guía ALARA
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (VISOR DE RECONSTRUCCIÓN TC + CONSOLA DE PARÁMETROS) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: MONITOR DE IMAGEN TC EN TIEMPO REAL CON RUIDO CUÁNTICO -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior de Ventanas Radiológicas -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400 text-[11px]">VENTANA:</span>
+                    <button id="win-soft" class="px-2 py-0.5 rounded bg-amber-600 text-white font-bold text-[10px]">P. BLANDAS</button>
+                    <button id="win-lung" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px] hover:text-white">PULMÓN</button>
+                    <button id="win-bone" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px] hover:text-white">ÓSEA</button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <span class="text-slate-400 text-[11px]">RELACIÓN SEÑAL-RUIDO (CNR):</span>
+                    <span id="hud-cnr-val" class="text-emerald-400 font-bold text-xs">DIAGNÓSTICA (4.2)</span>
+                </div>
+            </div>
+
+            <!-- Área del Canvas (Corte Tomográfico Reconstruido) -->
+            <div id="ct-screen-container" class="flex-1 relative flex items-center justify-center ct-monitor-view overflow-hidden">
+                <canvas id="ct-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+                <canvas id="noise-canvas" class="quantum-noise-layer max-h-full max-w-full"></canvas>
+
+                <!-- HUD Métricas Dosimétricas en Pantalla (DICOM Dose Report) -->
+                <div class="absolute top-4 left-4 pointer-events-none text-slate-300 font-mono text-[11px] space-y-1 bg-black/75 p-3 rounded-xl border border-slate-800 backdrop-blur-sm">
+                    <div class="text-amber-400 font-bold flex items-center gap-1.5">
+                        <span>☢ REPORT DE DOSIS DICOM</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">CTDIvol:</span>
+                        <span id="val-ctdivol" class="font-bold text-white">4.8 mGy</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">DLP (L = 35 cm):</span>
+                        <span id="val-dlp" class="font-bold text-amber-300">168 mGy·cm</span>
+                    </div>
+                    <div class="flex justify-between gap-4 border-t border-slate-800 pt-1">
+                        <span class="text-slate-400">Dosis Efectiva (E):</span>
+                        <span id="val-effective-dose" class="font-black text-emerald-400">2.5 mSv</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400 pt-0.5">
+                        Límite Ref. Diagnóstico (DRL): <span id="val-drl-limit" class="text-slate-300">8.0 mSv</span>
+                    </div>
+                </div>
+
+                <!-- ALERTA / ESTADO DE EXPOSICIÓN -->
+                <div id="exposure-status-banner" class="absolute bottom-4 mx-auto px-4 py-1.5 rounded-full font-bold text-xs mono-console border shadow-xl flex items-center gap-2 bg-emerald-950/90 text-emerald-300 border-emerald-500">
+                    <span id="status-icon">✓</span>
+                    <span id="status-text">CALIDAD DIAGNÓSTICA ÓPTIMA (ALARA LOGRADO)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA DE DISPARO & PARÁMETROS DE RADIACIÓN -->
+        <section class="w-full lg:w-[480px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div class="space-y-4">
+                <!-- Ficha del Paciente / Contexto Clínico -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span id="case-badge-type" class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 mono-console">
+                                ADULTO JOVEN
+                            </span>
+                            <span id="case-id" class="text-xs text-slate-400 mono-console font-bold">#TC-801</span>
+                        </div>
+                        <span id="case-biotype" class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 mono-console">70 kg • IMC 23</span>
+                    </div>
+                    <h2 id="case-clinical-indication" class="text-sm font-bold text-white mb-1">Sospecha de Litiasis Ureteral (Cólico Renal)</h2>
+                    <p id="case-challenge-desc" class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+                        Paciente masculino de 29a con dolor lumbar cólico agudo irradiado a fosa ilíaca. Requiere TC de abdomen y pelvis sin contraste. Dado el alto contraste inherente del calcio, se debe aplicar un protocolo Ultra-Low Dose sin sobredosis.
+                    </p>
+                </div>
+
+                <!-- CONTROL 1: TENSIÓN DE TUBO (kVp) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console flex items-center justify-between">
+                        <span>1. Tensión de Tubo (kVp)</span>
+                        <span class="text-[10px] text-amber-400">Energía del Fotón</span>
+                    </label>
+                    <div class="grid grid-cols-5 gap-1.5">
+                        <button data-kvp="70" class="btn-kvp py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800 transition">70 kV</button>
+                        <button data-kvp="80" class="btn-kvp py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800 transition">80 kV</button>
+                        <button data-kvp="100" class="btn-kvp py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800 transition btn-param-active">100 kV</button>
+                        <button data-kvp="120" class="btn-kvp py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800 transition">120 kV</button>
+                        <button data-kvp="140" class="btn-kvp py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800 transition">140 kV</button>
+                    </div>
+                </div>
+
+                <!-- CONTROL 2: CORRIENTE DE TUBO (mAs) SLIDER -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-bold text-slate-300 uppercase tracking-wider mono-console">
+                            2. Producto Corriente-Tiempo (mAs)
+                        </label>
+                        <span id="label-mas" class="text-xs font-bold text-amber-400 mono-console">75 mAs</span>
+                    </div>
+                    <input id="slider-mas" type="range" min="15" max="380" step="5" value="75" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+                    <div class="flex justify-between text-[10px] text-slate-500 mono-console mt-1">
+                        <span>15 mAs (Ultra-Low)</span>
+                        <span>150 mAs (Estándar)</span>
+                        <span>380 mAs (Bariátrico)</span>
+                    </div>
+                </div>
+
+                <!-- CONTROL 3: MODULACIÓN AUTOMÁTICA DE DOSIS (AEC / CARE Dose 4D) -->
+                <div class="flex items-center justify-between bg-slate-900 border border-slate-800 p-2.5 rounded-xl">
+                    <div>
+                        <span class="text-xs font-bold text-slate-200 block">Modulación de Dosis 3D (AEC)</span>
+                        <span class="text-[10px] text-slate-400">Ajusta mA angular (x-y) y longitudinal (z) automáticamente</span>
+                    </div>
+                    <button id="btn-toggle-aec" class="px-3 py-1.5 rounded-lg text-xs font-bold transition mono-console bg-emerald-950 border border-emerald-500 text-emerald-300">
+                        ON (ACTIVADO)
+                    </button>
+                </div>
+
+                <!-- CONTROL 4: ALGORITMO DE RECONSTRUCCIÓN -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        3. Algoritmo de Reconstrucción & Reducción de Ruido
+                    </label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button data-recon="FBP" class="btn-recon py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block">FBP</span>
+                            <span class="text-[9px] text-slate-400">Filtrado Retro (0%)</span>
+                        </button>
+                        <button data-recon="IR" class="btn-recon py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block">Iterativo (ASIR)</span>
+                            <span class="text-[9px] text-slate-400">-40% Ruido</span>
+                        </button>
+                        <button data-recon="DLIR" class="btn-recon py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:bg-slate-800 transition btn-param-active">
+                            <span class="font-bold block">Deep Learning</span>
+                            <span class="text-[9px] text-emerald-400">-70% Ruido</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CONTROL 5: RANGO DE EXPLORACIÓN / PITCH -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1 mono-console">Pitch Helical</label>
+                        <select id="select-pitch" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 mono-console">
+                            <option value="0.8">0.8 (Solapado / Mayor Dosis)</option>
+                            <option value="1.0" selected>1.0 (Estándar)</option>
+                            <option value="1.3">1.3 (Rápido / Menor Dosis)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-400 uppercase mb-1 mono-console">Colimación Z-Axis</label>
+                        <select id="select-collimation" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500 mono-console">
+                            <option value="strict" selected>Estricta (Órgano diana)</option>
+                            <option value="wide">Amplia (+5 cm Over-ranging)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE DISPARO DE RAYOS X (ADQUIRIR TC) -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-fire-exposure" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-500 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-amber-900/40 flex items-center justify-center gap-2">
+                    <span>☢ REALIZAR DISPARO Y VALIDAR PROTOCOLO TC</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK DOSIMÉTRICO / EVALUACIÓN ALARA -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Protocolo ALARA Ejemplar!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS DE RADIOPROTECCIÓN</p>
+                </div>
+            </div>
+
+            <!-- Comparación de Dosis y Calidad -->
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Dosis Efectiva Obtenida:</span>
+                    <span id="feedback-user-dose" class="font-bold text-emerald-400">1.8 mSv</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Rango Objetivo Óptimo:</span>
+                    <span id="feedback-target-dose" class="font-bold text-white">1.2 - 2.5 mSv</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Calidad de Imagen Reconstruida:</span>
+                    <span id="feedback-quality-label" class="font-bold text-emerald-400">Diagnóstica (Cálculo Visible)</span>
+                </div>
+            </div>
+
+            <!-- Perla de Protección Radiológica y Física Médica -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1 mono-console">Perla de Optimización Dosimétrica:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    En la búsqueda de urolitiasis, la diferencia de atenuación entre el cálculo calcáreo (>600 HU) y la orina o grasa retroperitoneal es inmensa. Un protocolo Ultra-Low Dose de 100 kVp con mAs bajo reduce la dosis a niveles comparables a una radiografía simple (~1.5 mSv) sin perder sensibilidad diagnóstica.
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 font-black text-slate-950 text-xs tracking-wider uppercase transition shadow-lg shadow-amber-900/30">
+                SIGUIENTE PROTOCOLO CLÍNICO ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE PROTECCIÓN RADIOLÓGICA & NIVELES DE REFERENCIA (DRL) -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Principios de Dosimetría & DRLs en TC (ICRP 103)</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-amber-400 block mb-1">MAGNITUDES DOSIMÉTRICAS:</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>CTDIvol (mGy):</strong> Índice de Dosis Ponderado en TC en un fantoma estándar de 16 o 32 cm. Mide la intensidad de radiación por corte.</li>
+                        <li><strong>DLP (mGy·cm):</strong> Producto Dosis-Longitud ($DLP = CTDI_{vol} \times L$). Refleja la radiación total suministrada a lo largo del eje z.</li>
+                        <li><strong>Dosis Efectiva ($E$, en mSv):</strong> $E = DLP \times k$. Evalúa el riesgo estocástico global en función de la radiosensibilidad tisular de los órganos irradiados.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-amber-400 block mb-1">ESTRATEGIAS DE REDUCCIÓN DE DOSIS:</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>Ajuste de kVp según indicación y contraste:</strong> Bajar de 120 a 80-100 kVp en angiografías aumenta el realce del yodo (cercano a su K-edge de 33.2 keV) y reduce la dosis en un 30-50%.</li>
+                        <li><strong>Modulación Automática (AEC):</strong> Modula el haz en tiempo real según la densidad angular del paciente (reduciendo mA en proyecciones AP vs laterales).</li>
+                        <li><strong>Reconstrucción Iterativa & Deep Learning (DLIR):</strong> Sustituye la retroproyección filtrada (FBP) modelando la óptica del detector y la estadística de fotones, eliminando el ruido sin borrar los bordes anatómicos.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE LÓGICA Y RENDERIZADOR TOMOGRÁFICO -->
+    <script>
+        // --- MOTOR DE AUDIO (Web Audio API) ---
+        class CTSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playGantrySpin() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // Zumbido acelerado de rotación mecánica de gantry
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(90, now);
+                osc.frequency.exponentialRampToValueAtTime(320, now + 0.6);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 1.2);
+
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.18, now + 0.6);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 1.25);
+            }
+
+            playXRayBeep() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [440, 554.37, 659.25, 880];
+                notes.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.35);
+                });
+            }
+
+            playFail() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(250, now);
+                osc.frequency.setValueAtTime(180, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new CTSoundEngine();
+
+        // --- BANCO DE CASOS CLÍNICOS DE DOSIMETRÍA TC ---
+        const CASES = [
+            {
+                id: "TC-801",
+                typeBadge: "ADULTO JOVEN",
+                biotype: "70 kg • IMC 23",
+                title: "Sospecha de Litiasis Ureteral (Cólico Renal)",
+                description: "Varón 29a con dolor lumbar cólico agudo. Examen: TC abdomen y pelvis sin contraste. Dado el alto contraste inherente del cálculo cálcico (>600 HU), se debe aplicar protocolo Ultra-Low Dose sin sobreirradiación gonadal.",
+                region: "abdomen",
+                kFactor: 0.015,
+                scanLengthCm: 35,
+                drlLimit: 8.0, // mSv estándar
+                optimalMinDose: 1.0,
+                optimalMaxDose: 2.8,
+                recommendedKvp: [80, 100],
+                maxAcceptableNoise: 0.35,
+                pearl: "El protocolo de cólico renal Ultra-Low Dose demuestra que con 80-100 kVp, 40-75 mAs y algoritmo iterativo o Deep Learning, la dosis desciende a ~1.5 mSv (equivalente a una radiografía simple) manteniendo una sensibilidad >96% para cálculos $\\ge 2\\text{ mm}$.",
+                graphicType: "renal_stone"
+            },
+            {
+                id: "TC-802",
+                typeBadge: "ANGIO-TC URGENCIA",
+                biotype: "58 kg • Femenino 26a",
+                title: "Sospecha de TEP (Tromboembolismo Pulmonar)",
+                description: "Mujer joven con disnea súbita y taquicardia post-cirugía. Angio-TC de Tórax. Se debe proteger el parénquima mamario y tiroides aprovechando el pico de realce del yodo a menor kVp.",
+                region: "chest",
+                kFactor: 0.014,
+                scanLengthCm: 28,
+                drlLimit: 6.5,
+                optimalMinDose: 1.8,
+                optimalMaxDose: 3.5,
+                recommendedKvp: [80, 100],
+                maxAcceptableNoise: 0.28,
+                pearl: "Al reducir de 120 a 80 o 100 kVp en un Angio-TC pulmonar, la energía promedio del haz se aproxima al K-edge del yodo (33.2 keV). Esto multiplica la opacificación de las arterias pulmonares permitiendo una reducción drástica de radiación sobre el tejido mamario radio-sensible.",
+                graphicType: "pulmonary_embolism"
+            },
+            {
+                id: "TC-803",
+                typeBadge: "PEDIÁTRICO (IMAGE GENTLY)",
+                biotype: "24 kg • 7 años",
+                title: "Sospecha de Apendicitis Aguda Pediátrica",
+                description: "Niño de 7 años con dolor en fosa ilíaca derecha y fiebre. Ecografía previa dudosa por meteorismo. ¡Peligro de usar parámetros de adulto! Aplicar estricta filosofía Image Gently.",
+                region: "abdomen",
+                kFactor: 0.019, // mayor factor k en niños
+                scanLengthCm: 25,
+                drlLimit: 4.5,
+                optimalMinDose: 0.8,
+                optimalMaxDose: 2.0,
+                recommendedKvp: [70, 80],
+                maxAcceptableNoise: 0.32,
+                pearl: "En niños, el grosor corporal es significativamente menor y la radiosensibilidad es hasta 10 veces mayor que en adultos. Usar 70-80 kVp con mAs bajo modulado y DLIR reduce la dosis por debajo de 1.5 mSv, evitando el riesgo innecesario de carcinogénesis estocástica.",
+                graphicType: "pediatric_appendix"
+            },
+            {
+                id: "TC-804",
+                typeBadge: "PACIENTE BARIÁTRICO",
+                biotype: "135 kg • IMC 42",
+                title: "TC Abdominal por Sospecha de Colecistitis / Absceso",
+                description: "Varón obeso mórbido con dolor en hipocondrio derecho. La gran atenuación del tejido adiposo genera hambruna de fotones (photon starvation). Si bajas demasiado el kVp la imagen será completamente ciega.",
+                region: "abdomen",
+                kFactor: 0.015,
+                scanLengthCm: 42,
+                drlLimit: 14.0,
+                optimalMinDose: 6.5,
+                optimalMaxDose: 11.5,
+                recommendedKvp: [120, 140],
+                maxAcceptableNoise: 0.40,
+                pearl: "En pacientes bariátricos severos, el principio ALARA exige SUBIR el kVp (120-140 kVp) y mAs suficiente. De lo contrario, se produce inanición fotónica extrema y artefactos de haz duro que vuelven el estudio inútil, forzando una repetición que duplicaría la exposición acumulada.",
+                graphicType: "bariatric_abdomen"
+            },
+            {
+                id: "TC-805",
+                typeBadge: "CRIBADO PREVENTIVO",
+                biotype: "68 kg • Fumador 62a",
+                title: "Screening de Cáncer de Pulmón (LDCT)",
+                description: "Cribado anual en paciente con alto índice tabáquico. Detección de nódulos pulmonares sólidos o subsólidos. El aire del parénquima pulmonar otorga contraste natural extraordinario.",
+                region: "chest",
+                kFactor: 0.014,
+                scanLengthCm: 30,
+                drlLimit: 3.0,
+                optimalMinDose: 0.6,
+                optimalMaxDose: 1.5,
+                recommendedKvp: [100, 120],
+                maxAcceptableNoise: 0.38,
+                pearl: "El screening de cáncer pulmonar con TC de baja dosis (LDCT) debe impartir menos de 1.5 mSv (un tercio del fondo natural anual). Como los nódulos son densos frente al aire alveolar hiperlúcido, la relación contraste-ruido permanece alta incluso con muy pocos fotones.",
+                graphicType: "lung_nodule"
+            },
+            {
+                id: "TC-806",
+                typeBadge: "NEURORADIOLOGÍA",
+                biotype: "75 kg • Adulto 45a",
+                title: "TC de Encéfalo sin Contraste por TEC Agudo",
+                description: "Descarte de hematoma subdural o fractura tras caída. La calota ósea densa genera severo endurecimiento del haz en la fosa posterior si la energía fotónica es insuficiente.",
+                region: "head",
+                kFactor: 0.0021, // cerebro k bajo
+                scanLengthCm: 18,
+                drlLimit: 2.5,
+                optimalMinDose: 1.2,
+                optimalMaxDose: 2.2,
+                recommendedKvp: [120],
+                maxAcceptableNoise: 0.25,
+                pearl: "En tomografía de cráneo, 120 kVp es el estándar necesario para penetrar la calota y la base del cráneo sin crear artefactos de bandas oscuras (beam hardening) en fosa posterior o lóbulos temporales. El factor de ponderación tisular cerebral (k=0.0021) hace que la dosis efectiva sea relativamente baja.",
+                graphicType: "head_trauma"
+            },
+            {
+                id: "TC-807",
+                typeBadge: "COLONOGRAFÍA VIRTUAL",
+                biotype: "65 kg • 55 años",
+                title: "Colonoscopía Virtual por TC (Descarte de Pólipos)",
+                description: "Estudio de colon insuflado con dióxido de carbono en decúbito supino y prono. Se busca detectar pólipos colónicos mayores a 6 mm.",
+                region: "abdomen",
+                kFactor: 0.015,
+                scanLengthCm: 40,
+                drlLimit: 7.0,
+                optimalMinDose: 1.5,
+                optimalMaxDose: 3.2,
+                recommendedKvp: [100, 120],
+                maxAcceptableNoise: 0.36,
+                pearl: "Al distender la luz colónica con CO2 o aire, los pólipos contrastan nítidamente contra el gas hipodenso. Por ello, el protocolo de colonografía utiliza dosis ultrabajas en ambas posiciones (supino y prono), combinando una dosis acumulada inferior a un examen abdominal habitual.",
+                graphicType: "virtual_colon"
+            },
+            {
+                id: "TC-808",
+                typeBadge: "POLITRAUMA CRÍTICO",
+                biotype: "80 kg • Politrauma",
+                title: "Pan-TC de Cuerpo Entero (Shock Trauma)",
+                description: "Politrauma de alta energía con sospecha de sangrado activo. Adquisición desde vértice craneal hasta sínfisis púbica con fases arteriales y venosas.",
+                region: "pan_ct",
+                kFactor: 0.015,
+                scanLengthCm: 95,
+                drlLimit: 22.0,
+                optimalMinDose: 9.0,
+                optimalMaxDose: 16.0,
+                recommendedKvp: [100, 120],
+                maxAcceptableNoise: 0.28,
+                pearl: "En politraumas donde el rango longitudinal (z) abarca casi 1 metro de longitud corporal, la modulación automática de corriente de tubo (AEC angular y longitudinal) es fundamental: baja la corriente al cruzar los pulmones y la incrementa al atravesar los hombros y la pelvis densa.",
+                graphicType: "whole_body"
+            }
+        ];
+
+        // --- ESTADO DE CONSOLA TC ---
+        let currentCaseIdx = 0;
+        let score = 0;
+        let correctCount = 0;
+        let totalCount = 0;
+
+        let selectedKvp = 100;
+        let selectedMas = 75;
+        let isAecActive = true;
+        let selectedRecon = "DLIR";
+        let selectedPitch = 1.0;
+        let selectedCollimation = "strict";
+        let activeWindow = "soft";
+
+        // Referencias DOM
+        const ctCanvas = document.getElementById('ct-canvas');
+        const ctCtx = ctCanvas.getContext('2d');
+        const noiseCanvas = document.getElementById('noise-canvas');
+        const noiseCtx = noiseCanvas.getContext('2d');
+        const ctContainer = document.getElementById('ct-screen-container');
+
+        // Redimensionar Canvas
+        function resizeCanvas() {
+            const rect = ctContainer.getBoundingClientRect();
+            const side = Math.min(rect.width - 20, rect.height - 20, 520);
+            ctCanvas.width = side;
+            ctCanvas.height = side;
+            noiseCanvas.width = side;
+            noiseCanvas.height = side;
+            updateDosimetryAndRender();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- CÁLCULO DE DOSIMETRÍA EN TIEMPO REAL (FÍSICA MÉDICA) ---
+        function calculateDosimetry() {
+            const c = CASES[currentCaseIdx];
+
+            // 1. CTDIvol base en función de kVp y mAs
+            // La dosis de radiación escala aproximadamente con (kVp / 120)^2.5 * mAs
+            const kvpFactor = Math.pow(selectedKvp / 120, 2.4);
+            let effectiveMas = selectedMas;
+            
+            // Si modulación de dosis AEC está activa, optimiza el mAs según biotipo
+            if (isAecActive) {
+                if (c.biotype.includes("24 kg") || c.biotype.includes("58 kg")) {
+                    effectiveMas *= 0.65; // reduce en pacientes delgados/niños
+                } else if (c.biotype.includes("135 kg")) {
+                    effectiveMas *= 1.35; // compensa en obesos
+                } else {
+                    effectiveMas *= 0.85; // modulación estándar
+                }
+            }
+
+            // Factor de Pitch (a mayor pitch, menor tiempo en cada corte -> menor dosis)
+            const pitchFactor = 1 / selectedPitch;
+
+            // CTDIvol (mGy)
+            const baseCtdiPerMas = 0.085; // mGy por mAs a 120 kVp en fantoma 32cm
+            let ctdivol = baseCtdiPerMas * effectiveMas * kvpFactor * pitchFactor;
+            ctdivol = Math.max(0.4, ctdivol);
+
+            // 2. DLP (mGy·cm) = CTDIvol * Longitud de escaneo
+            let length = c.scanLengthCm;
+            if (selectedCollimation === "wide") {
+                length += 6; // over-ranging innecesario
+            }
+            const dlp = ctdivol * length;
+
+            // 3. Dosis Efectiva (mSv) = DLP * factor k específico de la región
+            const effectiveDose = dlp * c.kFactor;
+
+            // 4. Estimación de Ruido Cuántico y Calidad de Imagen (CNR)
+            // Ruido es inversamente proporcional a la raíz cuadrada de la dosis y depende del algoritmo de reconstrucción
+            let noiseLevel = 1 / Math.sqrt((ctdivol * 1.5) + 0.1);
+            
+            if (selectedRecon === "IR") {
+                noiseLevel *= 0.65; // Reducción iterativa
+            } else if (selectedRecon === "DLIR") {
+                noiseLevel *= 0.35; // Reducción con Deep Learning
+            }
+
+            // En pacientes bariátricos el ruido se dispara si kVp es insuficiente
+            if (c.biotype.includes("135 kg") && selectedKvp < 120) {
+                noiseLevel *= 2.8; // Severo photon starvation
+            }
+
+            return {
+                ctdivol: ctdivol.toFixed(1),
+                dlp: Math.round(dlp),
+                effectiveDose: effectiveDose.toFixed(2),
+                noiseLevel: Math.min(1.0, Math.max(0.05, noiseLevel))
+            };
+        }
+
+        // --- ACTUALIZACIÓN DE INTERFAZ Y RENDERIZADO ---
+        function updateDosimetryAndRender() {
+            const metrics = calculateDosimetry();
+            const c = CASES[currentCaseIdx];
+
+            document.getElementById('val-ctdivol').textContent = `${metrics.ctdivol} mGy`;
+            document.getElementById('val-dlp').textContent = `${metrics.dlp} mGy·cm`;
+            document.getElementById('val-effective-dose').textContent = `${metrics.effectiveDose} mSv`;
+            document.getElementById('val-drl-limit').textContent = `${c.drlLimit} mSv`;
+
+            // Evaluar estado ALARA
+            const doseVal = parseFloat(metrics.effectiveDose);
+            const statusBanner = document.getElementById('exposure-status-banner');
+            const statusIcon = document.getElementById('status-icon');
+            const statusText = document.getElementById('status-text');
+            const cnrText = document.getElementById('hud-cnr-val');
+
+            if (metrics.noiseLevel > c.maxAcceptableNoise) {
+                // Subexpuesto / Ruidoso
+                statusBanner.className = "absolute bottom-4 mx-auto px-4 py-1.5 rounded-full font-bold text-xs mono-console border shadow-xl flex items-center gap-2 bg-rose-950/90 text-rose-300 border-rose-500 animate-pulse";
+                statusIcon.textContent = "⚠";
+                statusText.textContent = "SUB-EXPUESTO: RUIDO CUÁNTICO EXCESIVO (NO DIAGNÓSTICO)";
+                cnrText.textContent = "NO DIAGNÓSTICA (RUIDOSA)";
+                cnrText.className = "text-rose-400 font-bold text-xs";
+            } else if (doseVal > c.optimalMaxDose) {
+                // Sobre-irradiado
+                statusBanner.className = "absolute bottom-4 mx-auto px-4 py-1.5 rounded-full font-bold text-xs mono-console border shadow-xl flex items-center gap-2 bg-amber-950/90 text-amber-300 border-amber-500";
+                statusIcon.textContent = "☢";
+                statusText.textContent = `SOBRE-IRRADIACIÓN INNECESARIA (VIOLA ALARA: ${doseVal} mSv)`;
+                cnrText.textContent = "DIAGNÓSTICA PERO EXCESIVA";
+                cnrText.className = "text-amber-400 font-bold text-xs";
+            } else {
+                // Rango Óptimo ALARA
+                statusBanner.className = "absolute bottom-4 mx-auto px-4 py-1.5 rounded-full font-bold text-xs mono-console border shadow-xl flex items-center gap-2 bg-emerald-950/90 text-emerald-300 border-emerald-500";
+                statusIcon.textContent = "✓";
+                statusText.textContent = `CALIDAD ÓPTIMA ALARA (${doseVal} mSv • EXCELENTE)`;
+                cnrText.textContent = "DIAGNÓSTICA ALTA (4.5)";
+                cnrText.className = "text-emerald-400 font-bold text-xs";
+            }
+
+            renderCTImage(metrics.noiseLevel);
+        }
+
+        // --- RENDERIZADO DEL CORTE TOMOGRÁFICO EN CANVAS ---
+        function renderCTImage(noiseLevel) {
+            const w = ctCanvas.width;
+            const h = ctCanvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIdx];
+            const cx = w / 2;
+            const cy = h / 2;
+            const radius = w * 0.42;
+
+            // Fondo gantry negro
+            ctCtx.fillStyle = "#030407";
+            ctCtx.fillRect(0, 0, w, h);
+
+            // Contorno anatómico del paciente (óvalo corporal)
+            ctCtx.save();
+            ctCtx.beginPath();
+            let rx = radius * 0.95;
+            let ry = radius * 0.75;
+            if (c.biotype.includes("135 kg")) {
+                rx = radius * 1.08;
+                ry = radius * 0.92;
+            } else if (c.biotype.includes("24 kg")) {
+                rx = radius * 0.65;
+                ry = radius * 0.55;
+            }
+            ctCtx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            
+            // Color de atenuación según ventana seleccionada
+            if (activeWindow === "soft") {
+                ctCtx.fillStyle = "#334155"; // grasa y músculo
+            } else if (activeWindow === "lung") {
+                ctCtx.fillStyle = "#090d16"; // hipodenso
+            } else {
+                ctCtx.fillStyle = "#1e293b";
+            }
+            ctCtx.fill();
+            ctCtx.strokeStyle = "#475569";
+            ctCtx.lineWidth = 2;
+            ctCtx.stroke();
+
+            // Columna vertebral posterior
+            ctCtx.beginPath();
+            ctCtx.arc(cx, cy + ry * 0.62, radius * 0.12, 0, Math.PI * 2);
+            ctCtx.fillStyle = "#f8fafc"; // hueso hiperdenso
+            ctCtx.fill();
+
+            // Dibujar Patología Específica
+            drawPathology(c.graphicType, cx, cy, radius);
+
+            ctCtx.restore();
+
+            // Renderizado del Ruido Cuántico en la capa superior
+            renderQuantumNoise(noiseLevel);
+        }
+
+        function drawPathology(type, cx, cy, r) {
+            ctCtx.save();
+
+            if (type === "renal_stone") {
+                // Riñón y cálculo hiperdenso brillante
+                ctCtx.beginPath();
+                ctCtx.ellipse(cx - r * 0.45, cy + r * 0.1, r * 0.22, r * 0.14, 0.3, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#475569";
+                ctCtx.fill();
+
+                // Cálculo hiperdenso en pelvis renal
+                ctCtx.beginPath();
+                ctCtx.arc(cx - r * 0.42, cy + r * 0.08, 6, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#ffffff";
+                ctCtx.shadowColor = "#ffffff";
+                ctCtx.shadowBlur = 8;
+                ctCtx.fill();
+            } else if (type === "pulmonary_embolism") {
+                // Arterias pulmonares contrastadas con defecto de llene
+                ctCtx.beginPath();
+                ctCtx.ellipse(cx, cy - r * 0.1, r * 0.28, r * 0.18, 0, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#e2e8f0"; // tronco pulmonar con contraste
+                ctCtx.fill();
+
+                // Trombo hipodenso
+                ctCtx.beginPath();
+                ctCtx.ellipse(cx + r * 0.08, cy - r * 0.1, 10, 5, 0.4, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#0f172a";
+                ctCtx.fill();
+            } else if (type === "lung_nodule") {
+                // Campos pulmonares hiperlúcidos
+                ctCtx.beginPath();
+                ctCtx.ellipse(cx - r * 0.35, cy, r * 0.25, r * 0.35, 0, 0, Math.PI * 2);
+                ctCtx.ellipse(cx + r * 0.35, cy, r * 0.25, r * 0.35, 0, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#020617";
+                ctCtx.fill();
+
+                // Nódulo pulmonar sólido en LSD
+                ctCtx.beginPath();
+                ctCtx.arc(cx + r * 0.38, cy - r * 0.12, 7, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#cbd5e1";
+                ctCtx.fill();
+            } else if (type === "pediatric_appendix") {
+                // Apéndice engrosado
+                ctCtx.beginPath();
+                ctCtx.arc(cx + r * 0.25, cy + r * 0.25, 9, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#cbd5e1";
+                ctCtx.fill();
+                ctCtx.beginPath();
+                ctCtx.arc(cx + r * 0.25, cy + r * 0.25, 4, 0, Math.PI * 2);
+                ctCtx.fillStyle = "#ffffff"; // apendicolito
+                ctCtx.fill();
+            }
+
+            ctCtx.restore();
+        }
+
+        // Generador dinámico de grano y ruido cuántico en Canvas
+        function renderQuantumNoise(level) {
+            const w = noiseCanvas.width;
+            const h = noiseCanvas.height;
+            noiseCtx.clearRect(0, 0, w, h);
+
+            // Crear buffer de ruido aleatorio proporcional al nivel
+            const imgData = noiseCtx.createImageData(w, h);
+            const data = imgData.data;
+            const density = Math.min(255, level * 280);
+
+            for (let i = 0; i < data.length; i += 4) {
+                if (Math.random() < level * 0.75) {
+                    const val = (Math.random() * density);
+                    data[i] = val;     // R
+                    data[i + 1] = val; // G
+                    data[i + 2] = val; // B
+                    data[i + 3] = val * 0.8; // Alfa
+                }
+            }
+            noiseCtx.putImageData(imgData, 0, 0);
+        }
+
+        // --- CARGA DE CASO ---
+        function loadCase(idx) {
+            currentCaseIdx = idx;
+            const c = CASES[idx];
+
+            document.getElementById('case-id').textContent = `#${c.id}`;
+            document.getElementById('case-badge-type').textContent = c.typeBadge;
+            document.getElementById('case-biotype').textContent = c.biotype;
+            document.getElementById('case-clinical-indication').textContent = c.title;
+            document.getElementById('case-challenge-desc').textContent = c.description;
+            document.getElementById('protocol-title').textContent = c.title.toUpperCase();
+            document.getElementById('stat-case-idx').textContent = `${idx + 1} / ${CASES.length}`;
+
+            // Reset valores por defecto
+            selectedKvp = 100;
+            selectedMas = 75;
+            document.getElementById('slider-mas').value = 75;
+            document.getElementById('label-mas').textContent = "75 mAs";
+            isAecActive = true;
+            selectedRecon = "DLIR";
+            selectedPitch = 1.0;
+            selectedCollimation = "strict";
+
+            updateButtonStates();
+            updateDosimetryAndRender();
+        }
+
+        function updateButtonStates() {
+            document.querySelectorAll('.btn-kvp').forEach(btn => {
+                btn.classList.toggle('btn-param-active', parseInt(btn.dataset.kvp) === selectedKvp);
+            });
+            document.querySelectorAll('.btn-recon').forEach(btn => {
+                btn.classList.toggle('btn-param-active', btn.dataset.recon === selectedRecon);
+            });
+            const aecBtn = document.getElementById('btn-toggle-aec');
+            if (isAecActive) {
+                aecBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition mono-console bg-emerald-950 border border-emerald-500 text-emerald-300";
+                aecBtn.textContent = "ON (ACTIVADO)";
+            } else {
+                aecBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition mono-console bg-slate-800 border border-slate-700 text-slate-400";
+                aecBtn.textContent = "OFF (DESACTIVADO)";
+            }
+        }
+
+        // --- LISTENERS DE INTERACCIÓN ---
+        document.querySelectorAll('.btn-kvp').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedKvp = parseInt(btn.dataset.kvp);
+                updateButtonStates();
+                updateDosimetryAndRender();
+            });
+        });
+
+        document.getElementById('slider-mas').addEventListener('input', (e) => {
+            selectedMas = parseInt(e.target.value);
+            document.getElementById('label-mas').textContent = `${selectedMas} mAs`;
+            updateDosimetryAndRender();
+        });
+
+        document.getElementById('btn-toggle-aec').addEventListener('click', () => {
+            isAecActive = !isAecActive;
+            updateButtonStates();
+            updateDosimetryAndRender();
+        });
+
+        document.querySelectorAll('.btn-recon').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedRecon = btn.dataset.recon;
+                updateButtonStates();
+                updateDosimetryAndRender();
+            });
+        });
+
+        document.getElementById('select-pitch').addEventListener('change', (e) => {
+            selectedPitch = parseFloat(e.target.value);
+            updateDosimetryAndRender();
+        });
+
+        document.getElementById('select-collimation').addEventListener('change', (e) => {
+            selectedCollimation = e.target.value;
+            updateDosimetryAndRender();
+        });
+
+        // Cambio de Ventanas
+        document.getElementById('win-soft').addEventListener('click', () => {
+            activeWindow = "soft";
+            updateDosimetryAndRender();
+        });
+        document.getElementById('win-lung').addEventListener('click', () => {
+            activeWindow = "lung";
+            updateDosimetryAndRender();
+        });
+        document.getElementById('win-bone').addEventListener('click', () => {
+            activeWindow = "bone";
+            updateDosimetryAndRender();
+        });
+
+        // --- DISPARO Y VALIDACIÓN ALARA ---
+        document.getElementById('btn-fire-exposure').addEventListener('click', () => {
+            const metrics = calculateDosimetry();
+            const c = CASES[currentCaseIdx];
+            totalCount++;
+
+            soundEngine.playGantrySpin();
+            setTimeout(() => soundEngine.playXRayBeep(), 400);
+
+            const doseVal = parseFloat(metrics.effectiveDose);
+            const isQualityDiagnostica = (metrics.noiseLevel <= c.maxAcceptableNoise);
+            const isDoseOptimal = (doseVal >= c.optimalMinDose && doseVal <= c.optimalMaxDose);
+
+            let pointsGained = 0;
+            let isPerfect = false;
+
+            if (isQualityDiagnostica && isDoseOptimal) {
+                isPerfect = true;
+                pointsGained = 150;
+                correctCount++;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Protocolo ALARA Ejemplar!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS DE RADIOPROTECCIÓN";
+            } else if (!isQualityDiagnostica) {
+                pointsGained = 20;
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Estudio Sub-expuesto (No Diagnóstico)";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+20 PUNTOS (RUIDO INACEPTABLE)";
+            } else {
+                pointsGained = 60;
+                soundEngine.playFail();
+                document.getElementById('feedback-result-title').textContent = "Sobre-irradiación Innecesaria";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-amber-400";
+                document.getElementById('feedback-icon').textContent = "☢";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-amber-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+60 PUNTOS (VIOLA PRINCIPIO ALARA)";
+            }
+
+            score += pointsGained;
+            const efficiency = Math.round((correctCount / totalCount) * 100);
+            document.getElementById('stat-score').textContent = `${score} pts`;
+            document.getElementById('stat-efficiency').textContent = `${efficiency}%`;
+
+            // Textos del modal
+            document.getElementById('feedback-user-dose').textContent = `${metrics.effectiveDose} mSv (DLP: ${metrics.dlp} mGy·cm)`;
+            document.getElementById('feedback-target-dose').textContent = `${c.optimalMinDose} - ${c.optimalMaxDose} mSv`;
+            document.getElementById('feedback-quality-label').textContent = isQualityDiagnostica ? "Diagnóstica (Excelente CNR)" : "Insuficiente (Hambruna de Fotones)";
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            setTimeout(() => {
+                document.getElementById('modal-feedback').classList.remove('hidden');
+            }, 700);
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Protocolos de Dosimetría TC!\nPuntaje de Protección: ${score} pts\nEficacia ALARA: ${Math.round((correctCount / totalCount) * 100)}%`);
+                loadCase(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-alara-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvas();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

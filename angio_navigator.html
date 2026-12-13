@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Angio Navigator | Simulador de Radiología Intervencionista & Hemodinamia</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .hud-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Pantalla DSA (Angiografía por Sustracción Digital) */
+        .dsa-screen {
+            background-color: #12151b;
+            box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.9), 0 0 30px rgba(14, 165, 233, 0.15);
+        }
+
+        /* Ruido sutil de radiación por fluoroscopia */
+        .fluoro-noise {
+            background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+            background-size: 8px 8px;
+            pointer-events: none;
+        }
+
+        /* Botón de control táctil intervencionista */
+        .angio-btn {
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            transition: all 0.1s ease;
+        }
+        .angio-btn:hover {
+            filter: brightness(1.2);
+        }
+        .angio-btn:active {
+            transform: translateY(2px) scale(0.97);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER / HUD DEL QUIRÓFANO DE HEMODINAMIA -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <!-- Info del Angiógrafo -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
+                🩺
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">SALA DE ANGIOGRAFÍA DSA</span>
+                    <span id="level-badge" class="text-[10px] bg-red-950 text-red-400 border border-red-800 px-1.5 py-0.5 rounded hud-font font-bold">CÓDIGO ICTUS</span>
+                </div>
+                <div class="text-[11px] text-slate-400 hud-font">
+                    Misión: <span id="mission-target-text" class="text-amber-400 font-bold">Oclusión ACM (M1) • Trombectomía</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Críticos del Paciente: Dosis Gy, Contraste, FC -->
+        <div class="flex items-center gap-4 sm:gap-6 hud-font text-xs sm:text-sm">
+            <!-- Dosis de Radiación Fluoroscópica -->
+            <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
+                <span class="text-slate-400">DOSIS:</span>
+                <span id="stat-radiation" class="text-yellow-400 font-bold">12 mGy</span>
+            </div>
+
+            <!-- Volumen de Contraste Utilizado -->
+            <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
+                <span class="text-slate-400">YODO:</span>
+                <span id="stat-contrast" class="text-cyan-400 font-bold">15 / 80 ml</span>
+            </div>
+
+            <!-- Monitor Cardíaco / Frecuencia -->
+            <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
+                <span class="text-rose-500 animate-pulse text-base">♥</span>
+                <span id="stat-hr" class="text-emerald-400 font-bold text-base">78 lpm</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Alternar Sonido">
+                🔊
+            </button>
+            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Guía Anatómica">
+                📖
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: PANTALLA FLUOROSCÓPICA & CONTROLES -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- MONITOR CENTRAL DSA (CANVAS FLUOROSCÓPICO) -->
+        <section class="flex-1 dsa-screen relative flex items-center justify-center overflow-hidden">
+            
+            <!-- Capa de ruido de rayos X -->
+            <div class="absolute inset-0 fluoro-noise z-10 pointer-events-none"></div>
+
+            <!-- Canvas de Renderizado 60fps -->
+            <canvas id="angio-canvas" class="w-full h-full block z-0"></canvas>
+
+            <!-- Superposición de Telemetría Vascular (Roadmap HUD) -->
+            <div class="absolute top-4 left-4 z-20 text-[11px] hud-font text-slate-400 space-y-1 bg-black/60 backdrop-blur px-3 py-2 rounded-xl border border-slate-800 pointer-events-none">
+                <div>ARCO C: <span class="text-cyan-400">LAO 30° / CRAN 15°</span></div>
+                <div>MAPA VASCULAR: <span id="hud-roadmap-status" class="text-emerald-400">ROADMAP ACTIVO</span></div>
+                <div>POSICIÓN CATÉTER: <span id="hud-catheter-pos" class="text-amber-400 font-bold">Carótida Común</span></div>
+            </div>
+
+            <!-- Alerta Flotante de Contacto de Pared / Vasoespasmo -->
+            <div id="spasm-alert" class="hidden absolute top-4 right-4 z-20 bg-rose-950/90 border border-rose-500 text-rose-200 px-3 py-1.5 rounded-xl text-xs hud-font flex items-center gap-2 animate-pulse">
+                <span>⚠️</span> <span>ROCE ÍNTIMAL: ¡CUIDADO CON DISECCIÓN!</span>
+            </div>
+
+            <!-- Botón Grande de Acción Final (Desplegar Stent / Aspiración / Coils) -->
+            <div id="final-action-container" class="hidden absolute bottom-6 z-30 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2">
+                <button id="btn-deploy-treatment" class="bg-gradient-to-r from-emerald-600 to-cyan-500 hover:from-emerald-500 hover:to-cyan-400 text-white font-black px-8 py-4 rounded-2xl text-base tracking-wider uppercase shadow-2xl border-2 border-white/40 animate-bounce active:scale-95">
+                    🚀 ¡DESPLEGAR TRATAMIENTO ENDOVASCULAR!
+                </button>
+                <span class="text-xs hud-font text-emerald-300 bg-black/70 px-3 py-1 rounded-full border border-emerald-500/50">
+                    Posición óptima en la lesión diana alcanzada
+                </span>
+            </div>
+
+        </section>
+
+        <!-- PANEL DE MANDOS INTERVENCIONISTA (CATH-LAB CONSOLE) -->
+        <aside class="w-full md:w-80 bg-slate-950 p-4 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col justify-between shrink-0">
+            
+            <div class="space-y-4">
+                
+                <!-- Tarjeta de Instrucción Anatómica -->
+                <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl p-3.5 shadow-md">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-cyan-400 hud-font block mb-1">
+                        NAVEGACIÓN GUIADA
+                    </span>
+                    <h3 id="panel-vessel-target" class="text-sm font-bold text-white mb-1">
+                        Gira hacia la Carótida Interna (ACI)
+                    </h3>
+                    <p id="panel-vessel-clue" class="text-xs text-slate-300 font-sans leading-relaxed">
+                        En la bifurcación carotídea, selecciona la rama posterolateral sin ramas cervicales (Carótida Interna). La externa tiene ramas tiroideas y faciales.
+                    </p>
+                </div>
+
+                <!-- CONTROLES FÍSICOS DEL CATÉTER Y ESCOPIA -->
+                <div class="space-y-3">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 hud-font block">
+                        MANIPULACIÓN DE CATÉTER & ESCOPIA
+                    </span>
+
+                    <!-- D-PAD DE NAVEGACIÓN -->
+                    <div class="flex flex-col items-center gap-2 select-none">
+                        <!-- Avanzar Catéter -->
+                        <button id="btn-ctrl-up" class="angio-btn w-32 py-3 rounded-xl border border-slate-700 font-bold text-xs text-cyan-300 flex items-center justify-center gap-1.5">
+                            <span>▲</span> <span>AVANZAR</span>
+                        </button>
+
+                        <div class="flex gap-2">
+                            <!-- Rotar / Orientar Izquierda -->
+                            <button id="btn-ctrl-left" class="angio-btn w-24 py-3 rounded-xl border border-slate-700 font-bold text-xs text-slate-200 flex items-center justify-center gap-1">
+                                <span>◀</span> <span>IZQ</span>
+                            </button>
+                            <!-- Retraer Catéter -->
+                            <button id="btn-ctrl-down" class="angio-btn w-24 py-3 rounded-xl border border-slate-700 font-bold text-xs text-slate-300 flex items-center justify-center gap-1">
+                                <span>▼</span> <span>RETRAER</span>
+                            </button>
+                            <!-- Rotar / Orientar Derecha -->
+                            <button id="btn-ctrl-right" class="angio-btn w-24 py-3 rounded-xl border border-slate-700 font-bold text-xs text-slate-200 flex items-center justify-center gap-1">
+                                <span>DER</span> <span>▶</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- BOTÓN PEDAL DE INYECCIÓN DE CONTRASTE (ROADMAP PUFF) -->
+                    <button id="btn-inject-contrast" class="angio-btn w-full py-3.5 rounded-xl border border-cyan-500/60 bg-cyan-950/40 text-cyan-300 font-black text-xs flex items-center justify-center gap-2 active:bg-cyan-800 transition">
+                        <span>💉</span>
+                        <span>INYECCIÓN DE CONTRASTE (PUFF)</span>
+                        <span class="text-[10px] text-cyan-400 hud-font font-normal">[Espacio]</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Ayuda de Teclado -->
+            <div class="pt-3 border-t border-slate-800/80 text-[10px] hud-font text-slate-500 flex justify-between">
+                <span>Controles: Flechas o WASD</span>
+                <span>Puff: Barra Espaciadora</span>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- MODAL DE CASO COMPLETADO CON ÉXITO (FLUJO TICI 3 RESTABLECIDO) -->
+    <div id="modal-success" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-emerald-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative">
+            <div class="text-6xl mb-2">🎉</div>
+            <h2 class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 mb-1">
+                ¡REVASCULARIZACIÓN EXITOSA!
+            </h2>
+            <div class="text-xs text-emerald-400 hud-font font-bold mb-4">
+                RESULTADO: RECANALIZACIÓN COMPLETA (TICI 3)
+            </div>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs hud-font space-y-2 mb-5">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Puntaje Técnico:</span>
+                    <span id="modal-score" class="font-bold text-emerald-400 text-sm">350 pts</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Volumen de Contraste:</span>
+                    <span id="modal-contrast-used" class="text-cyan-300">22 ml (Bajo / Nefroprotector)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Dosis de Radiación Total:</span>
+                    <span id="modal-rad-used" class="text-yellow-400">18 mGy (Excelente protección ALARA)</span>
+                </div>
+                <div class="border-t border-slate-800 pt-2 font-sans text-slate-300 leading-relaxed text-[11px]">
+                    <strong class="text-white block mb-0.5">Comentario Clínico:</strong>
+                    <span id="modal-clinical-feedback"></span>
+                </div>
+            </div>
+
+            <button id="btn-next-mission" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3.5 rounded-xl text-sm transition shadow-lg">
+                Siguiente Procedimiento Quirúrgico ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE AYUDA Y REFERENCIA ANATÓMICA -->
+    <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-md w-full p-6 text-slate-200 text-xs shadow-2xl">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-3">
+                <h3 class="font-bold text-base text-cyan-300 flex items-center gap-2">
+                    <span>📖</span> Guía de Navegación Intervencionista
+                </h3>
+                <button id="btn-close-help" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+            
+            <div class="space-y-3 leading-relaxed text-slate-300">
+                <p><strong class="text-white">1. El Microcatéter:</strong> La línea blanca brillante con la punta dirigible representa tu catéter guiado por fluoroscopia.</p>
+                <p><strong class="text-white">2. Inyección de Contraste (Puff):</strong> Presiona el botón de inyección o la <em>Barra Espaciadora</em> para iluminar con yodo el árbol arterial cuando tengas dudas en una bifurcación.</p>
+                <p><strong class="text-white">3. Elige las bifurcaciones correctas:</strong> Si tomas una rama incorrecta, llegarás a un callejón arterial o vaso equivocado y deberás retraer el catéter.</p>
+                <p><strong class="text-white">4. Al llegar a la lesión diana:</strong> Se habilitará el botón de despliegue para realizar la trombectomía mecánica, angioplastia o colocación de coils.</p>
+            </div>
+
+            <div class="mt-5 text-right">
+                <button id="btn-ok-help" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-5 rounded-xl transition text-xs">
+                    ¡Comprendido, al quirófano!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE JUEGO & FÍSICA DE NAVEGACIÓN VASCULAR -->
+    <script>
+        // --- MOTOR DE SONIDO (AUDIO SINTETIZADO DE QUIRÓFANO Y ANGIÓGRAFO) ---
+        class AngioSound {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.heartbeatTimer = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                    this.startHeartbeat();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            startHeartbeat() {
+                if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+                this.heartbeatTimer = setInterval(() => {
+                    if (!this.enabled || !this.ctx) return;
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(650, now);
+                    gain.gain.setValueAtTime(0.04, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                }, 850);
+            }
+
+            // Inyección de Contraste "Whooosh"
+            playContrastPuff() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.25;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.4));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 450;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // Advertencia de Roce Intimal
+            playRoceAlert() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(260, now);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            // Éxito / Despliegue de Stent / Campana
+            playDeploymentSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((f, i) => {
+                    const now = this.ctx.currentTime + (i * 0.1);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                });
+            }
+        }
+
+        const sound = new AngioSound();
+
+        // --- NIVELES Y MISIONES ANATÓMICAS DE INTERVENCIONISMO ---
+        const MISSIONS = [
+            {
+                id: "STROKE-M1",
+                badge: "CÓDIGO ICTUS AGUDO",
+                targetName: "Trombectomía Mecánica en ACM (M1)",
+                startVessel: "Carótida Común Derecha",
+                instructionTitle: "Bifurcación Carotídea: Entra a Carótida Interna",
+                instructionClue: "La arteria se divide en Carótida Externa (izquierda, con ramas faciales) y Carótida Interna (derecha, recta sin ramas hacia el cerebro).",
+                clinicalFeedback: "Trombectomía con Stent-Retriever completada con éxito. Se extrajo trombo rojo fibroso de 8mm logrando recanalización arterial inmediata TICI 3 y preservación del área de penumbra isquémica.",
+                // Árbol vascular: segmentos con coordenadas relativas (Y progresa de 800 a 100)
+                // Bifurcación 1 en Y=550 (Rama correcta: derecha/interna)
+                // Bifurcación 2 en Y=300 (ACM vs ACA - Rama correcta: izquierda/ACM)
+                targetY: 140,
+                targetX: 230,
+                targetType: "THROMBUS"
+            },
+            {
+                id: "CORONARY-LAD",
+                badge: "HEMODINAMIA CORONARIA",
+                targetName: "Angioplastia en Descendente Anterior (LAD)",
+                startVessel: "Ostium Coronario Izquierdo",
+                instructionTitle: "Tronco Coronario Izquierdo: Elige Rama LAD",
+                instructionClue: "El tronco se bifurca en Circunfleja (hacia lateral/surco auriculoventricular) y Descendente Anterior (hacia el ápex cardíaco).",
+                clinicalFeedback: "Despliegue de Stent liberador de fármacos (DES) en lesión crítica del 95% de la DA media. Flujo TIMI 3 restablecido sin disección residual.",
+                targetY: 130,
+                targetX: 250,
+                targetType: "STENOSIS"
+            },
+            {
+                id: "ANEURYSM-ACOM",
+                badge: "NEUROINTERVENCIONISMO",
+                targetName: "Embolización con Coils de Aneurisma ACom",
+                startVessel: "Segmento Supraclinoideo",
+                instructionTitle: "Avanza hacia la Arteria Comunicante Anterior",
+                instructionClue: "Navega con microguía atraumática evitando perforar el domo del aneurisma sacular bilobulado de 6 mm.",
+                clinicalFeedback: "Embolización exitosa con 4 microcoils de platino. Exclusión completa del saco aneurismático sin oclusión de las arterias perforantes ni ramas A2.",
+                targetY: 135,
+                targetX: 270,
+                targetType: "ANEURYSM"
+            }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const state = {
+            currentMissionIdx: 0,
+            catheterX: 200,
+            catheterY: 650,
+            angle: -Math.PI / 2, // mirando hacia arriba (-90 deg)
+            speed: 0,
+            catheterHistory: [], // cuerpo del catéter
+            contrastPuffTime: 0,
+            radiationDose: 8, // mGy
+            contrastVolume: 12, // ml
+            score: 0,
+            isTargetReached: false,
+            keys: { up: false, down: false, left: false, right: false }
+        };
+
+        // --- REFERENCIAS AL DOM ---
+        const canvas = document.getElementById('angio-canvas');
+        const ctx = canvas.getContext('2d');
+        const dom = {
+            levelBadge: document.getElementById('level-badge'),
+            missionTargetText: document.getElementById('mission-target-text'),
+            statRadiation: document.getElementById('stat-radiation'),
+            statContrast: document.getElementById('stat-contrast'),
+            statHr: document.getElementById('stat-hr'),
+            hudRoadmapStatus: document.getElementById('hud-roadmap-status'),
+            hudCatheterPos: document.getElementById('hud-catheter-pos'),
+            spasmAlert: document.getElementById('spasm-alert'),
+            finalActionContainer: document.getElementById('final-action-container'),
+            btnDeployTreatment: document.getElementById('btn-deploy-treatment'),
+            panelVesselTarget: document.getElementById('panel-vessel-target'),
+            panelVesselClue: document.getElementById('panel-vessel-clue'),
+            btnInjectContrast: document.getElementById('btn-inject-contrast'),
+            btnSound: document.getElementById('btn-sound'),
+            btnHelp: document.getElementById('btn-help'),
+            modalHelp: document.getElementById('modal-help'),
+            btnCloseHelp: document.getElementById('btn-close-help'),
+            btnOkHelp: document.getElementById('btn-ok-help'),
+            modalSuccess: document.getElementById('modal-success'),
+            modalScore: document.getElementById('modal-score'),
+            modalContrastUsed: document.getElementById('modal-contrast-used'),
+            modalRadUsed: document.getElementById('modal-rad-used'),
+            modalClinicalFeedback: document.getElementById('modal-clinical-feedback'),
+            btnNextMission: document.getElementById('btn-next-mission'),
+            
+            // Botones D-Pad
+            btnUp: document.getElementById('btn-ctrl-up'),
+            btnDown: document.getElementById('btn-ctrl-down'),
+            btnLeft: document.getElementById('btn-ctrl-left'),
+            btnRight: document.getElementById('btn-ctrl-right')
+        };
+
+        // Ajustar resolución de Canvas
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Inicializar Misión
+        function loadMission(idx) {
+            state.currentMissionIdx = idx % MISSIONS.length;
+            const m = MISSIONS[state.currentMissionIdx];
+            dom.modalSuccess.classList.add('hidden');
+            dom.finalActionContainer.classList.add('hidden');
+            state.isTargetReached = false;
+
+            dom.levelBadge.innerText = m.badge;
+            dom.missionTargetText.innerText = m.targetName;
+            dom.panelVesselTarget.innerText = m.instructionTitle;
+            dom.panelVesselClue.innerText = m.instructionClue;
+            dom.hudCatheterPos.innerText = m.startVessel;
+
+            // Posición inicial del catéter abajo al centro
+            resizeCanvas();
+            state.catheterX = canvas.width / 2;
+            state.catheterY = canvas.height - 60;
+            state.angle = -Math.PI / 2;
+            state.speed = 0;
+            state.catheterHistory = [];
+            for (let i = 0; i < 25; i++) {
+                state.catheterHistory.push({ x: state.catheterX, y: state.catheterY + i * 4 });
+            }
+        }
+
+        // Inyección de Contraste (Puff)
+        function triggerContrastPuff() {
+            sound.playContrastPuff();
+            state.contrastPuffTime = 90; // frames de duración (~1.5 segundos)
+            state.contrastVolume += 4;
+            state.radiationDose += 2;
+            dom.statContrast.innerText = `${state.contrastVolume} / 80 ml`;
+            dom.statRadiation.innerText = `${state.radiationDose} mGy`;
+        }
+
+        // Detección de Colisión o Pared Vascular
+        function checkVascularBounds(x, y) {
+            const centerX = canvas.width / 2;
+            // Definir contornos del árbol vascular principal
+            // Tronco principal: Y > 450, ancho 60px
+            if (y > 450) {
+                return Math.abs(x - centerX) < 40;
+            }
+            // Bifurcación en Y de 450 a 250
+            if (y <= 450 && y > 250) {
+                // Rama Derecha (ACI / Rama principal correcta): X va desplazándose hacia centro-derecha (+40px)
+                const rightBranchCenterX = centerX + (450 - y) * 0.35;
+                const inRight = Math.abs(x - rightBranchCenterX) < 30;
+                // Rama Izquierda (ACE / Rama colateral): X hacia la izquierda (-60px)
+                const leftBranchCenterX = centerX - (450 - y) * 0.45;
+                const inLeft = Math.abs(x - leftBranchCenterX) < 25;
+                return inRight || inLeft;
+            }
+            // Por encima de 250: Ramas terminales y Lesión Diana
+            if (y <= 250) {
+                const targetBranchX = centerX + 40 + (250 - y) * 0.15;
+                return Math.abs(x - targetBranchX) < 28;
+            }
+            return true;
+        }
+
+        // Bucle Principal de Renderizado y Física (60 FPS)
+        function gameLoop() {
+            // Actualizar Física del Catéter
+            if (!state.isTargetReached) {
+                if (state.keys.up) state.speed = Math.min(2.2, state.speed + 0.15);
+                else if (state.keys.down) state.speed = Math.max(-1.5, state.speed - 0.15);
+                else state.speed *= 0.85;
+
+                if (state.keys.left) state.angle -= 0.045;
+                if (state.keys.right) state.angle += 0.045;
+
+                const nextX = state.catheterX + Math.cos(state.angle) * state.speed;
+                const nextY = state.catheterY + Math.sin(state.angle) * state.speed;
+
+                // Verificar colisión con pared
+                if (checkVascularBounds(nextX, nextY)) {
+                    state.catheterX = nextX;
+                    state.catheterY = nextY;
+                    dom.spasmAlert.classList.add('hidden');
+                } else {
+                    // Roce íntimal / contacto con pared
+                    state.speed = -0.4;
+                    sound.playRoceAlert();
+                    dom.spasmAlert.classList.remove('hidden');
+                }
+
+                // Guardar rastro del cuerpo del catéter
+                state.catheterHistory.unshift({ x: state.catheterX, y: state.catheterY });
+                if (state.catheterHistory.length > 55) state.catheterHistory.pop();
+
+                // Actualizar textos de posición anatómica
+                if (state.catheterY < 220) {
+                    dom.hudCatheterPos.innerText = "ACM (Segmento M1)";
+                } else if (state.catheterY < 450) {
+                    dom.hudCatheterPos.innerText = "Carótida Interna (Sifón)";
+                } else {
+                    dom.hudCatheterPos.innerText = "Carótida Común";
+                }
+
+                // Comprobar si llegó a la lesión diana
+                const targetY = canvas.height * 0.22;
+                if (state.catheterY <= targetY && !state.isTargetReached) {
+                    state.isTargetReached = true;
+                    dom.finalActionContainer.classList.remove('hidden');
+                }
+            }
+
+            // Decrementar duración del puff de contraste
+            if (state.contrastPuffTime > 0) state.contrastPuffTime--;
+
+            // --- RENDERIZADO EN CANVAS (ESTILO FLUOROSCOPIA DSA) ---
+            ctx.fillStyle = '#0f141c';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const centerX = canvas.width / 2;
+
+            // 1. DIBUJAR MAPA ARTERIAL (FLUOROSCOPIA DE FONDO)
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Si hay contraste activo, el mapa se ve negro intenso (densidad yodo); si no, gris translúcido
+            const contrastIntensity = state.contrastPuffTime > 0 ? 0.9 : 0.25;
+            ctx.strokeStyle = `rgba(5, 8, 12, ${contrastIntensity})`;
+
+            // Tronco Carotídeo Común (Inferior)
+            ctx.lineWidth = 60;
+            ctx.beginPath();
+            ctx.moveTo(centerX, canvas.height + 20);
+            ctx.lineTo(centerX, 450);
+            ctx.stroke();
+
+            // Bifurcación: Carótida Externa (Izquierda)
+            ctx.lineWidth = 32;
+            ctx.beginPath();
+            ctx.moveTo(centerX, 450);
+            ctx.quadraticCurveTo(centerX - 80, 360, centerX - 110, 200);
+            ctx.stroke();
+
+            // Ramas colaterales faciales de la carótida externa
+            ctx.lineWidth = 14;
+            ctx.beginPath();
+            ctx.moveTo(centerX - 60, 390);
+            ctx.lineTo(centerX - 130, 350);
+            ctx.moveTo(centerX - 85, 310);
+            ctx.lineTo(centerX - 150, 280);
+            ctx.stroke();
+
+            // Bifurcación: Carótida Interna (Derecha / Vaso diana principal)
+            ctx.lineWidth = 44;
+            ctx.beginPath();
+            ctx.moveTo(centerX, 450);
+            ctx.quadraticCurveTo(centerX + 60, 360, centerX + 50, 250);
+            ctx.stroke();
+
+            // Sifón Carotídeo y ACM Terminal
+            ctx.lineWidth = 36;
+            ctx.beginPath();
+            ctx.moveTo(centerX + 50, 250);
+            ctx.quadraticCurveTo(centerX + 75, 180, centerX + 40, canvas.height * 0.18);
+            ctx.stroke();
+
+            // 2. DIBUJAR LA PATOLOGÍA / LESIÓN DIANA EN EL DESTINO
+            const targetY = canvas.height * 0.20;
+            const targetX = centerX + 45;
+
+            // Trombo oclusivo rojo/oscuro
+            ctx.fillStyle = '#b91c1c';
+            ctx.beginPath();
+            ctx.ellipse(targetX, targetY, 18, 12, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Resplandor diana parpadeante
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.arc(targetX, targetY, 26 + Math.sin(Date.now() / 150) * 4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 3. EFECTO DE ONDA DE CONTRASTE YODADO (ROADMAP PUFF)
+            if (state.contrastPuffTime > 0) {
+                const puffAlpha = state.contrastPuffTime / 90;
+                const puffGrad = ctx.createRadialGradient(state.catheterX, state.catheterY, 10, state.catheterX, state.catheterY, 140);
+                puffGrad.addColorStop(0, `rgba(0, 0, 0, ${puffAlpha * 0.7})`);
+                puffGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.fillStyle = puffGrad;
+                ctx.beginPath();
+                ctx.arc(state.catheterX, state.catheterY, 140, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 4. DIBUJAR EL CUERPO DEL CATÉTER (LINEA METÁLICA RADIOPACA)
+            if (state.catheterHistory.length > 1) {
+                ctx.strokeStyle = '#f8fafc';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(state.catheterHistory[0].x, state.catheterHistory[0].y);
+                for (let i = 1; i < state.catheterHistory.length; i++) {
+                    ctx.lineTo(state.catheterHistory[i].x, state.catheterHistory[i].y);
+                }
+                ctx.stroke();
+
+                // Núcleo interno de alambre de tungsteno
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            }
+
+            // 5. PUNTA RADIOPACA DEL MICROCATÉTER (MARCADOR DE PLATINO DIRIGIBLE)
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(state.catheterX, state.catheterY, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Marcador de dirección angular
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(state.catheterX, state.catheterY);
+            ctx.lineTo(state.catheterX + Math.cos(state.angle) * 16, state.catheterY + Math.sin(state.angle) * 16);
+            ctx.stroke();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- MANEJADORES DE ENTRADA Y CONTROLES ---
+
+        // Controles de Teclado
+        window.addEventListener('keydown', (e) => {
+            sound.init();
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') state.keys.up = true;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') state.keys.down = true;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = true;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = true;
+            if (e.key === ' ' || e.key === 'Spacebar') {
+                e.preventDefault();
+                triggerContrastPuff();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') state.keys.up = false;
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') state.keys.down = false;
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') state.keys.left = false;
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') state.keys.right = false;
+        });
+
+        // Controles en Pantalla (D-Pad táctil / Mouse)
+        const bindButton = (el, keyName) => {
+            el.addEventListener('mousedown', () => { sound.init(); state.keys[keyName] = true; });
+            el.addEventListener('mouseup', () => state.keys[keyName] = false);
+            el.addEventListener('mouseleave', () => state.keys[keyName] = false);
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); sound.init(); state.keys[keyName] = true; });
+            el.addEventListener('touchend', (e) => { e.preventDefault(); state.keys[keyName] = false; });
+        };
+
+        bindButton(dom.btnUp, 'up');
+        bindButton(dom.btnDown, 'down');
+        bindButton(dom.btnLeft, 'left');
+        bindButton(dom.btnRight, 'right');
+
+        // Botón de Inyección de Contraste
+        dom.btnInjectContrast.addEventListener('click', () => {
+            sound.init();
+            triggerContrastPuff();
+        });
+
+        // Desplegar Tratamiento (Final de Misión)
+        dom.btnDeployTreatment.addEventListener('click', () => {
+            sound.playDeploymentSuccess();
+            const m = MISSIONS[state.currentMissionIdx];
+            dom.modalScore.innerText = `+450 pts (Excelente precisión intraluminal)`;
+            dom.modalContrastUsed.innerText = `${state.contrastVolume} ml de medio de contraste`;
+            dom.modalRadUsed.innerText = `${state.radiationDose} mGy de fluoroscopia`;
+            dom.modalClinicalFeedback.innerText = m.clinicalFeedback;
+            dom.modalSuccess.classList.remove('hidden');
+        });
+
+        // Siguiente Procedimiento
+        dom.btnNextMission.addEventListener('click', () => {
+            loadMission(state.currentMissionIdx + 1);
+        });
+
+        // Alternar Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Modal de Ayuda
+        dom.btnHelp.addEventListener('click', () => dom.modalHelp.classList.remove('hidden'));
+        dom.btnCloseHelp.addEventListener('click', () => dom.modalHelp.classList.add('hidden'));
+        dom.btnOkHelp.addEventListener('click', () => dom.modalHelp.classList.add('hidden'));
+
+        // Carga inicial
+        window.addEventListener('DOMContentLoaded', () => {
+            loadMission(0);
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>

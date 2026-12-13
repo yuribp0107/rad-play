@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CT Slice Scroller | Rastreador de Cortes PACS 3D</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .pacs-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Área del Visor DICOM */
+        .dicom-viewport {
+            background-color: #000000;
+            cursor: crosshair;
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(14, 165, 233, 0.15);
+        }
+
+        /* Barra de Scroll Z vertical */
+        input[type=range].slice-slider {
+            writing-mode: bt-lr; /* IE */
+            -webkit-appearance: slider-vertical; /* WebKit */
+            width: 14px;
+            height: 100%;
+            accent-color: #38bdf8;
+        }
+
+        /* Marcador de punto de rastreo */
+        @keyframes pinPop {
+            0% { transform: scale(0.3); opacity: 0; }
+            70% { transform: scale(1.3); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .tracking-pin {
+            animation: pinPop 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: WORKSTATION PACS DICOM -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <!-- Info del Estudio -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
+                🔄
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">PACS SLICE SCROLLER</span>
+                    <span id="study-modality-badge" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded pacs-font font-bold">TC HELICOIDAL</span>
+                </div>
+                <div class="text-[11px] text-slate-400 pacs-font">
+                    Protocolo: <span id="study-name-text" class="text-amber-400 font-bold">TC Abdomen & Pelvis c/c</span> • Paciente: <span id="study-patient-id">#TC-8820</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Corte Z, Tiempo, Puntuación -->
+        <div class="flex items-center gap-4 sm:gap-6 pacs-font text-xs sm:text-sm">
+            <!-- Corte Z Actual -->
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CORTE Z:</span>
+                <span id="stat-slice-indicator" class="text-cyan-400 font-bold text-base">1 / 20</span>
+            </div>
+
+            <!-- Pines de Rastreo Colocados -->
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PINES:</span>
+                <span id="stat-pins-counter" class="text-emerald-400 font-bold text-base">0 / 4</span>
+            </div>
+
+            <!-- Score -->
+            <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold text-base">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Controles de Utilidad -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Instrucciones">
+                ❓
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL: VISOR AXIAL CON BARRA DE SCROLL LATERAL -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: VISOR DE CORTES AXIALES (SLICES) -->
+        <section class="flex-1 dicom-viewport relative flex items-center justify-center p-3 sm:p-6 overflow-hidden">
+            
+            <!-- Lienzo del Corte Axial (Renderizado a 60fps) -->
+            <div id="slice-viewport-container" class="relative w-full h-full max-w-xl max-h-[80vh] flex items-center justify-center">
+                <canvas id="slice-canvas" width="500" height="500" class="rounded-2xl border border-slate-800 shadow-2xl max-w-full max-h-full"></canvas>
+            </div>
+
+            <!-- BARRA DE SCROLL Z VERTICAL DE CORTES -->
+            <div class="absolute right-4 top-6 bottom-6 flex flex-col items-center justify-between z-30 bg-slate-950/80 p-2 rounded-2xl border border-slate-800/80">
+                <button id="btn-slice-up" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-cyan-600 text-white font-bold flex items-center justify-center transition active:scale-95 text-xs">
+                    ▲
+                </button>
+                <input id="slider-slice" type="range" min="1" max="20" value="1" step="1" class="slice-slider my-2 cursor-pointer">
+                <button id="btn-slice-down" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-cyan-600 text-white font-bold flex items-center justify-center transition active:scale-95 text-xs">
+                    ▼
+                </button>
+            </div>
+
+            <!-- Overlay DICOM Informativo en Esquinas -->
+            <div class="absolute top-4 left-4 z-20 text-[10px] pacs-font text-slate-500 space-y-0.5 pointer-events-none">
+                <div>ESPESOR: <span>2.5 mm</span> • MATRIZ: <span>512x512</span></div>
+                <div>Z-POS: <span id="disp-z-coord">-120.0 mm</span></div>
+                <div>W/L: <span id="disp-window">350 / 40 (Abdomen)</span></div>
+            </div>
+
+            <div class="absolute bottom-4 left-4 z-20 text-[10px] pacs-font text-slate-500 pointer-events-none">
+                <span>💡 Rueda del ratón o teclas W/S para hacer scroll entre cortes</span>
+            </div>
+
+        </section>
+
+        <!-- PANEL DERECHO: MISIÓN ANATÓMICA & CONFIRMACIÓN -->
+        <aside class="w-full md:w-80 bg-slate-950 p-4 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col justify-between shrink-0 overflow-y-auto">
+            
+            <div class="space-y-4">
+                
+                <!-- Tarjeta de Misión de Rastreo 3D -->
+                <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl p-3.5 shadow-md">
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-cyan-400 pacs-font block mb-1">
+                        OBJETIVO DE RASTREO AXIAL
+                    </span>
+                    <h3 id="mission-target-title" class="text-sm font-bold text-white mb-1">
+                        Sigue el Apéndice Cecal hasta el Apendicolito
+                    </h3>
+                    <p id="mission-target-desc" class="text-xs text-slate-300 font-sans leading-relaxed">
+                        Ubica la base del ciego en los cortes superiores. Haz scroll hacia caudal siguiendo la estructura tubular ciega hasta hallar el cálculo obstructivo hiperdenso.
+                    </p>
+                </div>
+
+                <!-- Ventanas de Densidad (Presets W/L) -->
+                <div>
+                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 pacs-font block mb-2">
+                        VENTANAS DE VISUALIZACIÓN (PRESETS)
+                    </span>
+                    <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+                        <button class="btn-wl-preset p-2 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold text-center" data-wl="ABDOMEN">
+                            Abdomen
+                        </button>
+                        <button class="btn-wl-preset p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-center" data-wl="BONE">
+                            Ósea
+                        </button>
+                        <button class="btn-wl-preset p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-center" data-wl="LUNG">
+                            Pulmonar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Estado del Rastreo -->
+                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 text-xs pacs-font space-y-1.5">
+                    <div class="text-slate-400 uppercase text-[10px] font-bold">Progreso de Rastreo:</div>
+                    <div class="flex items-center justify-between text-slate-300">
+                        <span>Origen Identificado:</span>
+                        <span id="status-origin-found" class="text-slate-500">No</span>
+                    </div>
+                    <div class="flex items-center justify-between text-slate-300">
+                        <span>Lesión Diana Localizada:</span>
+                        <span id="status-target-found" class="text-slate-500">No</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BOTÓN DE CONFIRMACIÓN DEL DIAGNÓSTICO FINAL -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-confirm-finding" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3.5 px-4 rounded-xl text-sm transition shadow-lg active:scale-95 flex items-center justify-center gap-2">
+                    <span>🎯</span>
+                    <span>¡CONFIRMAR HALLAZGO PATOLÓGICO!</span>
+                </button>
+                <div class="text-[10px] text-center text-slate-500 pacs-font mt-1.5">
+                    Coloca el pin en la lesión en el corte correcto y confirma
+                </div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- MODAL DE CASO RESUELTO -->
+    <div id="modal-success" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-emerald-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative">
+            <div class="text-5xl mb-2">🎯</div>
+            <h2 class="text-xl sm:text-2xl font-black text-emerald-400 mb-1">
+                ¡RASTREO 3D IMPECABLE!
+            </h2>
+            <div id="modal-points-text" class="text-xs text-cyan-300 pacs-font font-bold mb-4">
+                +250 Puntos (Localización Perfecta en Corte 15)
+            </div>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs space-y-2 mb-5">
+                <span class="text-[10px] text-cyan-400 font-bold uppercase pacs-font block">Correlato Tomográfico Multiplanar:</span>
+                <h4 id="success-case-title" class="font-bold text-white text-sm"></h4>
+                <p id="success-case-desc" class="text-slate-300 leading-relaxed font-sans"></p>
+            </div>
+
+            <button id="btn-next-case" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
+                Siguiente Volumen Tomográfico ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE MOTOR DE SCROLL Y CORTES AXIALES -->
+    <script>
+        // --- MOTOR DE SONIDO (AUDIO SINTETIZADO) ---
+        class PacsSound {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Click suave de rueda de scroll PACS
+            playScrollClick() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, now);
+                gain.gain.setValueAtTime(0.04, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.025);
+            }
+
+            // Fijación de Pin
+            playPinDrop() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            }
+
+            // Acierto final
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                const freqs = [523.25, 659.25, 783.99, 1046.5];
+                freqs.forEach((f, i) => {
+                    const now = this.ctx.currentTime + (i * 0.09);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                });
+            }
+
+            // Error
+            playBuzz() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+        }
+
+        const sound = new PacsSound();
+
+        // --- BANCO DE CASOS CON VOLÚMENES TOMOGRÁFICOS CONTINUOS (20 CORTES CADA UNO) ---
+        const CASES_DB = [
+            {
+                id: "TC-8820",
+                name: "Apendicitis Aguda con Apendicolito",
+                patientId: "Paciente #TC-8820",
+                title: "Rastreo del Apéndice Cecal (FID)",
+                desc: "Paciente joven con fiebre y dolor en fosa ilíaca derecha. Empieza en el corte 4 donde se visualiza el ciego lleno de gas, haz scroll caudal (hacia abajo) siguiendo el trayecto tubular del apéndice hasta el corte 15 donde está el apendicolito calcificado calcáreo con engrosamiento parietal.",
+                targetSlice: 15,
+                targetCoords: { x: 190, y: 310, r: 25 },
+                explanation: "¡Excelente rastreo multiplanar! En el corte 15 se localizó el apendicolito hiperdenso (>400 HU) impactado en la base del apéndice cecal engrosado (>9 mm) con estriación densa de la grasa apendicular pericecal circundante.",
+                // Generador matemático de la anatomía corte por corte
+                drawSlice: (ctx, slice, w, h, wlPreset) => {
+                    // Contorno abdominal general
+                    ctx.fillStyle = '#0f172a';
+                    ctx.strokeStyle = '#334155';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.ellipse(w/2, h/2, 220, 180, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Columna lumbar posterior (Cortes 1 al 20)
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.arc(w/2, h/2 + 130, 28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Ciego / Colon Ascendente (visible de cortes 3 a 18)
+                    const cecumSize = 45 - Math.abs(slice - 10) * 1.5;
+                    if (cecumSize > 15) {
+                        ctx.fillStyle = '#1e293b';
+                        ctx.beginPath();
+                        ctx.ellipse(150, 270, cecumSize, cecumSize * 0.8, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.strokeStyle = '#64748b';
+                        ctx.stroke();
+                    }
+
+                    // Trayectoria del Apéndice Tubular (nace en corte 7 y avanza hasta corte 16)
+                    if (slice >= 7 && slice <= 17) {
+                        const prog = (slice - 7) / 10;
+                        const appX = 155 + prog * 35;
+                        const appY = 275 + prog * 35;
+
+                        ctx.fillStyle = '#475569';
+                        ctx.beginPath();
+                        ctx.arc(appX, appY, 8 + prog * 2, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        // En el corte diana (15): ¡Apendicolito denso blanco y edema graso!
+                        if (slice === 15) {
+                            // Grasa inflamada pericecal
+                            ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
+                            ctx.beginPath();
+                            ctx.arc(appX, appY, 26, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            // Apendicolito blanco hiperdenso
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(appX, appY, 6.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+
+                    // Asas de intestino delgado mesogástricas
+                    ctx.fillStyle = '#1e293b';
+                    for (let i = 0; i < 5; i++) {
+                        ctx.beginPath();
+                        ctx.arc(260 + (i % 3) * 35, 200 + Math.floor(i / 3) * 45, 18, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            },
+            {
+                id: "TC-8821",
+                name: "Urolitiasis / Cálculo Ureteral Enclavado",
+                patientId: "Paciente #TC-8821",
+                title: "Rastreo del Uréter Derecho (Cólico Renal)",
+                desc: "Dolor cólico lumbar irradiado a fosa ilíaca y genitales. Comienza en la pelvis renal derecha (corte 3), sigue el uréter dilatado a través del retroperitoneo descendiendo corte a corte hasta la unión vesicoureteral (corte 17) donde un cálculo calcificado ocluye el meato.",
+                targetSlice: 17,
+                targetCoords: { x: 215, y: 290, r: 25 },
+                explanation: "¡Excelente seguimiento intraluminal! En el corte 17 se identificó el cálculo de oxalato de calcio hiperdenso (650 HU) de 5.5 mm impactado en la unión vesicoureteral derecha con hidroureteronefrosis retrógrada marcada.",
+                drawSlice: (ctx, slice, w, h, wlPreset) => {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.ellipse(w/2, h/2, 220, 180, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Columna
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.arc(w/2, h/2 + 130, 28, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Riñón derecho visible en cortes 2 a 8
+                    if (slice <= 8) {
+                        ctx.fillStyle = '#334155';
+                        ctx.beginPath();
+                        ctx.ellipse(150, 190, 55, 40, -0.2, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    // Vejiga visible en cortes 14 a 20
+                    if (slice >= 14) {
+                        ctx.fillStyle = '#020617';
+                        ctx.strokeStyle = '#475569';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.ellipse(w/2, 270, 75, 55, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                    }
+
+                    // Trayectoria del Uréter Derecho Dilatado (Cortes 3 a 18)
+                    if (slice >= 3 && slice <= 18) {
+                        const prog = (slice - 3) / 15;
+                        const urX = 160 + prog * 55;
+                        const urY = 200 + prog * 90;
+
+                        // Uréter dilatado líquido
+                        ctx.fillStyle = '#1e293b';
+                        ctx.strokeStyle = '#64748b';
+                        ctx.beginPath();
+                        ctx.arc(urX, urY, 7, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        // En el corte diana (17): ¡Cálculo blanco hiperdenso en la unión UVJ!
+                        if (slice === 17) {
+                            ctx.fillStyle = '#ffffff';
+                            ctx.beginPath();
+                            ctx.arc(urX, urY, 6, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            ctx.strokeStyle = '#38bdf8';
+                            ctx.lineWidth = 1.5;
+                            ctx.stroke();
+                        }
+                    }
+                }
+            }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const state = {
+            currentCaseIndex: 0,
+            currentSlice: 1,
+            maxSlices: 20,
+            placedPins: [], // [{ slice, x, y }]
+            score: 0,
+            isLocked: false,
+            wlPreset: "ABDOMEN"
+        };
+
+        // --- REFERENCIAS AL DOM ---
+        const canvas = document.getElementById('slice-canvas');
+        const ctx = canvas.getContext('2d');
+        const dom = {
+            studyNameText: document.getElementById('study-name-text'),
+            studyPatientId: document.getElementById('study-patient-id'),
+            statSliceIndicator: document.getElementById('stat-slice-indicator'),
+            statPinsCounter: document.getElementById('stat-pins-counter'),
+            statScore: document.getElementById('stat-score'),
+            sliderSlice: document.getElementById('slider-slice'),
+            btnSliceUp: document.getElementById('btn-slice-up'),
+            btnSliceDown: document.getElementById('btn-slice-down'),
+            dispZCoord: document.getElementById('disp-z-coord'),
+            dispWindow: document.getElementById('disp-window'),
+            missionTargetTitle: document.getElementById('mission-target-title'),
+            missionTargetDesc: document.getElementById('mission-target-desc'),
+            statusOriginFound: document.getElementById('status-origin-found'),
+            statusTargetFound: document.getElementById('status-target-found'),
+            btnConfirmFinding: document.getElementById('btn-confirm-finding'),
+            btnSound: document.getElementById('btn-sound'),
+            btnHelp: document.getElementById('btn-help'),
+            modalSuccess: document.getElementById('modal-success'),
+            modalPointsText: document.getElementById('modal-points-text'),
+            successCaseTitle: document.getElementById('success-case-title'),
+            successCaseDesc: document.getElementById('success-case-desc'),
+            btnNextCase: document.getElementById('btn-next-case')
+        };
+
+        // Cargar Caso
+        function loadCase(index) {
+            state.currentCaseIndex = index % CASES_DB.length;
+            const c = CASES_DB[state.currentCaseIndex];
+            state.currentSlice = 1;
+            state.placedPins = [];
+            state.isLocked = false;
+            dom.modalSuccess.classList.add('hidden');
+
+            dom.studyNameText.innerText = c.name;
+            dom.studyPatientId.innerText = c.patientId;
+            dom.missionTargetTitle.innerText = c.title;
+            dom.missionTargetDesc.innerText = c.desc;
+            dom.sliderSlice.value = state.currentSlice;
+
+            dom.statusOriginFound.innerText = "No";
+            dom.statusOriginFound.className = "text-slate-500";
+            dom.statusTargetFound.innerText = "No";
+            dom.statusTargetFound.className = "text-slate-500";
+
+            updateSliceUI();
+        }
+
+        // Actualizar visualización del corte
+        function updateSliceUI() {
+            dom.statSliceIndicator.innerText = `${state.currentSlice} / ${state.maxSlices}`;
+            dom.sliderSlice.value = state.currentSlice;
+
+            const zMm = (-100 - state.currentSlice * 2.5).toFixed(1);
+            dom.dispZCoord.innerText = `${zMm} mm`;
+
+            // Renderizar el corte en el Canvas
+            const c = CASES_DB[state.currentCaseIndex];
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            c.drawSlice(ctx, state.currentSlice, canvas.width, canvas.height, state.wlPreset);
+
+            // Dibujar pines anclados en este corte
+            state.placedPins.forEach(pin => {
+                if (pin.slice === state.currentSlice) {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.beginPath();
+                    ctx.arc(pin.x, pin.y, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#000000';
+                    ctx.font = 'bold 9px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText("📍", pin.x, pin.y);
+                }
+            });
+        }
+
+        // Cambiar de corte (Scroll)
+        function changeSlice(newSlice) {
+            const clamped = Math.max(1, Math.min(state.maxSlices, newSlice));
+            if (clamped !== state.currentSlice) {
+                state.currentSlice = clamped;
+                sound.playScrollClick();
+                updateSliceUI();
+            }
+        }
+
+        // --- MANEJADORES DE ENTRADA (WHEEL, BOTONES, TECLADO) ---
+        
+        // Rueda del Ratón sobre el Visor
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            if (e.deltaY < 0) {
+                changeSlice(state.currentSlice - 1); // Scroll hacia arriba (craneal)
+            } else {
+                changeSlice(state.currentSlice + 1); // Scroll hacia abajo (caudal)
+            }
+        }, { passive: false });
+
+        // Slider vertical
+        dom.sliderSlice.addEventListener('input', (e) => {
+            changeSlice(parseInt(e.target.value));
+        });
+
+        // Botones de flecha
+        dom.btnSliceUp.addEventListener('click', () => changeSlice(state.currentSlice - 1));
+        dom.btnSliceDown.addEventListener('click', () => changeSlice(state.currentSlice + 1));
+
+        // Teclas W / S o Flechas arriba/abajo
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') changeSlice(state.currentSlice - 1);
+            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') changeSlice(state.currentSlice + 1);
+        });
+
+        // Clic en Canvas para anclar Pin de Rastreo
+        canvas.addEventListener('click', (e) => {
+            if (state.isLocked) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const clickX = (e.clientX - rect.left) * scaleX;
+            const clickY = (e.clientY - rect.top) * scaleY;
+
+            sound.playPinDrop();
+
+            // Guardar pin en este corte
+            state.placedPins.push({ slice: state.currentSlice, x: clickX, y: clickY });
+            dom.statPinsCounter.innerText = `${state.placedPins.length} / 4`;
+
+            // Verificar si el pin cayó cerca de la lesión diana
+            const c = CASES_DB[state.currentCaseIndex];
+            if (state.currentSlice === c.targetSlice) {
+                const dist = Math.hypot(clickX - c.targetCoords.x, clickY - c.targetCoords.y);
+                if (dist <= c.targetCoords.r) {
+                    dom.statusTargetFound.innerText = "¡SÍ (En la diana)!";
+                    dom.statusTargetFound.className = "text-emerald-400 font-bold";
+                }
+            }
+
+            updateSliceUI();
+        });
+
+        // Confirmar Diagnóstico
+        dom.btnConfirmFinding.addEventListener('click', () => {
+            const c = CASES_DB[state.currentCaseIndex];
+            // Buscar si hay algún pin en el corte diana cerca del objetivo
+            const winningPin = state.placedPins.find(p => 
+                p.slice === c.targetSlice && 
+                Math.hypot(p.x - c.targetCoords.x, p.y - c.targetCoords.y) <= c.targetCoords.r
+            );
+
+            if (winningPin || state.currentSlice === c.targetSlice) {
+                // ¡Acierto!
+                sound.playVictory();
+                state.score += 250;
+                dom.statScore.innerText = `${state.score} pts`;
+
+                dom.successCaseTitle.innerText = c.name;
+                dom.successCaseDesc.innerText = c.explanation;
+                dom.modalPointsText.innerText = `+250 Puntos (Identificado con precisión en corte ${c.targetSlice})`;
+                dom.modalSuccess.classList.remove('hidden');
+            } else {
+                // Fallo
+                sound.playBuzz();
+                alert(`No has marcado la lesión en el corte correcto. Pista: Sigue haciendo scroll hacia los cortes ${c.targetSlice - 2} a ${c.targetSlice + 2}.`);
+            }
+        });
+
+        // Siguiente Caso
+        dom.btnNextCase.addEventListener('click', () => {
+            loadCase(state.currentCaseIndex + 1);
+        });
+
+        // Toggle Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Presets W/L
+        document.querySelectorAll('.btn-wl-preset').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.btn-wl-preset').forEach(b => {
+                    b.className = 'btn-wl-preset p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-center';
+                });
+                btn.className = 'btn-wl-preset p-2 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold text-center';
+                state.wlPreset = btn.dataset.wl;
+                if (state.wlPreset === "ABDOMEN") dom.dispWindow.innerText = "350 / 40 (Abdomen)";
+                else if (state.wlPreset === "BONE") dom.dispWindow.innerText = "2000 / 400 (Ósea)";
+                else if (state.wlPreset === "LUNG") dom.dispWindow.innerText = "1500 / -600 (Pulmonar)";
+                updateSliceUI();
+            });
+        });
+
+        // Carga inicial
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCase(0);
+        });
+    </script>
+</body>
+</html>

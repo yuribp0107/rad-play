@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Pinball: The Gantry Wizard | Pinball Electromecánico de Radiología</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter, Press Start 2P & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        .arcade-font { font-family: 'Press Start 2P', monospace; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+
+        /* Pinball Backglass & Cabinet Shadows */
+        .pinball-cabinet {
+            background: #020617;
+            box-shadow: 0 0 60px rgba(245, 158, 11, 0.2), inset 0 0 100px rgba(0, 0, 0, 0.95);
+            border: 4px solid #334155;
+        }
+
+        /* Dot Matrix Display (DMD) Effect */
+        .dmd-screen {
+            background: #0a0600;
+            color: #f59e0b;
+            font-family: 'Press Start 2P', monospace;
+            text-shadow: 0 0 8px #f59e0b, 0 0 16px #d97706;
+            letter-spacing: 2px;
+            border: 3px solid #78350f;
+            box-shadow: inset 0 0 20px rgba(245, 158, 11, 0.4);
+        }
+
+        .neon-amber {
+            text-shadow: 0 0 5px #f59e0b, 0 0 15px #d97706;
+        }
+        .neon-cyan {
+            text-shadow: 0 0 5px #06b6d4, 0 0 15px #0891b2;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 select-none overflow-x-hidden">
+
+    <!-- HEADER RETRO ARCADE -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-amber-950 border border-amber-500/60 flex items-center justify-center text-amber-400 font-bold text-lg shadow-lg shadow-amber-950/50">
+                    ⚡
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wider uppercase text-white arcade-font text-xs neon-amber">RAD-PINBALL</h1>
+                        <span class="text-[9px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.5 rounded mono-console font-bold">GANTRY WIZARD</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mono-console">Pinball Físico Electromecánico • Bumpers de Ánodo, Rampas de Gantry & Multi-Ball</p>
+                </div>
+            </div>
+
+            <!-- Marcadores DMD Superiores -->
+            <div class="flex items-center gap-4 arcade-font text-[10px]">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">HIGH SCORE</span>
+                    <span id="high-score-val" class="text-amber-400 font-bold neon-amber">0500000</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">SCORE 1P</span>
+                    <span id="score-val" class="text-cyan-400 font-bold neon-cyan">0000000</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[9px] border border-slate-700 transition">
+                    🔊 SFX: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: MESA DE PINBALL & PANEL DE REGLAS RADIOLÓGICAS -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: MESA DE PINBALL 60 FPS (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col items-center">
+            
+            <div class="pinball-cabinet rounded-2xl w-full max-w-[480px] relative overflow-hidden flex flex-col items-center p-3">
+                
+                <!-- PANTALLA DMD RETRO (DOT MATRIX DISPLAY) -->
+                <div class="w-full dmd-screen rounded-xl p-2.5 mb-2 flex flex-col items-center justify-center text-center shadow-lg">
+                    <div id="dmd-text-main" class="text-xs sm:text-sm font-bold text-amber-400 leading-tight">
+                        RAD-PINBALL WIZARD
+                    </div>
+                    <div id="dmd-text-sub" class="text-[9px] text-amber-500/80 mt-1">
+                        PULL PLUNGER TO LAUNCH PHOTON
+                    </div>
+                </div>
+
+                <!-- HUD de la Mesa (Bolas restantes y Multiplicador) -->
+                <div class="w-full flex justify-between items-center text-[9px] arcade-font px-2 mb-1.5 text-slate-400">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-rose-400">BOLAS:</span>
+                        <div id="balls-container" class="flex gap-1 text-xs">
+                            <span>🟡</span><span>🟡</span><span>🟡</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-amber-400">BONUS:</span>
+                        <span id="multiplier-val" class="text-white font-bold">1X</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-cyan-400">TILT:</span>
+                        <span id="tilt-val" class="text-emerald-400 font-bold">OK</span>
+                    </div>
+                </div>
+
+                <!-- Mesa de Pinball Canvas (450 x 700 px nativo vertical) -->
+                <div class="relative w-full aspect-[9/14] bg-slate-950 rounded-xl overflow-hidden border-2 border-slate-700 shadow-inner">
+                    <canvas id="pinballCanvas" width="450" height="700" class="w-full h-full object-contain cursor-default"></canvas>
+
+                    <!-- Overlay de Pausa / Game Over / Inicio -->
+                    <div id="overlay-screen" class="absolute inset-0 bg-black/85 z-30 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                        <div class="space-y-1">
+                            <h2 id="overlay-title" class="arcade-font text-base sm:text-lg text-amber-400 neon-amber leading-relaxed">
+                                RAD-PINBALL
+                            </h2>
+                            <p id="overlay-subtitle" class="arcade-font text-[9px] text-cyan-300 neon-cyan">
+                                THE GANTRY WIZARD
+                            </p>
+                        </div>
+
+                        <div id="overlay-body" class="max-w-xs text-xs text-slate-300 mono-console space-y-2 leading-relaxed bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                            <p class="text-amber-300 font-bold">¡Lanza el Fotón de 511 keV y activa la adquisición tomográfica!</p>
+                            <div class="text-[10px] text-slate-400 pt-1 border-t border-slate-800 space-y-1 text-left">
+                                <p>• <strong>[FLECHA IZQ] o [A]:</strong> Flipper Izquierdo</p>
+                                <p>• <strong>[FLECHA DER] o [D]:</strong> Flipper Derecho</p>
+                                <p>• <strong>[ESPACIO] o [FLECHA ABAJO]:</strong> Cargar y Soltar Plunger</p>
+                                <p>• <strong>[Z]:</strong> Empujar Mesa (Nudge / Cuidado con TILT)</p>
+                            </div>
+                        </div>
+
+                        <button id="btn-start-pinball" class="arcade-font text-xs px-5 py-3 bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 text-black font-bold rounded-xl shadow-lg shadow-amber-900/60 transition active:scale-95 animate-pulse">
+                            INSERT COIN / JUGAR BOLA 1
+                        </button>
+                    </div>
+
+                    <!-- Controles Táctiles para Móviles / Tablets -->
+                    <div class="sm:hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between p-3">
+                        <div class="flex justify-end">
+                            <button id="touch-plunger" class="w-14 h-14 rounded-full bg-amber-600/80 border-2 border-amber-300 text-black font-bold flex items-center justify-center active:bg-amber-400 pointer-events-auto shadow-lg text-xs arcade-font">
+                                PULL
+                            </button>
+                        </div>
+                        <div class="flex justify-between items-end pb-2">
+                            <button id="touch-flipper-l" class="w-20 h-20 rounded-2xl bg-cyan-600/70 border-2 border-cyan-400 text-white font-bold flex items-center justify-center active:bg-cyan-400 pointer-events-auto shadow-xl text-lg">
+                                ◀
+                            </button>
+                            <button id="touch-nudge" class="w-12 h-12 rounded-full bg-slate-800/80 border border-slate-600 text-slate-300 font-bold flex items-center justify-center active:bg-slate-600 pointer-events-auto text-[9px] arcade-font">
+                                TILT
+                            </button>
+                            <button id="touch-flipper-r" class="w-20 h-20 rounded-2xl bg-cyan-600/70 border-2 border-cyan-400 text-white font-bold flex items-center justify-center active:bg-cyan-400 pointer-events-auto shadow-xl text-lg">
+                                ▶
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: REGLAS DE LA MESA, TARGETS & BONUS (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- TARJETA DE REGLAS DE PUNTUACIÓN DE LA MESA -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5 arcade-font text-[10px]">
+                        <span>🎰</span> REGLAS DEL MESAJE
+                    </span>
+                    <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700 px-2 py-0.5 rounded font-bold">
+                        TABLA V3.0
+                    </span>
+                </div>
+
+                <!-- Lista de Objetivos de la Mesa -->
+                <div class="space-y-2 text-[11px]">
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full bg-cyan-400 shadow-md shadow-cyan-400/50"></span>
+                            <div>
+                                <strong class="text-white block text-xs">Ánodo Giratorio (Bumpers)</strong>
+                                <span class="text-slate-400 text-[10px]">3 bumpers de tungsteno con rebote electromagnético.</span>
+                            </div>
+                        </div>
+                        <span class="text-cyan-400 font-bold text-[10px]">5,000 PTS</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-md shadow-emerald-400/50"></span>
+                            <div>
+                                <strong class="text-white block text-xs">Drop Targets A-L-A-R-A</strong>
+                                <span class="text-slate-400 text-[10px]">Tumba las 5 dianas para activar el ALARA Jackpot.</span>
+                            </div>
+                        </div>
+                        <span class="text-emerald-400 font-bold text-[10px]">50,000 PTS</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full bg-purple-400 shadow-md shadow-purple-400/50"></span>
+                            <div>
+                                <strong class="text-white block text-xs">Pozo de Quench Magnético</strong>
+                                <span class="text-slate-400 text-[10px]">Captura la bola para secuencia de eco de espín.</span>
+                            </div>
+                        </div>
+                        <span class="text-purple-400 font-bold text-[10px]">25,000 PTS</span>
+                    </div>
+
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3.5 h-3.5 rounded-full bg-amber-400 shadow-md shadow-amber-400/50"></span>
+                            <div>
+                                <strong class="text-white block text-xs">Rampa Gantry Helicoidal</strong>
+                                <span class="text-slate-400 text-[10px]">Circuito de alta velocidad que duplica el multiplicador.</span>
+                            </div>
+                        </div>
+                        <span class="text-amber-400 font-bold text-[10px]">15,000 PTS</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ESTADO DE LOS DROP TARGETS A-L-A-R-A -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-[11px] font-bold text-slate-300">DIANAS DROP TARGETS:</span>
+                    <span id="alara-status-tag" class="text-[10px] text-amber-400 font-bold">5 ACTIVAS</span>
+                </div>
+
+                <div class="flex justify-center gap-2 text-center" id="targets-indicator">
+                    <div id="target-A1" class="w-9 h-11 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold flex items-center justify-center arcade-font text-xs shadow-md">A</div>
+                    <div id="target-L" class="w-9 h-11 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold flex items-center justify-center arcade-font text-xs shadow-md">L</div>
+                    <div id="target-A2" class="w-9 h-11 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold flex items-center justify-center arcade-font text-xs shadow-md">A</div>
+                    <div id="target-R" class="w-9 h-11 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold flex items-center justify-center arcade-font text-xs shadow-md">R</div>
+                    <div id="target-A3" class="w-9 h-11 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold flex items-center justify-center arcade-font text-xs shadow-md">A</div>
+                </div>
+                <p class="text-[10px] text-slate-400 text-center">
+                    Tumba las 5 dianas con el fotón para reiniciar el banco y activar <strong>MULTI-BALL (2 FOTONES)</strong>.
+                </p>
+            </div>
+
+            <!-- PERLA HISTÓRICA DEL PINBALL & RADIOLOGÍA -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2 font-mono text-xs">
+                <div class="font-bold text-amber-300 text-[11px] flex items-center gap-1.5">
+                    <span>💡</span> El Fotón de Pinball:
+                </div>
+                <p class="text-[11px] text-slate-300 leading-relaxed">
+                    La física de choques elásticos en la mesa simula la <strong>Dispersión Compton</strong> y la reflexión especular de ultrasonido: el ángulo de incidencia es igual al ángulo de reflexión respecto a la normal del obstáculo.
+                </p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- LOGICA JAVASCRIPT DEL PINBALL -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO RETRO PINBALL (WEB AUDIO API) ---
+        class PinballAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            flipperClick() {
+                this.playTone(400, 'square', 0.04, 0.15, 120);
+            }
+            bumperHit() {
+                this.playTone(850, 'sine', 0.08, 0.25, 420);
+            }
+            dropTargetHit() {
+                this.playTone(320, 'triangle', 0.06, 0.2, 180);
+            }
+            plungerRelease() {
+                this.playTone(150, 'sawtooth', 0.15, 0.2, 500);
+            }
+            jackpotFanfare() {
+                this.playTone(523.25, 'square', 0.1, 0.2);
+                setTimeout(() => this.playTone(659.25, 'square', 0.1, 0.2), 90);
+                setTimeout(() => this.playTone(783.99, 'square', 0.1, 0.2), 180);
+                setTimeout(() => this.playTone(1046.5, 'square', 0.3, 0.25), 270);
+            }
+            drainSound() {
+                this.playTone(300, 'sawtooth', 0.4, 0.2, 60);
+            }
+        }
+
+        const audio = new PinballAudio();
+
+        // --- 2. CONFIGURACIÓN DEL CANVAS Y LA FÍSICA ---
+        const canvas = document.getElementById('pinballCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameState = "MENU"; // "MENU", "PLAYING", "GAMEOVER"
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('rad_pinball_high_score') || "500000");
+        let ballsRemaining = 3;
+        let scoreMultiplier = 1;
+        let tiltWarnings = 0;
+        let tiltCooldown = 0;
+
+        // Referencias DOM
+        const scoreVal = document.getElementById('score-val');
+        const highScoreVal = document.getElementById('high-score-val');
+        const ballsContainer = document.getElementById('balls-container');
+        const multiplierVal = document.getElementById('multiplier-val');
+        const tiltVal = document.getElementById('tilt-val');
+        const dmdTextMain = document.getElementById('dmd-text-main');
+        const dmdTextSub = document.getElementById('dmd-text-sub');
+        const overlayScreen = document.getElementById('overlay-screen');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlaySubtitle = document.getElementById('overlay-subtitle');
+        const overlayBody = document.getElementById('overlay-body');
+        const btnStartPinball = document.getElementById('btn-start-pinball');
+
+        highScoreVal.textContent = String(highScore).padStart(7, '0');
+
+        // --- 3. ELEMENTOS DE LA MESA DE PINBALL ---
+        const GRAVITY = 0.24;
+        const FRICTION = 0.994;
+
+        // Bolas de pinball (Fotones)
+        let balls = [];
+
+        // Tirador de Resorte (Plunger)
+        const plunger = {
+            x: 422,
+            y: 650,
+            width: 22,
+            height: 38,
+            pullStrength: 0,
+            maxPull: 32,
+            isCharging: false
+        };
+
+        // Flippers (Aletas electromecánicas)
+        const leftFlipper = {
+            pivotX: 130,
+            pivotY: 620,
+            length: 68,
+            width: 14,
+            angle: 0.5,
+            restAngle: 0.5,
+            upAngle: -0.5,
+            angularVelocity: 0,
+            isPressed: false
+        };
+
+        const rightFlipper = {
+            pivotX: 290,
+            pivotY: 620,
+            length: 68,
+            width: 14,
+            angle: Math.PI - 0.5,
+            restAngle: Math.PI - 0.5,
+            upAngle: Math.PI + 0.5,
+            angularVelocity: 0,
+            isPressed: false
+        };
+
+        // Bumpers (Rebotadores electromagnéticos de ánodo giratorio)
+        const bumpers = [
+            { x: 160, y: 190, radius: 28, label: "ÁNODO 1", points: 5000, color: "#06b6d4", hitAnim: 0 },
+            { x: 260, y: 190, radius: 28, label: "ÁNODO 2", points: 5000, color: "#06b6d4", hitAnim: 0 },
+            { x: 210, y: 270, radius: 32, label: "3.0T MRI", points: 8000, color: "#a855f7", hitAnim: 0 }
+        ];
+
+        // Slingshots triangulares laterales
+        const leftSlingshot = {
+            p1: { x: 80, y: 480 },
+            p2: { x: 120, y: 550 },
+            p3: { x: 80, y: 550 },
+            hitAnim: 0
+        };
+
+        const rightSlingshot = {
+            p1: { x: 340, y: 480 },
+            p2: { x: 300, y: 550 },
+            p3: { x: 340, y: 550 },
+            hitAnim: 0
+        };
+
+        // Drop Targets A-L-A-R-A
+        const dropTargets = [
+            { id: "A1", x: 65, y: 320, width: 14, height: 26, isDown: false, letter: "A" },
+            { id: "L",  x: 65, y: 355, width: 14, height: 26, isDown: false, letter: "L" },
+            { id: "A2", x: 65, y: 390, width: 14, height: 26, isDown: false, letter: "A" },
+            { id: "R",  x: 65, y: 425, width: 14, height: 26, isDown: false, letter: "R" },
+            { id: "A3", x: 65, y: 460, width: 14, height: 26, isDown: false, letter: "A" }
+        ];
+
+        // Pozo de Quench Magnético (Saucer)
+        const quenchHole = {
+            x: 350,
+            y: 310,
+            radius: 18,
+            holdTimer: 0,
+            trappedBall: null
+        };
+
+        // Paredes y Guías de la Mesa
+        const walls = [
+            // Pared exterior izquierda
+            { x1: 40, y1: 700, x2: 40, y2: 120 },
+            // Arco superior de la mesa
+            { x1: 40, y1: 120, x2: 120, y2: 40 },
+            { x1: 120, y1: 40, x2: 320, y2: 40 },
+            { x1: 320, y1: 40, x2: 440, y2: 140 },
+            // Carril derecho del plunger
+            { x1: 440, y1: 140, x2: 440, y2: 700 },
+            { x1: 404, y1: 700, x2: 404, y2: 210 },
+            // Entrada de retorno del arco al carril
+            { x1: 404, y1: 210, x2: 375, y2: 160 },
+            // Desagüe inferior izquierdo hacia el flipper
+            { x1: 40, y1: 570, x2: 130, y2: 620 },
+            // Desagüe inferior derecho hacia el flipper
+            { x1: 380, y1: 570, x2: 290, y2: 620 }
+        ];
+
+        // Partículas de impacto
+        let particles = [];
+
+        // --- 4. CONTROLES DEL JUGADOR ---
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                leftFlipper.isPressed = true;
+                audio.flipperClick();
+            }
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                rightFlipper.isPressed = true;
+                audio.flipperClick();
+            }
+            if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+                plunger.isCharging = true;
+                e.preventDefault();
+            }
+            if (e.code === 'KeyZ') {
+                nudgeTable();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') leftFlipper.isPressed = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') rightFlipper.isPressed = false;
+            if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+                if (plunger.isCharging) releasePlunger();
+            }
+        });
+
+        // Controles táctiles
+        const setupTouch = (btnId, onDown, onUp) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); onDown(); });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); onUp(); });
+        };
+
+        setupTouch('touch-flipper-l', () => { leftFlipper.isPressed = true; audio.flipperClick(); }, () => leftFlipper.isPressed = false);
+        setupTouch('touch-flipper-r', () => { rightFlipper.isPressed = true; audio.flipperClick(); }, () => rightFlipper.isPressed = false);
+        setupTouch('touch-plunger', () => plunger.isCharging = true, () => releasePlunger());
+        document.getElementById('touch-nudge')?.addEventListener('click', nudgeTable);
+
+        btnStartPinball.addEventListener('click', startPinballGame);
+
+        document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+            audio.enabled = !audio.enabled;
+            e.target.textContent = audio.enabled ? "🔊 SFX: ON" : "🔇 SFX: OFF";
+        });
+
+        function nudgeTable() {
+            if (gameState !== "PLAYING") return;
+            if (tiltCooldown > 0) return;
+
+            tiltWarnings++;
+            tiltCooldown = 40;
+
+            if (tiltWarnings >= 3) {
+                // TILT!
+                audio.playTone(180, 'sawtooth', 0.5, 0.25);
+                setDmdText("TILT! TILT!", "ARTEFACTO DE MOVIMIENTO");
+                tiltVal.textContent = "TILT!";
+                tiltVal.className = "text-red-500 font-bold animate-pulse";
+                leftFlipper.isPressed = false;
+                rightFlipper.isPressed = false;
+            } else {
+                setDmdText("WARNING!", `LEVE SACUDIDA (${tiltWarnings}/3)`);
+                audio.playTone(300, 'square', 0.08, 0.15);
+                balls.forEach(b => {
+                    b.vx += (Math.random() - 0.5) * 4;
+                    b.vy -= 2;
+                });
+            }
+        }
+
+        // --- 5. GESTIÓN DEL PLUNGER (DISPARO DE FOTONES) ---
+        function releasePlunger() {
+            plunger.isCharging = false;
+            audio.plungerRelease();
+
+            // Si hay alguna bola en el carril del plunger (x > 400 y y > 550)
+            balls.forEach(b => {
+                if (b.x > 404 && b.y > 540) {
+                    const impulse = Math.min(22, 10 + plunger.pullStrength * 0.45);
+                    b.vy = -impulse;
+                    b.vx = -0.5;
+                    setDmdText("PHOTON FIRED!", "ALTA ENERGÍA 511 keV");
+                }
+            });
+
+            plunger.pullStrength = 0;
+        }
+
+        // --- 6. INICIAR PARTIDA ---
+        function startPinballGame() {
+            score = 0;
+            ballsRemaining = 3;
+            scoreMultiplier = 1;
+            tiltWarnings = 0;
+            tiltCooldown = 0;
+            balls = [];
+            particles = [];
+
+            // Resetear drop targets
+            dropTargets.forEach(t => t.isDown = false);
+            updateTargetsUI();
+
+            spawnBall();
+
+            gameState = "PLAYING";
+            overlayScreen.classList.add('hidden');
+            setDmdText("MISSION START", "GANTRY CALIBRATED");
+            updateUI();
+        }
+
+        function spawnBall() {
+            balls.push({
+                x: 422,
+                y: 620,
+                radius: 8.5,
+                vx: 0,
+                vy: 0,
+                trail: []
+            });
+        }
+
+        function setDmdText(main, sub) {
+            dmdTextMain.textContent = main;
+            dmdTextSub.textContent = sub;
+        }
+
+        function updateUI() {
+            scoreVal.textContent = String(score).padStart(7, '0');
+            if (score > highScore) {
+                highScore = score;
+                highScoreVal.textContent = String(highScore).padStart(7, '0');
+                localStorage.setItem('rad_pinball_high_score', highScore);
+            }
+
+            let icons = "";
+            for (let i = 0; i < ballsRemaining; i++) icons += "🟡";
+            ballsContainer.innerHTML = icons || "<span class='text-red-500'>ULTIMA</span>";
+
+            multiplierVal.textContent = `${scoreMultiplier}X`;
+        }
+
+        function updateTargetsUI() {
+            dropTargets.forEach((t, idx) => {
+                const elId = idx === 0 ? "target-A1" : (idx === 1 ? "target-L" : (idx === 2 ? "target-A2" : (idx === 3 ? "target-R" : "target-A3")));
+                const el = document.getElementById(elId);
+                if (el) {
+                    if (t.isDown) {
+                        el.className = "w-9 h-11 rounded-lg bg-slate-900 border border-slate-700 text-slate-600 font-bold flex items-center justify-center arcade-font text-xs";
+                    } else {
+                        el.className = "w-9 h-11 rounded-lg bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold flex items-center justify-center arcade-font text-xs shadow-md";
+                    }
+                }
+            });
+
+            const downCount = dropTargets.filter(t => t.isDown).length;
+            document.getElementById('alara-status-tag').textContent = `${5 - downCount} ACTIVAS`;
+        }
+
+        // --- 7. FÍSICA Y COLISIONES (60 FPS) ---
+        function updatePhysics() {
+            if (gameState === "PLAYING") {
+                // Plunger cargándose
+                if (plunger.isCharging && plunger.pullStrength < plunger.maxPull) {
+                    plunger.pullStrength += 0.8;
+                }
+
+                if (tiltCooldown > 0) tiltCooldown--;
+
+                // Actualizar flippers
+                updateFlipper(leftFlipper, -0.65, 0.45);
+                updateFlipper(rightFlipper, Math.PI + 0.65, Math.PI - 0.45);
+
+                // Disminuir animaciones de golpe
+                bumpers.forEach(b => { if (b.hitAnim > 0) b.hitAnim -= 0.05; });
+                if (leftSlingshot.hitAnim > 0) leftSlingshot.hitAnim -= 0.05;
+                if (rightSlingshot.hitAnim > 0) rightSlingshot.hitAnim -= 0.05;
+
+                // Actualizar pozo de quench
+                if (quenchHole.holdTimer > 0) {
+                    quenchHole.holdTimer--;
+                    if (quenchHole.holdTimer <= 0 && quenchHole.trappedBall) {
+                        // Expulsar la bola hacia el centro con alta velocidad
+                        quenchHole.trappedBall.vx = -6.5;
+                        quenchHole.trappedBall.vy = -9.0;
+                        quenchHole.trappedBall = null;
+                        audio.playTone(600, 'square', 0.15, 0.2);
+                        setDmdText("ECHO DISCHARGED!", "+25,000 PTS");
+                    }
+                }
+
+                // Actualizar cada bola
+                for (let i = balls.length - 1; i >= 0; i--) {
+                    const b = balls[i];
+
+                    // Si está atrapada en el pozo de quench
+                    if (quenchHole.trappedBall === b) {
+                        b.x = quenchHole.x;
+                        b.y = quenchHole.y;
+                        b.vx = 0;
+                        b.vy = 0;
+                        continue;
+                    }
+
+                    // Gravedad y Fricción
+                    b.vy += GRAVITY;
+                    b.vx *= FRICTION;
+                    b.vy *= FRICTION;
+
+                    b.x += b.vx;
+                    b.y += b.vy;
+
+                    // Rastro del fotón luminoso
+                    b.trail.push({ x: b.x, y: b.y });
+                    if (b.trail.length > 8) b.trail.shift();
+
+                    // Colisiones con paredes
+                    walls.forEach(w => {
+                        collideBallWithLine(b, w.x1, w.y1, w.x2, w.y2, 0.75);
+                    });
+
+                    // Colisiones con Bumpers
+                    bumpers.forEach(bm => {
+                        const dist = Math.hypot(b.x - bm.x, b.y - bm.y);
+                        if (dist < b.radius + bm.radius) {
+                            // Rebote explosivo
+                            const angle = Math.atan2(b.y - bm.y, b.x - bm.x);
+                            const kickSpeed = 9.5;
+                            b.vx = Math.cos(angle) * kickSpeed;
+                            b.vy = Math.sin(angle) * kickSpeed;
+
+                            bm.hitAnim = 1.0;
+                            score += bm.points * scoreMultiplier;
+                            audio.bumperHit();
+                            createSparkBurst(b.x, b.y, bm.color, 12);
+                            setDmdText(bm.label, `+${bm.points * scoreMultiplier} PTS`);
+                            updateUI();
+                        }
+                    });
+
+                    // Colisiones con Flippers
+                    collideBallWithFlipper(b, leftFlipper);
+                    collideBallWithFlipper(b, rightFlipper);
+
+                    // Colisiones con Slingshots
+                    collideBallWithLine(b, leftSlingshot.p1.x, leftSlingshot.p1.y, leftSlingshot.p2.x, leftSlingshot.p2.y, 1.4, () => {
+                        leftSlingshot.hitAnim = 1.0;
+                        score += 1500 * scoreMultiplier;
+                        audio.bumperHit();
+                        updateUI();
+                    });
+
+                    collideBallWithLine(b, rightSlingshot.p1.x, rightSlingshot.p1.y, rightSlingshot.p2.x, rightSlingshot.p2.y, 1.4, () => {
+                        rightSlingshot.hitAnim = 1.0;
+                        score += 1500 * scoreMultiplier;
+                        audio.bumperHit();
+                        updateUI();
+                    });
+
+                    // Colisiones con Drop Targets A-L-A-R-A
+                    dropTargets.forEach(t => {
+                        if (!t.isDown && b.x - b.radius < t.x + t.width && b.x + b.radius > t.x && b.y > t.y && b.y < t.y + t.height) {
+                            t.isDown = true;
+                            b.vx = Math.abs(b.vx) * 0.8;
+                            score += 10000 * scoreMultiplier;
+                            audio.dropTargetHit();
+                            createSparkBurst(t.x + t.width / 2, t.y + t.height / 2, "#10b981", 8);
+                            setDmdText(`ALARA TARGET: ${t.letter}`, "+10,000 PTS");
+                            updateTargetsUI();
+                            updateUI();
+
+                            // Si se completaron las 5 dianas ALARA -> JACKPOT + MULTI-BALL
+                            if (dropTargets.every(dt => dt.isDown)) {
+                                triggerAlaraJackpot();
+                            }
+                        }
+                    });
+
+                    // Entrada al pozo de Quench Magnético
+                    if (!quenchHole.trappedBall && Math.hypot(b.x - quenchHole.x, b.y - quenchHole.y) < quenchHole.radius) {
+                        quenchHole.trappedBall = b;
+                        quenchHole.holdTimer = 90; // ~1.5 seg
+                        score += 25000 * scoreMultiplier;
+                        audio.playTone(280, 'sine', 0.25, 0.2);
+                        setDmdText("MAGNETIC QUENCH!", "RF SPIN ECHO 3.0T");
+                        updateUI();
+                    }
+
+                    // Pérdida de la bola por el drenaje inferior
+                    if (b.y > canvas.height + 30) {
+                        balls.splice(i, 1);
+                        audio.drainSound();
+
+                        // Si no quedan bolas activas en juego
+                        if (balls.length === 0) {
+                            ballsRemaining--;
+                            updateUI();
+
+                            if (ballsRemaining > 0) {
+                                setDmdText("BALL DRAINED", `BOLA ${4 - ballsRemaining} LISTA`);
+                                spawnBall();
+                            } else {
+                                gameOver();
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.alpha -= 0.035;
+                if (pt.alpha <= 0) particles.splice(i, 1);
+            }
+        }
+
+        function updateFlipper(f, targetUp, targetRest) {
+            const target = f.isPressed ? targetUp : targetRest;
+            f.angle += (target - f.angle) * 0.35;
+        }
+
+        // Colisión elástica entre bola y segmento rectilíneo
+        function collideBallWithLine(b, x1, y1, x2, y2, restitution = 0.8, onHit = null) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const len = Math.hypot(dx, dy);
+            if (len === 0) return;
+
+            const nx = -dy / len;
+            const ny = dx / len;
+
+            // Proyección del vector punto inicial-bola sobre el segmento
+            const bx = b.x - x1;
+            const by = b.y - y1;
+            const proj = (bx * dx + by * dy) / (len * len);
+
+            if (proj >= 0 && proj <= 1) {
+                const closestX = x1 + proj * dx;
+                const closestY = y1 + proj * dy;
+                const dist = Math.hypot(b.x - closestX, b.y - closestY);
+
+                if (dist < b.radius) {
+                    // Separar la bola para evitar empotramientos
+                    b.x = closestX + nx * b.radius;
+                    b.y = closestY + ny * b.radius;
+
+                    // Producto punto de velocidad contra normal
+                    const dot = b.vx * nx + b.vy * ny;
+                    if (dot < 0) {
+                        b.vx = (b.vx - (1 + restitution) * dot * nx);
+                        b.vy = (b.vy - (1 + restitution) * dot * ny);
+
+                        if (onHit) onHit();
+                    }
+                }
+            }
+        }
+
+        // Colisión dinámica con las aletas (Flippers)
+        function collideBallWithFlipper(b, f) {
+            const tipX = f.pivotX + Math.cos(f.angle) * f.length;
+            const tipY = f.pivotY + Math.sin(f.angle) * f.length;
+
+            const dx = tipX - f.pivotX;
+            const dy = tipY - f.pivotY;
+            const len = f.length;
+
+            const bx = b.x - f.pivotX;
+            const by = b.y - f.pivotY;
+            const proj = (bx * dx + by * dy) / (len * len);
+
+            if (proj >= 0 && proj <= 1) {
+                const closestX = f.pivotX + proj * dx;
+                const closestY = f.pivotY + proj * dy;
+                const dist = Math.hypot(b.x - closestX, b.y - closestY);
+
+                if (dist < b.radius + f.width / 2) {
+                    const normalAngle = f.angle + (f.isPressed ? -Math.PI / 2 : Math.PI / 2);
+                    const nx = Math.cos(normalAngle);
+                    const ny = Math.sin(normalAngle);
+
+                    b.x = closestX + nx * (b.radius + f.width / 2);
+                    b.y = closestY + ny * (b.radius + f.width / 2);
+
+                    // Si el flipper se está moviendo hacia arriba, impulsa la bola fuertemente
+                    const flipperBoost = f.isPressed ? 14.5 : 2.0;
+                    b.vy = -flipperBoost;
+                    b.vx = Math.cos(f.angle) * 7.0;
+
+                    audio.playTone(500, 'square', 0.05, 0.18);
+                }
+            }
+        }
+
+        function triggerAlaraJackpot() {
+            score += 100000 * scoreMultiplier;
+            scoreMultiplier = Math.min(5, scoreMultiplier + 1);
+            audio.jackpotFanfare();
+            setDmdText("ALARA JACKPOT!", "100,000 PTS + MULTIBALL");
+
+            // Multi-ball: Lanzar un segundo fotón simultáneo
+            spawnBall();
+
+            // Restaurar las dianas tras 1.5 segundos
+            setTimeout(() => {
+                dropTargets.forEach(t => t.isDown = false);
+                updateTargetsUI();
+            }, 1500);
+
+            updateUI();
+        }
+
+        function createSparkBurst(x, y, color, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const a = Math.random() * Math.PI * 2;
+                const spd = Math.random() * 5 + 1;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(a) * spd,
+                    vy: Math.sin(a) * spd,
+                    color: color,
+                    alpha: 1.0,
+                    size: Math.random() * 3 + 1.5
+                });
+            }
+        }
+
+        function gameOver() {
+            gameState = "GAMEOVER";
+            setDmdText("GAME OVER", `FINAL: ${score} PTS`);
+            overlayTitle.textContent = "GAME OVER";
+            overlaySubtitle.textContent = `PUNTAJE: ${score} PTS`;
+            overlayBody.innerHTML = `
+                <p class="text-white font-bold">¡Adquisición Tomográfica Concluida!</p>
+                <p class="text-slate-300">Has acumulado <strong>${score} puntos</strong> con un multiplicador máximo de <strong>${scoreMultiplier}X</strong>.</p>
+                <p class="text-[10px] text-amber-300 pt-2 border-t border-slate-800">
+                    💡 <em>Tip ALARA:</em> Tumba las 5 dianas A-L-A-R-A de un solo disparo para multiplicar el Jackpot y liberar el multi-ball.
+                </p>
+            `;
+            btnStartPinball.textContent = "JUGAR DE NUEVO";
+            overlayScreen.classList.remove('hidden');
+        }
+
+        // --- 8. MOTOR DE RENDERIZADO VISUAL DEL PINBALL (60 FPS) ---
+        function renderPinballFrame() {
+            // Fondo oscuro de la mesa
+            ctx.fillStyle = "#030712";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Ilustración temática de la mesa: Bobina circular de Resonancia Magnética en el centro
+            ctx.save();
+            ctx.strokeStyle = "rgba(6, 182, 212, 0.15)";
+            ctx.lineWidth = 18;
+            ctx.beginPath();
+            ctx.arc(210, 270, 110, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = "rgba(245, 158, 11, 0.12)";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(210, 270, 130, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // Paredes y Guías
+            ctx.strokeStyle = "#64748b";
+            ctx.lineWidth = 4;
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 4;
+            walls.forEach(w => {
+                ctx.beginPath();
+                ctx.moveTo(w.x1, w.y1);
+                ctx.lineTo(w.x2, w.y2);
+                ctx.stroke();
+            });
+            ctx.shadowBlur = 0;
+
+            // Tirador / Plunger
+            ctx.fillStyle = "#f59e0b";
+            const plungerY = plunger.y + plunger.pullStrength;
+            ctx.fillRect(plunger.x - 8, plungerY, 16, 28);
+            ctx.strokeStyle = "#ffffff";
+            ctx.strokeRect(plunger.x - 8, plungerY, 16, 28);
+
+            // Rampa Helicoidal Superior (Wire Ramps)
+            ctx.strokeStyle = "rgba(251, 191, 36, 0.6)";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(375, 160);
+            ctx.bezierCurveTo(340, 90, 140, 80, 110, 140);
+            ctx.stroke();
+
+            // Bumpers
+            bumpers.forEach(bm => {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(bm.x, bm.y, bm.radius + (bm.hitAnim * 4), 0, Math.PI * 2);
+                ctx.fillStyle = bm.color;
+                ctx.shadowColor = bm.color;
+                ctx.shadowBlur = 12 + (bm.hitAnim * 20);
+                ctx.fill();
+
+                // Anillo interior
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.arc(bm.x, bm.y, bm.radius * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#020617";
+                ctx.font = "bold 8px 'Press Start 2P'";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(bm.label.split(" ")[0], bm.x, bm.y);
+
+                ctx.restore();
+            });
+
+            // Slingshots triangulares
+            ctx.fillStyle = leftSlingshot.hitAnim > 0 ? "#f43f5e" : "#0284c7";
+            ctx.beginPath();
+            ctx.moveTo(leftSlingshot.p1.x, leftSlingshot.p1.y);
+            ctx.lineTo(leftSlingshot.p2.x, leftSlingshot.p2.y);
+            ctx.lineTo(leftSlingshot.p3.x, leftSlingshot.p3.y);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = rightSlingshot.hitAnim > 0 ? "#f43f5e" : "#0284c7";
+            ctx.beginPath();
+            ctx.moveTo(rightSlingshot.p1.x, rightSlingshot.p1.y);
+            ctx.lineTo(rightSlingshot.p2.x, rightSlingshot.p2.y);
+            ctx.lineTo(rightSlingshot.p3.x, rightSlingshot.p3.y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Drop Targets A-L-A-R-A
+            dropTargets.forEach(t => {
+                if (!t.isDown) {
+                    ctx.fillStyle = "#10b981";
+                    ctx.shadowColor = "#10b981";
+                    ctx.shadowBlur = 6;
+                    ctx.fillRect(t.x, t.y, t.width, t.height);
+                    ctx.fillStyle = "#000000";
+                    ctx.font = "bold 10px 'Press Start 2P'";
+                    ctx.textAlign = "center";
+                    ctx.fillText(t.letter, t.x + t.width / 2, t.y + 18);
+                    ctx.shadowBlur = 0;
+                }
+            });
+
+            // Pozo de Quench Magnético
+            ctx.fillStyle = "#581c87";
+            ctx.strokeStyle = "#a855f7";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(quenchHole.x, quenchHole.y, quenchHole.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Flippers
+            renderFlipper(leftFlipper, "#f59e0b");
+            renderFlipper(rightFlipper, "#f59e0b");
+
+            // Partículas
+            particles.forEach(pt => {
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = pt.alpha;
+                ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+            });
+            ctx.globalAlpha = 1.0;
+
+            // Bolas (Fotones de 511 keV con cola luminosa)
+            balls.forEach(b => {
+                // Cola luminosa
+                ctx.strokeStyle = "rgba(245, 158, 11, 0.4)";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                b.trail.forEach((pt, idx) => {
+                    if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                    else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.stroke();
+
+                // Bola de acero cromada / fotón dorado
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fillStyle = "#ffffff";
+                ctx.shadowColor = "#f59e0b";
+                ctx.shadowBlur = 10;
+                ctx.fill();
+
+                // Reflejo metálico
+                ctx.fillStyle = "#fef08a";
+                ctx.beginPath();
+                ctx.arc(b.x - 2.5, b.y - 2.5, b.radius * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            updatePhysics();
+            requestAnimationFrame(renderPinballFrame);
+        }
+
+        function renderFlipper(f, color) {
+            ctx.save();
+            ctx.translate(f.pivotX, f.pivotY);
+            ctx.rotate(f.angle);
+
+            ctx.fillStyle = color;
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+
+            // Forma redondeada del flipper clásico
+            ctx.beginPath();
+            ctx.roundRect(0, -f.width / 2, f.length, f.width, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // Goma roja de tracción
+            ctx.fillStyle = "#ef4444";
+            ctx.fillRect(4, -f.width / 2 + 2, f.length - 8, f.width - 4);
+
+            // Eje pivotante central
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Iniciar bucle
+        requestAnimationFrame(renderPinballFrame);
+    </script>
+</body>
+</html>

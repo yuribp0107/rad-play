@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PET-CT SUV Blaster | Fusión Metabólica 18F-FDG & Oncología Molecular</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Monitor PET-CT Fusion */
+        .pet-monitor-view {
+            background-color: #000000;
+            box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.95), 0 0 25px rgba(168, 85, 247, 0.15);
+            cursor: crosshair;
+        }
+
+        /* Retícula de ROI SUV */
+        #roi-cursor-box {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 2px dashed #a855f7;
+            pointer-events: none;
+            display: none;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.5);
+            z-index: 30;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: WORKSTATION PET/CT ONCOLÓGICA -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-purple-950 border border-purple-500/50 flex items-center justify-center text-purple-400 font-bold text-lg shadow-inner">
+                ✨
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">PET-CT SUV BLASTER</span>
+                    <span id="tracer-badge" class="text-[10px] bg-purple-950 text-purple-300 border border-purple-800 px-1.5 py-0.5 rounded mono-console font-bold">TRAZADOR: 18F-FDG 370 MBq</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Estudio: <span id="study-patient" class="text-amber-400 font-bold">LINFOMA DE HODGKIN • ESTADIFICACIÓN BASAL</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Casos, Precisión y Score -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="stat-case-idx" class="text-purple-400 font-bold">1 / 8</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PRECISIÓN:</span>
+                <span id="stat-accuracy" class="text-emerald-400 font-bold">100%</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Utilidades: Sonido, Guía SUV / Deauville -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-pet-guide" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-purple-400 text-xs transition font-bold" title="Criterios Deauville">
+                📖 Criterios Deauville
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (VISOR DE FUSIÓN TC + PET + CONSOLA DE MEDICIÓN SUV) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO: PANTALLA DE FUSIÓN MULTIMODALIDAD (TC ANATÓMICO + PET METABÓLICO) -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra Superior de Control de Fusión y Paleta -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <!-- Slider de Fusión (TC vs PET) -->
+                <div class="flex items-center gap-3">
+                    <span class="text-slate-400 text-[11px]">TC PURO</span>
+                    <input id="slider-fusion" type="range" min="0" max="100" value="60" class="w-32 sm:w-44 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-purple-500">
+                    <span class="text-purple-400 text-[11px] font-bold">PET METABÓLICO</span>
+                    <span id="label-fusion-pct" class="text-white font-bold text-[11px] ml-1">60% FUSIÓN</span>
+                </div>
+
+                <!-- Paleta de Color Térmica -->
+                <div class="flex items-center gap-1.5">
+                    <span class="text-slate-400 text-[10px]">COLORMAP:</span>
+                    <button id="palette-hot" class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white">HOT METAL</button>
+                    <button id="palette-rainbow" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white">RAINBOW</button>
+                    <button id="palette-gray" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white">INV GRAY</button>
+                </div>
+            </div>
+
+            <!-- Área del Canvas (Visualización Fusión Multimodal) -->
+            <div id="pet-screen-container" class="flex-1 relative flex items-center justify-center pet-monitor-view overflow-hidden">
+                <canvas id="pet-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+                
+                <!-- Retícula interactiva de ROI al hacer hover -->
+                <div id="roi-cursor-box"></div>
+
+                <!-- HUD Métricas SUV en Vivo -->
+                <div class="absolute top-4 left-4 pointer-events-none text-slate-300 font-mono text-[11px] space-y-1 bg-black/80 p-3 rounded-xl border border-slate-800 backdrop-blur-sm">
+                    <div class="text-purple-400 font-bold flex items-center gap-1.5">
+                        <span>✨ QUANTITATIVE SUVmax ROI</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">SUVmax Foco Seleccionado:</span>
+                        <span id="val-suvmax" class="font-black text-white text-sm">--</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">Fondo Hepático (Liver):</span>
+                        <span id="val-liver-suv" class="font-bold text-emerald-400">2.6</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-400">Pool Sanguíneo (Aorta):</span>
+                        <span id="val-blood-suv" class="font-bold text-cyan-400">1.8</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400 pt-0.5">
+                        Ratio Lesión / Hígado: <span id="val-ratio-liver" class="text-amber-300 font-bold">--</span>
+                    </div>
+                </div>
+
+                <!-- Escala Térmica de SUV en el costado derecho -->
+                <div class="absolute right-4 top-4 bottom-4 w-6 bg-black/80 border border-slate-800 rounded-lg flex flex-col items-center justify-between py-2 text-[9px] mono-console pointer-events-none">
+                    <span class="text-rose-400 font-bold">20.0</span>
+                    <div id="thermal-bar" class="w-2.5 flex-1 my-1 rounded-sm bg-gradient-to-t from-black via-purple-600 via-rose-500 to-amber-300"></div>
+                    <span class="text-slate-500 font-bold">0.0</span>
+                </div>
+
+                <!-- Indicador de instrucción inferior -->
+                <div class="absolute bottom-4 left-4 pointer-events-none bg-black/75 px-3 py-1.5 rounded-lg border border-slate-800 text-[11px] mono-console text-slate-400">
+                    💡 <span class="text-slate-200">Pasa el cursor o haz clic en la lesión</span> para posicionar el ROI y calcular el SUVmax.
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA DE EVALUACIÓN ONCOLÓGICA Y CRITERIOS DEAUVILLE -->
+        <section class="w-full lg:w-[480px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div class="space-y-4">
+                <!-- Ficha del Paciente Oncológico -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span id="case-badge-type" class="text-[10px] uppercase font-bold tracking-widest px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 mono-console">
+                                ESTADIFICACIÓN ONCOLÓGICA
+                            </span>
+                            <span id="case-id" class="text-xs text-slate-400 mono-console font-bold">#PET-301</span>
+                        </div>
+                        <span id="case-patient-age" class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 mono-console">32a • Masculino</span>
+                    </div>
+                    <h2 id="case-clinical-title" class="text-sm font-bold text-white mb-1">Linfoma de Hodgkin Escleronodular</h2>
+                    <p id="case-clinical-history" class="text-xs text-slate-300 leading-relaxed bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+                        Joven de 32 años consulta por masa supraclavicular palpable y sudoración nocturna. Se realiza PET/CT de cuerpo entero con 18F-FDG para estadificación Ann Arbor / Lugano.
+                    </p>
+                </div>
+
+                <!-- PASO 1: NATURALEZA DE LA CAPTACIÓN METABÓLICA -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        1. Naturaleza de la Captación 18F-FDG
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-nature="physiological" class="btn-nature py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-emerald-400">Fisiológica Normal</span>
+                            <span class="text-[10px] text-slate-400">Cerebro, vejiga, miocardio, grasa parda</span>
+                        </button>
+                        <button data-nature="malignant" class="btn-nature py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition btn-nature-active bg-purple-950 border-purple-500 text-purple-300 font-bold">
+                            <span class="font-bold block text-rose-400">Patológica Maligna</span>
+                            <span class="text-[10px] text-slate-400">Hipermetabolismo tumoral / linfoide</span>
+                        </button>
+                        <button data-nature="inflammatory" class="btn-nature py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-amber-400">Proceso Inflamatorio</span>
+                            <span class="text-[10px] text-slate-400">Cicatriz reciente, atelectasia, absceso</span>
+                        </button>
+                        <button data-nature="complete_response" class="btn-nature py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-cyan-400">Respuesta Completa</span>
+                            <span class="text-[10px] text-slate-400">Masa residual inactiva (SUV ≤ Aorta)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 2: SCORE DEAUVILLE EN LINFOMA / CRITERIO PERCIST -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console flex items-center justify-between">
+                        <span>2. Escala de Deauville (5 Puntos)</span>
+                        <span class="text-[10px] text-purple-400">Criterio Internacional</span>
+                    </label>
+                    <div class="grid grid-cols-5 gap-1.5 text-center">
+                        <button data-deauville="1" class="btn-deauville py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-emerald-400 hover:bg-slate-800">
+                            1 <span class="block text-[8px] font-normal text-slate-400">Sin capt.</span>
+                        </button>
+                        <button data-deauville="2" class="btn-deauville py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-emerald-300 hover:bg-slate-800">
+                            2 <span class="block text-[8px] font-normal text-slate-400">≤ Aorta</span>
+                        </button>
+                        <button data-deauville="3" class="btn-deauville py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-amber-400 hover:bg-slate-800">
+                            3 <span class="block text-[8px] font-normal text-slate-400">≤ Hígado</span>
+                        </button>
+                        <button data-deauville="4" class="btn-deauville py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-orange-400 hover:bg-slate-800">
+                            4 <span class="block text-[8px] font-normal text-slate-400">> Hígado</span>
+                        </button>
+                        <button data-deauville="5" class="btn-deauville py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-rose-500 hover:bg-slate-800 btn-deauville-active bg-purple-950 border-purple-500">
+                            5 <span class="block text-[8px] font-normal text-slate-400">>> Hígado</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 3: CONDUCTA TERAPÉUTICA ONCOLÓGICA -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        3. Interpretación & Conducta Recomendada
+                    </label>
+                    <select id="select-conduct" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500 mono-console">
+                        <option value="chemo_induction">Iniciar Poliquimioterapia de Inducción (ABVD / R-CHOP)</option>
+                        <option value="complete_remission">Respuesta Metabólica Completa: Vigilancia Libre de Tratamiento</option>
+                        <option value="biopsy_target">Biopsia Guiada de la Lesión Hipermetabólica Activa</option>
+                        <option value="benign_observe">Variante Fisiológica / Benigna: No requiere tratamiento oncológico</option>
+                        <option value="salvage_therapy">Refractariedad / Progresión: Terapia de Rescate o Radioterapia</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE EMISIÓN DE DICTAMEN PET/CT -->
+            <div class="mt-4 pt-3 border-t border-slate-800">
+                <button id="btn-submit-report" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-purple-500 to-purple-600 hover:from-purple-500 hover:to-purple-400 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-purple-900/40 flex items-center justify-center gap-2">
+                    <span>✨ VALIDAR ESTUDIO PET/CT & EMITIR INFORME MOLECULAR</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK ONCOLÓGICO -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-purple-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Informe PET/CT Impecable!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS DE MEDICINA NUCLEAR</p>
+                </div>
+            </div>
+
+            <!-- Comparación de Mediciones -->
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">SUVmax Medido:</span>
+                    <span id="feedback-suv-measured" class="font-bold text-purple-400">14.2</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Score de Deauville:</span>
+                    <span id="feedback-deauville-status" class="font-bold text-rose-400">Deauville 5 (>> Hígado)</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Interpretación Metabólica:</span>
+                    <span id="feedback-nature-status" class="font-bold text-emerald-400">Patológica Maligna</span>
+                </div>
+            </div>
+
+            <!-- Perla de Medicina Nuclear -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-purple-400 uppercase tracking-wider mb-1 mono-console">Perla de Medicina Nuclear & PET/CT:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    La escala de Deauville compara visual y cuantitativamente la captación de la lesión con los dos órganos de referencia fija: el pool sanguíneo mediastínico (Deauville 2) y el parénquima hepático normal (Deauville 3). Una captación marcadamente superior al hígado (SUVmax > 2-3 veces el hepático) clasifica como Deauville 5, indicando alta masa tumoral metabólicamente activa.
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-purple-500 hover:bg-purple-400 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-purple-900/30">
+                SIGUIENTE CASO ONCOLÓGICO ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL GUÍA DE CRITERIOS DEAUVILLE Y SUV -->
+    <div id="modal-guide" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-purple-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Criterios de Deauville & Bases del SUV (18F-FDG)</h3>
+                </div>
+                <button id="btn-close-guide" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-purple-400 block mb-1">¿QUÉ ES EL SUV (Standardized Uptake Value)?:</span>
+                    <p class="text-slate-400 mb-1">
+                        Es la concentración de radiactividad en el tejido ($\text{kBq/mL}$) corregida por la dosis inyectada y el peso del paciente:
+                    </p>
+                    <p class="font-mono text-purple-300">SUV = (Actividad tisular / Dosis inyectada) × Peso corporal</p>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-purple-400 block mb-1">ESCALA INTERNACIONAL DE DEAUVILLE (Linfoma):</span>
+                    <ul class="list-disc pl-4 space-y-1.5 text-slate-400">
+                        <li><strong class="text-emerald-400">Puntaje 1:</strong> Sin captación de FDG.</li>
+                        <li><strong class="text-emerald-300">Puntaje 2:</strong> Captación $\le$ al pool sanguíneo mediastínico (Aorta). Negativo.</li>
+                        <li><strong class="text-amber-400">Puntaje 3:</strong> Captación $>$ pool sanguíneo pero $\le$ parénquima hepático. Respuesta favorable.</li>
+                        <li><strong class="text-orange-400">Puntaje 4:</strong> Captación moderadamente mayor que el hígado. Positivo (enfermedad activa).</li>
+                        <li><strong class="text-rose-500">Puntaje 5:</strong> Captación marcadamente superior al hígado (o nuevas lesiones). Positivo / Progresión.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-purple-400 block mb-1">PITFALLS Y CAPTACIONES FISIOLÓGICAS:</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>Cerebro y Miocardio:</strong> Consumo ávido fisiológico de glucosa.</li>
+                        <li><strong>Riñones y Vejiga:</strong> Eliminación normal por filtración urinaria ($SUV > 20$).</li>
+                        <li><strong>Grasa Parda (Brown Fat):</strong> Captación supraclavicular/paravertebral simétrica en días fríos (termogénesis).</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE AUDIO Y LÓGICA DE FUSIÓN -->
+    <script>
+        // --- MOTOR DE AUDIO (Contador Geiger y Chords) ---
+        class PETSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Click tipo contador Geiger al medir SUV alto
+            playGeigerClick(intensity = 1) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.015;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.2));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.08 * intensity, now);
+                noise.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25, 880].forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.1, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.4);
+                });
+            }
+
+            playWarning() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(310, now);
+                osc.frequency.setValueAtTime(210, now + 0.15);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+        }
+
+        const soundEngine = new PETSoundEngine();
+
+        // --- BANCO DE CASOS ONCOLÓGICOS REALES ---
+        const CASES = [
+            {
+                id: "PET-301",
+                badgeType: "ESTADIFICACIÓN BASAL",
+                ageSex: "32a • Masculino",
+                title: "Linfoma de Hodgkin Escleronodular",
+                history: "Joven con masa adenopática mediastínica y supraclavicular voluminosa. Estadificación inicial para definir protocolo quimioterápico.",
+                organ: "Mediastino Anterior",
+                liverSuv: 2.6,
+                bloodSuv: 1.8,
+                lesionSuv: 14.8,
+                correctNature: "malignant",
+                correctDeauville: "5",
+                correctConduct: "chemo_induction",
+                pearl: "Una masa con SUVmax de 14.8 es marcadamente superior al hígado (2.6), correspondiente a Deauville 5. El hipermetabolismo refleja intensa fosforilación por hexoquinasa en las células tumorales de Reed-Sternberg.",
+                lesionX: 0.52,
+                lesionY: 0.42,
+                lesionR: 28,
+                graphicType: "mediastinal_mass"
+            },
+            {
+                id: "PET-302",
+                badgeType: "VARIANTE FISIOLÓGICA",
+                ageSex: "24a • Femenino",
+                history: "Screening oncológico en día frío de invierno. Paciente delgada. Se aprecian focos hipermetabólicos simétricos bilaterales en cuello y región supraclavicular sin masa palpable.",
+                organ: "Grasa Parda Cervical (Brown Fat)",
+                liverSuv: 2.4,
+                bloodSuv: 1.7,
+                lesionSuv: 7.2,
+                correctNature: "physiological",
+                correctDeauville: "4",
+                correctConduct: "benign_observe",
+                pearl: "La captación simétrica en grasa parda (brown adipose tissue) ocurre por termogénesis inducida por frío vía activación simpática (receptores beta-3 adrenérgicos). En el TC se constata que la captación co-localiza con grasa (-80 HU) y no con adenopatías.",
+                lesionX: 0.40,
+                lesionY: 0.28,
+                lesionR: 16,
+                isBilateral: true,
+                graphicType: "brown_fat"
+            },
+            {
+                id: "PET-303",
+                badgeType: "NÓDULO PULMONAR",
+                ageSex: "68a • Fumador",
+                history: "Hallazgo casual de nódulo pulmonar espiculado de 19 mm en LSD. Se evalúa avidez metabólica para guiar biopsia vs resección.",
+                organ: "Lóbulo Superior Derecho",
+                liverSuv: 2.8,
+                bloodSuv: 1.9,
+                lesionSuv: 8.6,
+                correctNature: "malignant",
+                correctDeauville: "4",
+                correctConduct: "biopsy_target",
+                pearl: "Un nódulo pulmonar sólido con SUVmax > 2.5 y bordes espiculados tiene un valor predictivo positivo para adenocarcinoma/carcinoma epidermoide superior al 90%. Se indica biopsia o resección quirúrgica oncológica.",
+                lesionX: 0.35,
+                lesionY: 0.38,
+                lesionR: 18,
+                graphicType: "lung_nodule"
+            },
+            {
+                id: "PET-304",
+                badgeType: "EVALUACIÓN DE RESPUESTA",
+                ageSex: "45a • Femenino",
+                history: "Control post 6 ciclos de quimioterapia ABVD por Linfoma de Hodgkin. Masa residual fibrosa mediastínica en TC.",
+                organ: "Mediastino (Masa Residual Fibrosa)",
+                liverSuv: 2.7,
+                bloodSuv: 1.8,
+                lesionSuv: 1.2,
+                correctNature: "complete_response",
+                correctDeauville: "1",
+                correctConduct: "complete_remission",
+                pearl: "Aunque persista una masa residual morfológica en el TC, un SUVmax de 1.2 (inferior incluso al pool de la aorta) representa una Respuesta Metabólica Completa (Deauville 1 / Criterios de Lugano). El tejido restante es fibrosis estéril, sin necesidad de radioterapia de consolidación.",
+                lesionX: 0.52,
+                lesionY: 0.42,
+                lesionR: 22,
+                graphicType: "fibrotic_residual"
+            },
+            {
+                id: "PET-305",
+                badgeType: "METÁSTASIS HEPÁTICAS",
+                ageSex: "62a • Masculino",
+                history: "Cáncer colorrectal operado. Sospecha de recidiva por elevación del antígeno carcinoembrionario (CEA).",
+                organ: "Parénquima Hepático",
+                liverSuv: 2.5,
+                bloodSuv: 1.8,
+                lesionSuv: 11.5,
+                correctNature: "malignant",
+                correctDeauville: "5",
+                correctConduct: "chemo_induction",
+                pearl: "Las metástasis hepáticas de adenocarcinoma de colon presentan lesiones hipodensas en el TC con un reborde o halo intensamente hipermetabólico periférico (SUVmax 11.5), muy por encima del parénquima hepático sano de fondo.",
+                lesionX: 0.65,
+                lesionY: 0.45,
+                lesionR: 26,
+                graphicType: "liver_metastasis"
+            },
+            {
+                id: "PET-306",
+                badgeType: "FALSO POSITIVO",
+                ageSex: "56a • Masculino",
+                history: "Laparotomía exploradora hace 3 semanas. Se observa captación lineal en la pared abdominal anterior a nivel de la herida.",
+                organ: "Pared Abdominal Anterior",
+                liverSuv: 2.4,
+                bloodSuv: 1.7,
+                lesionSuv: 3.4,
+                correctNature: "inflammatory",
+                correctDeauville: "4",
+                correctConduct: "benign_observe",
+                pearl: "Los neutrófilos y macrófagos activados en el tejido de granulación de una herida quirúrgica reciente consumen activamente glucosa, generando un falso positivo inflamatorio postoperatorio. El antecedente quirúrgico reciente es crucial para evitar biopsias innecesarias.",
+                lesionX: 0.50,
+                lesionY: 0.72,
+                lesionR: 14,
+                graphicType: "surgical_scar"
+            }
+        ];
+
+        // --- ESTADO GLOBAL ---
+        let currentCaseIdx = 0;
+        let score = 0;
+        let correctCount = 0;
+        let totalCount = 0;
+
+        let fusionLevel = 60; // 0% TC puro, 100% PET puro
+        let activePalette = "hot"; // "hot", "rainbow", "gray"
+        let selectedNature = "malignant";
+        let selectedDeauville = "5";
+        let selectedSuvVal = null;
+
+        // Referencias DOM
+        const canvas = document.getElementById('pet-canvas');
+        const ctx = canvas.getContext('2d');
+        const petContainer = document.getElementById('pet-screen-container');
+        const roiBox = document.getElementById('roi-cursor-box');
+
+        // Redimensionar Canvas
+        function resizeCanvas() {
+            const rect = petContainer.getBoundingClientRect();
+            const side = Math.min(rect.width - 20, rect.height - 20, 540);
+            canvas.width = side;
+            canvas.height = side;
+            renderPETCT();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- RENDERIZADOR DE FUSIÓN TC + PET ---
+        function renderPETCT() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIdx];
+            const cx = w / 2;
+            const cy = h / 2;
+            const r = w * 0.42;
+
+            // 1. DIBUJAR TC ANATÓMICO (Escala de Grises)
+            ctx.fillStyle = "#020408";
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+            // Contorno corporal
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, r * 0.95, r * 0.78, 0, 0, Math.PI * 2);
+            ctx.fillStyle = "#1e293b";
+            ctx.fill();
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Columna vertebral ósea
+            ctx.beginPath();
+            ctx.arc(cx, cy + r * 0.60, r * 0.12, 0, Math.PI * 2);
+            ctx.fillStyle = "#f8fafc";
+            ctx.fill();
+
+            // Estructuras torácicas / abdominales según el caso
+            if (c.organ.includes("Mediastino") || c.organ.includes("Pulmonar") || c.organ.includes("LSD")) {
+                // Campos pulmonares oscuros
+                ctx.beginPath();
+                ctx.ellipse(cx - r * 0.4, cy, r * 0.28, r * 0.4, 0, 0, Math.PI * 2);
+                ctx.ellipse(cx + r * 0.4, cy, r * 0.28, r * 0.4, 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#050811";
+                ctx.fill();
+                // Silueta cardíaca / mediastínica
+                ctx.beginPath();
+                ctx.arc(cx, cy - r * 0.05, r * 0.22, 0, Math.PI * 2);
+                ctx.fillStyle = "#334155";
+                ctx.fill();
+            } else if (c.organ.includes("Hepático")) {
+                // Silueta hepática (hígado denso a la derecha)
+                ctx.beginPath();
+                ctx.ellipse(cx + r * 0.35, cy, r * 0.38, r * 0.45, 0.2, 0, Math.PI * 2);
+                ctx.fillStyle = "#334155";
+                ctx.fill();
+            }
+
+            // Masa en TC (morfología)
+            const lx = w * c.lesionX;
+            const ly = h * c.lesionY;
+            ctx.beginPath();
+            ctx.arc(lx, ly, c.lesionR, 0, Math.PI * 2);
+            ctx.fillStyle = c.graphicType === "fibrotic_residual" ? "#1e293b" : "#64748b";
+            ctx.fill();
+            ctx.restore();
+
+            // 2. CAPA METABÓLICA PET SUPERPUESTA CON NIVEL DE FUSIÓN
+            const petAlpha = fusionLevel / 100;
+            if (petAlpha > 0.05) {
+                renderMetabolicLayer(w, h, c, petAlpha);
+            }
+        }
+
+        function renderMetabolicLayer(w, h, c, alpha) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+
+            const lx = w * c.lesionX;
+            const ly = h * c.lesionY;
+
+            // Fondo hepático normal difuso homogéneo (SUV ~2.6)
+            let liverGrad = ctx.createRadialGradient(w * 0.72, h * 0.5, 10, w * 0.72, h * 0.5, w * 0.25);
+            liverGrad.addColorStop(0, getPaletteColor(c.liverSuv, 0.45));
+            liverGrad.addColorStop(1, "transparent");
+            ctx.fillStyle = liverGrad;
+            ctx.beginPath();
+            ctx.arc(w * 0.72, h * 0.5, w * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            // FOCO HIPERMETABÓLICO DE LA LESIÓN
+            let lesionGrad = ctx.createRadialGradient(lx, ly, 3, lx, ly, c.lesionR * 1.4);
+            lesionGrad.addColorStop(0, getPaletteColor(c.lesionSuv, 0.95));
+            lesionGrad.addColorStop(0.5, getPaletteColor(c.lesionSuv * 0.65, 0.7));
+            lesionGrad.addColorStop(1, "transparent");
+
+            ctx.fillStyle = lesionGrad;
+            ctx.beginPath();
+            ctx.arc(lx, ly, c.lesionR * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Si es grasa parda bilateral, dibujar foco espejo
+            if (c.isBilateral) {
+                const mirrorX = w * (1 - c.lesionX);
+                let mirrorGrad = ctx.createRadialGradient(mirrorX, ly, 3, mirrorX, ly, c.lesionR * 1.4);
+                mirrorGrad.addColorStop(0, getPaletteColor(c.lesionSuv, 0.95));
+                mirrorGrad.addColorStop(1, "transparent");
+                ctx.fillStyle = mirrorGrad;
+                ctx.beginPath();
+                ctx.arc(mirrorX, ly, c.lesionR * 1.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        // Conversor de valor SUV a color térmico según paleta
+        function getPaletteColor(suv, opacity = 1) {
+            const norm = Math.min(1.0, suv / 18.0); // 0 a 18 SUV
+
+            if (activePalette === "hot") {
+                // Hot Metal: Negro -> Púrpura -> Rojo -> Amarillo brillante -> Blanco
+                if (norm < 0.2) return `rgba(147, 51, 234, ${opacity})`;
+                if (norm < 0.5) return `rgba(239, 68, 68, ${opacity})`;
+                if (norm < 0.8) return `rgba(245, 158, 11, ${opacity})`;
+                return `rgba(254, 240, 138, ${opacity})`;
+            } else if (activePalette === "rainbow") {
+                // Rainbow / Jet
+                if (norm < 0.25) return `rgba(6, 182, 212, ${opacity})`;
+                if (norm < 0.5) return `rgba(16, 185, 129, ${opacity})`;
+                if (norm < 0.75) return `rgba(234, 179, 8, ${opacity})`;
+                return `rgba(239, 68, 68, ${opacity})`;
+            } else {
+                // Inverted Gray (focos oscuros en fondo claro)
+                const v = Math.round(255 * (1 - norm));
+                return `rgba(${v}, ${v}, ${v}, ${opacity})`;
+            }
+        }
+
+        // --- SISTEMA INTERACTIVO DE ROI / MEDICIÓN DE SUVmax ---
+        petContainer.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+
+            if (mx < 0 || mx > rect.width || my < 0 || my > rect.height) {
+                roiBox.style.display = 'none';
+                return;
+            }
+
+            roiBox.style.display = 'block';
+            roiBox.style.left = `${e.clientX - petContainer.getBoundingClientRect().left}px`;
+            roiBox.style.top = `${e.clientY - petContainer.getBoundingClientRect().top}px`;
+
+            // Calcular distancia a la lesión
+            const c = CASES[currentCaseIdx];
+            const lx = rect.width * c.lesionX;
+            const ly = rect.height * c.lesionY;
+            const dist = Math.hypot(mx - lx, my - ly);
+
+            if (dist < c.lesionR * 1.5) {
+                // Dentro del foco
+                selectedSuvVal = c.lesionSuv;
+                document.getElementById('val-suvmax').textContent = `${c.lesionSuv.toFixed(1)}`;
+                document.getElementById('val-suvmax').className = "font-black text-rose-400 text-sm animate-pulse";
+                document.getElementById('val-ratio-liver').textContent = `${(c.lesionSuv / c.liverSuv).toFixed(2)}x`;
+                soundEngine.playGeigerClick(2.0);
+            } else if (dist < c.lesionR * 3.5) {
+                // Borde peri-tumoral
+                selectedSuvVal = c.lesionSuv * 0.45;
+                document.getElementById('val-suvmax').textContent = `${(c.lesionSuv * 0.45).toFixed(1)}`;
+                document.getElementById('val-suvmax').className = "font-bold text-amber-400 text-sm";
+                document.getElementById('val-ratio-liver').textContent = `${((c.lesionSuv * 0.45) / c.liverSuv).toFixed(2)}x`;
+            } else {
+                // Tejido de fondo
+                selectedSuvVal = 1.4;
+                document.getElementById('val-suvmax').textContent = `1.4 (Fondo)`;
+                document.getElementById('val-suvmax').className = "font-bold text-slate-400 text-sm";
+                document.getElementById('val-ratio-liver').textContent = "0.5x";
+            }
+        });
+
+        petContainer.addEventListener('mouseleave', () => {
+            roiBox.style.display = 'none';
+        });
+
+        // --- CARGA DE CASO ---
+        function loadCase(idx) {
+            currentCaseIdx = idx;
+            const c = CASES[idx];
+
+            document.getElementById('case-id').textContent = `#${c.id}`;
+            document.getElementById('case-badge-type').textContent = c.badgeType;
+            document.getElementById('case-patient-age').textContent = c.ageSex;
+            document.getElementById('case-clinical-title').textContent = c.title;
+            document.getElementById('case-clinical-history').textContent = c.history;
+            document.getElementById('study-patient').textContent = `${c.title.toUpperCase()} • ${c.badgeType}`;
+            document.getElementById('stat-case-idx').textContent = `${idx + 1} / ${CASES.length}`;
+
+            document.getElementById('val-liver-suv').textContent = `${c.liverSuv}`;
+            document.getElementById('val-blood-suv').textContent = `${c.bloodSuv}`;
+            document.getElementById('val-suvmax').textContent = "--";
+            document.getElementById('val-ratio-liver').textContent = "--";
+
+            // Reset selecciones
+            selectedNature = "malignant";
+            selectedDeauville = "5";
+            selectedSuvVal = null;
+
+            updateButtonStates();
+            renderPETCT();
+        }
+
+        function updateButtonStates() {
+            document.querySelectorAll('.btn-nature').forEach(btn => {
+                const isActive = (btn.dataset.nature === selectedNature);
+                btn.className = isActive 
+                    ? "btn-nature py-2.5 px-3 rounded-lg text-left text-xs transition bg-purple-950 border border-purple-500 text-purple-300 font-bold"
+                    : "btn-nature py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition";
+            });
+
+            document.querySelectorAll('.btn-deauville').forEach(btn => {
+                const isActive = (btn.dataset.deauville === selectedDeauville);
+                btn.className = isActive 
+                    ? "btn-deauville py-2 rounded-lg text-xs font-black transition bg-purple-950 border border-purple-500 text-purple-300"
+                    : "btn-deauville py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-slate-400 hover:bg-slate-800 transition";
+            });
+        }
+
+        // --- LISTENERS ---
+        document.getElementById('slider-fusion').addEventListener('input', (e) => {
+            fusionLevel = parseInt(e.target.value);
+            document.getElementById('label-fusion-pct').textContent = `${fusionLevel}% FUSIÓN`;
+            renderPETCT();
+        });
+
+        // Paletas
+        document.getElementById('palette-hot').addEventListener('click', () => {
+            activePalette = "hot";
+            document.getElementById('palette-hot').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white";
+            document.getElementById('palette-rainbow').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
+            document.getElementById('palette-gray').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
+            renderPETCT();
+        });
+        document.getElementById('palette-rainbow').addEventListener('click', () => {
+            activePalette = "rainbow";
+            document.getElementById('palette-rainbow').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white";
+            document.getElementById('palette-hot').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
+            document.getElementById('palette-gray').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
+            renderPETCT();
+        });
+        document.getElementById('palette-gray').addEventListener('click', () => {
+            activePalette = "gray";
+            document.getElementById('palette-gray').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600 text-white";
+            document.getElementById('palette-hot').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
+            document.getElementById('palette-rainbow').className = "px-2 py-0.5 rounded text-[10px] font-bold bg-slate-900 border border-slate-800 text-slate-300 hover:text-white";
+            renderPETCT();
+        });
+
+        document.querySelectorAll('.btn-nature').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedNature = btn.dataset.nature;
+                updateButtonStates();
+            });
+        });
+
+        document.querySelectorAll('.btn-deauville').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedDeauville = btn.dataset.deauville;
+                updateButtonStates();
+            });
+        });
+
+        // --- VALIDACIÓN Y EMISIÓN DE DICTAMEN ONCOLÓGICO ---
+        document.getElementById('btn-submit-report').addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            const chosenConduct = document.getElementById('select-conduct').value;
+            totalCount++;
+
+            const isNatureCorrect = (selectedNature === c.correctNature);
+            const isDeauvilleCorrect = (selectedDeauville === c.correctDeauville);
+            const isConductCorrect = (chosenConduct === c.correctConduct);
+
+            const isAllPerfect = isNatureCorrect && isDeauvilleCorrect && isConductCorrect;
+
+            let points = 0;
+            if (isNatureCorrect) points += 60;
+            if (isDeauvilleCorrect) points += 50;
+            if (isConductCorrect) points += 40;
+
+            if (isAllPerfect) {
+                correctCount++;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Informe PET/CT Impecable!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = "+150 PUNTOS DE MEDICINA NUCLEAR";
+            } else {
+                soundEngine.playWarning();
+                document.getElementById('feedback-result-title').textContent = "Discordancia en Interpretación PET";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = `+${points} PUNTOS PARCIALES`;
+            }
+
+            score += points;
+            const accuracy = Math.round((correctCount / totalCount) * 100);
+            document.getElementById('stat-score').textContent = `${score} pts`;
+            document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
+
+            // Textos del modal
+            document.getElementById('feedback-suv-measured').textContent = `SUVmax: ${c.lesionSuv.toFixed(1)} (Hígado: ${c.liverSuv})`;
+            document.getElementById('feedback-deauville-status').textContent = `Deauville ${c.correctDeauville}`;
+            
+            const natureLabels = {
+                "malignant": "Patológica Maligna",
+                "physiological": "Fisiológica Normal",
+                "inflammatory": "Proceso Inflamatorio",
+                "complete_response": "Respuesta Metabólica Completa"
+            };
+            document.getElementById('feedback-nature-status').textContent = natureLabels[c.correctNature];
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los Casos de PET-CT Oncológico!\nPuntaje Total: ${score} pts\nPrecisión: ${Math.round((correctCount / totalCount) * 100)}%`);
+                loadCase(0);
+            }
+        });
+
+        // Utilidades: Sonido & Guía
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+        document.getElementById('btn-pet-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-guide').addEventListener('click', () => {
+            document.getElementById('modal-guide').classList.add('hidden');
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvas();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

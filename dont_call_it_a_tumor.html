@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Don't Call It A Tumor! | Variantes Anatómicas & Lesiones 'No Tocar'</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        /* Dramatic board glow */
+        .viewer-frame {
+            background: #020617;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.95), 0 0 25px rgba(168, 85, 247, 0.15);
+            border: 2px solid #1e293b;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 selection:bg-purple-500 selection:text-black">
+
+    <!-- HEADER DEL COMITÉ ONCOLÓGICO -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-purple-950 border border-purple-500/50 flex items-center justify-center text-purple-400 font-bold text-lg shadow-lg shadow-purple-950/40">
+                    🛑
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wide uppercase text-white">DON'T CALL IT A TUMOR!</h1>
+                        <span class="text-[10px] bg-purple-950 text-purple-300 border border-purple-700 px-1.5 py-0.5 rounded font-mono font-bold">DON'T TOUCH LESIONS</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Comité de Tumores: Diferenciación de Pseudotumores, Variantes Anatómicas y Lesiones de 'No Tocar'</p>
+                </div>
+            </div>
+
+            <!-- Panel de Paciente / Caso Actual & Métricas -->
+            <div class="flex items-center gap-3 font-mono text-xs">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg">
+                    <span class="text-slate-500 block text-[9px] uppercase">CASO DE COMITÉ</span>
+                    <span id="case-counter-badge" class="text-purple-400 font-bold">CASO 1 / 8</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg hidden sm:block">
+                    <span class="text-slate-500 block text-[9px] uppercase">BIOPSIAS EVITADAS</span>
+                    <span id="biopsies-saved-badge" class="text-emerald-400 font-bold">0 PACIENTES</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg hidden sm:block">
+                    <span class="text-slate-500 block text-[9px] uppercase">SCORE PRECISIÓN</span>
+                    <span id="score-badge" class="text-amber-400 font-bold">1,000 PTS</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs border border-slate-700 transition">
+                    🔊 Sonido: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: VISOR RADIOLÓGICO Y SALA DE DECISIÓN CLÍNICA -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: NEGATOSCOPIO MULTIMODALIDAD (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col gap-3">
+            
+            <!-- MONITOR WORKSTATION RADIOLÓGICO -->
+            <div class="viewer-frame rounded-2xl p-2 relative flex flex-col items-center">
+                
+                <!-- Barra Superior de Herramientas de Imagen -->
+                <div class="w-full flex flex-wrap justify-between items-center text-[10px] font-mono text-slate-300 px-3 py-1.5 border-b border-slate-800 bg-slate-950/80 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="text-purple-400 font-bold">PACS-VIEWER:</span>
+                        <div class="flex gap-1" id="modality-tabs">
+                            <button data-mod="rx" class="mod-tab-btn px-2 py-0.5 bg-purple-950/80 border border-purple-600 text-purple-200 rounded font-bold">RX</button>
+                            <button data-mod="ct" class="mod-tab-btn px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 rounded hover:text-white">TC Ventana</button>
+                            <button data-mod="mr" class="mod-tab-btn px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 rounded hover:text-white">RM T1/T2</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button id="btn-toggle-annotate" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded text-slate-300 flex items-center gap-1">
+                            <span>🔍</span> Flechas & Pistas
+                        </button>
+                        <span id="hud-zoom" class="text-slate-400">ZOOM: 1.0X</span>
+                    </div>
+                </div>
+
+                <!-- Canvas de Imagen Diagnóstica -->
+                <div class="relative w-full aspect-[4/3] sm:aspect-[16/10] bg-black rounded-xl overflow-hidden flex items-center justify-center cursor-crosshair">
+                    <canvas id="viewerCanvas" width="800" height="500" class="w-full h-full object-contain"></canvas>
+                    
+                    <!-- Pistas anatómicas flotantes cuando se activa el botón de anotaciones -->
+                    <div id="hint-overlay" class="hidden absolute top-4 left-4 max-w-sm bg-slate-950/90 border border-purple-500/80 rounded-xl p-3 text-xs text-purple-200 shadow-2xl backdrop-blur-md">
+                        <div class="font-bold flex items-center gap-1.5 text-purple-300 mb-1">
+                            <span>💡</span> Signos Radiológicos Clave:
+                        </div>
+                        <p id="hint-text" class="text-[11px] leading-relaxed text-slate-300"></p>
+                    </div>
+
+                    <!-- Badge de advertencia de la biopsia -->
+                    <div id="danger-biopsy-banner" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 bg-rose-950/90 border border-rose-500 px-4 py-1.5 rounded-full text-xs font-mono text-rose-200 font-bold flex items-center gap-2 shadow-2xl animate-bounce">
+                        <span>⚠️</span> BIOPSIAR ESTA LESIÓN ES UN ERROR GRAVE (ALTO RIESGO IATROGÉNICO)
+                    </div>
+                </div>
+
+                <!-- Barra de Estado Inferior del Visor -->
+                <div class="w-full flex justify-between items-center text-[10px] font-mono text-slate-400 px-3 py-1.5 mt-1">
+                    <span id="hud-finding-label" class="text-slate-300">Región Anatómica: Mandíbula / Rama Mandibular</span>
+                    <span id="hud-matrix-info" class="text-purple-400">Matriz: 512x512 DICOM • 16-bit Escala Gris</span>
+                </div>
+            </div>
+
+            <!-- PANEL DE INTERROGATORIO AL EQUIPO QUIRÚRGICO / CLÍNICO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <span>🗣️</span> Interrogatorio Clínico al Equipo Solicitante
+                    </h3>
+                    <span class="text-[10px] text-purple-400 font-mono">Pregunta antes de decidir</span>
+                </div>
+
+                <!-- Botones de preguntas clínicas -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <button id="ask-btn-history" class="ask-btn p-2.5 bg-slate-950 border border-slate-800 rounded-xl text-left hover:border-purple-600 transition space-y-1">
+                        <span class="font-bold text-purple-300 block text-[11px]">1. ¿Síntomas o Dolor?</span>
+                        <span class="text-[10px] text-slate-400 block leading-tight">¿Es hallazgo incidental o causa dolor local?</span>
+                    </button>
+                    <button id="ask-btn-previous" class="ask-btn p-2.5 bg-slate-950 border border-slate-800 rounded-xl text-left hover:border-purple-600 transition space-y-1">
+                        <span class="font-bold text-purple-300 block text-[11px]">2. ¿Estudios Previos?</span>
+                        <span class="text-[10px] text-slate-400 block leading-tight">¿Existe radiografía o TC de control antiguo?</span>
+                    </button>
+                    <button id="ask-btn-cortex" class="ask-btn p-2.5 bg-slate-950 border border-slate-800 rounded-xl text-left hover:border-purple-600 transition space-y-1">
+                        <span class="font-bold text-purple-300 block text-[11px]">3. ¿Reacción Perióstica?</span>
+                        <span class="text-[10px] text-slate-400 block leading-tight">¿Hay ruptura cortical o triángulo de Codman?</span>
+                    </button>
+                </div>
+
+                <!-- Caja de respuesta del equipo solicitante -->
+                <div id="clinician-answer-box" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-300 flex items-start gap-2.5">
+                    <span class="text-lg">👨‍⚕️</span>
+                    <div>
+                        <strong class="text-white block text-[11px]" id="clinician-role">Cirujano Oncólogico / Traumatólogo:</strong>
+                        <p id="clinician-text" class="text-[11px] text-slate-400 mt-0.5">
+                            "Encontré esta imagen lítica bien delimitada en el ángulo mandibular por debajo del conducto dentario. Planeo entrar a quirófano mañana para biopsia incisional abierta por sospecha de mieloma o ameloblastoma."
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: HISTORIA, COMITÉ DE TUMORES Y EL VEREDICTO (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- TARJETA DEL CASO DE COMITÉ -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-[10px] font-mono text-purple-400 bg-purple-950/60 border border-purple-800 px-2 py-0.5 rounded uppercase font-bold" id="case-category-tag">
+                        CABEZA Y CUELLO • MANDÍBULA
+                    </span>
+                    <span class="text-xs text-slate-400 font-mono" id="case-patient">52 años, Mujer</span>
+                </div>
+
+                <div>
+                    <h3 id="case-title" class="font-bold text-sm text-white leading-snug">
+                        Caso 1: Hallazgo lítica mandibular en radiografía panorámica
+                    </h3>
+                    <p id="case-presentation" class="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Paciente asintomática derivada por odontólogo tras ortopantomografía de rutina antes de implante dental. Se observa defecto radiolúcido ovalado con bordes escleróticos corticalizados en la cortical lingual mandibular.
+                    </p>
+                </div>
+
+                <!-- REGLA DE ORO DE NO TOCAR -->
+                <div class="bg-purple-950/30 border border-purple-800/40 rounded-xl p-2.5 text-xs text-purple-200/90 flex items-start gap-2">
+                    <span class="text-base">🛑</span>
+                    <p id="case-rule-tip" class="text-[11px] leading-tight">
+                        <strong>Principio de 'No Tocar':</strong> Las lesiones óseas de "No Tocar" poseen hallazgos patognomónicos tan característicos que una biopsia sólo añade riesgo de fractura, infección o falso positivo histológico (por tejido fibroso inmaduro).
+                    </p>
+                </div>
+            </div>
+
+            <!-- FORMULARIO DE VEREDICTO DEL COMITÉ -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4 flex-1 flex flex-col justify-between">
+                
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                            <span>⚖️</span> Veredicto del Comité Radiológico
+                        </h3>
+                        <span class="text-[10px] text-slate-400 font-mono">DECISIÓN FINAL</span>
+                    </div>
+
+                    <!-- 1. Clasificación Ontológica de la Imagen -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            1. Naturaleza Verdadera del Hallazgo:
+                        </label>
+                        <select id="verdict-nature" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                            <option value="">-- Selecciona el diagnóstico definitivo --</option>
+                            <option value="stafne">Defecto Óseo de Stafne (Cavidad mandibular lingual benigna)</option>
+                            <option value="enostosis">Enostosis / Islote Óseo Gigante (Bone Island)</option>
+                            <option value="azygos_lobe">Lóbulo de la Vena Ácigos (Fisura accesoria congénita)</option>
+                            <option value="os_trigonum">Os Trígonum Sintomático (Hueso accesorio sesamoideo)</option>
+                            <option value="myositis_ossificans">Miositis Osificante Circunscrita (Patrón de maduración centrífugo)</option>
+                            <option value="pectus_pseudoconsolidation">Efecto Pectus Excavatum (Pseudo-consolidación cardíaca derecha)</option>
+                            <option value="phantom_tumor">Tumor Fantasma de la Cisura (Derrame pleural loculado)</option>
+                            <option value="hyperostosis_frontalis">Hiperostosis Frontal Interna (Benigna fisiológica)</option>
+                            <option value="true_osteosarcoma">VERDADERO OSTEOSARCOMA / NEOPLASIA MALIGNA ACTIVA</option>
+                        </select>
+                    </div>
+
+                    <!-- 2. Conducta Asistencial (Decisión de Intervención) -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            2. Decisión Quirúrgica / Intervencionista:
+                        </label>
+                        <select id="verdict-action" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-purple-500">
+                            <option value="">-- ¿Qué ordenas al cirujano? --</option>
+                            <option value="DONT_TOUCH">🛑 DON'T TOUCH: Variante Anatómica Normal / Suspender Biopsia</option>
+                            <option value="BIOPSY_URGENT">🔬 BIOPSIA ABIERTA / AGUJA GRUESA URGENTE (Malignidad activa)</option>
+                            <option value="FOLLOW_UP">🔄 CONTROL EVOLUTIVO EN 6 MESES (Confirmar estabilidad)</option>
+                            <option value="DIURETICS">💊 TRATAMIENTO DIURÉTICO (Verificar resolución espontánea)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- BOTONES DE ACCIÓN DEL VEREDICTO -->
+                <div class="pt-3 border-t border-slate-800 space-y-2">
+                    <button id="btn-submit-verdict" class="w-full py-2.5 px-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-purple-900/40 transition flex items-center justify-center gap-2">
+                        <span>🔨</span> Dictar Veredicto del Comité
+                    </button>
+                    
+                    <button id="btn-next-case" class="hidden w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-900/40 transition flex items-center justify-center gap-2">
+                        <span>➡️</span> Siguiente Caso del Comité
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL DE FEEDBACK Y AUDITORÍA DEL COMITÉ -->
+    <div id="feedback-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            
+            <div class="flex items-center gap-3">
+                <div id="modal-icon-badge" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold"></div>
+                <div>
+                    <h3 id="modal-title" class="font-bold text-base text-white"></h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-400"></p>
+                </div>
+            </div>
+
+            <div id="modal-body" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed space-y-2 font-mono"></div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button id="modal-close-btn" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition">
+                    Cerrar y Revisar
+                </button>
+                <button id="modal-proceed-btn" class="px-5 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl text-xs font-bold transition">
+                    Avanzar de Caso
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGICA JAVASCRIPT DEL SIMULADOR -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO WEB AUDIO API ---
+        class BoardSoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            playGavel() { // Sonido del mazo del comité
+                this.playTone(160, 'square', 0.12, 0.25);
+                setTimeout(() => this.playTone(110, 'triangle', 0.2, 0.3), 60);
+            }
+            playSuccess() {
+                this.playTone(523.25, 'sine', 0.15, 0.12);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.15, 0.12), 120);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.25, 0.15), 240);
+            }
+            playBuzzer() {
+                this.playTone(180, 'sawtooth', 0.3, 0.2);
+                setTimeout(() => this.playTone(140, 'sawtooth', 0.4, 0.2), 180);
+            }
+        }
+
+        const sound = new BoardSoundManager();
+
+        // --- 2. BASE DE DATOS DE CASOS DE 'NO TOCAR' / VARIANTES ANATÓMICAS ---
+        const PITFALL_CASES = [
+            {
+                id: 1,
+                title: "Caso 1: Lesión lítica en el ángulo mandibular",
+                category: "CABEZA Y CUELLO • MANDÍBULA",
+                patient: "52 años, Varón • Hallazgo incidental",
+                presentation: "Radiografía panorámica previa a colocación de implantes. Defecto radiolúcido unilocular bien delimitado con borde esclerótico por debajo del canal mandibular, entre el primer molar y el ángulo goníaco.",
+                hintText: "La localización por debajo del nervio dentario inferior y la indemnidad de las raíces dentarias es patognomónica del Defecto de Stafne (glándula submandibular incluida en una concavidad lingual). Biopsiarlo causaría hemorragia del lóbulo glandular.",
+                correctNature: "stafne",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Completamente asintomático. Cero dolor a la masticación ni inflamación.",
+                clinicalAnswerPrevious: "Nunca se había tomado una ortopantomografía antes.",
+                clinicalAnswerCortex: "Cortical inferior mandibular perfectamente continua y corticalizada sin ruptura.",
+                explanation: "¡Salvaste al paciente de una biopsia innecesaria! El Defecto de Stafne es una depresión ósea lingual idiopática que alberga tejido glandular submandibular normal. No requiere tratamiento ni biopsia alguna."
+            },
+            {
+                id: 2,
+                title: "Caso 2: Lesión esclerótica hiperdensa en ilíaco",
+                category: "TRAUMATOLOGÍA • PELVIS ÓSEA",
+                patient: "44 años, Mujer • Politraumatismo leve",
+                presentation: "TC pélvica realizada tras colisión vehicular de baja energía. Hallazgo de foco marcadamente esclerótico de 2.2 cm en el hueso ilíaco con espículas espinosas periféricas que se entrecruzan con las trabéculas normales.",
+                hintText: "Los márgenes con 'espinas radiadas' o patrón en cepillo que se funden de manera natural con el hueso esponjoso circundante y la ausencia de halo radiolúcido son típicos de una Enostosis (Islote Óseo Gigante). En gammagrafía ósea es fría o levemente hipercaptante.",
+                correctNature: "enostosis",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Dolor referido solo a nivel muscular por el cinturón de seguridad. Sin dolor óseo pélvico.",
+                clinicalAnswerPrevious: "Sin antecedentes oncológicos ni neoplasias de mama.",
+                clinicalAnswerCortex: "Ubicación puramente intra-medular sin despegamiento perióstico ni lisis.",
+                explanation: "¡Criterio oncológico perfecto! Las enostosis son focos benignos de hueso cortical maduro dentro del espacio medular con bordes espiculados clásicos ('thorny radiations'). Confundirla con metástasis osteoblástica es un error común."
+            },
+            {
+                id: 3,
+                title: "Caso 3: Opacidad lineal curvilínea con 'lágrima' en vértice derecho",
+                category: "TÓRAX • NEUMOLOGÍA",
+                patient: "31 años, Varón • Chequeo laboral",
+                presentation: "Radiografía de tórax frontal. Fina línea radiopaca curva que desciende desde el vértice pulmonar derecho hasta terminar en una silueta en forma de lágrima cerca de la tráquea.",
+                hintText: "La lágrima representa el trayecto aberrante de la vena ácigos, envuelta en las cuatro capas pleurales del mesoácigos. No es una caverna tuberculosa, masa pleural ni cicatriz retráctil.",
+                correctNature: "azygos_lobe",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Asintomático respiratorio, sin tos ni expectoración ni pérdida de peso.",
+                clinicalAnswerPrevious: "PPD negativo y radiografía sin cambios anatómicos.",
+                clinicalAnswerCortex: "Estructuras óseas costales y claviculares totalmente normales.",
+                explanation: "¡Excelente ojo radiológico! El lóbulo de la vena ácigos es una variante anatómica normal producida por el descenso embrionario anómalo de la vena ácigos a través del parénquima pulmonar derecho. Cero intervención requerida."
+            },
+            {
+                id: 4,
+                title: "Caso 4: Hueso triangular retroastragalino tras entorsis de tobillo",
+                category: "TRAUMATOLOGÍA • TOBILLO Y PIE",
+                patient: "26 años, Bailarina de ballet • Dolor posterior de tobillo",
+                presentation: "Radiografía de tobillo en proyección lateral tras entorsis leve. Se observa fragmento óseo triangular posterior al astrágalo con bordes completamente lisos y corticalizados.",
+                hintText: "Los bordes lisos, redondeados y corticalizados descartan fractura aguda (que tendría bordes aserrados dentados sin corticalizar). Se trata de un Os Trígonum con pinzamiento posterior.",
+                correctNature: "os_trigonum",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Dolor mecánico específico en flexión plantar forzada máxima (demi-pointe de ballet).",
+                clinicalAnswerPrevious: "Tenía una imagen similar en el pie contralateral hace 3 años.",
+                clinicalAnswerCortex: "Superficie de contacto esclerótica y continua sin líneas de fractura agudas.",
+                explanation: "¡Diagnóstico traumatológico certero! No se trata de una fractura de la cola del astrágalo (fractura de Shepherd), sino de un os trígonum congénito con síndrome de atrapamiento posterior. Tratamiento conservador/fisioterapia."
+            },
+            {
+                id: 5,
+                title: "Caso 5: Masa en muslo con osificación periférica",
+                category: "PARTES BLANDAS • MUSCULOESQUELÉTICO",
+                patient: "22 años, Futbolista • Golpe en muslo hace 4 semanas",
+                presentation: "Masa palpable firme en cuadríceps tras traumatismo directo jugando fútbol. La TC muestra masa con halo periférico hiperecogénico calcificado denso y centro radiolúcido.",
+                hintText: "El patrón de maduración en zona (periferia madura y centro inmaduro lúcido) es la firma patognomónica de la Miositis Osificante. En contraste, el osteosarcoma tiene mineralización central densa y periferia inmadura invasiva. Si se biopsia el centro inmaduro, el patólogo puede confundirlo con sarcoma por abundantes mitosis reactivas.",
+                correctNature: "myositis_ossificans",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Masa dolorosa que ha ido reduciendo su inflamación pero aumentando su firmeza.",
+                clinicalAnswerPrevious: "Hematoma muscular documentado en ecografía inicial tras el pelotazo.",
+                clinicalAnswerCortex: "Línea de clivaje radiolúcida preservada que separa la masa de la cortical femoral adyacente.",
+                explanation: "¡Salvaste al paciente de una amputación innecesaria! Biopsiar una miositis osificante precoz es una trampa mortal porque la celularidad activa simula un sarcoma pleomórfico en microscopía. El patrón radiológico periférico es la clave diagnóstica indiscutible."
+            },
+            {
+                id: 6,
+                title: "Caso 6: Borramiento del borde cardíaco derecho en tórax excavado",
+                category: "TÓRAX • CARDIOLOGÍA / NEUMOLOGÍA",
+                patient: "19 años, Varón • Examen físico de ingreso universitario",
+                presentation: "Radiografía PA de tórax con aparente condensación del lóbulo medio que borra la aurícula derecha (signo de la silueta positivo). Sin embargo, el paciente no tiene fiebre ni tos.",
+                hintText: "La depresión esternal del Pectus Excavatum desplaza el corazón hacia la izquierda y borra el borde cardíaco derecho por compresión anatómica esternal anterior (pseudo-consolidación del lóbulo medio). La proyección lateral confirma el esternón deprimido.",
+                correctNature: "pectus_pseudoconsolidation",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Asintomático total. Practica natación sin disnea ni tos.",
+                clinicalAnswerPrevious: "Exámenes de laboratorio (hemograma y PCR) estrictamente normales.",
+                clinicalAnswerCortex: "Costillas oblicuas con marcada inclinación caudal anterior y esternón hundido.",
+                explanation: "¡Brillante juicio clínico! No es una neumonía del lóbulo medio ni un tumor mediastínico. El Pectus Excavatum genera una falsa condensación en la radiografía frontal debido a la reducción del diámetro anteroposterior del tórax."
+            },
+            {
+                id: 7,
+                title: "Caso 7: Masa redondeada en cisura menor que desaparece con furosemida",
+                category: "TÓRAX • MEDICINA INTERNA",
+                patient: "75 años, Mujer • Insuficiencia cardíaca congestiva descompensada",
+                presentation: "Radiografía de tórax con imagen nodular lenticular de 5 cm de diámetro con extremos afilados ('cola de ratón') en la cisura menor derecha.",
+                hintText: "La forma en huso de extremos afilados sobre el trayecto de la cisura mayor o menor es característica del 'Tumor Fantasma' (derrame pleural loculado interlobar). Tras 48 horas de tratamiento con diuréticos de asa, la masa desaparece.",
+                correctNature: "phantom_tumor",
+                correctAction: "DIURETICS",
+                clinicalAnswerSymptoms: "Edema bipedal con fóvea, disnea de reposo y ortopnea.",
+                clinicalAnswerPrevious: "Cardiomegalia conocida con hipertensión mal controlada.",
+                clinicalAnswerCortex: "Sin osteólisis costal ni adenopatías hiliares calcificadas.",
+                explanation: "¡Exacto! El Tumor Evanescente o Tumor Fantasma de la cisura es un pseudo-tumor causado por la acumulación de trasudado en la cisura menor o mayor en contexto de falla cardíaca. Responde velozmente a diuréticos sin necesidad de biopsia o fibrobroncoscopía."
+            },
+            {
+                id: 8,
+                title: "Caso 8: Engrosamiento nodular bilateral de la tabla interna frontal",
+                category: "NEURORADIOLOGÍA • CRÁNEO",
+                patient: "64 años, Mujer • Cefalea tensional de larga data",
+                presentation: "TC cerebral sin contraste solicitada por cefalea. Engrosamiento esclerótico simétrico nodular de la tabla interna del hueso frontal que respeta escrupulosamente la línea media (seno sagital superior).",
+                hintText: "La Hiperostosis Frontal Interna es una condición benigna frecuente en mujeres postmenopáusicas. Se diferencia del meningioma o metástasis porque es estrictamente bilateral, simétrica, respeta la tabla externa y no cruza la línea media del seno sagital.",
+                correctNature: "hyperostosis_frontalis",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Cefalea tensional común sin focalidad neurológica ni papiledema.",
+                clinicalAnswerPrevious: "Sin historia de neoplasias ni síndromes endocrinológicos.",
+                clinicalAnswerCortex: "Tabla externa del cráneo completamente lisa e indemne.",
+                explanation: "¡Veredicto perfecto! La hiperostosis frontal interna es una variante benigna que no requiere ninguna intervención. El respeto por el seno sagital superior y la bilateralidad simétrica descartan por completo un meningioma en placa o metástasis osteoblástica."
+            }
+        ];
+
+        // --- 3. ESTADO DE LA APLICACIÓN ---
+        let currentCaseIdx = 0;
+        let score = 1000;
+        let biopsiesSaved = 0;
+        let activeModality = "rx"; // rx, ct, mr
+        let showAnnotations = false;
+
+        // Referencias del DOM
+        const canvas = document.getElementById('viewerCanvas');
+        const ctx = canvas.getContext('2d');
+        const hintOverlay = document.getElementById('hint-overlay');
+        const hintText = document.getElementById('hint-text');
+        const dangerBanner = document.getElementById('danger-biopsy-banner');
+
+        const caseCounterBadge = document.getElementById('case-counter-badge');
+        const biopsiesSavedBadge = document.getElementById('biopsies-saved-badge');
+        const scoreBadge = document.getElementById('score-badge');
+        const caseCategoryTag = document.getElementById('case-category-tag');
+        const casePatient = document.getElementById('case-patient');
+        const caseTitle = document.getElementById('case-title');
+        const casePresentation = document.getElementById('case-presentation');
+        const caseRuleTip = document.getElementById('case-rule-tip');
+
+        const clinicianRole = document.getElementById('clinician-role');
+        const clinicianText = document.getElementById('clinician-text');
+
+        const verdictNature = document.getElementById('verdict-nature');
+        const verdictAction = document.getElementById('verdict-action');
+        const btnSubmitVerdict = document.getElementById('btn-submit-verdict');
+        const btnNextCase = document.getElementById('btn-next-case');
+
+        // Modal
+        const feedbackModal = document.getElementById('feedback-modal');
+        const modalIconBadge = document.getElementById('modal-icon-badge');
+        const modalTitle = document.getElementById('modal-title');
+        const modalSubtitle = document.getElementById('modal-subtitle');
+        const modalBody = document.getElementById('modal-body');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const modalProceedBtn = document.getElementById('modal-proceed-btn');
+
+        // --- 4. MOTOR DE RENDERIZADO DE PSEUDOTUMORES Y VARIANTES ---
+        function renderCaseImage() {
+            const c = PITFALL_CASES[currentCaseIdx];
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Limpieza con fondo negro DICOM
+            ctx.fillStyle = "#020408";
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.save();
+
+            switch(c.id) {
+                case 1: // Defecto de Stafne (Mandíbula)
+                    renderStafneDefect(ctx, w, h);
+                    break;
+                case 2: // Enostosis / Islote Óseo (Pelvis)
+                    renderEnostosis(ctx, w, h);
+                    break;
+                case 3: // Lóbulo de la ácigos (Tórax)
+                    renderAzygosLobe(ctx, w, h);
+                    break;
+                case 4: // Os Trígonum (Tobillo)
+                    renderOsTrigonum(ctx, w, h);
+                    break;
+                case 5: // Miositis Osificante (Muslo)
+                    renderMyositisOssificans(ctx, w, h);
+                    break;
+                case 6: // Pectus excavatum (Tórax frontal)
+                    renderPectusExcavatum(ctx, w, h);
+                    break;
+                case 7: // Tumor fantasma de la cisura (Tórax)
+                    renderPhantomTumor(ctx, w, h);
+                    break;
+                case 8: // Hiperostosis Frontal Interna (TC Cráneo)
+                    renderHyperostosisFrontalis(ctx, w, h);
+                    break;
+            }
+
+            // Anotaciones diagnósticas (flechas y círculos) si están activas
+            if (showAnnotations) {
+                renderAnnotations(ctx, c);
+            }
+
+            ctx.restore();
+        }
+
+        // Caso 1: Defecto de Stafne
+        function renderStafneDefect(ctx, w, h) {
+            // Mandíbula radiológica panorámica
+            ctx.fillStyle = "#1e293b";
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 2;
+
+            // Contorno mandibular
+            ctx.beginPath();
+            ctx.moveTo(120, 200);
+            ctx.bezierCurveTo(240, 260, 480, 280, 680, 180);
+            ctx.lineTo(680, 360);
+            ctx.bezierCurveTo(480, 420, 240, 410, 120, 340);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Canal dentario inferior (radiotransparente con bordes corticalizados)
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(180, 260);
+            ctx.bezierCurveTo(340, 290, 520, 280, 640, 220);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Defecto de Stafne (por debajo del canal, ovalado, radiolúcido con borde esclerótico)
+            const cx = 530, cy = 345;
+            // Borde esclerótico blanco fino
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 32, 22, -0.15, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Centro negro radiotransparente
+            ctx.fillStyle = "#090d16";
+            ctx.fill();
+        }
+
+        // Caso 2: Enostosis en Hueso Ilíaco
+        function renderEnostosis(ctx, w, h) {
+            // Fondo de hueso esponjoso ilíaco
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(150, 100, 500, 300);
+
+            // Trabéculas óseas esponjosas finas
+            ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+            for (let i = 0; i < 40; i++) {
+                ctx.beginPath();
+                ctx.moveTo(160 + i * 12, 100);
+                ctx.lineTo(170 + i * 12, 400);
+                ctx.stroke();
+            }
+
+            // Enostosis densa esclerótica con espículas radiadas periféricas
+            const cx = 390, cy = 240;
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 36, 26, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Espículas periféricas ('thorny radiations') que se funden en el hueso normal
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2;
+            for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+                const rx1 = cx + Math.cos(a) * 32;
+                const ry1 = cy + Math.sin(a) * 22;
+                const rx2 = cx + Math.cos(a) * (44 + Math.random() * 12);
+                const ry2 = cy + Math.sin(a) * (34 + Math.random() * 12);
+                ctx.beginPath(); ctx.moveTo(rx1, ry1); ctx.lineTo(rx2, ry2); ctx.stroke();
+            }
+        }
+
+        // Caso 3: Lóbulo de la Vena Ácigos
+        function renderAzygosLobe(ctx, w, h) {
+            // Campo pulmonar derecho apical
+            ctx.fillStyle = "#090d16";
+            ctx.fillRect(200, 80, 400, 340);
+
+            // Cúpula pleural y costillas
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(380, 220, 180, Math.PI, 0);
+            ctx.stroke();
+
+            // Fisura accesoria del mesoácigos (Fina línea curvilínea blanca)
+            ctx.strokeStyle = "#f8fafc";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(430, 80);
+            ctx.bezierCurveTo(460, 140, 450, 210, 410, 250);
+            ctx.stroke();
+
+            // Vena ácigos en forma de 'lágrima' o gota invertida en la base
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.ellipse(410, 255, 10, 16, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // Caso 4: Os Trígonum en Tobillo
+        function renderOsTrigonum(ctx, w, h) {
+            // Astrágalo y calcáneo en proyección lateral
+            ctx.fillStyle = "#334155";
+            ctx.strokeStyle = "#e2e8f0";
+            ctx.lineWidth = 2;
+
+            // Cuerpo del astrágalo (talus)
+            ctx.beginPath();
+            ctx.ellipse(360, 240, 90, 55, -0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Tróclea astragalina
+            ctx.stroke();
+
+            // Calcáneo inferior
+            ctx.beginPath();
+            ctx.ellipse(330, 340, 130, 60, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Os Trígonum accesorio (triangular, separado por línea radiotransparente con bordes corticalizados lisos)
+            const ox = 465, oy = 250;
+            ctx.fillStyle = "#475569";
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 2.5;
+
+            ctx.beginPath();
+            ctx.moveTo(ox, oy - 18);
+            ctx.lineTo(ox + 25, oy + 5);
+            ctx.lineTo(ox - 8, oy + 18);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        // Caso 5: Miositis Osificante en Muslo
+        function renderMyositisOssificans(ctx, w, h) {
+            // Masa en cuadríceps femoral
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(200, 100, 400, 300);
+
+            // Cortical femoral (hueso largo a la izquierda)
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(220, 100, 35, 300);
+
+            // Línea de clivaje radiolúcida preservada (espacio entre hueso y masa)
+            ctx.fillStyle = "#090d16";
+            ctx.fillRect(255, 100, 20, 300);
+
+            // Masa con maduración periférica en zona (cáscara de huevo calcificada periférica con centro radiotransparente)
+            const cx = 380, cy = 250;
+            // Borde denso calcificado periférico
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 65, 45, 0.1, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Centro inmaduro radiolúcido
+            ctx.fillStyle = "#0f172a";
+            ctx.fill();
+        }
+
+        // Caso 6: Pectus Excavatum (Pseudo-consolidación)
+        function renderPectusExcavatum(ctx, w, h) {
+            // Silueta cardíaca y tórax frontal
+            ctx.fillStyle = "#090d16";
+            ctx.fillRect(200, 80, 400, 340);
+
+            // Corazón desplazado a la izquierda
+            ctx.fillStyle = "#334155";
+            ctx.beginPath();
+            ctx.ellipse(380, 280, 80, 60, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Pseudo-consolidación anterior paracardíaca derecha por compresión esternal
+            const grad = ctx.createRadialGradient(320, 270, 5, 320, 270, 70);
+            grad.addColorStop(0, "rgba(226, 232, 240, 0.75)");
+            grad.addColorStop(0.7, "rgba(148, 163, 184, 0.35)");
+            grad.addColorStop(1, "rgba(9, 13, 22, 0)");
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(320, 270, 75, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Costillas con oblicuidad aumentada (signo clásico de tórax excavado)
+            ctx.strokeStyle = "rgba(203, 213, 225, 0.45)";
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(220, 140 + i * 40);
+                ctx.lineTo(360, 220 + i * 40);
+                ctx.stroke();
+            }
+        }
+
+        // Caso 7: Tumor Fantasma de la Cisura
+        function renderPhantomTumor(ctx, w, h) {
+            // Campo pulmonar derecho
+            ctx.fillStyle = "#090d16";
+            ctx.fillRect(200, 80, 400, 340);
+
+            // Cisura menor horizontal
+            ctx.strokeStyle = "rgba(148, 163, 184, 0.5)";
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(220, 240);
+            ctx.lineTo(580, 240);
+            ctx.stroke();
+
+            // Acúmulo de líquido loculado biconvexo en huso con extremos afilados ('cola de ratón')
+            ctx.fillStyle = "rgba(241, 245, 249, 0.9)";
+            ctx.beginPath();
+            ctx.moveTo(330, 240); // Extremo afilado medial
+            ctx.bezierCurveTo(380, 205, 420, 205, 470, 240); // Curva superior
+            ctx.bezierCurveTo(420, 275, 380, 275, 330, 240); // Curva inferior
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Caso 8: Hiperostosis Frontal Interna (TC Axial de Cráneo)
+        function renderHyperostosisFrontalis(ctx, w, h) {
+            const cx = 400, cy = 250;
+
+            // Bóveda craneana oval
+            ctx.fillStyle = "#020617";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Encéfalo hipodenso
+            ctx.fillStyle = "#1e293b";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 140, 170, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Calota ósea externa lisa intacta
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 140, 170, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Hiperostosis bilateral simétrica de la tabla interna frontal (tubérculos óseos nodulares que respetan la línea media)
+            ctx.fillStyle = "#ffffff";
+            
+            // Lóbulo frontal izquierdo
+            ctx.beginPath();
+            ctx.arc(cx - 35, cy - 145, 18, 0, Math.PI * 2);
+            ctx.arc(cx - 65, cy - 130, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Lóbulo frontal derecho
+            ctx.beginPath();
+            ctx.arc(cx + 35, cy - 145, 18, 0, Math.PI * 2);
+            ctx.arc(cx + 65, cy - 130, 22, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Respeto escrupuloso de la línea media (Seno sagital superior libre)
+            ctx.fillStyle = "#090d16";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - 158, 12, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#38bdf8";
+            ctx.font = "8px 'JetBrains Mono'";
+            ctx.fillText("SSS LIBRE", cx - 22, cy - 170);
+        }
+
+        // Flechas diagnósticas y pistas visuales
+        function renderAnnotations(ctx, c) {
+            ctx.save();
+            ctx.strokeStyle = "#ec4899"; // Rosa fucsia brillante
+            ctx.fillStyle = "#ec4899";
+            ctx.lineWidth = 2.5;
+
+            // Coordenadas de la flecha según el caso
+            let ax = 400, ay = 250;
+            if (c.id === 1) { ax = 530; ay = 345; }
+            if (c.id === 2) { ax = 390; ay = 240; }
+            if (c.id === 3) { ax = 410; ay = 255; }
+            if (c.id === 4) { ax = 465; ay = 250; }
+            if (c.id === 5) { ax = 380; ay = 250; }
+            if (c.id === 6) { ax = 320; ay = 270; }
+            if (c.id === 7) { ax = 400; ay = 240; }
+            if (c.id === 8) { ax = 400; ay = 120; }
+
+            // Círculo objetivo
+            ctx.beginPath();
+            ctx.arc(ax, ay, 35, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Flecha apuntando
+            ctx.beginPath();
+            ctx.moveTo(ax + 70, ay - 50);
+            ctx.lineTo(ax + 30, ay - 20);
+            ctx.stroke();
+
+            ctx.font = "bold 11px 'JetBrains Mono'";
+            ctx.fillText("SIGNO CLAVE", ax + 75, ay - 52);
+
+            ctx.restore();
+        }
+
+        // --- 5. CARGA DE CASO CLÍNICO ---
+        function loadCase(index) {
+            currentCaseIdx = index;
+            const c = PITFALL_CASES[currentCaseIdx];
+
+            caseCounterBadge.textContent = `CASO ${c.id} / ${PITFALL_CASES.length}`;
+            biopsiesSavedBadge.textContent = `${biopsiesSaved} PACIENTES`;
+            caseCategoryTag.textContent = c.category;
+            casePatient.textContent = c.patient;
+            caseTitle.textContent = c.title;
+            casePresentation.textContent = c.presentation;
+            caseRuleTip.innerHTML = `<strong>Principio de 'No Tocar':</strong> ${c.hintText}`;
+
+            hintText.textContent = c.hintText;
+            showAnnotations = false;
+            hintOverlay.classList.add('hidden');
+            dangerBanner.classList.add('hidden');
+
+            clinicianRole.textContent = "Cirujano / Especialista Solicitante:";
+            clinicianText.textContent = `"${c.presentation.split('.')[0]}... Me preocupa una neoplasia maligna oculta y solicito una biopsia urgente."`;
+
+            // Resetear selects
+            verdictNature.value = "";
+            verdictAction.value = "";
+
+            btnNextCase.classList.add('hidden');
+            btnSubmitVerdict.classList.remove('hidden');
+
+            renderCaseImage();
+        }
+
+        // --- 6. EVENTOS E INTERACCIÓN ---
+        function setupEventListeners() {
+            // Botones de preguntas al cirujano
+            document.getElementById('ask-btn-history').addEventListener('click', () => {
+                const c = PITFALL_CASES[currentCaseIdx];
+                clinicianText.textContent = `"${c.clinicalAnswerSymptoms}"`;
+                sound.playTone(850, 'sine', 0.05);
+            });
+
+            document.getElementById('ask-btn-previous').addEventListener('click', () => {
+                const c = PITFALL_CASES[currentCaseIdx];
+                clinicianText.textContent = `"${c.clinicalAnswerPrevious}"`;
+                sound.playTone(850, 'sine', 0.05);
+            });
+
+            document.getElementById('ask-btn-cortex').addEventListener('click', () => {
+                const c = PITFALL_CASES[currentCaseIdx];
+                clinicianText.textContent = `"${c.clinicalAnswerCortex}"`;
+                sound.playTone(850, 'sine', 0.05);
+            });
+
+            // Toggle flechas y anotaciones
+            document.getElementById('btn-toggle-annotate').addEventListener('click', () => {
+                showAnnotations = !showAnnotations;
+                if (showAnnotations) {
+                    hintOverlay.classList.remove('hidden');
+                } else {
+                    hintOverlay.classList.add('hidden');
+                }
+                renderCaseImage();
+                sound.playTone(1000, 'triangle', 0.04);
+            });
+
+            // Pestañas de modalidad
+            document.querySelectorAll('.mod-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.mod-tab-btn').forEach(b => {
+                        b.className = "mod-tab-btn px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 rounded hover:text-white";
+                    });
+                    btn.className = "mod-tab-btn px-2 py-0.5 bg-purple-950/80 border border-purple-600 text-purple-200 rounded font-bold";
+                    activeModality = btn.dataset.mod;
+                    renderCaseImage();
+                });
+            });
+
+            // Sonido
+            document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+                sound.enabled = !sound.enabled;
+                e.target.textContent = sound.enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF";
+            });
+
+            // Validación del Veredicto
+            btnSubmitVerdict.addEventListener('click', validateVerdict);
+            btnNextCase.addEventListener('click', nextCase);
+            modalProceedBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+                nextCase();
+            });
+            modalCloseBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+            });
+        }
+
+        // Validación del Comité
+        function validateVerdict() {
+            const c = PITFALL_CASES[currentCaseIdx];
+            const vNature = verdictNature.value;
+            const vAction = verdictAction.value;
+
+            if (!vNature || !vAction) {
+                alert("Por favor selecciona tanto la naturaleza verdadera como la conducta asistencial.");
+                return;
+            }
+
+            const okNature = (vNature === c.correctNature);
+            const okAction = (vAction === c.correctAction);
+
+            const isAllCorrect = okNature && okAction;
+
+            sound.playGavel();
+
+            if (isAllCorrect) {
+                sound.playSuccess();
+                score += 350;
+                biopsiesSaved++;
+                scoreBadge.textContent = `${score} PTS`;
+                biopsiesSavedBadge.textContent = `${biopsiesSaved} PACIENTES`;
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl";
+                modalIconBadge.textContent = "🛑";
+                modalTitle.textContent = "¡VEREDICTO RADIOLÓGICO BRILLANTE!";
+                modalSubtitle.textContent = "¡Has evitado una biopsia iatrogénica peligrosa!";
+
+                modalBody.innerHTML = `
+                    <p class="text-emerald-300 font-bold mb-2">✔️ ${c.explanation}</p>
+                    <p class="text-slate-400"><strong>Premio al Criterio Clínico:</strong> +350 puntos y una intervención quirúrgica invasiva cancelada.</p>
+                `;
+
+                btnSubmitVerdict.classList.add('hidden');
+                btnNextCase.classList.remove('hidden');
+            } else {
+                sound.playBuzzer();
+                score = Math.max(0, score - 100);
+                scoreBadge.textContent = `${score} PTS`;
+
+                if (vAction === "BIOPSY_URGENT") {
+                    dangerBanner.classList.remove('hidden');
+                }
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl";
+                modalIconBadge.textContent = "⚠️";
+                modalTitle.textContent = "ERROR: IATROGENIA O FALSO DIAGNÓSTICO";
+                modalSubtitle.textContent = "Caíste en la trampa del pseudotumor";
+
+                let details = "<ul class='list-disc pl-4 space-y-1 text-slate-300'>";
+                if (!okNature) details += "<li><strong>Naturaleza:</strong> Reevalúa los signos patognomónicos en la pestaña de pistas.</li>";
+                if (!okAction) details += "<li><strong>Conducta:</strong> Biopsiar una variante benigna expone al paciente a complicaciones severas (sangrado, falso positivo).</li>";
+                details += "</ul>";
+
+                modalBody.innerHTML = `
+                    <p class="text-rose-300 font-bold mb-2">Dictamen incorrecto:</p>
+                    ${details}
+                    <p class="text-slate-400 mt-2">Haz click en 'Flechas & Pistas' para ver el signo anatómico determinante.</p>
+                `;
+            }
+
+            feedbackModal.classList.remove('hidden');
+        }
+
+        function nextCase() {
+            if (currentCaseIdx < PITFALL_CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`¡Felicitaciones! Has completado con honores todos los casos del Comité de 'No Tocar'. Biopsias evitadas: ${biopsiesSaved}. Puntaje: ${score} PTS.`);
+                loadCase(0);
+            }
+        }
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            loadCase(0);
+        });
+    </script>
+</body>
+</html>

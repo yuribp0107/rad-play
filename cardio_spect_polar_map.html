@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cardio-SPECT Polar Map | 17 Segmentos AHA & Medicina Nuclear</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        /* CRT Glow effect for Nuclear Medicine display */
+        .spect-screen {
+            background: #030712;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.95), 0 0 25px rgba(249, 115, 22, 0.12);
+            border: 2px solid #1e293b;
+        }
+        /* Custom range styling */
+        input[type=range] {
+            accent-color: #f97316;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500 selection:text-black">
+
+    <!-- HEADER DE LA ESTACIÓN CARDIO-SPECT -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-amber-400 font-bold text-lg shadow-lg shadow-amber-950/40">
+                    ☢️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wide uppercase text-white">CARDIO-SPECT POLAR WORKSTATION</h1>
+                        <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.5 rounded font-mono font-bold">99mTc-MIBI</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Perfusión Miocárdica en Esfuerzo / Reposo, Mapa Polar 17 Segmentos AHA & Gated-SPECT</p>
+                </div>
+            </div>
+
+            <!-- Panel de Paciente / Caso Actual & Métricas -->
+            <div class="flex items-center gap-3 font-mono text-xs">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg">
+                    <span class="text-slate-500 block text-[9px] uppercase">ESTUDIO ACTUAL</span>
+                    <span id="case-counter-badge" class="text-amber-400 font-bold">CASO 1 / 6</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg hidden sm:block">
+                    <span class="text-slate-500 block text-[9px] uppercase">PUNTAJE CLÍNICO</span>
+                    <span id="score-badge" class="text-emerald-400 font-bold">1,000 PTS</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs border border-slate-700 transition">
+                    🔊 Sonido: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DE TRABAJO CARDIO-NUCLEAR -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: WORKSTATION CON MAPAS POLARES Y CORTES TOMOGRÁFICOS (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col gap-3">
+            
+            <!-- MONITOR WORKSTATION SPECT -->
+            <div class="spect-screen rounded-2xl p-3 relative flex flex-col gap-3">
+                
+                <!-- HUD de Información Gammagráfica -->
+                <div class="w-full flex flex-wrap justify-between items-center text-[10px] font-mono text-slate-300 border-b border-slate-800 pb-2 px-1">
+                    <div class="flex items-center gap-3">
+                        <span class="text-amber-400 font-bold">SPECT-QGS v8.1</span>
+                        <span id="hud-radio">RADIOFÁRMACO: 99mTc-Sestamibi (25 mCi)</span>
+                        <span id="hud-protocol">PROTOCOLO: 1 DÍA (ESTRÉS/REPOSO)</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="hud-collimator">COLIMADOR: LEHR DUAL HEAD</span>
+                        <span id="hud-matrix">MATRIZ: 64x64 • 32 PROY</span>
+                    </div>
+                </div>
+
+                <!-- CONTENEDOR DE MAPAS POLARES (BULL'S EYE): ESTRÉS vs REPOSO -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-black/60 p-3 rounded-xl border border-slate-800">
+                    
+                    <!-- 1. MAPA POLAR DE ESTRÉS -->
+                    <div class="flex flex-col items-center">
+                        <div class="w-full flex justify-between items-center text-xs font-mono mb-1.5 px-2">
+                            <span class="text-red-400 font-bold flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+                                MAPA POLAR: ESTRÉS (STRESS)
+                            </span>
+                            <span class="text-slate-400 text-[10px]" id="stress-hr-label">FC: 142 lpm (88% FMT)</span>
+                        </div>
+                        <div class="relative w-64 h-64 sm:w-72 sm:h-72">
+                            <canvas id="polarStressCanvas" width="288" height="288" class="w-full h-full cursor-pointer"></canvas>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-mono text-slate-400 mt-1">
+                            SSS (Summed Stress Score): <strong id="val-sss" class="text-amber-400 font-bold">0</strong>
+                        </div>
+                    </div>
+
+                    <!-- 2. MAPA POLAR DE REPOSO -->
+                    <div class="flex flex-col items-center">
+                        <div class="w-full flex justify-between items-center text-xs font-mono mb-1.5 px-2">
+                            <span class="text-emerald-400 font-bold flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                MAPA POLAR: REPOSO (REST)
+                            </span>
+                            <span class="text-slate-400 text-[10px]" id="rest-hr-label">FC: 68 lpm (Basal)</span>
+                        </div>
+                        <div class="relative w-64 h-64 sm:w-72 sm:h-72">
+                            <canvas id="polarRestCanvas" width="288" height="288" class="w-full h-full cursor-pointer"></canvas>
+                        </div>
+                        <div class="w-full text-center text-[10px] font-mono text-slate-400 mt-1">
+                            SRS (Summed Rest Score): <strong id="val-srs" class="text-emerald-400 font-bold">0</strong>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ESCALA CROMÁTICA DE CAPTACIÓN ESPECTRAL (PALETA NUCLEAR FIRE) -->
+                <div class="w-full bg-slate-900/80 rounded-lg p-2 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] font-mono">
+                    <div class="flex items-center gap-2 text-slate-400">
+                        <span>Captación Relativa (%):</span>
+                        <div class="w-48 h-3.5 rounded bg-gradient-to-r from-black via-blue-900 via-red-600 via-amber-500 to-white border border-slate-700"></div>
+                        <div class="flex gap-2 text-slate-400">
+                            <span>0%</span>
+                            <span>50%</span>
+                            <span>75%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+                    <div class="text-slate-300">
+                        SDS (Summed Difference Score): <strong id="val-sds" class="text-cyan-400 font-bold text-xs">0</strong>
+                        <span id="reversibility-status-tag" class="ml-2 px-1.5 py-0.5 rounded text-[9px] bg-slate-800 text-slate-400">Normal</span>
+                    </div>
+                </div>
+
+                <!-- CORTES TOMOGRÁFICOS DE PERFUSIÓN: EJE CORTO (SAX), LARGO VERTICAL (VLA) Y HORIZONTAL (HLA) -->
+                <div class="bg-black/70 rounded-xl p-3 border border-slate-800 space-y-2">
+                    <div class="flex justify-between items-center text-xs font-mono border-b border-slate-800 pb-1">
+                        <span class="text-slate-300 font-bold flex items-center gap-1.5">
+                            <span>🎞️</span> Reconstrucción Tomográfica Multieje:
+                        </span>
+                        <div class="flex gap-2">
+                            <button id="btn-cine-mode" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] rounded border border-slate-700 transition">
+                                ▶️ Ciné Gated (Sístole/Diástole)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Canvas de cortes tomográficos -->
+                    <div class="grid grid-cols-3 gap-2 text-center text-[10px] font-mono">
+                        <div>
+                            <span class="text-slate-400 block mb-1">Eje Corto (SAX Medio)</span>
+                            <div class="aspect-square bg-slate-950 rounded border border-slate-800 overflow-hidden flex items-center justify-center">
+                                <canvas id="sliceSaxCanvas" width="160" height="160" class="w-full h-full"></canvas>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block mb-1">Eje Largo Vertical (VLA)</span>
+                            <div class="aspect-square bg-slate-950 rounded border border-slate-800 overflow-hidden flex items-center justify-center">
+                                <canvas id="sliceVlaCanvas" width="160" height="160" class="w-full h-full"></canvas>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block mb-1">Eje Largo Horiz. (HLA)</span>
+                            <div class="aspect-square bg-slate-950 rounded border border-slate-800 overflow-hidden flex items-center justify-center">
+                                <canvas id="sliceHlaCanvas" width="160" height="160" class="w-full h-full"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- INSPECTOR DEL SEGMENTO SELECCIONADO (HOVER/CLICK) -->
+                <div id="segment-inspector" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between text-xs font-mono">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+                        <span id="inspect-segment-name" class="text-white font-bold">Pasa el cursor o haz click en cualquier segmento del mapa polar</span>
+                    </div>
+                    <div class="flex items-center gap-4 text-[11px] text-slate-400">
+                        <span id="inspect-territory">Territorio: --</span>
+                        <span id="inspect-stress-score">Estrés: --</span>
+                        <span id="inspect-rest-score">Reposo: --</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- TABLA DE REFERENCIA RÁPIDA: SEGMENTOS AHA & TERRITORIOS VASCULARES -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 text-xs space-y-2">
+                <div class="font-bold text-slate-300 text-[11px] flex items-center justify-between">
+                    <span>🗺️ Guía de Irrigación Coronaria (AHA 17-Segment Model):</span>
+                    <span class="font-mono text-slate-500 text-[10px]">Criterios ASNC/AHA</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px] font-mono">
+                    <div class="bg-slate-950 p-2 rounded border border-cyan-900/40">
+                        <span class="text-cyan-400 font-bold block">Descendente Anterior (LAD / ADA):</span>
+                        <span class="text-slate-400">Segmentos 1, 2, 7, 8, 13, 14, 17 (Pared anterior, anteroseptal y ápex).</span>
+                    </div>
+                    <div class="bg-slate-950 p-2 rounded border border-rose-900/40">
+                        <span class="text-rose-400 font-bold block">Coronaria Derecha (RCA / ACD):</span>
+                        <span class="text-slate-400">Segmentos 3, 4, 9, 10, 15 (Pared inferior, inferoseptal basal/media).</span>
+                    </div>
+                    <div class="bg-slate-950 p-2 rounded border border-amber-900/40">
+                        <span class="text-amber-400 font-bold block">Circunfleja (LCx / ACx):</span>
+                        <span class="text-slate-400">Segmentos 5, 6, 11, 12, 16 (Pared lateral, anterolateral e inferolateral).</span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: CASO CLÍNICO, GATED SPECT & EMISIÓN DEL INFORME (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- TARJETA DEL CASO CLÍNICO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-[10px] font-mono text-amber-400 bg-amber-950/60 border border-amber-800 px-2 py-0.5 rounded uppercase font-bold" id="case-modality-tag">
+                        CARDIOLOGÍA NUCLEAR • SPECT
+                    </span>
+                    <span class="text-xs text-slate-400 font-mono" id="case-patient-profile">62 años, Varón</span>
+                </div>
+
+                <div>
+                    <h3 id="case-title" class="font-bold text-sm text-white leading-snug">
+                        Caso 1: Angina de esfuerzo típica y prueba de esfuerzo dudosa
+                    </h3>
+                    <p id="case-history" class="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Paciente hipertenso y tabaquista con dolor retroesternal opresivo irradiado a mandíbula durante caminatas en pendiente. ECG de reposo con bloqueo de rama izquierda que invalida la ergometría convencional. Se realiza SPECT con dipiridamol.
+                    </p>
+                </div>
+
+                <!-- Parámetros Gated SPECT de Función Ventricular -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-1.5 font-mono text-[11px]">
+                    <div class="text-slate-400 font-bold text-[10px] uppercase border-b border-slate-800 pb-1 flex justify-between">
+                        <span>Gated-SPECT & Volúmenes</span>
+                        <span class="text-amber-400">QGS Metrics</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">FEVI Esfuerzo:</span>
+                        <strong id="metric-ef-stress" class="text-red-400">45%</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">FEVI Reposo:</span>
+                        <strong id="metric-ef-rest" class="text-emerald-400">58%</strong>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">TID Ratio (Dilatación Transitoria):</span>
+                        <strong id="metric-tid" class="text-amber-400">1.08 (Normal &lt; 1.22)</strong>
+                    </div>
+                </div>
+
+                <!-- Perla pedagógica -->
+                <div class="bg-amber-950/30 border border-amber-800/40 rounded-xl p-2.5 text-xs text-amber-200/90 flex items-start gap-2">
+                    <span class="text-base">💡</span>
+                    <p id="case-pedagogic-tip" class="text-[11px] leading-tight">
+                        <strong>Clave del SPECT:</strong> Un defecto de perfusión es <em>isquemia inducible</em> si está presente en esfuerzo pero normaliza en reposo (SDS &ge; 2). Si persiste idéntico en reposo, es <em>necrosis transmural cicatrizal</em> (infarto antiguo).
+                    </p>
+                </div>
+            </div>
+
+            <!-- FORMULARIO DE INFORME ESTRUCTURADO CARDIOLÓGICO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4 flex-1 flex flex-col justify-between">
+                
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                            <span>📝</span> Informe de Cardiología Nuclear
+                        </h3>
+                        <span class="text-[10px] text-slate-400 font-mono">ASNC GUIDELINES</span>
+                    </div>
+
+                    <!-- 1. Territorio Coronario Comprometido -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            1. Territorio Coronario Involucrado:
+                        </label>
+                        <select id="report-vessel" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                            <option value="">-- Selecciona el territorio vascular --</option>
+                            <option value="LAD">Descendente Anterior (LAD) - Anterior / Septal / Ápex</option>
+                            <option value="RCA">Coronaria Derecha (RCA) - Inferior / Inferoseptal</option>
+                            <option value="LCx">Circunfleja (LCx) - Lateral / Anterolateral</option>
+                            <option value="MULTIVESSEL">Enfermedad Multivaso Balanceada / Severa</option>
+                            <option value="NORMAL">Sin defectos de perfusión (Estudio Normal)</option>
+                        </select>
+                    </div>
+
+                    <!-- 2. Caracterización del Defecto (Reversible vs Fijo) -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            2. Naturaleza del Defecto de Perfusión:
+                        </label>
+                        <select id="report-pattern" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                            <option value="">-- Tipo de Defecto (Estrés vs Reposo) --</option>
+                            <option value="REVERSIBLE_ISCHEMIA">Isquemia Inducible Reversible (Reversibilidad completa o parcial, SDS &ge; 2)</option>
+                            <option value="FIXED_INFARCT">Defecto Fijo No Reversible / Necrosis Miocárdica Cicatrizal (SRS alto, SDS &lt; 2)</option>
+                            <option value="HIBERNATING">Miocardio Hibernante (Severo defecto basal viable / engrosamiento preservado)</option>
+                            <option value="NORMAL">Perfusión Homogénea Normal en Esfuerzo y Reposo</option>
+                        </select>
+                    </div>
+
+                    <!-- 3. Severidad & Estratificación de Riesgo -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            3. Conducta Clínica Sugerida:
+                        </label>
+                        <select id="report-risk" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                            <option value="">-- Conducta Asistencial --</option>
+                            <option value="CORO_URGENT">Alto Riesgo: Cinecoronariografía urgente / Revascularización invasiva</option>
+                            <option value="MEDICAL_OPTIMAL">Tratamiento médico óptimo y control ambulatorio (Bajo-Moderado riesgo)</option>
+                            <option value="VIABILITY_PET">Estudio complementario de viabilidad miocárdica (18F-FDG PET o RM)</option>
+                            <option value="DISCHARGE">Alta cardiológica de causa isquémica aguda</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- BOTÓN DE EMISIÓN DE INFORME -->
+                <div class="pt-3 border-t border-slate-800 space-y-2">
+                    <button id="btn-submit-report" class="w-full py-2.5 px-4 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-amber-900/40 transition flex items-center justify-center gap-2">
+                        <span>🩺</span> Emitir Informe Gammagráfico
+                    </button>
+                    
+                    <button id="btn-next-case" class="hidden w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-900/40 transition flex items-center justify-center gap-2">
+                        <span>➡️</span> Siguiente Estudio Cardio-SPECT
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL DE FEEDBACK DIAGNÓSTICO DOCENTE -->
+    <div id="feedback-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            
+            <div class="flex items-center gap-3">
+                <div id="modal-icon-badge" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold"></div>
+                <div>
+                    <h3 id="modal-title" class="font-bold text-base text-white"></h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-400"></p>
+                </div>
+            </div>
+
+            <div id="modal-body" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed space-y-2 font-mono"></div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button id="modal-close-btn" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition">
+                    Cerrar y Revisar
+                </button>
+                <button id="modal-proceed-btn" class="px-5 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded-xl text-xs font-bold transition">
+                    Avanzar de Caso
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGICA JAVASCRIPT DEL SIMULADOR CARDIO-SPECT -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO (ECG BEEP Y GAMMAGRAFÍA) ---
+        class CardioSoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.heartbeatTimer = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playBeep(freq = 880, duration = 0.08, vol = 0.08) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            playSuccess() {
+                this.playBeep(523.25, 0.15, 0.12);
+                setTimeout(() => this.playBeep(659.25, 0.15, 0.12), 120);
+                setTimeout(() => this.playBeep(783.99, 0.25, 0.15), 240);
+            }
+            playError() {
+                this.playBeep(240, 0.25, 0.12);
+                setTimeout(() => this.playBeep(180, 0.35, 0.15), 160);
+            }
+            startHeartbeat(bpm = 75) {
+                this.stopHeartbeat();
+                if (!this.enabled) return;
+                const intervalMs = (60 / bpm) * 1000;
+                this.heartbeatTimer = setInterval(() => {
+                    this.playBeep(850, 0.06, 0.05);
+                }, intervalMs);
+            }
+            stopHeartbeat() {
+                if (this.heartbeatTimer) {
+                    clearInterval(this.heartbeatTimer);
+                    this.heartbeatTimer = null;
+                }
+            }
+        }
+
+        const sound = new CardioSoundManager();
+
+        // --- 2. GEOMETRÍA DE LOS 17 SEGMENTOS DEL MAPA POLAR (AHA GUIDELINES) ---
+        // El mapa polar consta de 4 anillos concéntricos:
+        // Anillo Basal (1-6), Anillo Medio (7-12), Anillo Apical (13-16) y Ápex (17).
+        const AHA_17_SEGMENTS = [
+            // Basal: radio exterior 1.0, interior 0.72 (6 segmentos de 60°)
+            { id: 1, name: "Basal Anterior", ring: "basal", startAngle: -120, endAngle: -60, vessel: "LAD" },
+            { id: 2, name: "Basal Anteroseptal", ring: "basal", startAngle: -180, endAngle: -120, vessel: "LAD" },
+            { id: 3, name: "Basal Inferoseptal", ring: "basal", startAngle: 120, endAngle: 180, vessel: "RCA" },
+            { id: 4, name: "Basal Inferior", ring: "basal", startAngle: 60, endAngle: 120, vessel: "RCA" },
+            { id: 5, name: "Basal Inferolateral", ring: "basal", startAngle: 0, endAngle: 60, vessel: "LCx" },
+            { id: 6, name: "Basal Anterolateral", ring: "basal", startAngle: -60, endAngle: 0, vessel: "LCx" },
+
+            // Medio: radio exterior 0.72, interior 0.44 (6 segmentos de 60°)
+            { id: 7, name: "Medio Anterior", ring: "mid", startAngle: -120, endAngle: -60, vessel: "LAD" },
+            { id: 8, name: "Medio Anteroseptal", ring: "mid", startAngle: -180, endAngle: -120, vessel: "LAD" },
+            { id: 9, name: "Medio Inferoseptal", ring: "mid", startAngle: 120, endAngle: 180, vessel: "RCA" },
+            { id: 10, name: "Medio Inferior", ring: "mid", startAngle: 60, endAngle: 120, vessel: "RCA" },
+            { id: 11, name: "Medio Inferolateral", ring: "mid", startAngle: 0, endAngle: 60, vessel: "LCx" },
+            { id: 12, name: "Medio Anterolateral", ring: "mid", startAngle: -60, endAngle: 0, vessel: "LCx" },
+
+            // Apical: radio exterior 0.44, interior 0.20 (4 segmentos de 90°)
+            { id: 13, name: "Apical Anterior", ring: "apical", startAngle: -135, endAngle: -45, vessel: "LAD" },
+            { id: 14, name: "Apical Septal", ring: "apical", startAngle: -225, endAngle: -135, vessel: "LAD" },
+            { id: 15, name: "Apical Inferior", ring: "apical", startAngle: 45, endAngle: 135, vessel: "RCA" },
+            { id: 16, name: "Apical Lateral", ring: "apical", startAngle: -45, endAngle: 45, vessel: "LCx" },
+
+            // Ápex: radio exterior 0.20, interior 0.0 (círculo central)
+            { id: 17, name: "Ápex", ring: "apex", startAngle: 0, endAngle: 360, vessel: "LAD" }
+        ];
+
+        // --- 3. CASOS CLÍNICOS CARDIO-SPECT ---
+        const CARDIO_CASES = [
+            {
+                id: 1,
+                title: "Caso 1: Angina de esfuerzo con sospecha de enfermedad de la Descendente Anterior (LAD)",
+                patient: "62 años, Varón • HTA + Tabaquismo",
+                history: "Episodios de dolor opresivo precordial al subir cuestas. En el SPECT con apremio farmacológico (Regadenosón) se objetiva marcado defecto de captación anterior, septal y apical que normaliza totalmente en el estudio de reposo.",
+                pedagogicTip: "El patrón de defecto severo en estrés (captación < 30%) con recuperación íntegra en reposo (> 80%) en los segmentos 1, 2, 7, 8, 13, 14 y 17 corresponde inequívocamente a isquemia inducible extensa en territorio de la ADA (LAD).",
+                stressScores: { 1: 3, 2: 3, 7: 3, 8: 4, 13: 3, 14: 3, 17: 4, 3: 0, 4: 0, 5: 0, 6: 0, 9: 0, 10: 0, 11: 0, 12: 0, 15: 0, 16: 0 },
+                restScores:   { 1: 0, 2: 0, 7: 0, 8: 0, 13: 0, 14: 0, 17: 0, 3: 0, 4: 0, 5: 0, 6: 0, 9: 0, 10: 0, 11: 0, 12: 0, 15: 0, 16: 0 },
+                efStress: 42,
+                efRest: 56,
+                tidRatio: 1.12,
+                // Respuestas esperadas
+                correctVessel: "LAD",
+                correctPattern: "REVERSIBLE_ISCHEMIA",
+                correctRisk: "CORO_URGENT",
+                explanation: "¡Diagnóstico impecable! SSS=23 y SRS=0 con SDS=23. Gran isquemia inducible en el territorio de la descendente anterior con caída de FEVI de esfuerzo (42% vs 56%). Indicación de coronariografía invasiva urgente ante riesgo isquémico severo."
+            },
+            {
+                id: 2,
+                title: "Caso 2: Infarto inferior antiguo en territorio de la Coronaria Derecha (RCA)",
+                patient: "58 años, Varón • Ex-fumador, infarto hace 2 años",
+                history: "Evaluación de viabilidad y control tras infarto transmural inferior antiguo. No refiere dolor precordial actual. Se realiza protocolo de esfuerzo en cicloergómetro.",
+                pedagogicTip: "Un defecto que muestra captación nula o severamente reducida tanto en estrés como en reposo (SRS elevado, SDS < 2) representa una cicatriz fibrosa / necrosis transmural previa sin tejido inducible.",
+                stressScores: { 3: 3, 4: 4, 9: 3, 10: 4, 15: 3, 1: 0, 2: 0, 5: 0, 6: 0, 7: 0, 8: 0, 11: 0, 12: 0, 13: 0, 14: 0, 16: 0, 17: 0 },
+                restScores:   { 3: 3, 4: 4, 9: 3, 10: 4, 15: 3, 1: 0, 2: 0, 5: 0, 6: 0, 7: 0, 8: 0, 11: 0, 12: 0, 13: 0, 14: 0, 16: 0, 17: 0 },
+                efStress: 48,
+                efRest: 50,
+                tidRatio: 1.02,
+                correctVessel: "RCA",
+                correctPattern: "FIXED_INFARCT",
+                correctRisk: "MEDICAL_OPTIMAL",
+                explanation: "¡Muy bien! SSS=17, SRS=17, SDS=0. Defecto fijo transmural inferior e inferoseptal en territorio de la coronaria derecha (RCA). Sin isquemia peri-infarto residual inducible. Corresponde a tratamiento médico óptimo."
+            },
+            {
+                id: 3,
+                title: "Caso 3: Angina con defecto reversible en territorio de la Arteria Circunfleja (LCx)",
+                patient: "67 años, Mujer • Diabética tipo 2",
+                history: "Disnea de esfuerzo y molestia torácica atípica lateral. Prueba ergométrica submáxima con infradesnivel del segmento ST de 1.5 mm en derivaciones I, aVL, V5 y V6.",
+                pedagogicTip: "La pared lateral e inferolateral (segmentos 5, 6, 11, 12 y 16) está irrigada por los ramos marginales obtusos de la arteria circunfleja (LCx). La reversibilidad en reposo confirma isquemia activa.",
+                stressScores: { 5: 3, 6: 2, 11: 3, 12: 3, 16: 2, 1: 0, 2: 0, 3: 0, 4: 0, 7: 0, 8: 0, 9: 0, 10: 0, 13: 0, 14: 0, 15: 0, 17: 0 },
+                restScores:   { 5: 0, 6: 0, 11: 0, 12: 0, 16: 0, 1: 0, 2: 0, 3: 0, 4: 0, 7: 0, 8: 0, 9: 0, 10: 0, 13: 0, 14: 0, 15: 0, 17: 0 },
+                efStress: 52,
+                efRest: 60,
+                tidRatio: 1.06,
+                correctVessel: "LCx",
+                correctPattern: "REVERSIBLE_ISCHEMIA",
+                correctRisk: "CORO_URGENT",
+                explanation: "¡Excelente! Defecto reversible anterolateral e inferolateral con SSS=13, SRS=0 y SDS=13. Territorio dependiente de la arteria circunfleja (LCx). La paciente requiere estudio angiográfico para valorar angioplastia."
+            },
+            {
+                id: 4,
+                title: "Caso 4: Enfermedad multivaso crítica con Dilatación Isquémica Transitoria (TID)",
+                patient: "73 años, Varón • Triple vaso conocido sin revascularizar",
+                history: "Angina con mínimos esfuerzos cotidianos. El gated-SPECT revela una cavidad ventricular llamativamente dilatada en las imágenes de estrés en comparación con las de reposo.",
+                pedagogicTip: "Un ratio de Dilatación Isquémica Transitoria (TID) > 1.22 junto con defectos extensos que involucran múltiples lechos arteriales e hipoquinesia global es un signo de alarma mayor de tronco coronario izquierdo o enfermedad severa multivaso.",
+                stressScores: { 1: 3, 2: 3, 4: 3, 7: 3, 8: 3, 10: 3, 11: 3, 13: 3, 14: 3, 17: 3, 3: 2, 5: 2, 6: 2, 9: 2, 12: 2, 15: 2, 16: 2 },
+                restScores:   { 1: 1, 2: 1, 4: 1, 7: 1, 8: 1, 10: 1, 11: 1, 13: 0, 14: 0, 17: 0, 3: 0, 5: 0, 6: 0, 9: 0, 12: 0, 15: 0, 16: 0 },
+                efStress: 34,
+                efRest: 52,
+                tidRatio: 1.36,
+                correctVessel: "MULTIVESSEL",
+                correctPattern: "REVERSIBLE_ISCHEMIA",
+                correctRisk: "CORO_URGENT",
+                explanation: "¡Alerta máxima detectada! Patrón multivaso difuso con TID=1.36 (marcadamente patológico) y severa caída de FEVI de esfuerzo al 34%. Alto riesgo de evento coronario adverso mayor (MACE). Indicación de coronariografía inmediata."
+            },
+            {
+                id: 5,
+                title: "Caso 5: Chequeo de deportista veterano con perfusión normal",
+                patient: "52 años, Varón • Maratonista aficionado",
+                history: "Evaluación precompetitiva tras episodio aislado de palpitaciones. Realiza test de esfuerzo en cinta rodante alcanzando el 102% de la frecuencia cardíaca máxima teórica sin dolor ni cambios en el ST.",
+                pedagogicTip: "La perfusión miocárdica normal muestra captación homogénea (> 75-100%) en todos los 17 segmentos tanto en esfuerzo como en reposo, con SSS=0, SRS=0, engrosamiento sistólico conservado y FEVI normal.",
+                stressScores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0 },
+                restScores:   { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0 },
+                efStress: 64,
+                efRest: 61,
+                tidRatio: 1.01,
+                correctVessel: "NORMAL",
+                correctPattern: "NORMAL",
+                correctRisk: "DISCHARGE",
+                explanation: "¡Exacto! Estudio gammagráfico de perfusión rigurosamente normal. Captación simétrica, FEVI hiperdinámica en esfuerzo (64%) y sin evidencia de isquemia ni necrosis miocárdica. Apto cardiovascular."
+            },
+            {
+                id: 6,
+                title: "Caso 6: Insuficiencia cardíaca isquémica y sospecha de miocardio hibernante",
+                patient: "69 años, Mujer • FEVI basal 32%, disnea CF III",
+                history: "Antecedente de oclusión crónica de la arteria descendente anterior. Se evalúa si el tejido aquinético anterior es cicatriz irreversible o miocardio hibernante potencialmente recuperable con bypass.",
+                pedagogicTip: "Cuando un segmento muestra captación basal muy disminuida (hipoperfusión en reposo) pero preserva actividad metabólica residual o grosor parietal conservado (> 5 mm sin adelgazamiento extremo), se requiere un estudio de viabilidad (18F-FDG PET o RM).",
+                stressScores: { 1: 3, 2: 3, 7: 3, 8: 3, 13: 3, 14: 3, 17: 3, 3: 1, 4: 1, 5: 1, 6: 1, 9: 1, 10: 1, 11: 1, 12: 1, 15: 1, 16: 1 },
+                restScores:   { 1: 2, 2: 2, 7: 2, 8: 2, 13: 2, 14: 2, 17: 2, 3: 0, 4: 0, 5: 0, 6: 0, 9: 0, 10: 0, 11: 0, 12: 0, 15: 0, 16: 0 },
+                efStress: 30,
+                efRest: 32,
+                tidRatio: 1.05,
+                correctVessel: "LAD",
+                correctPattern: "HIBERNATING",
+                correctRisk: "VIABILITY_PET",
+                explanation: "¡Criterio clínico avanzado! Defecto severo anterior y apical que en reposo atenúa parcialmente su gravedad pero mantiene hipoperfusión en reposo con FEVI del 32%. Antes de desestimar la revascularización, está indicada una PET con 18F-FDG o RM cardíaca para confirmar viabilidad miocárdica (desajuste perfusión-metabolismo)."
+            }
+        ];
+
+        // --- 4. ESTADO DE LA APLICACIÓN ---
+        let currentCaseIdx = 0;
+        let score = 1000;
+        let hoveredSegmentId = null;
+        let isCinePlaying = false;
+        let cinePhase = 0; // 0 = diástole, 1 = sístole
+        let cineInterval = null;
+
+        // Referencias DOM
+        const polarStressCanvas = document.getElementById('polarStressCanvas');
+        const polarRestCanvas = document.getElementById('polarRestCanvas');
+        const sliceSaxCanvas = document.getElementById('sliceSaxCanvas');
+        const sliceVlaCanvas = document.getElementById('sliceVlaCanvas');
+        const sliceHlaCanvas = document.getElementById('sliceHlaCanvas');
+
+        const valSss = document.getElementById('val-sss');
+        const valSrs = document.getElementById('val-srs');
+        const valSds = document.getElementById('val-sds');
+        const reversibilityTag = document.getElementById('reversibility-status-tag');
+
+        const inspectSegmentName = document.getElementById('inspect-segment-name');
+        const inspectTerritory = document.getElementById('inspect-territory');
+        const inspectStressScore = document.getElementById('inspect-stress-score');
+        const inspectRestScore = document.getElementById('inspect-rest-score');
+
+        // Textos del caso
+        const caseCounterBadge = document.getElementById('case-counter-badge');
+        const scoreBadge = document.getElementById('score-badge');
+        const casePatientProfile = document.getElementById('case-patient-profile');
+        const caseTitle = document.getElementById('case-title');
+        const caseHistory = document.getElementById('case-history');
+        const casePedagogicTip = document.getElementById('case-pedagogic-tip');
+        const metricEfStress = document.getElementById('metric-ef-stress');
+        const metricEfRest = document.getElementById('metric-ef-rest');
+        const metricTid = document.getElementById('metric-tid');
+
+        // Selects del informe
+        const reportVessel = document.getElementById('report-vessel');
+        const reportPattern = document.getElementById('report-pattern');
+        const reportRisk = document.getElementById('report-risk');
+        const btnSubmitReport = document.getElementById('btn-submit-report');
+        const btnNextCase = document.getElementById('btn-next-case');
+
+        // Modal
+        const feedbackModal = document.getElementById('feedback-modal');
+        const modalIconBadge = document.getElementById('modal-icon-badge');
+        const modalTitle = document.getElementById('modal-title');
+        const modalSubtitle = document.getElementById('modal-subtitle');
+        const modalBody = document.getElementById('modal-body');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const modalProceedBtn = document.getElementById('modal-proceed-btn');
+
+        // --- 5. PALETA NUCLEAR SPECT (COLOR SCALE) ---
+        // Score: 0 (Normal: Blanco/Amarillo), 1 (Leve: Naranja), 2 (Mod: Rojo), 3 (Severo: Azul), 4 (Ausente: Negro)
+        function getSegmentColor(score, isHovered = false) {
+            if (isHovered) return "#38bdf8"; // Azul celeste brillante en hover
+            switch(score) {
+                case 0: return "#fef08a"; // Blanco-amarillento (100% normal)
+                case 1: return "#f97316"; // Naranja cálido (70%)
+                case 2: return "#dc2626"; // Rojo vivo (45%)
+                case 3: return "#1e3a8a"; // Azul oscuro (20%)
+                case 4: return "#090d16"; // Casi negro (0% captación)
+                default: return "#fef08a";
+            }
+        }
+
+        // --- 6. RENDERIZADO DEL MAPA POLAR (AHA 17-SEGMENT BULL'S EYE) ---
+        function drawPolarMap(canvas, scoresMap) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            const cx = w / 2;
+            const cy = h / 2;
+            const maxR = (w / 2) - 14;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Fondo negro azabache
+            ctx.fillStyle = "#020408";
+            ctx.beginPath();
+            ctx.arc(cx, cy, maxR + 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Radios de los anillos
+            const rBasalOut = maxR;
+            const rBasalIn = maxR * 0.72;
+            const rMidIn = maxR * 0.44;
+            const rApicalIn = maxR * 0.20;
+
+            // Dibujar cada uno de los 17 segmentos
+            AHA_17_SEGMENTS.forEach(seg => {
+                const segScore = scoresMap[seg.id] !== undefined ? scoresMap[seg.id] : 0;
+                const isHovered = (hoveredSegmentId === seg.id);
+
+                ctx.fillStyle = getSegmentColor(segScore, isHovered);
+                ctx.strokeStyle = isHovered ? "#ffffff" : "#020408";
+                ctx.lineWidth = isHovered ? 2.5 : 1.5;
+
+                ctx.beginPath();
+
+                if (seg.ring === "apex") {
+                    // Círculo central
+                    ctx.arc(cx, cy, rApicalIn, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Número del segmento
+                    ctx.fillStyle = segScore >= 3 ? "#94a3b8" : "#000000";
+                    ctx.font = "bold 11px 'JetBrains Mono'";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("17", cx, cy);
+                } else {
+                    let rOut, rIn;
+                    if (seg.ring === "basal") {
+                        rOut = rBasalOut; rIn = rBasalIn;
+                    } else if (seg.ring === "mid") {
+                        rOut = rBasalIn; rIn = rMidIn;
+                    } else { // apical
+                        rOut = rMidIn; rIn = rApicalIn;
+                    }
+
+                    const radStart = (seg.startAngle * Math.PI) / 180;
+                    const radEnd = (seg.endAngle * Math.PI) / 180;
+
+                    ctx.arc(cx, cy, rOut, radStart, radEnd, false);
+                    ctx.arc(cx, cy, rIn, radEnd, radStart, true);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Posición para el texto con el número del segmento
+                    const midAngle = (seg.startAngle + seg.endAngle) / 2;
+                    const radMid = (midAngle * Math.PI) / 180;
+                    const rText = (rOut + rIn) / 2;
+                    const tx = cx + Math.cos(radMid) * rText;
+                    const ty = cy + Math.sin(radMid) * rText;
+
+                    ctx.fillStyle = (segScore >= 2 && !isHovered) ? "#f8fafc" : "#0f172a";
+                    ctx.font = "bold 10px 'JetBrains Mono'";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(seg.id.toString(), tx, ty);
+                }
+            });
+
+            // Leyendas cardinales exteriores (Ant, Sept, Inf, Lat)
+            ctx.fillStyle = "#94a3b8";
+            ctx.font = "bold 10px 'JetBrains Mono'";
+            ctx.textAlign = "center";
+            ctx.fillText("ANT", cx, 10);
+            ctx.fillText("INF", cx, h - 3);
+            ctx.textAlign = "left";
+            ctx.fillText("LAT", w - 22, cy + 4);
+            ctx.textAlign = "right";
+            ctx.fillText("SEPT", 22, cy + 4);
+        }
+
+        // --- 7. DETECCIÓN DE CLICK/HOVER EN EL POLAR MAP ---
+        function getSegmentFromCoords(x, y, w, h) {
+            const cx = w / 2;
+            const cy = h / 2;
+            const maxR = (w / 2) - 14;
+
+            const dx = x - cx;
+            const dy = y - cy;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxR) return null;
+
+            // En el ápex
+            const rApicalIn = maxR * 0.20;
+            if (dist <= rApicalIn) return 17;
+
+            // Ángulo en grados (-180 a 180)
+            let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+
+            const rBasalIn = maxR * 0.72;
+            const rMidIn = maxR * 0.44;
+
+            let ring = "";
+            if (dist > rBasalIn) ring = "basal";
+            else if (dist > rMidIn) ring = "mid";
+            else ring = "apical";
+
+            const match = AHA_17_SEGMENTS.find(s => {
+                if (s.ring !== ring) return false;
+                if (s.startAngle < s.endAngle) {
+                    return angleDeg >= s.startAngle && angleDeg < s.endAngle;
+                } else {
+                    // Cruce de 180° (por ejemplo -180 a -120 etc)
+                    return angleDeg >= s.startAngle || angleDeg < s.endAngle;
+                }
+            });
+
+            return match ? match.id : null;
+        }
+
+        // --- 8. RENDERIZADO DE CORTES TOMOGRÁFICOS MULTIEJE (SAX, VLA, HLA) ---
+        function renderSlices() {
+            const c = CARDIO_CASES[currentCaseIdx];
+            const hasStressDefect = c.correctPattern !== "NORMAL";
+
+            // 1. EJE CORTO (SAX Medio)
+            renderSingleSlice(sliceSaxCanvas, (ctx, w, h) => {
+                const cx = w / 2;
+                const cy = h / 2;
+                const contraction = isCinePlaying ? (cinePhase * 4) : 0;
+                const rOut = 44 - contraction;
+                const rIn = 22 + contraction;
+
+                ctx.lineWidth = 14;
+                ctx.strokeStyle = hasStressDefect ? "#dc2626" : "#fef08a"; // Defecto o normal
+                
+                // Anillo miocárdico
+                ctx.beginPath();
+                ctx.arc(cx, cy, (rOut + rIn) / 2, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Cavidad ventricular anecoica
+                ctx.fillStyle = "#020408";
+                ctx.beginPath();
+                ctx.arc(cx, cy, rIn - 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 2. EJE LARGO VERTICAL (VLA)
+            renderSingleSlice(sliceVlaCanvas, (ctx, w, h) => {
+                const cx = w / 2;
+                const cy = h / 2;
+                const contraction = isCinePlaying ? (cinePhase * 3) : 0;
+
+                ctx.strokeStyle = hasStressDefect ? "#ea580c" : "#fef08a";
+                ctx.lineWidth = 12;
+
+                // Forma en herradura / U acostada (pared anterior, ápex, pared inferior)
+                ctx.beginPath();
+                ctx.moveTo(cx - 30, cy + 35);
+                ctx.lineTo(cx + 10 - contraction, cy + 35);
+                ctx.bezierCurveTo(cx + 40 - contraction, cy + 20, cx + 40 - contraction, cy - 20, cx + 10 - contraction, cy - 35);
+                ctx.lineTo(cx - 30, cy - 35);
+                ctx.stroke();
+            });
+
+            // 3. EJE LARGO HORIZONTAL (HLA)
+            renderSingleSlice(sliceHlaCanvas, (ctx, w, h) => {
+                const cx = w / 2;
+                const cy = h / 2;
+                const contraction = isCinePlaying ? (cinePhase * 3) : 0;
+
+                ctx.strokeStyle = hasStressDefect ? "#ea580c" : "#fef08a";
+                ctx.lineWidth = 12;
+
+                // Septum interventricular y pared lateral
+                ctx.beginPath();
+                ctx.moveTo(cx - 35, cy + 30);
+                ctx.lineTo(cx + 15 - contraction, cy + 25);
+                ctx.bezierCurveTo(cx + 42 - contraction, cy + 10, cx + 42 - contraction, cy - 10, cx + 15 - contraction, cy - 25);
+                ctx.lineTo(cx - 35, cy - 30);
+                ctx.stroke();
+            });
+        }
+
+        function renderSingleSlice(canvas, drawFn) {
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.fillStyle = "#020617";
+            ctx.fillRect(0, 0, w, h);
+            ctx.save();
+            drawFn(ctx, w, h);
+            ctx.restore();
+        }
+
+        // --- 9. CÁLCULO DE SCORES (SSS, SRS, SDS) ---
+        function calculateScores(c) {
+            let sss = 0;
+            let srs = 0;
+
+            for (let i = 1; i <= 17; i++) {
+                sss += (c.stressScores[i] || 0);
+                srs += (c.restScores[i] || 0);
+            }
+
+            const sds = Math.max(0, sss - srs);
+
+            valSss.textContent = sss;
+            valSrs.textContent = srs;
+            valSds.textContent = sds;
+
+            if (sds >= 2) {
+                reversibilityTag.className = "ml-2 px-1.5 py-0.5 rounded text-[9px] bg-red-950 text-red-300 border border-red-800 font-bold";
+                reversibilityTag.textContent = "ISQUEMIA INDUCIBLE REVERSIBLE (SDS ≥ 2)";
+            } else if (srs >= 4) {
+                reversibilityTag.className = "ml-2 px-1.5 py-0.5 rounded text-[9px] bg-amber-950 text-amber-300 border border-amber-800 font-bold";
+                reversibilityTag.textContent = "DEFECTO FIJO (NECROSIS MIOCÁRDICA)";
+            } else {
+                reversibilityTag.className = "ml-2 px-1.5 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold";
+                reversibilityTag.textContent = "PERFUSIÓN NORMAL (HOMOGÉNEA)";
+            }
+        }
+
+        // --- 10. CARGA DE CASO CLÍNICO ---
+        function loadCase(index) {
+            currentCaseIdx = index;
+            const c = CARDIO_CASES[currentCaseIdx];
+
+            caseCounterBadge.textContent = `CASO ${c.id} / ${CARDIO_CASES.length}`;
+            casePatientProfile.textContent = c.patient;
+            caseTitle.textContent = c.title;
+            caseHistory.textContent = c.history;
+            casePedagogicTip.innerHTML = `<strong>Clave del SPECT:</strong> ${c.pedagogicTip}`;
+
+            metricEfStress.textContent = `${c.efStress}%`;
+            metricEfRest.textContent = `${c.efRest}%`;
+            metricTid.textContent = `${c.tidRatio} (${c.tidRatio > 1.22 ? 'PATOLÓGICO > 1.22' : 'Normal < 1.22'})`;
+            metricTid.className = c.tidRatio > 1.22 ? "text-red-400 font-bold" : "text-emerald-400 font-bold";
+
+            calculateScores(c);
+            drawPolarMap(polarStressCanvas, c.stressScores);
+            drawPolarMap(polarRestCanvas, c.restScores);
+            renderSlices();
+
+            // Resetear selects
+            reportVessel.value = "";
+            reportPattern.value = "";
+            reportRisk.value = "";
+
+            btnNextCase.classList.add('hidden');
+            btnSubmitReport.classList.remove('hidden');
+
+            sound.startHeartbeat(c.correctPattern === "NORMAL" ? 70 : 85);
+        }
+
+        // --- 11. ACTUALIZAR INSPECTOR DE SEGMENTOS ---
+        function updateInspector(segId) {
+            if (!segId) {
+                inspectSegmentName.textContent = "Pasa el cursor o haz click en cualquier segmento del mapa polar";
+                inspectTerritory.textContent = "Territorio: --";
+                inspectStressScore.textContent = "Estrés: --";
+                inspectRestScore.textContent = "Reposo: --";
+                return;
+            }
+
+            const c = CARDIO_CASES[currentCaseIdx];
+            const seg = AHA_17_SEGMENTS.find(s => s.id === segId);
+            const scoreStress = c.stressScores[segId] || 0;
+            const scoreRest = c.restScores[segId] || 0;
+
+            const scoreNames = ["0 (Normal)", "1 (Leve)", "2 (Moderado)", "3 (Severo)", "4 (Ausente)"];
+
+            inspectSegmentName.textContent = `Segmento ${seg.id}: ${seg.name}`;
+            inspectTerritory.textContent = `Territorio: ${seg.vessel}`;
+            inspectStressScore.textContent = `Estrés: ${scoreNames[scoreStress]}`;
+            inspectRestScore.textContent = `Reposo: ${scoreNames[scoreRest]}`;
+        }
+
+        // --- 12. CONFIGURACIÓN DE EVENTOS ---
+        function setupEventListeners() {
+            // Hover & Click en los mapas polares
+            [polarStressCanvas, polarRestCanvas].forEach(canv => {
+                canv.addEventListener('mousemove', (e) => {
+                    const rect = canv.getBoundingClientRect();
+                    const scaleX = canv.width / rect.width;
+                    const scaleY = canv.height / rect.height;
+                    const x = (e.clientX - rect.left) * scaleX;
+                    const y = (e.clientY - rect.top) * scaleY;
+
+                    const segId = getSegmentFromCoords(x, y, canv.width, canv.height);
+                    if (segId !== hoveredSegmentId) {
+                        hoveredSegmentId = segId;
+                        updateInspector(hoveredSegmentId);
+                        const c = CARDIO_CASES[currentCaseIdx];
+                        drawPolarMap(polarStressCanvas, c.stressScores);
+                        drawPolarMap(polarRestCanvas, c.restScores);
+                    }
+                });
+
+                canv.addEventListener('mouseleave', () => {
+                    hoveredSegmentId = null;
+                    updateInspector(null);
+                    const c = CARDIO_CASES[currentCaseIdx];
+                    drawPolarMap(polarStressCanvas, c.stressScores);
+                    drawPolarMap(polarRestCanvas, c.restScores);
+                });
+
+                canv.addEventListener('click', () => {
+                    if (hoveredSegmentId) sound.playBeep(980, 0.05, 0.08);
+                });
+            });
+
+            // Modo Ciné Gated
+            document.getElementById('btn-cine-mode').addEventListener('click', (e) => {
+                isCinePlaying = !isCinePlaying;
+                if (isCinePlaying) {
+                    e.target.textContent = "⏸️ Pausar Ciné";
+                    e.target.classList.add('bg-cyan-950', 'text-cyan-300');
+                    cineInterval = setInterval(() => {
+                        cinePhase = cinePhase === 0 ? 1 : 0;
+                        renderSlices();
+                    }, 350);
+                } else {
+                    e.target.textContent = "▶️ Ciné Gated (Sístole/Diástole)";
+                    e.target.classList.remove('bg-cyan-950', 'text-cyan-300');
+                    clearInterval(cineInterval);
+                    cineInterval = null;
+                    cinePhase = 0;
+                    renderSlices();
+                }
+            });
+
+            // Sonido On / Off
+            document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+                sound.enabled = !sound.enabled;
+                e.target.textContent = sound.enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF";
+                if (!sound.enabled) sound.stopHeartbeat();
+                else sound.startHeartbeat(75);
+            });
+
+            // Validación del Informe
+            btnSubmitReport.addEventListener('click', validateReport);
+            btnNextCase.addEventListener('click', nextCase);
+            modalProceedBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+                nextCase();
+            });
+            modalCloseBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+            });
+        }
+
+        // --- 13. VALIDACIÓN DEL INFORME CLÍNICO ---
+        function validateReport() {
+            const c = CARDIO_CASES[currentCaseIdx];
+            const vVessel = reportVessel.value;
+            const vPattern = reportPattern.value;
+            const vRisk = reportRisk.value;
+
+            if (!vVessel || !vPattern || !vRisk) {
+                alert("Por favor completa los 3 puntos del informe gammagráfico antes de validar.");
+                return;
+            }
+
+            const okVessel = (vVessel === c.correctVessel);
+            const okPattern = (vPattern === c.correctPattern);
+            const okRisk = (vRisk === c.correctRisk);
+
+            const isAllCorrect = okVessel && okPattern && okRisk;
+
+            if (isAllCorrect) {
+                sound.playSuccess();
+                score += 350;
+                scoreBadge.textContent = `${score} PTS`;
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl";
+                modalIconBadge.textContent = "🎯";
+                modalTitle.textContent = "¡INFORME GAMMAGRÁFICO EXACTO!";
+                modalSubtitle.textContent = "Concordancia ASNC/AHA del 100%";
+
+                modalBody.innerHTML = `
+                    <p class="text-emerald-300 font-bold mb-2">✔️ ${c.explanation}</p>
+                    <p class="text-slate-400"><strong>Puntaje ganado:</strong> +350 puntos por interpretación coronaria certera.</p>
+                `;
+
+                btnSubmitReport.classList.add('hidden');
+                btnNextCase.classList.remove('hidden');
+            } else {
+                sound.playError();
+                score = Math.max(0, score - 100);
+                scoreBadge.textContent = `${score} PTS`;
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl";
+                modalIconBadge.textContent = "⚠️";
+                modalTitle.textContent = "DISCORDANCIA DIAGNÓSTICA";
+                modalSubtitle.textContent = "Revisa los criterios de perfusión miocárdica";
+
+                let details = "<ul class='list-disc pl-4 space-y-1 text-slate-300'>";
+                if (!okVessel) details += "<li><strong>Territorio Coronario:</strong> Correlaciona los segmentos afectados con la guía anatómica (ej. 1, 2, 7, 8, 13, 14 son de LAD).</li>";
+                if (!okPattern) details += "<li><strong>Naturaleza del Defecto:</strong> Evalúa el SDS. Si SDS ≥ 2 es isquemia reversible. Si SDS < 2 con SRS alto, es necrosis fija.</li>";
+                if (!okRisk) details += "<li><strong>Conducta Asistencial:</strong> Considera el valor de FEVI y el ratio TID (&gt;1.22 indica alto riesgo).</li>";
+                details += "</ul>";
+
+                modalBody.innerHTML = `
+                    <p class="text-rose-300 font-bold mb-2">Hallazgos incorrectos en tu informe:</p>
+                    ${details}
+                    <p class="text-slate-400 mt-2">Revisa los puntajes de estrés y reposo de cada segmento interactuando con los mapas polares.</p>
+                `;
+            }
+
+            feedbackModal.classList.remove('hidden');
+        }
+
+        function nextCase() {
+            if (currentCaseIdx < CARDIO_CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                alert(`¡Felicitaciones! Has completado con éxito la rotación de Cardiología Nuclear & SPECT. Puntaje final: ${score} PTS.`);
+                loadCase(0);
+            }
+        }
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            loadCase(0);
+        });
+    </script>
+</body>
+</html>

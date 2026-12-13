@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Radiology Triage Rush | Protocol & Safety Inspector</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        :root {
+            --paper-bg: #fcf8ee;
+            --paper-border: #d4c8af;
+            --ink-black: #1e2229;
+            --stamp-green: #15803d;
+            --stamp-red: #b91c1c;
+            --stamp-blue: #0369a1;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .typewriter-font {
+            font-family: 'Courier Prime', Courier, monospace;
+        }
+
+        /* Textura escritorio de madera oscura / linóleo hospitalario */
+        .desk-surface {
+            background-color: #181d24;
+            background-image: 
+                radial-gradient(circle at 50% 20%, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.95) 100%),
+                linear-gradient(to right, rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 30px 30px, 30px 30px;
+        }
+
+        /* Estilo Hoja de Pedido Clínico */
+        .medical-order-sheet {
+            background-color: var(--paper-bg);
+            box-shadow: 0 15px 35px -5px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0,0,0,0.15);
+            transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease;
+        }
+
+        .sheet-slide-in {
+            animation: slideInPaper 0.4s cubic-bezier(0.2, 0.8, 0.25, 1) forwards;
+        }
+
+        .sheet-slide-out-approved {
+            animation: slideOutRight 0.4s ease-in forwards;
+        }
+
+        .sheet-slide-out-rejected {
+            animation: slideOutLeft 0.4s ease-in forwards;
+        }
+
+        .sheet-slide-out-modified {
+            animation: slideOutUp 0.4s ease-in forwards;
+        }
+
+        @keyframes slideInPaper {
+            0% { transform: translateY(120%) rotate(-3deg); opacity: 0; }
+            100% { transform: translateY(0) rotate(0.5deg); opacity: 1; }
+        }
+
+        @keyframes slideOutRight {
+            0% { transform: translateY(0) rotate(0.5deg); opacity: 1; }
+            100% { transform: translate(120%, 30px) rotate(15deg); opacity: 0; }
+        }
+
+        @keyframes slideOutLeft {
+            0% { transform: translateY(0) rotate(0.5deg); opacity: 1; }
+            100% { transform: translate(-120%, 30px) rotate(-15deg); opacity: 0; }
+        }
+
+        @keyframes slideOutUp {
+            0% { transform: translateY(0) rotate(0.5deg); opacity: 1; }
+            100% { transform: translateY(-130%) rotate(4deg); opacity: 0; }
+        }
+
+        /* Sellos estilo Papers Please con tinta */
+        .stamp-applied {
+            font-family: 'Courier Prime', Courier, monospace;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            border-width: 4px;
+            border-style: solid;
+            mix-blend-mode: multiply;
+            opacity: 0.92;
+            animation: stampSmack 0.22s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+            pointer-events: none;
+        }
+
+        @keyframes stampSmack {
+            0% { transform: scale(2.8) rotate(-10deg); opacity: 0; }
+            60% { transform: scale(0.95) rotate(2deg); opacity: 0.95; }
+            100% { transform: scale(1) rotate(-4deg); opacity: 0.88; }
+        }
+
+        /* Sanción / Teletipo de Auditoría */
+        .citation-slip {
+            animation: printCitation 0.5s cubic-bezier(0.1, 0.9, 0.2, 1) forwards;
+        }
+
+        @keyframes printCitation {
+            0% { transform: translateY(-100%); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        /* Paleta de Sellos */
+        .stamp-btn {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.2);
+            transition: all 0.15s ease;
+        }
+        .stamp-btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+        .stamp-btn:active {
+            transform: translateY(2px) scale(0.97);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.5);
+        }
+
+        /* Manual de Protocolos / Guía Rápida */
+        .manual-panel {
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Scrollbars minimalistas */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.35);
+        }
+    </style>
+</head>
+<body class="desk-surface text-slate-100 flex flex-col h-full w-full select-none">
+
+    <!-- BARRA SUPERIOR: PUESTO DE CONTROL Y ESTADO -->
+    <header class="h-14 border-b border-slate-700/60 bg-slate-900/90 backdrop-blur px-4 flex items-center justify-between shrink-0 z-30 shadow-md">
+        <!-- Logo e Info del Inspector -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-teal-600/30 border border-teal-500/50 flex items-center justify-center text-teal-300 font-bold text-lg shadow-inner">
+                ☢️
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-sm tracking-wide text-slate-100 uppercase">Hospital Metropolitano</span>
+                    <span class="text-[10px] bg-cyan-900/80 border border-cyan-500/40 text-cyan-200 px-1.5 py-0.5 rounded font-mono font-semibold">TRIAGE RAD</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono">Puesto de Admisión & Validación • <span id="header-shift" class="text-amber-400 font-bold">Turno 1 / Mañana</span></div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Tiempo, Puntos, Infracciones -->
+        <div class="flex items-center gap-4 sm:gap-6 font-mono text-xs sm:text-sm">
+            <!-- Reloj del turno -->
+            <div class="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">⏱️ RELOJ:</span>
+                <span id="shift-clock" class="text-amber-400 font-bold text-base">08:00 AM</span>
+            </div>
+
+            <!-- Contador de Infracciones (Strikes) -->
+            <div class="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">INFRACCIONES:</span>
+                <div id="strikes-container" class="flex gap-1 items-center">
+                    <span class="strike-dot w-3 h-3 rounded-full bg-slate-700 border border-slate-600"></span>
+                    <span class="strike-dot w-3 h-3 rounded-full bg-slate-700 border border-slate-600"></span>
+                    <span class="strike-dot w-3 h-3 rounded-full bg-slate-700 border border-slate-600"></span>
+                </div>
+            </div>
+
+            <!-- Reputación / Puntos -->
+            <div class="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PRESTIGIO:</span>
+                <span id="score-val" class="text-emerald-400 font-bold text-base">100 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad -->
+        <div class="flex items-center gap-2">
+            <button id="btn-toggle-manual" class="flex items-center gap-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-700/50 px-3 py-1.5 rounded-lg font-semibold transition active:scale-95 shadow">
+                📖 <span>Guía ACR & Protocolos</span>
+            </button>
+            <button id="btn-sound-toggle" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition" title="Alternar Sonido">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- AREA PRINCIPAL DE JUEGO (ESCRITORIO) -->
+    <main class="flex-1 relative flex overflow-hidden p-2 sm:p-4 gap-4 justify-center items-center">
+
+        <!-- NOTIFICACIÓN DE AUDITORÍA / SANCIÓN (CITACIÓN TELEGRAMA) -->
+        <div id="citation-popup" class="hidden absolute top-3 z-50 max-w-md w-full bg-amber-100 border-2 border-red-700 text-red-950 p-4 rounded-xl shadow-2xl citation-slip font-mono">
+            <div class="flex items-start gap-3">
+                <div class="text-3xl">⚠️</div>
+                <div class="flex-1">
+                    <div class="font-bold text-sm tracking-wider uppercase text-red-900 border-b border-red-300 pb-1 mb-1.5 flex justify-between">
+                        <span>Aviso de Infracción Médica</span>
+                        <span class="text-xs text-red-700">AUDITORÍA CLÍNICA</span>
+                    </div>
+                    <p id="citation-message" class="text-xs leading-relaxed text-red-950 font-sans"></p>
+                    <div class="mt-2 text-right">
+                        <button id="btn-dismiss-citation" class="px-3 py-1 bg-red-800 text-white rounded text-xs font-bold hover:bg-red-900 transition">
+                            Enterado / Continuar
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NOTIFICACIÓN DE ÉXITO -->
+        <div id="success-banner" class="hidden absolute top-3 z-50 max-w-sm bg-emerald-950/95 border border-emerald-500/80 text-emerald-200 px-4 py-2.5 rounded-xl shadow-2xl font-mono text-xs flex items-center gap-2.5">
+            <span class="text-lg">✅</span>
+            <span id="success-message">Criterio clínico impecable (+25 pts)</span>
+        </div>
+
+        <!-- MESA CENTRAL: ORDEN MÉDICA ACTUAL -->
+        <div id="order-container" class="relative w-full max-w-xl h-full max-h-[620px] flex flex-col justify-between">
+
+            <!-- HOJA DE SOLICITUD CLÍNICA -->
+            <div id="order-sheet" class="medical-order-sheet rounded-xl p-5 sm:p-6 text-slate-900 flex flex-col justify-between h-full border border-stone-300 relative overflow-hidden select-text">
+                
+                <!-- Sello visible sobre la hoja -->
+                <div id="stamp-mark" class="hidden absolute right-6 top-20 px-6 py-2 rounded-md z-20 text-center stamp-applied"></div>
+
+                <!-- Membrete Hospitalario -->
+                <div>
+                    <div class="flex justify-between items-start border-b-2 border-stone-800 pb-3 mb-3">
+                        <div>
+                            <div class="text-xs uppercase tracking-widest font-black text-stone-700 flex items-center gap-1.5">
+                                <span class="inline-block w-2.5 h-2.5 bg-red-600 rounded-full"></span>
+                                SERVICIO CENTRAL DE RADIODIAGNÓSTICO
+                            </div>
+                            <h2 class="text-base sm:text-lg font-black text-stone-900 tracking-tight">SOLICITUD DE EXPLORACIÓN RADIOLÓGICA</h2>
+                            <div class="text-[11px] font-mono text-stone-600">ORDEN: <span id="sheet-order-id" class="font-bold text-stone-800">#RAD-8941</span> • FECHA: <span id="sheet-date">16/10/2026</span></div>
+                        </div>
+                        <div class="text-right">
+                            <span id="sheet-priority" class="text-[11px] font-bold uppercase px-2.5 py-1 rounded bg-red-100 text-red-800 border border-red-300">
+                                URGENCIA
+                            </span>
+                            <div id="sheet-origin" class="text-[11px] font-mono text-stone-600 mt-1">Servicio: Guardia Médica</div>
+                        </div>
+                    </div>
+
+                    <!-- Datos del Paciente -->
+                    <div class="bg-stone-100/90 border border-stone-300 rounded-lg p-2.5 sm:p-3 mb-3 text-xs grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <div>
+                            <span class="text-[10px] text-stone-500 font-bold uppercase block">Paciente:</span>
+                            <span id="sheet-patient-name" class="font-bold text-stone-900">Carlos Méndez</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-stone-500 font-bold uppercase block">Edad / Sexo:</span>
+                            <span id="sheet-patient-age" class="font-bold text-stone-800">45 años • Masculino</span>
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-stone-500 font-bold uppercase block">Tasa Filtración (TFG/eGFR):</span>
+                            <span id="sheet-patient-egfr" class="font-mono font-bold text-stone-800">88 ml/min (Normal)</span>
+                        </div>
+                        <div class="col-span-2 sm:col-span-3 pt-1 border-t border-stone-200 flex flex-wrap gap-x-4 gap-y-1">
+                            <div>
+                                <span class="text-[10px] text-stone-500 font-bold uppercase">Alergias Conocidas:</span>
+                                <span id="sheet-patient-allergies" class="font-semibold text-stone-800">Ninguna referida</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-stone-500 font-bold uppercase">Condiciones / Implantes:</span>
+                                <span id="sheet-patient-conditions" class="font-semibold text-stone-800">Sin antecedentes quirúrgicos</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Datos de la Solicitud Médica -->
+                    <div class="space-y-3 text-xs sm:text-sm">
+                        <!-- Estudio Solicitado -->
+                        <div class="border border-stone-300 bg-white p-3 rounded-lg shadow-sm">
+                            <span class="text-[10px] text-blue-700 font-bold uppercase tracking-wider block mb-0.5">Estudio Requerido por el Médico:</span>
+                            <div class="flex items-baseline justify-between flex-wrap gap-2">
+                                <span id="sheet-requested-study" class="text-sm sm:text-base font-extrabold text-stone-900">TC ABDOMEN Y PELVIS</span>
+                                <span id="sheet-contrast-badge" class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">CON CONTRASTE E.V.</span>
+                            </div>
+                        </div>
+
+                        <!-- Sospecha y Justificación Clínica -->
+                        <div class="border border-stone-300 bg-white p-3 rounded-lg shadow-sm">
+                            <span class="text-[10px] text-stone-500 font-bold uppercase tracking-wider block mb-0.5">Sospecha Clínica & Síntomas:</span>
+                            <p id="sheet-clinical-notes" class="text-xs sm:text-sm text-stone-800 italic leading-relaxed typewriter-font bg-stone-50 p-2 rounded border border-stone-200">
+                                "Dolor abdominal en fosa ilíaca derecha de 18 horas de evolución, fiebre 38.2°C, leucocitosis 15.000. Descartar apendicitis aguda."
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pie de la Orden: Médico Solicitante -->
+                <div class="pt-3 border-t border-dashed border-stone-400 flex justify-between items-end text-[11px] text-stone-600 font-mono">
+                    <div>
+                        <div>Solicitante: <span id="sheet-doctor" class="font-semibold text-stone-800">Dr. M. Fontana (Mat. 44109)</span></div>
+                        <div class="text-[10px] text-stone-400">Verifique guías de protección radiológica y nefrotoxicidad.</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] uppercase font-bold text-stone-400">ESTADO</div>
+                        <div id="sheet-status" class="font-bold text-amber-700">PENDIENTE DE REVISIÓN</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- BANDEJA DE SELLOS / ACCIONES DEL INSPECTOR -->
+            <div class="mt-3 grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
+                
+                <!-- SELLO APROBAR -->
+                <button id="btn-stamp-approve" class="stamp-btn bg-emerald-700 hover:bg-emerald-600 text-white font-black py-3 px-2 rounded-xl flex flex-col items-center justify-center border-b-4 border-emerald-950 active:border-b-0 shadow-lg group">
+                    <span class="text-lg group-hover:scale-110 transition">✅</span>
+                    <span class="text-xs sm:text-sm tracking-wide">APROBAR</span>
+                    <span class="text-[9px] font-normal text-emerald-200 hidden sm:block">Indicación y seguridad OK</span>
+                </button>
+
+                <!-- SELLO MODIFICAR PROTOCOLO -->
+                <button id="btn-stamp-modify" class="stamp-btn bg-amber-600 hover:bg-amber-500 text-white font-black py-3 px-2 rounded-xl flex flex-col items-center justify-center border-b-4 border-amber-950 active:border-b-0 shadow-lg group">
+                    <span class="text-lg group-hover:scale-110 transition">🔄</span>
+                    <span class="text-xs sm:text-sm tracking-wide">MODIFICAR</span>
+                    <span class="text-[9px] font-normal text-amber-100 hidden sm:block">Ajustar modalidad/contraste</span>
+                </button>
+
+                <!-- SELLO RECHAZAR -->
+                <button id="btn-stamp-reject" class="stamp-btn bg-rose-700 hover:bg-rose-600 text-white font-black py-3 px-2 rounded-xl flex flex-col items-center justify-center border-b-4 border-rose-950 active:border-b-0 shadow-lg group">
+                    <span class="text-lg group-hover:scale-110 transition">🚫</span>
+                    <span class="text-xs sm:text-sm tracking-wide">RECHAZAR</span>
+                    <span class="text-[9px] font-normal text-rose-200 hidden sm:block">No indicado / Riesgo crítico</span>
+                </button>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- MODAL DE ACCIÓN: MODIFICAR PROTOCOLO -->
+    <div id="modal-modify" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-lg w-full p-5 shadow-2xl text-slate-100">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-2 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🔄</span>
+                    <h3 class="font-bold text-base text-amber-300">Modificación de Protocolo Radiológico</h3>
+                </div>
+                <button id="btn-close-modify" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+            
+            <p class="text-xs text-slate-300 mb-4">
+                Selecciona la indicación clínica o técnica adecuada según las normas de seguridad y criterios ACR:
+            </p>
+
+            <div id="modify-options-container" class="space-y-2 mb-4 text-xs font-medium">
+                <!-- Se inyectan opciones dinámicas según el caso -->
+            </div>
+
+            <div class="flex justify-end gap-2 text-xs">
+                <button id="btn-cancel-modify" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE ACCIÓN: RECHAZAR SOLICITUD -->
+    <div id="modal-reject" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-slate-900 border border-rose-500/50 rounded-2xl max-w-lg w-full p-5 shadow-2xl text-slate-100">
+            <div class="flex justify-between items-center border-b border-slate-700 pb-2 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🚫</span>
+                    <h3 class="font-bold text-base text-rose-300">Causal de Rechazo Clínico</h3>
+                </div>
+                <button id="btn-close-reject" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+            
+            <p class="text-xs text-slate-300 mb-4">
+                Indica el motivo normativo por el cual la solicitud no puede ejecutarse en el servicio:
+            </p>
+
+            <div id="reject-options-container" class="space-y-2 mb-4 text-xs font-medium">
+                <!-- Se inyectan opciones dinámicas -->
+            </div>
+
+            <div class="flex justify-end gap-2 text-xs">
+                <button id="btn-cancel-reject" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL LATERAL DESPLEGABLE: MANUAL ACR & SEGURIDAD -->
+    <div id="manual-drawer" class="fixed right-0 top-14 bottom-0 w-full max-w-md bg-slate-900/98 border-l border-cyan-500/40 shadow-2xl z-40 transform translate-x-full manual-panel flex flex-col p-4 text-xs text-slate-200">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-2 mb-3">
+            <div class="flex items-center gap-2">
+                <span class="text-cyan-400 font-bold text-base">📖 Manual de Seguridad y Criterios ACR</span>
+            </div>
+            <button id="btn-close-manual" class="text-slate-400 hover:text-white text-sm bg-slate-800 p-1 px-2 rounded">
+                Cerrar ✕
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+            
+            <!-- Regla 1: Contraste y Nefroprotección -->
+            <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+                <h4 class="font-bold text-amber-300 flex items-center gap-1.5 mb-1">
+                    <span>💉</span> Contraste Yodado y Función Renal
+                </h4>
+                <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-300">
+                    <li><strong class="text-white">TFG &ge; 45 ml/min:</strong> Seguro para contraste E.V. habitual.</li>
+                    <li><strong class="text-white">TFG 30-44 ml/min:</strong> Riesgo moderado. Requiere hidratación profiláctica previa si es electivo.</li>
+                    <li><strong class="text-white">TFG &lt; 30 ml/min:</strong> Contraindicación relativa severa para contraste yodado. Cambiar a <em>Sin Contraste</em> o modalidad alternativa (Ecografía/RM sin gadolinio lineal), salvo riesgo vital inminente sin sustituto.</li>
+                </ul>
+            </div>
+
+            <!-- Regla 2: Seguridad en Resonancia Magnética (Zona IV) -->
+            <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+                <h4 class="font-bold text-rose-300 flex items-center gap-1.5 mb-1">
+                    <span>🧲</span> Seguridad en RM (Zona IV)
+                </h4>
+                <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-300">
+                    <li><strong class="text-white">Marcapasos no condicionales (antiguos):</strong> CONTRAINDICACIÓN ABSOLUTA. Riesgo de paro/arritmia fatal.</li>
+                    <li><strong class="text-white">Cuerpos extraños intraoculares metálicos:</strong> CONTRAINDICACIÓN. Requiere screening previo con RX de órbitas.</li>
+                    <li><strong class="text-white">Claustrofobia severa:</strong> Requiere sedación o protocolo abierto/rápido.</li>
+                </ul>
+            </div>
+
+            <!-- Regla 3: Radioprotección (ALARA, Embarazo y Niños) -->
+            <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+                <h4 class="font-bold text-cyan-300 flex items-center gap-1.5 mb-1">
+                    <span>👶</span> Principio ALARA & Poblaciones Sensibles
+                </h4>
+                <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-300">
+                    <li><strong class="text-white">Embarazo:</strong> Evitar radiación ionizante (TC/RX) en abdomen/pelvis. Primera elección: <em>Ecografía</em> o <em>Resonancia Magnética</em>.</li>
+                    <li><strong class="text-white">Apendicitis en niños/jóvenes:</strong> Siempre iniciar con <em>Ecografía Abdominal</em> antes de irradiar con TC.</li>
+                </ul>
+            </div>
+
+            <!-- Regla 4: Indicaciones Frecuentes ACR -->
+            <div class="bg-slate-800/80 p-3 rounded-lg border border-slate-700">
+                <h4 class="font-bold text-emerald-300 flex items-center gap-1.5 mb-1">
+                    <span>🎯</span> Criterios Clave de Adecuación (ACR)
+                </h4>
+                <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-300">
+                    <li><strong class="text-white">Cólico Renal / Litiasis:</strong> El estudio estándar es <em>UroTC / TC de abdomen y pelvis SIN contraste</em> (el contraste oculta el cálculo).</li>
+                    <li><strong class="text-white">Sospecha de TEP (Tromboembolismo Pulmonar):</strong> Requiere <em>AngioTC de tórax con protocolo TEP</em> (contraste rápido en fase arterial pulmonar). Un TC simple de tórax no sirve para TEP.</li>
+                    <li><strong class="text-white">ACV Agudo (Código Ictus):</strong> TC de encéfalo urgente <em>SIN contraste</em> inmediato para descartar hemorragia antes de trombólisis.</li>
+                    <li><strong class="text-white">Lumbago Mecánico &lt; 6 semanas:</strong> Sin signos de alarma (banderas rojas), NO está indicada la RM/TC urgente. Manejo conservador inicial.</li>
+                    <li><strong class="text-white">Colecistitis / Litiasis Biliar:</strong> La <em>Ecografía Abdominal</em> es la modalidad de 1ª elección (la TC tiene baja sensibilidad para cálculos biliares de colesterol).</li>
+                </ul>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- MODAL DE FINAL DE TURNO / GAME OVER -->
+    <div id="modal-turn-summary" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div id="summary-icon" class="text-5xl mb-3">🎖️</div>
+            <h2 id="summary-title" class="text-xl font-black text-slate-100 mb-1">¡Turno Completado!</h2>
+            <p id="summary-subtitle" class="text-xs text-slate-400 mb-4 font-mono">El Comité de Calidad Radiológica ha auditado tu desempeño.</p>
+
+            <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-800 mb-5 text-left font-mono text-xs space-y-2">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Órdenes procesadas:</span>
+                    <span id="sum-orders" class="font-bold text-slate-100">10</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Decisiones correctas:</span>
+                    <span id="sum-correct" class="font-bold text-emerald-400">9</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Infracciones cometidas:</span>
+                    <span id="sum-strikes" class="font-bold text-rose-400">1</span>
+                </div>
+                <div class="flex justify-between border-t border-slate-800 pt-2 text-sm">
+                    <span class="text-slate-300 font-bold">Puntaje Final:</span>
+                    <span id="sum-score" class="font-black text-cyan-300">225 pts</span>
+                </div>
+            </div>
+
+            <div class="flex gap-3 justify-center">
+                <button id="btn-next-shift" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 px-6 rounded-xl text-sm transition shadow-lg">
+                    Siguiente Turno ➡️
+                </button>
+                <button id="btn-restart-game" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2.5 px-4 rounded-xl text-sm transition">
+                    Reiniciar Carrera
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE LÓGICA DEL JUEGO -->
+    <script>
+        // --- MOTOR DE SONIDO (WEB AUDIO API SINTETIZADO) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Sello pesado "THUD"
+            playStamp() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.12);
+
+                gain.gain.setValueAtTime(0.7, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            // Sonido de papel deslizándose
+            playPaperSlide() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.15;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 800;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // Alarma de sanción / teletipo error
+            playCitation() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                [220, 180].forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.3, now + (idx * 0.12));
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + (idx * 0.12) + 0.1);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + (idx * 0.12));
+                    osc.stop(now + (idx * 0.12) + 0.1);
+                });
+            }
+
+            // Acierto / Campana positiva
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const freqs = [523.25, 659.25]; // C5, E5
+                freqs.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.2, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.25);
+                });
+            }
+        }
+
+        const sound = new SoundEngine();
+
+        // --- BANCO DE CASOS CLÍNICOS REALISTAS ---
+        const CASES_DB = [
+            {
+                id: "RAD-101",
+                patient: "Ignacio Soto (24a, M)",
+                ageText: "24 años • Masculino",
+                egfr: "115 ml/min (Óptimo)",
+                allergies: "Sin alergias",
+                conditions: "Ninguna",
+                origin: "Guardia General",
+                priority: "URGENCIA",
+                requestedStudy: "TC ABDOMEN Y PELVIS",
+                hasContrast: false,
+                notes: "Dolor en fosa lumbar derecha de inicio súbito, irradiado a genitales. Náuseas y microhematuria en orina. Sospecha de cólico renal litiásico.",
+                doctor: "Dr. L. Peralta (Mat. 32114)",
+                correctAction: "APPROVE",
+                explanation: "¡Correcto! En sospecha de cólico renal litiásico, el UroTC SIN contraste es el estándar de oro. El contraste taparía los cálculos haciéndolos invisibles.",
+                rejectOptions: [
+                    "Contraindicación por riesgo de radiación.",
+                    "Falta de contraste intravenoso obligatorio."
+                ],
+                modifyOptions: [
+                    { label: "Agregar contraste endovenoso", actionId: "ADD_CONTRAST" },
+                    { label: "Cambiar por Radiografía simple de abdomen", actionId: "CHANGE_RX" }
+                ]
+            },
+            {
+                id: "RAD-102",
+                patient: "Camila Rojas (28a, F)",
+                ageText: "28 años • Femenino",
+                egfr: "105 ml/min (Normal)",
+                allergies: "Ninguna",
+                conditions: "Embarazo de 14 semanas (confirmado por test y ecografía obstétrica)",
+                origin: "Emergencias Obstétricas",
+                priority: "URGENCIA",
+                requestedStudy: "TC ABDOMEN Y PELVIS",
+                hasContrast: true,
+                notes: "Dolor en fosa ilíaca derecha de 24h, Blumberg positivo, febril 38°C. Sospecha de apendicitis aguda.",
+                doctor: "Dra. P. Valencia (Mat. 55219)",
+                correctAction: "MODIFY",
+                correctModifyOption: "CHANGE_US_OR_MRI",
+                explanation: "¡Excelente decisión! En pacientes embarazadas, la radiación ionizante sobre la pelvis está contraindicada como 1ª línea. Debe solicitarse Ecografía abdominal o RM de abdomen sin contraste.",
+                rejectOptions: [
+                    "Apendicitis no requiere estudio por imagen.",
+                    "Función renal incompatible con contraste."
+                ],
+                modifyOptions: [
+                    { label: "Derivar a Ecografía Abdominal (o RM sin contraste) por Embarazo", actionId: "CHANGE_US_OR_MRI", correct: true },
+                    { label: "Realizar TC sin contraste para reducir radiación", actionId: "TC_NO_CONTRAST" },
+                    { label: "Cambiar por Radiografía simple de abdomen", actionId: "CHANGE_RX" }
+                ]
+            },
+            {
+                id: "RAD-103",
+                patient: "Roberto Méndez (71a, M)",
+                ageText: "71 años • Masculino",
+                egfr: "19 ml/min (Insuficiencia Renal Estadio 4-5)",
+                allergies: "Hipertensión, Diabetes Mellitus tipo 2",
+                conditions: "Catéter venoso central",
+                origin: "Sala de Clínica Médica",
+                priority: "ELECTIVO",
+                requestedStudy: "TC TÓRAX, ABDOMEN Y PELVIS",
+                hasContrast: true,
+                notes: "Estadificación oncológica de rutina por pólipo colónico resecado hace 6 meses. Sin clínica aguda.",
+                doctor: "Dr. A. Gómez (Mat. 19842)",
+                correctAction: "MODIFY",
+                correctModifyOption: "CHANGE_NO_CONTRAST",
+                explanation: "¡Muy bien! Con una TFG de 19 ml/min en un estudio electivo, el contraste yodado tiene alto riesgo de nefropatía inducida por contraste. Se debe modificar a TC sin contraste o evaluar RM con agente macrocíclico seguro.",
+                rejectOptions: [
+                    "Pólipo resecado no requiere seguimiento.",
+                    "Paciente mayor de 70 años no puede hacerse TC."
+                ],
+                modifyOptions: [
+                    { label: "Modificar a TC SIN Contraste E.V. por TFG < 30 ml/min", actionId: "CHANGE_NO_CONTRAST", correct: true },
+                    { label: "Cambiar a Ecografía de Tórax", actionId: "US_CHEST" },
+                    { label: "Duplicar la dosis de contraste para mejorar señal", actionId: "DOUBLE_CONTRAST" }
+                ]
+            },
+            {
+                id: "RAD-104",
+                patient: "Héctor Valenzuela (65a, M)",
+                ageText: "65 años • Masculino",
+                egfr: "62 ml/min (Aceptable)",
+                allergies: "Ninguna",
+                conditions: "Portador de Marcapasos cardíaco implantado en 2008 (NO compatible con RM / No Condicional)",
+                origin: "Consultorio de Neurología",
+                priority: "AMBULATORIO",
+                requestedStudy: "RESONANCIA MAGNÉTICA (RM) DE ENCÉFALO",
+                hasContrast: false,
+                notes: "Deterioro cognitivo progresivo leve de 2 años de evolución. Descartar cambios de atrofia microvascular.",
+                doctor: "Dra. C. Salinas (Mat. 41203)",
+                correctAction: "REJECT",
+                correctRejectOption: "PACEMAKER_CONTRAINDICATION",
+                explanation: "¡Salvaste una vida! Un marcapasos no condicional (antiguo) en el resonador magnético (campo de 1.5T/3T) puede calentarse, desplazarse o entrar en arritmia mortal. Rechazo absoluto.",
+                rejectOptions: [
+                    { label: "Rechazar por Marcapasos cardíaco NO condicional (Riesgo Vital en Zona IV)", actionId: "PACEMAKER_CONTRAINDICATION", correct: true },
+                    { label: "Rechazar porque el deterioro cognitivo no se estudia con imágenes", actionId: "NO_INDICATION" },
+                    { label: "Rechazar por edad del paciente", actionId: "AGE_LIMIT" }
+                ],
+                modifyOptions: [
+                    { label: "Hacer RM bajando la potencia del imán", actionId: "LOW_MAGNET" },
+                    { label: "Cambiar por TC con contraste", actionId: "TC_CONTRAST" }
+                ]
+            },
+            {
+                id: "RAD-105",
+                patient: "Lorena Silva (42a, F)",
+                ageText: "42 años • Femenino",
+                egfr: "92 ml/min (Normal)",
+                allergies: "Rinitis estacional",
+                conditions: "Ninguna",
+                origin: "Guardia Médica",
+                priority: "URGENCIA",
+                requestedStudy: "TC TÓRAX SIMPLE (SIN CONTRASTE)",
+                hasContrast: false,
+                notes: "Disnea súbita posoperatoria de cirugía de rodilla hace 5 días. Taquicardia 115 lpm, saturación 90%, Dímero D muy elevado (4500 ng/ml). Fuerte sospecha de Tromboembolismo Pulmonar (TEP).",
+                doctor: "Dr. G. Morales (Mat. 37881)",
+                correctAction: "MODIFY",
+                correctModifyOption: "CHANGE_ANGIO_TEP",
+                explanation: "¡Exacto! Un TC simple de tórax no evalúa el trombo en la luz de las arterias pulmonares. Debe cambiarse a AngioTC de tórax con protocolo TEP (bolo de contraste rápido en arteria pulmonar).",
+                rejectOptions: [
+                    "Dímero D alto no justifica TC.",
+                    "El posoperatorio de rodilla no produce disnea."
+                ],
+                modifyOptions: [
+                    { label: "Modificar a AngioTC de Tórax con protocolo TEP (con contraste)", actionId: "CHANGE_ANGIO_TEP", correct: true },
+                    { label: "Cambiar por Radiografía simple de tórax", actionId: "CHEST_RX" },
+                    { label: "Enviar a Ecografía de Rodilla", actionId: "KNEE_US" }
+                ]
+            },
+            {
+                id: "RAD-106",
+                patient: "Matías Paredes (22a, M)",
+                ageText: "22 años • Masculino",
+                egfr: "110 ml/min",
+                allergies: "Ninguna",
+                conditions: "Ninguna",
+                origin: "Ambulatorio",
+                priority: "PROGRAMADO",
+                requestedStudy: "RM DE COLUMNA LUMBAR",
+                hasContrast: false,
+                notes: "Dolor lumbar bajo tras levantar una caja pesada en el gimnasio ayer. Sin irradiación ciática, reflejos normales, sin banderas rojas ni pérdida de fuerza ni incontinencia.",
+                doctor: "Dr. T. Barrientos (Mat. 62110)",
+                correctAction: "REJECT",
+                correctRejectOption: "LUMBAGO_NO_RED_FLAGS",
+                explanation: "¡Impecable! Según las guías ACR y Choosing Wisely, el dolor lumbar agudo mecánico (<6 semanas) sin banderas rojas NO requiere RM ni TC de entrada. Requiere manejo conservador y reposo relativo.",
+                rejectOptions: [
+                    { label: "Rechazar: Lumbago agudo sin banderas rojas (<6 sem) requiere manejo conservador inicial", actionId: "LUMBAGO_NO_RED_FLAGS", correct: true },
+                    { label: "Rechazar porque no pidió contraste", actionId: "NO_CONTRAST" },
+                    { label: "Rechazar por edad demasiado joven", actionId: "AGE_LIMIT" }
+                ],
+                modifyOptions: [
+                    { label: "Cambiar a TC lumbar con contraste", actionId: "TC_LUMBAR" },
+                    { label: "Cambiar a Ecografía de glúteo", actionId: "US_GLUTE" }
+                ]
+            },
+            {
+                id: "RAD-107",
+                patient: "Elena Carrasco (68a, F)",
+                ageText: "68 años • Femenino",
+                egfr: "75 ml/min",
+                allergies: "Ninguna",
+                conditions: "Hipertensión arterial",
+                origin: "Guardia de Urgencias",
+                priority: "CÓDIGO ICTUS (EMERGENCIA)",
+                requestedStudy: "TC DE ENCÉFALO SIN CONTRASTE",
+                hasContrast: false,
+                notes: "Hemiparesia facio-braquio-crural derecha súbita de 45 minutos de evolución. Escala NIHSS: 14. Ventana de trombólisis activa.",
+                doctor: "Dra. S. Alarcón (Mat. 48993)",
+                correctAction: "APPROVE",
+                explanation: "¡Estudio prioritario aprobado de inmediato! En código ictus agudo, el TC cerebral simple es el primer paso indispensable para descartar hemorragia cerebral antes de aplicar fibrinolíticos.",
+                rejectOptions: [
+                    "Falta orden de resonancia previa.",
+                    "Falta contraste intravenoso para ver el ictus."
+                ],
+                modifyOptions: [
+                    { label: "Suspender TC y pedir RM con gadolinio", actionId: "MRI_GAD" },
+                    { label: "Agregar contraste yodado en fase tardía", actionId: "ADD_LATE_CONTRAST" }
+                ]
+            },
+            {
+                id: "RAD-108",
+                patient: "Patricia Cuevas (51a, F)",
+                ageText: "51 años • Femenino",
+                egfr: "84 ml/min",
+                allergies: "Antecedente de SHOCK ANAFILÁCTICO previo por contraste yodado (intubada en UCI en 2021)",
+                conditions: "Asma",
+                origin: "Guardia Externa",
+                priority: "URGENCIA",
+                requestedStudy: "TC ABDOMEN Y PELVIS CON CONTRASTE E.V.",
+                hasContrast: true,
+                notes: "Dolor en hipocondrio derecho y fiebre postprandial grasa. Sospecha de colecistitis aguda o coledocolitiasis. Sin premedicación antialérgica consignada.",
+                doctor: "Dr. K. Benítez (Mat. 39912)",
+                correctAction: "MODIFY",
+                correctModifyOption: "CHANGE_US_ABDOMEN",
+                explanation: "¡Excelente protección al paciente! La colecistitis se estudia de primera línea con ECOGRAFÍA abdominal (sensibilidad >95% para litiasis biliar), evitando además el gravísimo riesgo de anafilaxia por yodo.",
+                rejectOptions: [
+                    "Dolor en hipocondrio derecho no requiere imágenes.",
+                    "La paciente tiene asma no controlada."
+                ],
+                modifyOptions: [
+                    { label: "Cambiar a ECOGRAFÍA Abdominal (Elección 1ª línea para colecistitis y evita anafilaxia)", actionId: "CHANGE_US_ABDOMEN", correct: true },
+                    { label: "Hacer TC con media ampolla de contraste", actionId: "HALF_CONTRAST" },
+                    { label: "Realizar TC sin contraste", actionId: "TC_NO_CONTRAST" }
+                ]
+            },
+            {
+                id: "RAD-109",
+                patient: "Lucas Bravo (8a, M)",
+                ageText: "8 años • Masculino (Pediátrico)",
+                egfr: "Normal para la edad",
+                allergies: "Ninguna",
+                conditions: "Ninguna",
+                origin: "Urgencia Infantil",
+                priority: "URGENCIA",
+                requestedStudy: "TC DE ABDOMEN Y PELVIS CON CONTRASTE",
+                hasContrast: true,
+                notes: "Dolor periumbilical que migra a FID de 12 horas, vómitos alimentarios, dolor a la descompresión. Descartar apendicitis aguda pediátrica.",
+                doctor: "Dra. M. Santibáñez (Mat. 53109)",
+                correctAction: "MODIFY",
+                correctModifyOption: "CHANGE_PEDIATRIC_US",
+                explanation: "¡Regla ALARA perfecta! En pediatría con sospecha de apendicitis, la ECOGRAFÍA abdominal es siempre la modalidad de inicio obligatoria para evitar radiación ionizante.",
+                rejectOptions: [
+                    "Apendicitis no se opera con imágenes.",
+                    "El paciente es demasiado pequeño para radiología."
+                ],
+                modifyOptions: [
+                    { label: "Derivar a ECOGRAFÍA Abdominal Pediátrica (1ª línea según ALARA)", actionId: "CHANGE_PEDIATRIC_US", correct: true },
+                    { label: "Cambiar a Radiografía de Tórax", actionId: "CHEST_RX" },
+                    { label: "Hacer TC a doble kilovoltaje", actionId: "HIGH_KV" }
+                ]
+            },
+            {
+                id: "RAD-110",
+                patient: "Joaquín Navarro (34a, M)",
+                ageText: "34 años • Masculino",
+                egfr: "102 ml/min",
+                allergies: "Ninguna",
+                conditions: "Trabajador metalúrgico (tornero de metales sin protección ocular hace 1 mes)",
+                origin: "Consultorio de Oftalmología",
+                priority: "PROGRAMADO",
+                requestedStudy: "RM DE ÓRBITAS CON GADOLINIO",
+                hasContrast: true,
+                notes: "Sensación de cuerpo extraño ocular persistente y pérdida visual leve ojo derecho. No se adjunta radiografía previa de órbitas.",
+                doctor: "Dr. V. Lagos (Mat. 31095)",
+                correctAction: "MODIFY",
+                correctModifyOption: "REQUIRE_XRAY_ORBITS",
+                explanation: "¡Criterio de seguridad vital! Un paciente con antecedentes de trabajo con metal y sospecha de fragmento intraocular metálico NO puede ingresar a RM sin una Radiografía de órbitas previa para descartar fragmentos ferromagnéticos que podrían lesionar el globo ocular por el campo magnético.",
+                rejectOptions: [
+                    "El ojo no tiene señal en resonancia.",
+                    "El gadolinio está prohibido en la cabeza."
+                ],
+                modifyOptions: [
+                    { label: "Pausar RM y ordenar Radiografía de Órbitas previa de descarte metálico", actionId: "REQUIRE_XRAY_ORBITS", correct: true },
+                    { label: "Realizar RM usando protector de plomo en los ojos", actionId: "LEAD_GLASSES" },
+                    { label: "Cambiar a Ecografía de rodilla", actionId: "US_KNEE" }
+                ]
+            }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const gameState = {
+            shiftNumber: 1,
+            timeMinutes: 8 * 60, // 08:00 AM
+            strikes: 0,
+            maxStrikes: 3,
+            score: 100,
+            currentCaseIndex: 0,
+            ordersProcessedInShift: 0,
+            correctCount: 0,
+            currentCase: null,
+            isLocked: false
+        };
+
+        // --- ELEMENTOS DOM ---
+        const dom = {
+            shiftClock: document.getElementById('shift-clock'),
+            headerShift: document.getElementById('header-shift'),
+            scoreVal: document.getElementById('score-val'),
+            strikesContainer: document.getElementById('strikes-container'),
+            orderContainer: document.getElementById('order-container'),
+            orderSheet: document.getElementById('order-sheet'),
+            stampMark: document.getElementById('stamp-mark'),
+            
+            // Campos de la orden
+            sheetOrderId: document.getElementById('sheet-order-id'),
+            sheetDate: document.getElementById('sheet-date'),
+            sheetPriority: document.getElementById('sheet-priority'),
+            sheetOrigin: document.getElementById('sheet-origin'),
+            sheetPatientName: document.getElementById('sheet-patient-name'),
+            sheetPatientAge: document.getElementById('sheet-patient-age'),
+            sheetPatientEgfr: document.getElementById('sheet-patient-egfr'),
+            sheetPatientAllergies: document.getElementById('sheet-patient-allergies'),
+            sheetPatientConditions: document.getElementById('sheet-patient-conditions'),
+            sheetRequestedStudy: document.getElementById('sheet-requested-study'),
+            sheetContrastBadge: document.getElementById('sheet-contrast-badge'),
+            sheetClinicalNotes: document.getElementById('sheet-clinical-notes'),
+            sheetDoctor: document.getElementById('sheet-doctor'),
+            sheetStatus: document.getElementById('sheet-status'),
+
+            // Botones sellos
+            btnApprove: document.getElementById('btn-stamp-approve'),
+            btnModify: document.getElementById('btn-stamp-modify'),
+            btnReject: document.getElementById('btn-stamp-reject'),
+
+            // Modales
+            modalModify: document.getElementById('modal-modify'),
+            modifyOptionsContainer: document.getElementById('modify-options-container'),
+            btnCloseModify: document.getElementById('btn-close-modify'),
+            btnCancelModify: document.getElementById('btn-cancel-modify'),
+
+            modalReject: document.getElementById('modal-reject'),
+            rejectOptionsContainer: document.getElementById('reject-options-container'),
+            btnCloseReject: document.getElementById('btn-close-reject'),
+            btnCancelReject: document.getElementById('btn-cancel-reject'),
+
+            // Manual y Sanción
+            manualDrawer: document.getElementById('manual-drawer'),
+            btnToggleManual: document.getElementById('btn-toggle-manual'),
+            btnCloseManual: document.getElementById('btn-close-manual'),
+            citationPopup: document.getElementById('citation-popup'),
+            citationMessage: document.getElementById('citation-message'),
+            btnDismissCitation: document.getElementById('btn-dismiss-citation'),
+            successBanner: document.getElementById('success-banner'),
+            successMessage: document.getElementById('success-message'),
+
+            // Resumen de turno
+            modalTurnSummary: document.getElementById('modal-turn-summary'),
+            summaryIcon: document.getElementById('summary-icon'),
+            summaryTitle: document.getElementById('summary-title'),
+            sumOrders: document.getElementById('sum-orders'),
+            sumCorrect: document.getElementById('sum-correct'),
+            sumStrikes: document.getElementById('sum-strikes'),
+            sumScore: document.getElementById('sum-score'),
+            btnNextShift: document.getElementById('btn-next-shift'),
+            btnRestartGame: document.getElementById('btn-restart-game'),
+            btnSoundToggle: document.getElementById('btn-sound-toggle')
+        };
+
+        // Formato de hora estilo 08:35 AM
+        function formatClock(totalMinutes) {
+            const hrs = Math.floor(totalMinutes / 60);
+            const mins = totalMinutes % 60;
+            const period = hrs >= 12 ? 'PM' : 'AM';
+            const displayHrs = hrs > 12 ? hrs - 12 : (hrs === 0 ? 12 : hrs);
+            return `${String(displayHrs).padStart(2, '0')}:${String(mins).padStart(2, '0')} ${period}`;
+        }
+
+        // Renderizado de huelgas / strikes
+        function updateStrikesUI() {
+            const dots = dom.strikesContainer.querySelectorAll('.strike-dot');
+            dots.forEach((dot, index) => {
+                if (index < gameState.strikes) {
+                    dot.className = 'strike-dot w-3 h-3 rounded-full bg-red-600 border border-red-400 shadow-sm animate-pulse';
+                } else {
+                    dot.className = 'strike-dot w-3 h-3 rounded-full bg-slate-700 border border-slate-600';
+                }
+            });
+        }
+
+        // Carga de caso en la hoja de escritorio
+        function loadCurrentCase() {
+            gameState.isLocked = false;
+            dom.stampMark.className = 'hidden absolute right-6 top-20 px-6 py-2 rounded-md z-20 text-center stamp-applied';
+            dom.stampMark.innerText = '';
+            
+            // Animación de entrada de la hoja
+            dom.orderSheet.classList.remove('sheet-slide-out-approved', 'sheet-slide-out-rejected', 'sheet-slide-out-modified');
+            dom.orderSheet.classList.add('sheet-slide-in');
+            sound.playPaperSlide();
+
+            const current = CASES_DB[gameState.currentCaseIndex];
+            gameState.currentCase = current;
+
+            // Rellenar datos
+            dom.sheetOrderId.innerText = `#${current.id}`;
+            dom.sheetOrigin.innerText = `Servicio: ${current.origin}`;
+            dom.sheetPriority.innerText = current.priority;
+            if (current.priority.includes('EMERGENCIA') || current.priority.includes('ICTUS')) {
+                dom.sheetPriority.className = 'text-[11px] font-bold uppercase px-2.5 py-1 rounded bg-rose-600 text-white animate-pulse border border-rose-400';
+            } else if (current.priority.includes('URGENCIA')) {
+                dom.sheetPriority.className = 'text-[11px] font-bold uppercase px-2.5 py-1 rounded bg-amber-100 text-amber-900 border border-amber-300';
+            } else {
+                dom.sheetPriority.className = 'text-[11px] font-bold uppercase px-2.5 py-1 rounded bg-slate-200 text-slate-800 border border-slate-300';
+            }
+
+            dom.sheetPatientName.innerText = current.patient;
+            dom.sheetPatientAge.innerText = current.ageText;
+            dom.sheetPatientEgfr.innerText = current.egfr;
+            dom.sheetPatientAllergies.innerText = current.allergies;
+            dom.sheetPatientConditions.innerText = current.conditions;
+            dom.sheetRequestedStudy.innerText = current.requestedStudy;
+            
+            if (current.hasContrast) {
+                dom.sheetContrastBadge.innerText = 'CON CONTRASTE E.V.';
+                dom.sheetContrastBadge.className = 'text-xs font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300';
+            } else {
+                dom.sheetContrastBadge.innerText = 'SIN CONTRASTE';
+                dom.sheetContrastBadge.className = 'text-xs font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300';
+            }
+
+            dom.sheetClinicalNotes.innerText = `"${current.notes}"`;
+            dom.sheetDoctor.innerText = current.doctor;
+            dom.sheetStatus.innerText = 'PENDIENTE DE EVALUACIÓN';
+            dom.sheetStatus.className = 'font-bold text-amber-700';
+        }
+
+        // Aplicación del Sello Visual
+        function stampSheet(text, type) {
+            sound.playStamp();
+            dom.stampMark.innerText = text;
+            dom.stampMark.classList.remove('hidden');
+
+            if (type === 'approved') {
+                dom.stampMark.className = 'absolute right-6 top-16 px-6 py-2 rounded-lg z-20 text-center stamp-applied text-emerald-800 border-emerald-700 bg-emerald-50/80 shadow-md rotate-[-6deg]';
+                dom.sheetStatus.innerText = 'AUTORIZADO PARA ADMISIÓN';
+                dom.sheetStatus.className = 'font-bold text-emerald-700';
+            } else if (type === 'rejected') {
+                dom.stampMark.className = 'absolute right-6 top-16 px-6 py-2 rounded-lg z-20 text-center stamp-applied text-rose-800 border-rose-700 bg-rose-50/80 shadow-md rotate-[5deg]';
+                dom.sheetStatus.innerText = 'SOLICITUD RECHAZADA';
+                dom.sheetStatus.className = 'font-bold text-rose-700';
+            } else if (type === 'modified') {
+                dom.stampMark.className = 'absolute right-6 top-16 px-6 py-2 rounded-lg z-20 text-center stamp-applied text-amber-800 border-amber-700 bg-amber-50/80 shadow-md rotate-[-2deg]';
+                dom.sheetStatus.innerText = 'MODIFICADO POR PROTOCOLO';
+                dom.sheetStatus.className = 'font-bold text-amber-700';
+            }
+        }
+
+        // Mostrar Notificación de Éxito
+        function showSuccessFeedback(msg) {
+            sound.playSuccess();
+            dom.successMessage.innerText = msg;
+            dom.successBanner.classList.remove('hidden');
+            setTimeout(() => {
+                dom.successBanner.classList.add('hidden');
+            }, 3200);
+        }
+
+        // Mostrar Notificación de Sanción / Multa
+        function showCitation(message) {
+            sound.playCitation();
+            dom.citationMessage.innerText = message;
+            dom.citationPopup.classList.remove('hidden');
+        }
+
+        // Procesar Evaluación de la Decisión del Usuario
+        function evaluateDecision(userAction, detailId = null) {
+            if (gameState.isLocked) return;
+            gameState.isLocked = true;
+
+            const c = gameState.currentCase;
+            let isCorrect = false;
+
+            if (userAction === c.correctAction) {
+                if (userAction === 'APPROVE') {
+                    isCorrect = true;
+                } else if (userAction === 'MODIFY' && detailId === c.correctModifyOption) {
+                    isCorrect = true;
+                } else if (userAction === 'REJECT' && detailId === c.correctRejectOption) {
+                    isCorrect = true;
+                }
+            }
+
+            // Aplicar Sello
+            if (userAction === 'APPROVE') {
+                stampSheet('APROBADO', 'approved');
+            } else if (userAction === 'MODIFY') {
+                stampSheet('MODIFICADO', 'modified');
+            } else {
+                stampSheet('RECHAZADO', 'rejected');
+            }
+
+            // Avanzar reloj (20 minutos por caso evaluado)
+            gameState.timeMinutes += 20;
+            dom.shiftClock.innerText = formatClock(gameState.timeMinutes);
+            gameState.ordersProcessedInShift++;
+
+            setTimeout(() => {
+                if (isCorrect) {
+                    // Decisión Impecable
+                    gameState.score += 25;
+                    gameState.correctCount++;
+                    dom.scoreVal.innerText = `${gameState.score} pts`;
+                    showSuccessFeedback(c.explanation);
+                    dispatchNextCase(userAction);
+                } else {
+                    // Error de Criterio -> Citación de Auditoría
+                    gameState.strikes++;
+                    gameState.score = Math.max(0, gameState.score - 20);
+                    dom.scoreVal.innerText = `${gameState.score} pts`;
+                    updateStrikesUI();
+
+                    let failureReason = `Resolviste erróneamente la orden ${c.id}. ${c.explanation}`;
+                    showCitation(failureReason);
+                    // El flujo continuará cuando presione el botón de enterado de la citación
+                }
+            }, 600);
+        }
+
+        // Deslizar la hoja actual y pasar a la siguiente
+        function dispatchNextCase(actionType) {
+            if (actionType === 'APPROVE') {
+                dom.orderSheet.classList.add('sheet-slide-out-approved');
+            } else if (actionType === 'REJECT') {
+                dom.orderSheet.classList.add('sheet-slide-out-rejected');
+            } else {
+                dom.orderSheet.classList.add('sheet-slide-out-modified');
+            }
+
+            setTimeout(() => {
+                // Verificar si se alcanzó el límite de huelgas (Game Over)
+                if (gameState.strikes >= gameState.maxStrikes) {
+                    triggerGameOver();
+                    return;
+                }
+
+                // Verificar fin de turno (ej. 5 órdenes por turno o agotar casos)
+                if (gameState.ordersProcessedInShift >= 5 || gameState.currentCaseIndex >= CASES_DB.length - 1) {
+                    showTurnSummary();
+                    return;
+                }
+
+                // Siguiente caso
+                gameState.currentCaseIndex = (gameState.currentCaseIndex + 1) % CASES_DB.length;
+                loadCurrentCase();
+            }, 450);
+        }
+
+        // Fin de Turno Exitoso
+        function showTurnSummary() {
+            dom.summaryIcon.innerText = '🎉';
+            dom.summaryTitle.innerText = `¡Fin del Turno ${gameState.shiftNumber}!`;
+            dom.sumOrders.innerText = gameState.ordersProcessedInShift;
+            dom.sumCorrect.innerText = gameState.correctCount;
+            dom.sumStrikes.innerText = `${gameState.strikes} / ${gameState.maxStrikes}`;
+            dom.sumScore.innerText = `${gameState.score} pts`;
+            dom.btnNextShift.classList.remove('hidden');
+            dom.btnRestartGame.classList.add('hidden');
+            dom.modalTurnSummary.classList.remove('hidden');
+        }
+
+        // Despido / Game Over por Infracciones Graves
+        function triggerGameOver() {
+            dom.summaryIcon.innerText = '🚨';
+            dom.summaryTitle.innerText = '¡SUSPENDIDO POR AUDITORÍA MÉDICA!';
+            dom.summaryTitle.className = 'text-xl font-black text-rose-500 mb-1';
+            dom.sumOrders.innerText = gameState.ordersProcessedInShift;
+            dom.sumCorrect.innerText = gameState.correctCount;
+            dom.sumStrikes.innerText = `${gameState.strikes} (LÍMITE ALCANZADO)`;
+            dom.sumScore.innerText = `${gameState.score} pts`;
+            dom.btnNextShift.classList.add('hidden');
+            dom.btnRestartGame.classList.remove('hidden');
+            dom.modalTurnSummary.classList.remove('hidden');
+        }
+
+        // --- MANEJADORES DE EVENTOS DE BOTONES ---
+
+        // Aprobar directo
+        dom.btnApprove.addEventListener('click', () => {
+            evaluateDecision('APPROVE');
+        });
+
+        // Abrir Modal Modificar
+        dom.btnModify.addEventListener('click', () => {
+            if (gameState.isLocked) return;
+            const c = gameState.currentCase;
+            dom.modifyOptionsContainer.innerHTML = '';
+
+            c.modifyOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-3 rounded-lg bg-slate-800 hover:bg-amber-950/40 border border-slate-700 hover:border-amber-500 transition text-slate-200 flex items-center justify-between group';
+                btn.innerHTML = `
+                    <span>${opt.label}</span>
+                    <span class="text-amber-400 group-hover:translate-x-1 transition font-bold">➔</span>
+                `;
+                btn.onclick = () => {
+                    dom.modalModify.classList.add('hidden');
+                    evaluateDecision('MODIFY', opt.actionId);
+                };
+                dom.modifyOptionsContainer.appendChild(btn);
+            });
+
+            dom.modalModify.classList.remove('hidden');
+        });
+
+        // Abrir Modal Rechazar
+        dom.btnReject.addEventListener('click', () => {
+            if (gameState.isLocked) return;
+            const c = gameState.currentCase;
+            dom.rejectOptionsContainer.innerHTML = '';
+
+            c.rejectOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-3 rounded-lg bg-slate-800 hover:bg-rose-950/40 border border-slate-700 hover:border-rose-500 transition text-slate-200 flex items-center justify-between group';
+                const labelText = typeof opt === 'string' ? opt : opt.label;
+                const actionId = typeof opt === 'string' ? 'GENERIC_REJECT' : opt.actionId;
+                btn.innerHTML = `
+                    <span>${labelText}</span>
+                    <span class="text-rose-400 group-hover:translate-x-1 transition font-bold">➔</span>
+                `;
+                btn.onclick = () => {
+                    dom.modalReject.classList.add('hidden');
+                    evaluateDecision('REJECT', actionId);
+                };
+                dom.rejectOptionsContainer.appendChild(btn);
+            });
+
+            dom.modalReject.classList.remove('hidden');
+        });
+
+        // Cerrar Modales
+        dom.btnCloseModify.addEventListener('click', () => dom.modalModify.classList.add('hidden'));
+        dom.btnCancelModify.addEventListener('click', () => dom.modalModify.classList.add('hidden'));
+        dom.btnCloseReject.addEventListener('click', () => dom.modalReject.classList.add('hidden'));
+        dom.btnCancelReject.addEventListener('click', () => dom.modalReject.classList.add('hidden'));
+
+        // Salir de la citación de infracción y continuar
+        dom.btnDismissCitation.addEventListener('click', () => {
+            dom.citationPopup.classList.add('hidden');
+            dispatchNextCase('ERROR');
+        });
+
+        // Drawer del Manual de Criterios ACR
+        dom.btnToggleManual.addEventListener('click', () => {
+            dom.manualDrawer.classList.toggle('translate-x-full');
+        });
+        dom.btnCloseManual.addEventListener('click', () => {
+            dom.manualDrawer.classList.add('translate-x-full');
+        });
+
+        // Siguiente Turno
+        dom.btnNextShift.addEventListener('click', () => {
+            dom.modalTurnSummary.classList.add('hidden');
+            gameState.shiftNumber++;
+            gameState.ordersProcessedInShift = 0;
+            gameState.timeMinutes = 8 * 60; // Reinicia a 08:00 AM del nuevo turno
+            dom.headerShift.innerText = `Turno ${gameState.shiftNumber} / Tarde`;
+            dom.shiftClock.innerText = formatClock(gameState.timeMinutes);
+            gameState.currentCaseIndex = (gameState.currentCaseIndex + 1) % CASES_DB.length;
+            loadCurrentCase();
+        });
+
+        // Reiniciar Carrera
+        dom.btnRestartGame.addEventListener('click', () => {
+            dom.modalTurnSummary.classList.add('hidden');
+            gameState.shiftNumber = 1;
+            gameState.ordersProcessedInShift = 0;
+            gameState.correctCount = 0;
+            gameState.strikes = 0;
+            gameState.score = 100;
+            gameState.timeMinutes = 8 * 60;
+            gameState.currentCaseIndex = 0;
+            dom.headerShift.innerText = `Turno 1 / Mañana`;
+            dom.scoreVal.innerText = `100 pts`;
+            dom.shiftClock.innerText = formatClock(gameState.timeMinutes);
+            updateStrikesUI();
+            loadCurrentCase();
+        });
+
+        // Control de Sonido
+        dom.btnSoundToggle.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSoundToggle.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Teclas Rápidas de Teclado (A = Aprobar, M = Modificar, R = Rechazar, Space = Manual)
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'a' || e.key === 'A') {
+                dom.btnApprove.click();
+            } else if (e.key === 'm' || e.key === 'M') {
+                dom.btnModify.click();
+            } else if (e.key === 'r' || e.key === 'R') {
+                dom.btnReject.click();
+            } else if (e.key === 'Tab') {
+                e.preventDefault();
+                dom.btnToggleManual.click();
+            }
+        });
+
+        // Inicialización al cargar la ventana
+        window.addEventListener('DOMContentLoaded', () => {
+            updateStrikesUI();
+            loadCurrentCase();
+        });
+    </script>
+</body>
+</html>

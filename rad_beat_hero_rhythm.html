@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Beat Hero: MRI Resonance Rock</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Orbitron:wght@700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', monospace, sans-serif;
+        }
+        .font-fredoka {
+            font-family: 'Fredoka One', cursive, sans-serif;
+        }
+        /* Efecto de resplandor Neón */
+        .neon-glow-green {
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.75), inset 0 0 10px rgba(34, 197, 94, 0.5);
+        }
+        .neon-glow-red {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.75), inset 0 0 10px rgba(239, 68, 68, 0.5);
+        }
+        .neon-glow-yellow {
+            box-shadow: 0 0 15px rgba(234, 179, 8, 0.75), inset 0 0 10px rgba(234, 179, 8, 0.5);
+        }
+        .neon-glow-blue {
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.75), inset 0 0 10px rgba(59, 130, 246, 0.5);
+        }
+        .neon-glow-purple {
+            box-shadow: 0 0 25px rgba(168, 85, 247, 0.9), inset 0 0 15px rgba(168, 85, 247, 0.6);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between">
+
+    <!-- BARRA SUPERIOR: METRICAS Y SALIDA -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-cyan-700/40 px-4 py-2 flex items-center justify-between z-20">
+        <div class="flex items-center space-x-3">
+            <a href="index.html" class="bg-slate-800 hover:bg-cyan-900/60 text-cyan-400 hover:text-white px-3 py-1.5 rounded-lg border border-cyan-700/50 text-sm font-bold flex items-center transition">
+                <span class="mr-1.5">🏠</span> Hub
+            </a>
+            <div class="border-l border-slate-700 h-6"></div>
+            <div>
+                <h1 class="text-base md:text-xl font-orbitron text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyan-400 to-fuchsia-400 tracking-wider flex items-center gap-2">
+                    <span>🎸</span> RAD-BEAT HERO: <span class="text-amber-400 font-sans text-xs md:text-sm font-black uppercase">Resonance Rock</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- MEDIDOR DE SEÑAL / RUIDO (SNR ROCK-METER) -->
+        <div class="flex items-center space-x-4">
+            <div class="hidden sm:flex flex-col items-center">
+                <div class="flex justify-between w-36 text-[10px] text-slate-400 font-extrabold uppercase mb-0.5">
+                    <span>Quench</span>
+                    <span>SNR Ratio</span>
+                    <span>100%</span>
+                </div>
+                <div class="w-36 h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700 p-0.5">
+                    <div id="snr-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 rounded-full transition-all duration-150" style="width: 70%;"></div>
+                </div>
+            </div>
+
+            <!-- MULTIPLICADOR Y OVERDRIVE -->
+            <div class="flex items-center space-x-2">
+                <div id="multiplier-badge" class="font-orbitron font-black text-xl md:text-2xl text-amber-300 bg-amber-950/70 border border-amber-500/50 px-2.5 py-0.5 rounded-lg">
+                    1X
+                </div>
+                <button id="btn-overdrive" class="hidden md:flex bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-orbitron text-xs font-black px-3 py-2 rounded-lg border border-fuchsia-400 shadow transition opacity-50 cursor-not-allowed">
+                    ⚡ HYPER-RF (Espacio)
+                </button>
+            </div>
+        </div>
+
+        <!-- PUNTUACIÓN Y CONTROLES -->
+        <div class="flex items-center space-x-3">
+            <div class="text-right">
+                <span class="text-[10px] text-slate-400 block font-bold uppercase tracking-wider">Score</span>
+                <span id="score-display" class="font-orbitron text-lg md:text-2xl text-emerald-400 font-black">0</span>
+            </div>
+            <button id="btn-sound-toggle" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 p-2 rounded-lg border border-slate-700 text-sm">
+                <span id="sound-icon">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- PISTA DE RITMO (HIGHWAY 3D & CANVAS) -->
+    <main class="relative flex-1 w-full h-full overflow-hidden flex flex-col justify-end items-center bg-slate-950">
+        <!-- Canvas principal de la autopista de notas -->
+        <canvas id="rhythmCanvas" class="w-full h-full block absolute inset-0"></canvas>
+
+        <!-- PANTALLA DE SELECCIÓN DE PISTA / INICIO -->
+        <div id="start-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-30 p-4">
+            <div class="bg-slate-900 border-2 border-cyan-500/80 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl">
+                <div class="text-5xl mb-2">⚡🎸⚡</div>
+                <h2 class="font-orbitron text-2xl md:text-3xl text-cyan-300 font-black mb-1">RESONANCE ROCK HERO</h2>
+                <p class="text-slate-300 text-xs md:text-sm mb-5">Domina las frecuencias de radiofrecuencia (RF) y gradientes (Gx, Gy, Gz) de Resonancia Magnética al ritmo de la música.</p>
+
+                <!-- SELECTOR DE CANCIONES -->
+                <div class="space-y-2.5 mb-6 text-left">
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider block">Selecciona Protocolo Musical:</label>
+                    
+                    <button class="song-btn w-full p-3 rounded-xl border-2 border-emerald-500 bg-emerald-950/40 hover:bg-emerald-900/60 transition flex items-center justify-between" data-track="0">
+                        <div>
+                            <div class="font-orbitron font-bold text-emerald-300 text-sm">1. Spin-Echo Symphony</div>
+                            <div class="text-xs text-slate-400">120 BPM • Dificultad: Normal • Ritmo Espín 90°-180°</div>
+                        </div>
+                        <span class="text-xl">🟢</span>
+                    </button>
+
+                    <button class="song-btn w-full p-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-amber-950/40 hover:border-amber-500 transition flex items-center justify-between" data-track="1">
+                        <div>
+                            <div class="font-orbitron font-bold text-amber-300 text-sm">2. Turbo-FLASH Cardio Jam</div>
+                            <div class="text-xs text-slate-400">138 BPM • Dificultad: Alta • Gradientes Ultrarrápidos</div>
+                        </div>
+                        <span class="text-xl">🟡</span>
+                    </button>
+
+                    <button class="song-btn w-full p-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-rose-950/40 hover:border-rose-500 transition flex items-center justify-between" data-track="2">
+                        <div>
+                            <div class="font-orbitron font-bold text-rose-300 text-sm">3. Diffusion Shredder Metal</div>
+                            <div class="text-xs text-slate-400">160 BPM • Dificultad: Experto • Alto b-value Blast</div>
+                        </div>
+                        <span class="text-xl">🔴</span>
+                    </button>
+                </div>
+
+                <!-- CONTROLES EXPLICATIVOS -->
+                <div class="bg-slate-950/80 rounded-xl p-3 border border-slate-800 mb-6 text-xs text-slate-300">
+                    <span class="text-cyan-400 font-bold block mb-1">🎮 Teclas de Juego (o toca los botones inferiores):</span>
+                    <div class="grid grid-cols-4 gap-2 text-center font-orbitron font-black text-sm mt-1">
+                        <div class="bg-emerald-950 border border-emerald-500 text-emerald-300 py-1 rounded">D</div>
+                        <div class="bg-rose-950 border border-rose-500 text-rose-300 py-1 rounded">F</div>
+                        <div class="bg-amber-950 border border-amber-500 text-amber-300 py-1 rounded">J</div>
+                        <div class="bg-blue-950 border border-blue-500 text-blue-300 py-1 rounded">K</div>
+                    </div>
+                </div>
+
+                <button id="btn-start-game" class="w-full bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-orbitron text-lg font-black py-3 rounded-xl shadow-lg transition transform hover:scale-[1.02]">
+                    ¡ROCK THE MAGNET! 🤘
+                </button>
+            </div>
+        </div>
+
+        <!-- CALIFICACIÓN POPUP (PERFECT / GREAT / GOOD / MISS) -->
+        <div id="hit-feedback" class="absolute top-1/2 transform -translate-y-1/2 pointer-events-none text-center transition-all duration-100 opacity-0 z-20">
+            <span id="feedback-text" class="font-orbitron font-black text-3xl md:text-5xl tracking-widest block drop-shadow-lg">PERFECT!</span>
+            <span id="streak-text" class="font-fredoka text-lg md:text-xl text-amber-300">Combo x12</span>
+        </div>
+
+        <!-- BOTONES TÁCTILES / FRETS EN LA ZONA DE IMPACTO (PARTE INFERIOR) -->
+        <div class="relative z-10 w-full max-w-xl px-4 pb-4 grid grid-cols-4 gap-3 md:gap-4">
+            <button id="fret-0" class="fret-btn bg-emerald-950/80 active:bg-emerald-500 border-2 border-emerald-500 hover:border-emerald-300 rounded-2xl h-16 md:h-20 flex flex-col items-center justify-center transition shadow-lg text-emerald-300 active:text-white" data-lane="0">
+                <span class="font-orbitron font-black text-lg md:text-2xl">D</span>
+                <span class="text-[9px] font-bold uppercase tracking-tighter opacity-80">RF 90°</span>
+            </button>
+            <button id="fret-1" class="fret-btn bg-rose-950/80 active:bg-rose-500 border-2 border-rose-500 hover:border-rose-300 rounded-2xl h-16 md:h-20 flex flex-col items-center justify-center transition shadow-lg text-rose-300 active:text-white" data-lane="1">
+                <span class="font-orbitron font-black text-lg md:text-2xl">F</span>
+                <span class="text-[9px] font-bold uppercase tracking-tighter opacity-80">Gx Slice</span>
+            </button>
+            <button id="fret-2" class="fret-btn bg-amber-950/80 active:bg-amber-500 border-2 border-amber-500 hover:border-amber-300 rounded-2xl h-16 md:h-20 flex flex-col items-center justify-center transition shadow-lg text-amber-300 active:text-white" data-lane="2">
+                <span class="font-orbitron font-black text-lg md:text-2xl">J</span>
+                <span class="text-[9px] font-bold uppercase tracking-tighter opacity-80">Gy Phase</span>
+            </button>
+            <button id="fret-3" class="fret-btn bg-blue-950/80 active:bg-blue-500 border-2 border-blue-500 hover:border-blue-300 rounded-2xl h-16 md:h-20 flex flex-col items-center justify-center transition shadow-lg text-blue-300 active:text-white" data-lane="3">
+                <span class="font-orbitron font-black text-lg md:text-2xl">K</span>
+                <span class="text-[9px] font-bold uppercase tracking-tighter opacity-80">Gz Read</span>
+            </button>
+        </div>
+
+        <!-- MODAL DE FIN DE PARTIDA -->
+        <div id="game-over-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-40 p-4">
+            <div class="bg-slate-900 border-2 border-cyan-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+                <div id="result-icon" class="text-6xl mb-2">⭐</div>
+                <h2 id="result-title" class="font-orbitron text-2xl md:text-3xl text-amber-400 font-black mb-1">¡PROTOCOLO FINALIZADO!</h2>
+                <p id="result-subtitle" class="text-slate-300 text-sm mb-4">Secuencia completada con señal diagnóstica.</p>
+
+                <!-- ESTADÍSTICAS -->
+                <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-700 mb-6 space-y-2 text-xs md:text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Puntaje Total:</span>
+                        <span id="final-score" class="font-orbitron font-black text-emerald-400 text-lg">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Racha Máxima:</span>
+                        <span id="max-streak" class="font-bold text-amber-300">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Notas Perfectas:</span>
+                        <span id="perfect-count" class="font-bold text-cyan-300">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400">Precisión Global:</span>
+                        <span id="final-accuracy" class="font-bold text-fuchsia-300">100%</span>
+                    </div>
+                </div>
+
+                <div class="flex space-x-3">
+                    <button id="btn-replay" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold py-3 rounded-xl transition">
+                        🔄 Reintentar
+                    </button>
+                    <button id="btn-change-song" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-orbitron font-black py-3 rounded-xl transition">
+                        🎵 Canciones
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MOTOR DEL JUEGO: SÍNTESIS DE AUDIO WEB, GRAFICADOR 3D DE PISTA & EVENTOS -->
+    <script>
+    /* ==========================================================================
+       RAD-BEAT HERO: MRI RESONANCE ROCK
+       Motor de sintetizador polifónico procedural y juego de ritmo en perspectiva.
+       ========================================================================== */
+
+    class RhythmAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.masterGain = null;
+            this.musicGain = null;
+            this.guitarGain = null;
+
+            // Escala pentatónica menor / blues para los solos de guitarra procedural
+            // Frecuencias en Hz (A3, C4, D4, D#4, E4, G4, A4, C5, D5)
+            this.notesPool = [220.00, 261.63, 293.66, 311.13, 329.63, 392.00, 440.00, 523.25, 587.33];
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(0.7, this.ctx.currentTime);
+                this.masterGain.connect(this.ctx.destination);
+
+                this.musicGain = this.ctx.createGain();
+                this.musicGain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                this.musicGain.connect(this.masterGain);
+
+                this.guitarGain = this.ctx.createGain();
+                this.guitarGain.gain.setValueAtTime(0.65, this.ctx.currentTime);
+                this.guitarGain.connect(this.masterGain);
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        // Toca un bombo (kick drum)
+        playKick(time) {
+            if (this.muted || !this.ctx) return;
+            const t = time || this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.frequency.setValueAtTime(140, t);
+            osc.frequency.exponentialRampToValueAtTime(38, t + 0.12);
+            gain.gain.setValueAtTime(0.8, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+            osc.connect(gain);
+            gain.connect(this.musicGain);
+            osc.start(t);
+            osc.stop(t + 0.15);
+        }
+
+        // Toca una caja (snare drum)
+        playSnare(time) {
+            if (this.muted || !this.ctx) return;
+            const t = time || this.ctx.currentTime;
+            // Ruido blanco
+            const bufferSize = this.ctx.sampleRate * 0.15;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(800, t);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.4, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.musicGain);
+            noise.start(t);
+            noise.stop(t + 0.15);
+        }
+
+        // Toca hi-hat
+        playHiHat(time) {
+            if (this.muted || !this.ctx) return;
+            const t = time || this.ctx.currentTime;
+            const bufferSize = this.ctx.sampleRate * 0.05;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * 0.3;
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'highpass';
+            filter.frequency.setValueAtTime(7000, t);
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.musicGain);
+            noise.start(t);
+            noise.stop(t + 0.05);
+        }
+
+        // Toca bajo sintetizado
+        playBass(freq, time, duration = 0.25) {
+            if (this.muted || !this.ctx) return;
+            const t = time || this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(450, t);
+            filter.frequency.exponentialRampToValueAtTime(100, t + duration);
+
+            gain.gain.setValueAtTime(0.35, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.musicGain);
+            osc.start(t);
+            osc.stop(t + duration);
+        }
+
+        // Toca nota acertada de Guitarra / Sintetizador de Resonancia
+        playFretNote(lane, pitchIndex = 0) {
+            if (this.muted || !this.ctx) return;
+            this.init();
+            const t = this.ctx.currentTime;
+
+            // Frecuencias base por carril
+            const laneBaseFreqs = [220.0, 293.66, 329.63, 440.0];
+            const base = laneBaseFreqs[lane] || 330;
+            const freq = base * Math.pow(2, (pitchIndex % 7) / 12);
+
+            // Oscilador dual distorsionado estilo Guitarra Eléctrica
+            const osc1 = this.ctx.createOscillator();
+            const osc2 = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc1.type = 'sawtooth';
+            osc1.frequency.setValueAtTime(freq, t);
+
+            osc2.type = 'square';
+            osc2.frequency.setValueAtTime(freq * 1.006, t); // Leve detune estéreo/coro
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1600, t);
+            filter.Q.setValueAtTime(3.0, t);
+
+            gain.gain.setValueAtTime(0.4, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+
+            osc1.connect(filter);
+            osc2.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.guitarGain);
+
+            osc1.start(t);
+            osc2.start(t);
+            osc1.stop(t + 0.35);
+            osc2.stop(t + 0.35);
+        }
+
+        // Sonido de fallo / púa desafinada
+        playMiss() {
+            if (this.muted || !this.ctx) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(95, t);
+            osc.frequency.linearRampToValueAtTime(60, t + 0.14);
+            gain.gain.setValueAtTime(0.3, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(t);
+            osc.stop(t + 0.14);
+        }
+
+        // Sonido de activación Hyper-Resonance (Overdrive)
+        playOverdrive() {
+            if (this.muted || !this.ctx) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            [440, 554, 659, 880, 1108].forEach((f, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, t + i * 0.05);
+                gain.gain.setValueAtTime(0.2, t + i * 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.05 + 0.25);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(t + i * 0.05);
+                osc.stop(t + i * 0.05 + 0.25);
+            });
+        }
+    }
+
+    const sound = new RhythmAudioEngine();
+
+    // --- DEFINICIÓN DE CANCIONES Y NOTAS ---
+    const SONGS = [
+        {
+            id: 0,
+            title: 'Spin-Echo Symphony',
+            subtitle: '120 BPM • T1/T2 Relaxation Groove',
+            bpm: 120,
+            durationBars: 32, // 32 compases (~64 segundos)
+            bassRiff: [55, 55, 65.4, 73.4, 82.4, 73.4, 65.4, 55],
+            generateNotes: function() {
+                const notes = [];
+                const secondsPerBeat = 60 / this.bpm;
+                const totalBeats = this.durationBars * 4;
+
+                // Generar un patrón rítmico progresivo
+                for (let beat = 4; beat < totalBeats - 4; beat++) {
+                    const bar = Math.floor(beat / 4);
+                    const beatInBar = beat % 4;
+
+                    // Carriles temáticos: 0: 90° RF, 1: Gx, 2: Gy, 3: Gz Echo
+                    if (beatInBar === 0) {
+                        notes.push({ time: beat * secondsPerBeat, lane: 0, hit: false, missed: false });
+                    } else if (beatInBar === 1 && bar % 2 === 1) {
+                        notes.push({ time: beat * secondsPerBeat, lane: 1, hit: false, missed: false });
+                    } else if (beatInBar === 2) {
+                        notes.push({ time: beat * secondsPerBeat, lane: 2, hit: false, missed: false });
+                    } else if (beatInBar === 3) {
+                        notes.push({ time: beat * secondsPerBeat, lane: 3, hit: false, missed: false });
+                    }
+
+                    // Síncopas / corcheas en estribillos (compases 8-16 y 20-28)
+                    if ((bar >= 8 && bar <= 16) || (bar >= 20 && bar <= 28)) {
+                        if (beatInBar === 2 || beatInBar === 3) {
+                            const halfBeat = (beat + 0.5) * secondsPerBeat;
+                            const lane = (beat % 3) + 1;
+                            notes.push({ time: halfBeat, lane: lane, hit: false, missed: false });
+                        }
+                    }
+                }
+                return notes;
+            }
+        },
+        {
+            id: 1,
+            title: 'Turbo-FLASH Cardio Jam',
+            subtitle: '138 BPM • Gradient Cine Cardiac Rock',
+            bpm: 138,
+            durationBars: 34,
+            bassRiff: [65.4, 65.4, 82.4, 98.0, 82.4, 65.4, 73.4, 82.4],
+            generateNotes: function() {
+                const notes = [];
+                const secondsPerBeat = 60 / this.bpm;
+                const totalBeats = this.durationBars * 4;
+
+                for (let beat = 4; beat < totalBeats - 4; beat++) {
+                    const bar = Math.floor(beat / 4);
+                    const beatInBar = beat % 4;
+
+                    // Alternancias rápidas
+                    notes.push({ time: beat * secondsPerBeat, lane: beat % 4, hit: false, missed: false });
+
+                    // Dobles notas y contratiempos
+                    if (bar % 4 >= 2 && (beatInBar === 1 || beatInBar === 3)) {
+                        notes.push({ time: (beat + 0.5) * secondsPerBeat, lane: (beat + 2) % 4, hit: false, missed: false });
+                    }
+                }
+                return notes;
+            }
+        },
+        {
+            id: 2,
+            title: 'Diffusion Shredder Metal',
+            subtitle: '160 BPM • b=1000 DWI Extreme Solo',
+            bpm: 160,
+            durationBars: 36,
+            bassRiff: [43.65, 43.65, 51.91, 58.27, 65.41, 58.27, 51.91, 49.0],
+            generateNotes: function() {
+                const notes = [];
+                const secondsPerBeat = 60 / this.bpm;
+                const totalBeats = this.durationBars * 4;
+
+                for (let beat = 4; beat < totalBeats - 4; beat++) {
+                    const bar = Math.floor(beat / 4);
+                    // Ráfagas intensas de semicorcheas
+                    notes.push({ time: beat * secondsPerBeat, lane: Math.floor(Math.random() * 4), hit: false, missed: false });
+                    if (bar > 6) {
+                        notes.push({ time: (beat + 0.5) * secondsPerBeat, lane: (beat % 4), hit: false, missed: false });
+                    }
+                    if (bar > 16 && (beat % 2 === 0)) {
+                        notes.push({ time: (beat + 0.25) * secondsPerBeat, lane: (beat + 1) % 4, hit: false, missed: false });
+                    }
+                }
+                return notes;
+            }
+        }
+    ];
+
+    // --- COLORES Y ESTILOS DE LOS 4 CARRILES ---
+    const LANE_STYLES = [
+        { color: '#22c55e', border: '#15803d', glow: 'rgba(34, 197, 94, 0.9)', name: 'RF 90°', key: 'D' },
+        { color: '#ef4444', border: '#b91c1c', glow: 'rgba(239, 68, 68, 0.9)', name: 'Gx Slice', key: 'F' },
+        { color: '#eab308', border: '#a16207', glow: 'rgba(234, 179, 8, 0.9)', name: 'Gy Phase', key: 'J' },
+        { color: '#3b82f6', border: '#1d4ed8', glow: 'rgba(59, 130, 246, 0.9)', name: 'Gz Read', key: 'K' }
+    ];
+
+    // --- CLASE CONTROLADORA PRINCIPAL DEL JUEGO ---
+    class RadBeatHero {
+        constructor() {
+            this.canvas = document.getElementById('rhythmCanvas');
+            this.ctx = this.canvas.getContext('2d');
+
+            this.currentSongIdx = 0;
+            this.song = SONGS[0];
+            this.notes = [];
+
+            this.isPlaying = false;
+            this.songTime = 0;
+            this.lastFrameTime = performance.now();
+
+            // Métrica de juego
+            this.score = 0;
+            this.streak = 0;
+            this.maxStreak = 0;
+            this.multiplier = 1;
+            this.perfectCount = 0;
+            this.totalNotesCount = 0;
+            this.snr = 75; // 0 a 100% (Signal to Noise Ratio)
+
+            // Overdrive (Hyper-Resonance)
+            this.overdriveMeter = 0; // 0 a 100
+            this.isOverdriveActive = false;
+            this.overdriveTimer = 0;
+
+            // Estados de pulsación de carriles
+            this.fretPressed = [false, false, false, false];
+            this.fretGlowTimers = [0, 0, 0, 0];
+
+            // Partículas
+            this.particles = [];
+
+            // Audio sequencer beats
+            this.lastBeatTriggered = -1;
+
+            this.resize();
+            this.bindEvents();
+            this.loop();
+        }
+
+        resize() {
+            this.canvas.width = this.canvas.clientWidth;
+            this.canvas.height = this.canvas.clientHeight;
+        }
+
+        selectSong(idx) {
+            this.currentSongIdx = idx;
+            this.song = SONGS[idx];
+
+            document.querySelectorAll('.song-btn').forEach((b, i) => {
+                if (i === idx) {
+                    b.className = 'song-btn w-full p-3 rounded-xl border-2 border-emerald-500 bg-emerald-950/40 hover:bg-emerald-900/60 transition flex items-center justify-between';
+                } else {
+                    b.className = 'song-btn w-full p-3 rounded-xl border border-slate-700 bg-slate-800/60 hover:bg-slate-800 transition flex items-center justify-between';
+                }
+            });
+        }
+
+        startTrack() {
+            sound.init();
+            this.notes = this.song.generateNotes();
+            this.totalNotesCount = this.notes.length;
+
+            this.score = 0;
+            this.streak = 0;
+            this.maxStreak = 0;
+            this.multiplier = 1;
+            this.perfectCount = 0;
+            this.snr = 75;
+            this.overdriveMeter = 0;
+            this.isOverdriveActive = false;
+            this.songTime = -1.8; // Cuenta regresiva inicial
+            this.lastBeatTriggered = -1;
+            this.isPlaying = true;
+
+            document.getElementById('start-overlay').classList.add('hidden');
+            document.getElementById('game-over-modal').classList.add('hidden');
+            this.updateHud();
+        }
+
+        triggerFretPress(lane) {
+            if (!this.isPlaying) return;
+            this.fretPressed[lane] = true;
+            this.fretGlowTimers[lane] = 0.18;
+
+            // Iluminar botón visual
+            const btn = document.getElementById(`fret-${lane}`);
+            if (btn) btn.classList.add('scale-95', 'brightness-125');
+
+            // Ventana de acierto (Hit Window)
+            // Tiempo de llegada de notas al receptor
+            const hitWindowPerfect = 0.075; // ±75ms
+            const hitWindowGreat = 0.14;    // ±140ms
+            const hitWindowGood = 0.22;     // ±220ms
+
+            let noteFound = null;
+            let minDiff = 999;
+
+            for (let i = 0; i < this.notes.length; i++) {
+                const n = this.notes[i];
+                if (n.lane === lane && !n.hit && !n.missed) {
+                    const diff = Math.abs(n.time - this.songTime);
+                    if (diff < hitWindowGood && diff < minDiff) {
+                        minDiff = diff;
+                        noteFound = n;
+                    }
+                }
+            }
+
+            if (noteFound) {
+                noteFound.hit = true;
+                sound.playFretNote(lane, this.streak);
+
+                let rating = 'GOOD!';
+                let pts = 50;
+                let colorClass = 'text-amber-400';
+
+                if (minDiff <= hitWindowPerfect) {
+                    rating = 'PERFECT!';
+                    pts = 300;
+                    colorClass = 'text-cyan-300';
+                    this.perfectCount++;
+                } else if (minDiff <= hitWindowGreat) {
+                    rating = 'GREAT!';
+                    pts = 150;
+                    colorClass = 'text-emerald-400';
+                }
+
+                // Combo y multiplicador
+                this.streak++;
+                if (this.streak > this.maxStreak) this.maxStreak = this.streak;
+
+                if (this.streak >= 30) this.multiplier = 4;
+                else if (this.streak >= 20) this.multiplier = 3;
+                else if (this.streak >= 10) this.multiplier = 2;
+                else this.multiplier = 1;
+
+                if (this.isOverdriveActive) this.multiplier *= 2;
+
+                this.score += pts * this.multiplier;
+                this.snr = Math.min(100, this.snr + 2.5);
+                this.overdriveMeter = Math.min(100, this.overdriveMeter + 2.0);
+
+                this.showHitFeedback(rating, colorClass);
+                this.spawnHitParticles(lane);
+            } else {
+                // Golpe en falso
+                sound.playMiss();
+                this.streak = 0;
+                this.multiplier = 1;
+                this.snr = Math.max(0, this.snr - 3);
+            }
+
+            this.updateHud();
+        }
+
+        triggerFretRelease(lane) {
+            this.fretPressed[lane] = false;
+            const btn = document.getElementById(`fret-${lane}`);
+            if (btn) btn.classList.remove('scale-95', 'brightness-125');
+        }
+
+        activateOverdrive() {
+            if (this.overdriveMeter >= 50 && !this.isOverdriveActive) {
+                this.isOverdriveActive = true;
+                this.overdriveTimer = 8.0; // 8 segundos de éxtasis
+                this.overdriveMeter = 0;
+                sound.playOverdrive();
+                this.updateHud();
+            }
+        }
+
+        showHitFeedback(text, colorClass) {
+            const el = document.getElementById('hit-feedback');
+            const txt = document.getElementById('feedback-text');
+            const streak = document.getElementById('streak-text');
+
+            txt.textContent = text;
+            txt.className = `font-orbitron font-black text-3xl md:text-5xl tracking-widest block drop-shadow-lg ${colorClass}`;
+            streak.textContent = this.streak > 1 ? `Combo x${this.streak}` : '';
+
+            el.style.opacity = '1';
+            el.style.transform = 'translateY(-50%) scale(1.15)';
+            clearTimeout(this.feedbackTimeout);
+            this.feedbackTimeout = setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-50%) scale(1.0)';
+            }, 300);
+        }
+
+        spawnHitParticles(lane) {
+            const lanePos = this.getFretBottomPosition(lane);
+            const style = LANE_STYLES[lane];
+
+            for (let i = 0; i < 20; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 8;
+                this.particles.push({
+                    x: lanePos.x,
+                    y: lanePos.y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,
+                    radius: 3 + Math.random() * 5,
+                    color: style.color,
+                    alpha: 1.0,
+                    decay: 0.04
+                });
+            }
+        }
+
+        updateHud() {
+            document.getElementById('score-display').textContent = this.score.toLocaleString();
+            document.getElementById('snr-bar').style.width = `${this.snr}%`;
+
+            const badge = document.getElementById('multiplier-badge');
+            badge.textContent = `${this.multiplier}X`;
+            if (this.isOverdriveActive) {
+                badge.className = 'font-orbitron font-black text-xl md:text-2xl text-fuchsia-300 bg-fuchsia-950 border border-fuchsia-400 px-2.5 py-0.5 rounded-lg animate-pulse';
+            } else if (this.multiplier >= 4) {
+                badge.className = 'font-orbitron font-black text-xl md:text-2xl text-rose-300 bg-rose-950 border border-rose-500 px-2.5 py-0.5 rounded-lg';
+            } else if (this.multiplier >= 2) {
+                badge.className = 'font-orbitron font-black text-xl md:text-2xl text-amber-300 bg-amber-950 border border-amber-500 px-2.5 py-0.5 rounded-lg';
+            } else {
+                badge.className = 'font-orbitron font-black text-xl md:text-2xl text-slate-300 bg-slate-800 border border-slate-700 px-2.5 py-0.5 rounded-lg';
+            }
+
+            // Botón Overdrive
+            const odBtn = document.getElementById('btn-overdrive');
+            if (this.overdriveMeter >= 50 && !this.isOverdriveActive) {
+                odBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                odBtn.classList.add('neon-glow-purple', 'animate-bounce');
+            } else {
+                odBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                odBtn.classList.remove('neon-glow-purple', 'animate-bounce');
+            }
+        }
+
+        bindEvents() {
+            window.addEventListener('resize', () => this.resize());
+
+            // Teclado (D, F, J, K o A, S, K, L)
+            const keyMap = {
+                'KeyD': 0, 'KeyA': 0,
+                'KeyF': 1, 'KeyS': 1,
+                'KeyJ': 2, 'KeyK': 3, 'KeyL': 3
+            };
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    this.activateOverdrive();
+                    return;
+                }
+                const lane = keyMap[e.code];
+                if (lane !== undefined && !this.fretPressed[lane]) {
+                    e.preventDefault();
+                    this.triggerFretPress(lane);
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const lane = keyMap[e.code];
+                if (lane !== undefined) {
+                    this.triggerFretRelease(lane);
+                }
+            });
+
+            // Botones táctiles inferiores
+            document.querySelectorAll('.fret-btn').forEach(btn => {
+                const lane = parseInt(btn.dataset.lane);
+                btn.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    this.triggerFretPress(lane);
+                });
+                btn.addEventListener('pointerup', () => this.triggerFretRelease(lane));
+                btn.addEventListener('pointerleave', () => this.triggerFretRelease(lane));
+            });
+
+            // UI
+            document.querySelectorAll('.song-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    this.selectSong(parseInt(btn.dataset.track));
+                });
+            });
+
+            document.getElementById('btn-start-game').addEventListener('click', () => {
+                this.startTrack();
+            });
+
+            document.getElementById('btn-overdrive').addEventListener('click', () => {
+                this.activateOverdrive();
+            });
+
+            document.getElementById('btn-replay').addEventListener('click', () => {
+                this.startTrack();
+            });
+
+            document.getElementById('btn-change-song').addEventListener('click', () => {
+                this.isPlaying = false;
+                document.getElementById('game-over-modal').classList.add('hidden');
+                document.getElementById('start-overlay').classList.remove('hidden');
+            });
+
+            document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+                sound.muted = !sound.muted;
+                document.getElementById('sound-icon').textContent = sound.muted ? '🔇' : '🔊';
+            });
+        }
+
+        update(dt) {
+            if (!this.isPlaying) return;
+
+            this.songTime += dt;
+
+            // Manejo de Overdrive
+            if (this.isOverdriveActive) {
+                this.overdriveTimer -= dt;
+                if (this.overdriveTimer <= 0) {
+                    this.isOverdriveActive = false;
+                    this.updateHud();
+                }
+            }
+
+            // Disparador procedural de audio de fondo (percusión y bajo)
+            const secondsPerBeat = 60 / this.song.bpm;
+            const currentBeat = Math.floor(this.songTime / secondsPerBeat);
+
+            if (currentBeat > this.lastBeatTriggered && currentBeat >= 0) {
+                this.lastBeatTriggered = currentBeat;
+
+                const beatInBar = currentBeat % 4;
+
+                // Bombo en tiempos 0 y 2
+                if (beatInBar === 0 || beatInBar === 2) {
+                    sound.playKick();
+                }
+                // Caja en tiempos 1 y 3
+                if (beatInBar === 1 || beatInBar === 3) {
+                    sound.playSnare();
+                }
+                // Hi-Hat en cada tiempo
+                sound.playHiHat();
+
+                // Riff de bajo
+                const bassNote = this.song.bassRiff[currentBeat % this.song.bassRiff.length];
+                sound.playBass(bassNote, null, secondsPerBeat * 0.9);
+            }
+
+            // Chequeo de notas perdidas (Missed)
+            const missThreshold = 0.22;
+            for (let i = 0; i < this.notes.length; i++) {
+                const n = this.notes[i];
+                if (!n.hit && !n.missed && (this.songTime - n.time) > missThreshold) {
+                    n.missed = true;
+                    this.streak = 0;
+                    this.multiplier = 1;
+                    this.snr = Math.max(0, this.snr - 6);
+                    this.showHitFeedback('MISS', 'text-rose-500');
+                    sound.playMiss();
+                    this.updateHud();
+
+                    // Si el SNR cae a 0 -> Quench del imán
+                    if (this.snr <= 0) {
+                        this.finishGame(false);
+                        return;
+                    }
+                }
+            }
+
+            // Fin de la canción
+            const songTotalSeconds = this.song.durationBars * 4 * secondsPerBeat;
+            if (this.songTime > songTotalSeconds + 2.0) {
+                this.finishGame(true);
+            }
+
+            // Timers de brillo en los botones
+            for (let i = 0; i < 4; i++) {
+                if (this.fretGlowTimers[i] > 0) this.fretGlowTimers[i] -= dt;
+            }
+
+            // Partículas
+            for (let i = this.particles.length - 1; i >= 0; i--) {
+                const p = this.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) this.particles.splice(i, 1);
+            }
+        }
+
+        finishGame(success) {
+            this.isPlaying = false;
+            const modal = document.getElementById('game-over-modal');
+            modal.classList.remove('hidden');
+
+            const title = document.getElementById('result-title');
+            const sub = document.getElementById('result-subtitle');
+            const icon = document.getElementById('result-icon');
+
+            if (success) {
+                icon.textContent = '🏆';
+                title.textContent = '¡PROTOCOLO FINALIZADO!';
+                title.className = 'font-orbitron text-2xl md:text-3xl text-emerald-400 font-black mb-1';
+                sub.textContent = 'Señal de Resonancia Magnética impecable sin artefactos de movimiento.';
+            } else {
+                icon.textContent = '⚠️';
+                title.textContent = '¡MAGNET QUENCH!';
+                title.className = 'font-orbitron text-2xl md:text-3xl text-rose-500 font-black mb-1';
+                sub.textContent = 'La relación Señal/Ruido cayó a cero y el helio se evaporó. ¡Reintenta!';
+            }
+
+            document.getElementById('final-score').textContent = this.score.toLocaleString();
+            document.getElementById('max-streak').textContent = `${this.maxStreak} notas`;
+            document.getElementById('perfect-count').textContent = `${this.perfectCount}`;
+            const hitNotes = this.notes.filter(n => n.hit).length;
+            const accuracy = this.totalNotesCount > 0 ? Math.round((hitNotes / this.totalNotesCount) * 100) : 100;
+            document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+        }
+
+        // Posición proyectada de los receptores en la base de la pantalla
+        getFretBottomPosition(lane) {
+            const w = this.canvas.width;
+            const h = this.canvas.height;
+            const hitLineY = h - 110;
+
+            const bottomWidth = Math.min(540, w * 0.88);
+            const startX = (w - bottomWidth) / 2;
+            const laneWidth = bottomWidth / 4;
+
+            return {
+                x: startX + (lane + 0.5) * laneWidth,
+                y: hitLineY
+            };
+        }
+
+        draw() {
+            const ctx = this.ctx;
+            const w = this.canvas.width;
+            const h = this.canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. FONDO DE GÓNDOLA Y TÚNEL DE RESONANCIA
+            const bgGrad = ctx.createRadialGradient(w / 2, h * 0.35, 50, w / 2, h * 0.5, w * 0.7);
+            bgGrad.addColorStop(0, this.isOverdriveActive ? '#3b0764' : '#041c2c');
+            bgGrad.addColorStop(1, '#020617');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            // Anillos magnéticos concéntricos en el horizonte
+            ctx.strokeStyle = this.isOverdriveActive ? 'rgba(232, 121, 249, 0.25)' : 'rgba(6, 182, 212, 0.15)';
+            ctx.lineWidth = 2;
+            const horizonY = h * 0.2;
+            for (let r = 80; r < w * 0.6; r += 65) {
+                ctx.beginPath();
+                ctx.ellipse(w / 2, horizonY, r, r * 0.4, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // 2. HIGHWAY 3D (PISTA EN PERSPECTIVA)
+            const topWidth = Math.min(180, w * 0.3);
+            const bottomWidth = Math.min(540, w * 0.88);
+            const topY = horizonY;
+            const bottomY = h - 40;
+            const hitLineY = h - 110;
+
+            const topLeftX = (w - topWidth) / 2;
+            const topRightX = topLeftX + topWidth;
+            const bottomLeftX = (w - bottomWidth) / 2;
+            const bottomRightX = bottomLeftX + bottomWidth;
+
+            // Cuerpo de la autopista
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(topLeftX, topY);
+            ctx.lineTo(topRightX, topY);
+            ctx.lineTo(bottomRightX, bottomY);
+            ctx.lineTo(bottomLeftX, bottomY);
+            ctx.closePath();
+            ctx.fillStyle = this.isOverdriveActive ? 'rgba(88, 28, 135, 0.85)' : 'rgba(15, 23, 42, 0.9)';
+            ctx.fill();
+
+            // Bordes exteriores de neón
+            ctx.strokeStyle = this.isOverdriveActive ? '#f472b6' : '#06b6d4';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(topLeftX, topY);
+            ctx.lineTo(bottomLeftX, bottomY);
+            ctx.moveTo(topRightX, topY);
+            ctx.lineTo(bottomRightX, bottomY);
+            ctx.stroke();
+
+            // Líneas divisorias de carriles (4 carriles -> 3 divisores interiores)
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1.5;
+            for (let i = 1; i < 4; i++) {
+                const topX = topLeftX + (topWidth / 4) * i;
+                const bottomX = bottomLeftX + (bottomWidth / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(topX, topY);
+                ctx.lineTo(bottomX, bottomY);
+                ctx.stroke();
+            }
+
+            // Barras transversales de pulso magnético (Fret markers)
+            const beatSeconds = 60 / this.song.bpm;
+            const scrollSpeed = 1.8; // Segundos que tarda una nota de arriba a abajo
+            const beatOffset = (this.songTime % beatSeconds) / beatSeconds;
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = 1;
+            for (let b = 0; b < 10; b++) {
+                const p = (b + beatOffset) / 10;
+                const barY = topY + Math.pow(p, 1.8) * (hitLineY - topY);
+                const curW = topWidth + Math.pow(p, 1.8) * (bottomWidth - topWidth);
+                const curX = (w - curW) / 2;
+
+                ctx.beginPath();
+                ctx.moveTo(curX, barY);
+                ctx.lineTo(curX + curW, barY);
+                ctx.stroke();
+            }
+
+            // 3. BARRA Y DIANAS DE LA ZONA DE IMPACTO (HIT TARGETS)
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            const curHitW = topWidth + Math.pow((hitLineY - topY) / (bottomY - topY), 1.8) * (bottomWidth - topWidth);
+            const curHitX = (w - curHitW) / 2;
+            ctx.moveTo(curHitX, hitLineY);
+            ctx.lineTo(curHitX + curHitW, hitLineY);
+            ctx.stroke();
+
+            // Dibujar los 4 receptores circulares
+            for (let lane = 0; lane < 4; lane++) {
+                const lanePos = this.getFretBottomPosition(lane);
+                const style = LANE_STYLES[lane];
+                const isPressed = this.fretPressed[lane] || this.fretGlowTimers[lane] > 0;
+
+                ctx.beginPath();
+                ctx.arc(lanePos.x, lanePos.y, 22, 0, Math.PI * 2);
+                ctx.fillStyle = isPressed ? style.color : 'rgba(15, 23, 42, 0.7)';
+                ctx.fill();
+                ctx.lineWidth = isPressed ? 4 : 2.5;
+                ctx.strokeStyle = style.color;
+                ctx.stroke();
+
+                // Anillo exterior de resplandor
+                if (isPressed) {
+                    ctx.beginPath();
+                    ctx.arc(lanePos.x, lanePos.y, 30, 0, Math.PI * 2);
+                    ctx.strokeStyle = style.glow;
+                    ctx.lineWidth = 3;
+                    ctx.stroke();
+                }
+            }
+
+            // 4. DIBUJAR NOTAS DESCENDENTES
+            for (let i = 0; i < this.notes.length; i++) {
+                const n = this.notes[i];
+                if (n.hit || n.missed) continue;
+
+                // Tiempo restante para alcanzar la línea
+                const timeDiff = n.time - this.songTime;
+
+                // Visible si está en el horizonte (-0.2 a scrollSpeed)
+                if (timeDiff > -0.2 && timeDiff < scrollSpeed) {
+                    // Progresión no lineal para perspectiva 3D
+                    const progress = 1 - (timeDiff / scrollSpeed);
+                    const pCurve = Math.pow(Math.max(0, Math.min(1, progress)), 1.8);
+
+                    const noteY = topY + pCurve * (hitLineY - topY);
+                    const curW = topWidth + pCurve * (bottomWidth - topWidth);
+                    const curStartX = (w - curW) / 2;
+                    const laneW = curW / 4;
+                    const noteX = curStartX + (n.lane + 0.5) * laneW;
+                    const noteRadius = 8 + pCurve * 15;
+
+                    const style = LANE_STYLES[n.lane];
+
+                    ctx.save();
+                    // Sombra / brillo
+                    ctx.shadowColor = style.color;
+                    ctx.shadowBlur = 15;
+
+                    // Esfera / gema de la nota
+                    ctx.beginPath();
+                    ctx.arc(noteX, noteY, noteRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = style.color;
+                    ctx.fill();
+
+                    // Borde blanco de alto contraste
+                    ctx.lineWidth = 2.5;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.stroke();
+
+                    // Reflejo central
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.beginPath();
+                    ctx.arc(noteX - noteRadius * 0.3, noteY - noteRadius * 0.3, noteRadius * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            ctx.restore();
+
+            // 5. PARTÍCULAS
+            this.particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        loop() {
+            const now = performance.now();
+            const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+            this.lastFrameTime = now;
+
+            this.update(dt);
+            this.draw();
+
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // --- ARRANQUE AUTOMÁTICO ---
+    let game;
+    window.addEventListener('DOMContentLoaded', () => {
+        game = new RadBeatHero();
+    });
+    </script>
+</body>
+</html>

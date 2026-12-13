@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BI-RADS Detective | Simulador de Mamografía & Screening Senológico</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Monitor Mamográfico de Grado Médico */
+        .mammo-viewport {
+            background-color: #050505;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.95), 0 0 25px rgba(244, 63, 94, 0.1);
+            position: relative;
+            cursor: crosshair;
+        }
+
+        /* Lupa de Magnificación */
+        #magnifier-glass {
+            position: absolute;
+            width: 170px;
+            height: 170px;
+            border-radius: 50%;
+            border: 2px solid #f43f5e;
+            box-shadow: 0 0 25px rgba(244, 63, 94, 0.45), inset 0 0 20px rgba(0,0,0,0.7);
+            pointer-events: none;
+            display: none;
+            overflow: hidden;
+            z-index: 50;
+            background-color: #0a0a0a;
+        }
+
+        /* Estilo para los botones de selección */
+        .btn-select-pill {
+            transition: all 0.15s ease-in-out;
+        }
+        .btn-select-pill.active {
+            border-color: #f43f5e;
+            background-color: rgba(244, 63, 94, 0.15);
+            color: #ffffff;
+            font-weight: 700;
+            box-shadow: 0 0 10px rgba(244, 63, 94, 0.25);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER: ESTACIÓN SENOLÓGICA PACS -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 font-bold text-lg shadow-inner">
+                🎀
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">BI-RADS DETECTIVE</span>
+                    <span id="protocol-badge" class="text-[10px] bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.5 rounded mono-console font-bold">MAMMO 5MP PACS</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mono-console">
+                    Caso: <span id="case-code" class="text-rose-400 font-bold">#MAM-402</span> • <span id="case-patient">Mujer 54a • Screening Asintomático</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Casos, Precisión y Score -->
+        <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="stat-case-idx" class="text-rose-400 font-bold">1 / 8</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PRECISIÓN:</span>
+                <span id="stat-accuracy" class="text-emerald-400 font-bold">100%</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">PUNTOS:</span>
+                <span id="stat-score" class="text-amber-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Botones de Utilidad: Sonido, Atlas BI-RADS -->
+        <div class="flex items-center gap-2">
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-birads-atlas" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-rose-400 text-xs transition font-bold" title="Atlas BI-RADS">
+                📖 Atlas
+            </button>
+        </div>
+    </header>
+
+    <!-- CUERPO PRINCIPAL (VISOR MAMOGRÁFICO 5MP + PANEL DE DICTAMEN) -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- LADO IZQUIERDO / CENTRAL: PANTALLA MAMOGRÁFICA INTERACTIVA -->
+        <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+            
+            <!-- Barra de Herramientas de Imagen Mamográfica -->
+            <div class="h-10 bg-slate-950/90 border-b border-slate-800/80 px-4 flex items-center justify-between z-20 text-xs mono-console shrink-0">
+                <div class="flex items-center gap-2">
+                    <button id="tool-zoom" class="px-2.5 py-1 rounded bg-rose-950 border border-rose-600/70 text-rose-300 font-bold flex items-center gap-1 hover:bg-rose-900 transition text-[11px]">
+                        🔍 LUPA 3X
+                    </button>
+                    <button id="tool-invert" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 flex items-center gap-1 hover:bg-slate-800 transition text-[11px]">
+                        🌓 INVERTIR
+                    </button>
+                    <button id="tool-measure" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-800 text-slate-300 flex items-center gap-1 hover:bg-slate-800 transition text-[11px]">
+                        📏 CALIBRE
+                    </button>
+                </div>
+
+                <!-- Proyección Activa & Tomosíntesis Slider -->
+                <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-1 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-slate-400 text-[10px]">PROY:</span>
+                        <button id="proj-mlo" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-600 text-white">MLO</button>
+                        <button id="proj-cc" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white">CC</button>
+                    </div>
+
+                    <div class="hidden sm:flex items-center gap-2 bg-slate-900/90 px-2 py-0.5 rounded border border-slate-800">
+                        <span class="text-[10px] text-amber-400 font-bold">TOMO 3D:</span>
+                        <input id="slider-tomo" type="range" min="1" max="15" value="8" class="w-20 h-1.5 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-rose-500">
+                        <span id="tomo-slice-num" class="text-[10px] text-slate-300 font-bold w-6 text-right">08/15</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Área del Canvas / Monitor Radiológico -->
+            <div id="mammo-container" class="flex-1 relative flex items-center justify-center mammo-viewport overflow-hidden">
+                <canvas id="mammo-canvas" class="max-h-full max-w-full shadow-2xl"></canvas>
+                
+                <!-- Lupa circular interactiva -->
+                <div id="magnifier-glass">
+                    <canvas id="magnifier-canvas" width="170" height="170"></canvas>
+                </div>
+
+                <!-- HUD Overlay con Anotaciones Clínicas (Cuadrantes, Escalas) -->
+                <div class="absolute top-3 left-4 pointer-events-none text-slate-500 font-mono text-[10px] space-y-0.5">
+                    <div>MOD: DIGITAL MAMMOGRAPHY & TOMO 3D</div>
+                    <div>FILTER: Rh/Rh • kV: 29 • mAs: 142</div>
+                    <div>RESOLUCIÓN: 50 μm/pixel • DICOM 3.0</div>
+                    <div id="hud-density-tip" class="text-rose-400 font-bold mt-1">DENSIDAD: ACR TIPO B</div>
+                </div>
+
+                <div class="absolute bottom-3 left-4 pointer-events-none text-slate-500 font-mono text-[10px]">
+                    <span class="text-slate-400">LAT:</span> <span id="hud-laterality" class="text-white font-bold">MAMA DERECHA (MD)</span>
+                </div>
+
+                <div class="absolute bottom-3 right-4 pointer-events-none text-slate-500 font-mono text-[10px]">
+                    <span class="text-slate-400">HERRAMIENTA:</span> <span id="hud-tool" class="text-rose-400 font-bold">LUPA ACTIVA (Pasa el cursor)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- LADO DERECHO: CONSOLA DE EVALUACIÓN Y REPORTE BI-RADS -->
+        <section class="w-full lg:w-[460px] bg-slate-950 p-4 flex flex-col justify-between shrink-0 relative overflow-y-auto">
+            
+            <div class="space-y-4">
+                <!-- Ficha del Paciente / Historia Clínica -->
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[10px] uppercase font-bold tracking-widest text-rose-400 mono-console">HISTORIA CLÍNICA & MOTIVO</span>
+                        <span id="case-age" class="text-xs bg-slate-800 px-2 py-0.5 rounded text-slate-300 mono-console font-bold">54 años</span>
+                    </div>
+                    <h2 id="clinical-title" class="text-sm font-bold text-white mb-1">Control rutinario de screening anual</h2>
+                    <p id="clinical-antecedents" class="text-xs text-slate-400 leading-relaxed">
+                        Paciente asintomática sin nódulos palpables ni telorrea. Sin antecedentes familiares de Ca mama de primer grado. Menopausia a los 50a.
+                    </p>
+                </div>
+
+                <!-- PASO 1: Composición Tisular Mamaria (Densidad ACR) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console flex items-center justify-between">
+                        <span>1. Densidad Mamaria (ACR)</span>
+                        <span id="density-help" class="text-[10px] text-rose-400 cursor-pointer hover:underline">¿Guía?</span>
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-density="A" class="btn-select-pill btn-density px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            <span class="font-bold text-rose-400">A:</span> Predominio Graso (<25%)
+                        </button>
+                        <button data-density="B" class="btn-select-pill btn-density px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 active">
+                            <span class="font-bold text-rose-400">B:</span> Densidades Dispersas
+                        </button>
+                        <button data-density="C" class="btn-select-pill btn-density px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            <span class="font-bold text-rose-400">C:</span> Heterogéneamente Densa
+                        </button>
+                        <button data-density="D" class="btn-select-pill btn-density px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            <span class="font-bold text-rose-400">D:</span> Extremadamente Densa
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 2: Hallazgo Principal Observado -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        2. Hallazgo Principal Dominante
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-finding="none" class="btn-select-pill btn-finding px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            Normal / Sin Hallazgos
+                        </button>
+                        <button data-finding="benign_mass" class="btn-select-pill btn-finding px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            Nódulo Circunscrito Oval
+                        </button>
+                        <button data-finding="spiculated_mass" class="btn-select-pill btn-finding px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            Masa Irregular Espiculada
+                        </button>
+                        <button data-finding="calc_pleomorphic" class="btn-select-pill btn-finding px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            Microcalcif. Pleomórficas
+                        </button>
+                        <button data-finding="calc_benign" class="btn-select-pill btn-finding px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            Calcif. Popcorn / Benignas
+                        </button>
+                        <button data-finding="distortion" class="btn-select-pill btn-finding px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800">
+                            Distorsión de Arquitectura
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 3: Categoría Final BI-RADS -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        3. Clasificación BI-RADS Final
+                    </label>
+                    <div class="grid grid-cols-4 gap-1.5 text-center">
+                        <button data-birads="0" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-amber-400 hover:bg-slate-800">
+                            0 <span class="block text-[9px] font-normal text-slate-400">Incompleto</span>
+                        </button>
+                        <button data-birads="1" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-emerald-400 hover:bg-slate-800">
+                            1 <span class="block text-[9px] font-normal text-slate-400">Negativo</span>
+                        </button>
+                        <button data-birads="2" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-emerald-400 hover:bg-slate-800">
+                            2 <span class="block text-[9px] font-normal text-slate-400">Benigno</span>
+                        </button>
+                        <button data-birads="3" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-yellow-400 hover:bg-slate-800">
+                            3 <span class="block text-[9px] font-normal text-slate-400">Prob. Benigno</span>
+                        </button>
+                        <button data-birads="4A" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-orange-400 hover:bg-slate-800">
+                            4A <span class="block text-[9px] font-normal text-slate-400">Baja Sospecha</span>
+                        </button>
+                        <button data-birads="4B" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-orange-500 hover:bg-slate-800">
+                            4B <span class="block text-[9px] font-normal text-slate-400">Sospecha Mod.</span>
+                        </button>
+                        <button data-birads="4C" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-rose-500 hover:bg-slate-800">
+                            4C <span class="block text-[9px] font-normal text-slate-400">Alta Sospecha</span>
+                        </button>
+                        <button data-birads="5" class="btn-select-pill btn-birads py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-black text-red-500 hover:bg-slate-800">
+                            5 <span class="block text-[9px] font-normal text-slate-400">>95% Maligno</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PASO 4: Conducta Médica Recomendada -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
+                        4. Conducta / Manejo Clínico
+                    </label>
+                    <select id="select-conduct" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-rose-500 mono-console">
+                        <option value="annual">Cribado mamográfico anual de rutina</option>
+                        <option value="short_followup">Control a corto plazo en 6 meses (unilateral)</option>
+                        <option value="eco_complementary">Completar con Ecografía Mamaria / Proyecciones Adicionales</option>
+                        <option value="biopsy_core">Biopsia percutánea con aguja gruesa (Core Biopsy / BAG)</option>
+                        <option value="biopsy_stereo">Biopsia percutánea asistida por vacío / Estereotaxia (BAV)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- BOTÓN DE EMISIÓN DE DICTAMEN -->
+            <div class="mt-4 pt-3 border-t border-slate-800 flex gap-2">
+                <button id="btn-submit-report" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 font-extrabold text-white text-xs tracking-wider uppercase transition shadow-lg shadow-rose-900/30 flex items-center justify-center gap-2">
+                    <span>EMITIR INFORME OFICIAL PACS</span>
+                    <span>📑</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE FEEDBACK / INFORME CLÍNICO -->
+    <div id="modal-feedback" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative overflow-hidden">
+            <div id="feedback-glow" class="absolute -top-16 -left-16 w-36 h-36 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="flex items-center gap-3 mb-4">
+                <div id="feedback-icon" class="w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold">
+                    ✓
+                </div>
+                <div>
+                    <h3 id="feedback-result-title" class="text-lg font-black text-white">¡Diagnóstico Exacto!</h3>
+                    <p id="feedback-points" class="text-xs text-amber-400 font-bold mono-console">+150 PUNTOS OBTENIDOS</p>
+                </div>
+            </div>
+
+            <!-- Comparación de Dictamen -->
+            <div class="bg-slate-950 rounded-xl p-3 border border-slate-800 text-xs space-y-2 mb-4">
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">Tu BI-RADS:</span>
+                    <span id="feedback-user-birads" class="font-bold text-white">4C</span>
+                </div>
+                <div class="flex justify-between border-b border-slate-800/80 pb-1.5">
+                    <span class="text-slate-400">BI-RADS Estándar de Oro:</span>
+                    <span id="feedback-gold-birads" class="font-bold text-rose-400">4C</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Conducta Adecuada:</span>
+                    <span id="feedback-conduct" class="font-bold text-emerald-400">Biopsia Estereotáxica</span>
+                </div>
+            </div>
+
+            <!-- Perla Radiológica y Justificación -->
+            <div class="mb-5">
+                <h4 class="text-xs font-bold text-rose-400 uppercase tracking-wider mb-1 mono-console">Perla Senológica:</h4>
+                <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
+                    Las microcalcificaciones finas pleomórficas agrupadas con morfología en ramificación o distribución segmentaria tienen un valor predictivo positivo de malignidad superior al 50-70%, requiriendo típicamente biopsia percutánea guiada por estereotaxia o tomosíntesis para descartar Carcinoma Ductal In Situ (CDIS).
+                </p>
+            </div>
+
+            <button id="btn-next-case" class="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-500 font-black text-white text-xs tracking-wider uppercase transition shadow-lg">
+                SIGUIENTE CASO CLÍNICO ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL ATLAS BI-RADS DE CONSULTA RÁPIDA -->
+    <div id="modal-atlas" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-rose-400 text-lg">📖</span>
+                    <h3 class="text-sm font-black text-white tracking-wider uppercase">Atlas Resumido ACR BI-RADS 5ª Edición</h3>
+                </div>
+                <button id="btn-close-atlas" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+
+            <div class="overflow-y-auto space-y-4 pr-1 text-xs text-slate-300">
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-rose-400 block mb-1">DENSIDAD MAMARIA (ACR A-D):</span>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-400">
+                        <li><strong>A:</strong> Casi totalmente grasa (<25% tejido fibroglandular). Alta sensibilidad.</li>
+                        <li><strong>B:</strong> Densidades fibroglandulares dispersas (25-50%).</li>
+                        <li><strong>C:</strong> Heterogéneamente densas (50-75%). Puede enmascarar masas pequeñas.</li>
+                        <li><strong>D:</strong> Extremadamente densas (>75%). Reduce notablemente la sensibilidad mamográfica.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-rose-400 block mb-1">CATEGORÍAS BI-RADS:</span>
+                    <div class="grid grid-cols-2 gap-2 text-[11px]">
+                        <div><strong class="text-amber-400">BI-RADS 0:</strong> Incompleto. Requiere proyecciones extras o eco.</div>
+                        <div><strong class="text-emerald-400">BI-RADS 1:</strong> Negativa. 0% malignidad. Cribado habitual.</div>
+                        <div><strong class="text-emerald-400">BI-RADS 2:</strong> Benigna (quiste simple, ganglio intramamario). ~0% malignidad.</div>
+                        <div><strong class="text-yellow-400">BI-RADS 3:</strong> Probablemente benigno (<2% malig). Control 6m.</div>
+                        <div><strong class="text-orange-400">BI-RADS 4A:</strong> Baja sospecha (2 - 10%). Requiere biopsia.</div>
+                        <div><strong class="text-orange-500">BI-RADS 4B:</strong> Sospecha moderada (10 - 50%). Requiere biopsia.</div>
+                        <div><strong class="text-rose-500">BI-RADS 4C:</strong> Alta sospecha (50 - 95%). Requiere biopsia.</div>
+                        <div><strong class="text-red-500">BI-RADS 5:</strong> Altamente sugerente de malignidad (>95%). Biopsia imperativa.</div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                    <span class="font-bold text-rose-400 block mb-1">MICROCALCIFICACIONES:</span>
+                    <p class="text-slate-400 mb-1">
+                        <strong>Típicamente benignas:</strong> Vasculares en rieles, cutáneas, cáscara de huevo, lechada de cal o en palomitas de maíz (fibroadenoma involutivo).
+                    </p>
+                    <p class="text-slate-400">
+                        <strong>Sospechosas:</strong> Amorfas (4B), heterogéneas gruesas (4B), finas pleomórficas (4C), finas lineales ramificadas (4C/5).
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE AUDIO Y LÓGICA DE JUEGO -->
+    <script>
+        // --- MOTOR DE SÍNTESIS DE AUDIO (Web Audio API) ---
+        class MammoSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playClick() {
+                if (!this.enabled) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(650, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.05);
+            }
+
+            playSuccess() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const freqs = [523.25, 659.25, 783.99, 1046.50]; // Acorde C Mayor brillante
+                freqs.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + i * 0.07);
+                    gain.gain.setValueAtTime(0.12, now + i * 0.07);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.07);
+                    osc.stop(now + i * 0.07 + 0.4);
+                });
+            }
+
+            playWarning() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.setValueAtTime(220, now + 0.12);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.32);
+            }
+        }
+
+        const soundEngine = new MammoSoundEngine();
+
+        // --- BASE DE DATOS DE CASOS CLÍNICOS REALES DE SENOLOGÍA ---
+        const CASES = [
+            {
+                id: "MAM-401",
+                age: "58 años",
+                title: "Microcalcificaciones sospechosas en mama derecha",
+                antecedents: "Screening bienal de rutina. Paciente asintomática, examen físico mamario normal sin masas palpables.",
+                density: "B",
+                laterality: "MAMA DERECHA (MD)",
+                targetFinding: "calc_pleomorphic",
+                targetBirads: "4C",
+                targetConduct: "biopsy_stereo",
+                pearl: "Las microcalcificaciones finas pleomórficas agrupadas con patrón lineal o segmentario en el Cuadrante Superior Externo presentan alta correlación histológica con Carcinoma Ductal In Situ (CDIS). La biopsia percutánea guiada por estereotaxia o tomosíntesis es el estándar diagnóstico de elección.",
+                // Dibujo de patología en canvas
+                pathology: {
+                    type: "pleomorphic_calcifications",
+                    x: 0.58, // porcentaje relativo de ancho
+                    y: 0.38, // porcentaje relativo de altura
+                    count: 24,
+                    clusterRadius: 28
+                }
+            },
+            {
+                id: "MAM-402",
+                age: "63 años",
+                title: "Nódulo duro palpable en cuadrante superoexterno",
+                antecedents: "Mujer posmenopáusica consulta por nódulo duro e indoloro de 1 mes de evolución en CSE de mama izquierda. No móvil.",
+                density: "B",
+                laterality: "MAMA IZQUIERDA (MI)",
+                targetFinding: "spiculated_mass",
+                targetBirads: "5",
+                targetConduct: "biopsy_core",
+                pearl: "Una masa hiperdensa, de contorno irregular con márgenes netamente espiculados y retracción de los ligamentos de Cooper tiene un valor predictivo de malignidad >95% (BI-RADS 5). La conducta mandate es Biopsia con aguja gruesa (Core Biopsy) y marcaje con clip metálico.",
+                pathology: {
+                    type: "spiculated_mass",
+                    x: 0.52,
+                    y: 0.42,
+                    radius: 22,
+                    spicules: 16
+                }
+            },
+            {
+                id: "MAM-403",
+                age: "36 años",
+                title: "Mamografía basal con parénquima extremadamente denso",
+                antecedents: "Chequeo ginecológico habitual. Asintomática. Tejido mamario turgente a la palpación sin nódulos dominantes.",
+                density: "D",
+                laterality: "MAMA DERECHA (MD)",
+                targetFinding: "none",
+                targetBirads: "0",
+                targetConduct: "eco_complementary",
+                pearl: "En mamas con composición extremadamente densa (ACR Tipo D), el efecto de enmascaramiento disminuye drásticamente la sensibilidad mamográfica para detectar nódulos isodensos. Se categoriza como BI-RADS 0 y se prescribe ecografía mamaria bilateral complementaria.",
+                pathology: {
+                    type: "dense_obscuring",
+                    x: 0.5,
+                    y: 0.5
+                }
+            },
+            {
+                id: "MAM-404",
+                age: "52 años",
+                title: "Lesión gruesa densa con aspecto en palomitas de maíz",
+                antecedents: "Control asintomático. Lesión nodular conocida desde hace 8 años, asintomática e invariable.",
+                density: "A",
+                laterality: "MAMA IZQUIERDA (MI)",
+                targetFinding: "calc_benign",
+                targetBirads: "2",
+                targetConduct: "annual",
+                pearl: "Las calcificaciones densas y toscas en 'palomitas de maíz' (popcorn calcifications) son la manifestación clásica de la involución e hialinización de un fibroadenoma antiguo. Constituyen un hallazgo netamente benigno (BI-RADS 2) que solo requiere cribado anual.",
+                pathology: {
+                    type: "popcorn_calc",
+                    x: 0.48,
+                    y: 0.45,
+                    radius: 20
+                }
+            },
+            {
+                id: "MAM-405",
+                age: "47 años",
+                title: "Nódulo oval circunscrito de reciente aparición",
+                antecedents: "Screening anual. Se identifica nódulo de 12 mm en CSI que no estaba presente de forma concluyente en estudio previo.",
+                density: "B",
+                laterality: "MAMA DERECHA (MD)",
+                targetFinding: "benign_mass",
+                targetBirads: "0",
+                targetConduct: "eco_complementary",
+                pearl: "Un nódulo circunscrito solitario no palpable en mamografía de cribado requiere ecografía complementaria (BI-RADS 0) para discernir si corresponde a un quiste simple benigno (anecogénico con refuerzo posterior) o una masa sólida (ej. fibroadenoma que requiera seguimiento a 6m).",
+                pathology: {
+                    type: "circumscribed_mass",
+                    x: 0.55,
+                    y: 0.40,
+                    radius: 16
+                }
+            },
+            {
+                id: "MAM-406",
+                age: "59 años",
+                title: "Distorsión de la arquitectura focal en unión de cuadrantes",
+                antecedents: "Control habitual. Sin cirugías previas ni traumatismos locales. Retracción parenquimatosa sin nódulo central denso.",
+                density: "C",
+                laterality: "MAMA IZQUIERDA (MI)",
+                targetFinding: "distortion",
+                targetBirads: "4B",
+                targetConduct: "biopsy_core",
+                pearl: "La distorsión arquitectural sin antecedente de cicatriz quirúrgica o traumatismo es una de las presentaciones más furtivas del Carcinoma Lobulillar Infiltrante o de una Cicatriz Radial. La tomosíntesis 3D destaca las espículas radiadas y la biopsia percutánea es obligatoria.",
+                pathology: {
+                    type: "architectural_distortion",
+                    x: 0.50,
+                    y: 0.46,
+                    radius: 25
+                }
+            },
+            {
+                id: "MAM-407",
+                age: "50 años",
+                title: "Screening con examen completamente normal y simétrico",
+                antecedents: "Mujer de 50 años que asiste puntualmente a su mamografía anual. Examen físico normal.",
+                density: "B",
+                laterality: "MAMA DERECHA (MD)",
+                targetFinding: "none",
+                targetBirads: "1",
+                targetConduct: "annual",
+                pearl: "Una mamografía sin masas, sin distorsión de la arquitectura, sin microcalcificaciones patológicas ni asimetrías se clasifica como BI-RADS 1 (Negativa), con una probabilidad de malignidad de 0%. Se indica continuar con el tamizaje regular cada 1 o 2 años.",
+                pathology: {
+                    type: "normal",
+                    x: 0.5,
+                    y: 0.5
+                }
+            },
+            {
+                id: "MAM-408",
+                age: "42 años",
+                title: "Nódulo oval circunscrito con ecografía previa de fibroadenoma",
+                antecedents: "Nódulo no palpable descubierto hace 6 meses clasificado inicialmente como BI-RADS 3. Se realiza control comparativo de intervalo.",
+                density: "B",
+                laterality: "MAMA DERECHA (MD)",
+                targetFinding: "benign_mass",
+                targetBirads: "3",
+                targetConduct: "short_followup",
+                pearl: "Para asignar BI-RADS 3 (Probablemente benigno, riesgo <2%), la lesión debe ser un nódulo no palpable, ovalado y circunscrito, requiriendo un seguimiento semestral riguroso durante 2 a 3 años para demostrar estabilidad dimensional antes de catalogarlo como BI-RADS 2.",
+                pathology: {
+                    type: "circumscribed_mass",
+                    x: 0.52,
+                    y: 0.44,
+                    radius: 14
+                }
+            }
+        ];
+
+        // --- ESTADO GLOBAL DE LA APLICACIÓN ---
+        let currentCaseIndex = 0;
+        let score = 0;
+        let correctAnswersCount = 0;
+        let totalEvaluated = 0;
+
+        let selectedDensity = "B";
+        let selectedFinding = "none";
+        let selectedBirads = "1";
+        let isInverted = false;
+        let activeProjection = "MLO";
+        let tomoSlice = 8;
+        let isMagnifierActive = true;
+
+        // Referencias del DOM
+        const canvas = document.getElementById('mammo-canvas');
+        const ctx = canvas.getContext('2d');
+        const magCanvas = document.getElementById('magnifier-canvas');
+        const magCtx = magCanvas.getContext('2d');
+        const magnifierGlass = document.getElementById('magnifier-glass');
+        const mammoContainer = document.getElementById('mammo-container');
+
+        // --- INICIALIZACIÓN DE TAMAÑO DE CANVAS ---
+        function resizeCanvas() {
+            const rect = mammoContainer.getBoundingClientRect();
+            // Tamaño mamográfico de proporción ~3:4
+            const targetH = Math.min(rect.height - 20, 680);
+            const targetW = targetH * 0.75;
+            
+            canvas.width = targetW;
+            canvas.height = targetH;
+            renderMammogram();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- RENDERIZADOR FOTORREALISTA DE MAMOGRAFÍA DIGITAL Y TOMOSÍNTESIS ---
+        function renderMammogram() {
+            const w = canvas.width;
+            const h = canvas.height;
+            if (w === 0 || h === 0) return;
+
+            const c = CASES[currentCaseIndex];
+
+            // 1. Fondo del sensor
+            ctx.fillStyle = isInverted ? "#f3f4f6" : "#030407";
+            ctx.fillRect(0, 0, w, h);
+
+            // 2. Silueta anatómica mamaria (Pectoral + Contorno cutáneo)
+            const isRightBreast = c.laterality.includes("DERECHA");
+            
+            ctx.save();
+
+            // Músculo pectoral mayor (en proyección MLO)
+            if (activeProjection === "MLO") {
+                ctx.beginPath();
+                if (isRightBreast) {
+                    ctx.moveTo(w * 0.15, 0);
+                    ctx.lineTo(w * 0.15, h * 0.42);
+                    ctx.lineTo(0, h * 0.48);
+                    ctx.lineTo(0, 0);
+                } else {
+                    ctx.moveTo(w * 0.85, 0);
+                    ctx.lineTo(w * 0.85, h * 0.42);
+                    ctx.lineTo(w, h * 0.48);
+                    ctx.lineTo(w, 0);
+                }
+                ctx.closePath();
+                ctx.fillStyle = isInverted ? "#64748b" : "#334155";
+                ctx.fill();
+            }
+
+            // Tejido Mamario Base (Glandular + Graso)
+            ctx.beginPath();
+            if (isRightBreast) {
+                ctx.moveTo(w * 0.15, h * 0.05);
+                ctx.bezierCurveTo(w * 0.95, h * 0.2, w * 0.95, h * 0.7, w * 0.15, h * 0.95);
+                ctx.lineTo(0, h * 0.95);
+                ctx.lineTo(0, h * 0.05);
+            } else {
+                ctx.moveTo(w * 0.85, h * 0.05);
+                ctx.bezierCurveTo(w * 0.05, h * 0.2, w * 0.05, h * 0.7, w * 0.85, h * 0.95);
+                ctx.lineTo(w, h * 0.95);
+                ctx.lineTo(w, h * 0.05);
+            }
+            ctx.closePath();
+            
+            // Relleno según densidad ACR
+            let grad = ctx.createRadialGradient(w * 0.45, h * 0.45, 10, w * 0.45, h * 0.45, w * 0.6);
+            if (!isInverted) {
+                // Fondo oscuro, glándula blanca
+                if (c.density === "A") {
+                    grad.addColorStop(0, "#1e293b");
+                    grad.addColorStop(0.5, "#0f172a");
+                    grad.addColorStop(1, "#030712");
+                } else if (c.density === "B") {
+                    grad.addColorStop(0, "#475569");
+                    grad.addColorStop(0.4, "#334155");
+                    grad.addColorStop(1, "#030712");
+                } else if (c.density === "C") {
+                    grad.addColorStop(0, "#94a3b8");
+                    grad.addColorStop(0.6, "#475569");
+                    grad.addColorStop(1, "#030712");
+                } else { // Tipo D Extremadamente densa
+                    grad.addColorStop(0, "#e2e8f0");
+                    grad.addColorStop(0.7, "#94a3b8");
+                    grad.addColorStop(1, "#030712");
+                }
+            } else {
+                // Invertido (fondo blanco, glándula oscura)
+                if (c.density === "A") {
+                    grad.addColorStop(0, "#cbd5e1");
+                    grad.addColorStop(1, "#f8fafc");
+                } else if (c.density === "B") {
+                    grad.addColorStop(0, "#94a3b8");
+                    grad.addColorStop(1, "#f8fafc");
+                } else if (c.density === "C") {
+                    grad.addColorStop(0, "#475569");
+                    grad.addColorStop(1, "#f8fafc");
+                } else {
+                    grad.addColorStop(0, "#0f172a");
+                    grad.addColorStop(1, "#f8fafc");
+                }
+            }
+
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = isInverted ? "#94a3b8" : "#475569";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // 3. Estructuras parenquimatosas y ligamentos de Cooper (texturas mamarias)
+            drawFibroglandularTissue(w, h, c.density);
+
+            // 4. Dibujar la Patología Específica del Caso
+            drawCasePathology(c, w, h);
+
+            ctx.restore();
+
+            // Actualizar la lupa si está activa sobre la posición actual
+            if (isMagnifierActive && lastMouseX !== null) {
+                updateMagnifier(lastMouseX, lastMouseY);
+            }
+        }
+
+        // Trazado de tejido fibroglandular orgánico
+        function drawFibroglandularTissue(w, h, density) {
+            ctx.save();
+            ctx.strokeStyle = isInverted ? "rgba(15, 23, 42, 0.25)" : "rgba(255, 255, 255, 0.25)";
+            ctx.lineWidth = 1;
+
+            const densityMultiplier = density === "A" ? 8 : (density === "B" ? 18 : (density === "C" ? 35 : 55));
+            for (let i = 0; i < densityMultiplier; i++) {
+                ctx.beginPath();
+                let startX = w * (0.2 + (i % 5) * 0.12);
+                let startY = h * (0.15 + (i * 0.015));
+                ctx.moveTo(startX, startY);
+                ctx.quadraticCurveTo(
+                    startX + ((i % 2 === 0 ? 1 : -1) * 25),
+                    startY + 40,
+                    startX + ((i % 3 === 0 ? 1 : -1) * 35),
+                    startY + 80
+                );
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Renderizado de las patologías
+        function drawCasePathology(c, w, h) {
+            const p = c.pathology;
+            const px = w * p.x;
+            const py = h * p.y;
+
+            ctx.save();
+
+            if (p.type === "pleomorphic_calcifications") {
+                // Microcalcificaciones agrupadas finas pleomórficas
+                const color = isInverted ? "#090d16" : "#ffffff";
+                ctx.fillStyle = color;
+
+                // Semilla determinística para que no parpadee al redibujar
+                for (let i = 0; i < p.count; i++) {
+                    const angle = (i * 137.5) * (Math.PI / 180);
+                    const dist = Math.sqrt(i / p.count) * p.clusterRadius;
+                    const cx = px + Math.cos(angle) * dist + ((i % 3) - 1) * 3;
+                    const cy = py + Math.sin(angle) * dist + ((i % 2) - 1) * 3;
+                    
+                    ctx.beginPath();
+                    // Formas irregulares pleomórficas y lineales
+                    if (i % 4 === 0) {
+                        ctx.rect(cx, cy, 2.2, 1.2); // bastoncillo
+                    } else if (i % 3 === 0) {
+                        ctx.arc(cx, cy, 1.4, 0, Math.PI * 2);
+                    } else {
+                        ctx.arc(cx, cy, 0.9, 0, Math.PI * 2);
+                    }
+                    ctx.fill();
+                }
+            } else if (p.type === "spiculated_mass") {
+                // Masa hiperdensa con espículas radiadas
+                const baseColor = isInverted ? "#0f172a" : "#f8fafc";
+                const spiculeColor = isInverted ? "rgba(15, 23, 42, 0.85)" : "rgba(255, 255, 255, 0.85)";
+
+                // Núcleo denso irregular
+                ctx.beginPath();
+                ctx.fillStyle = baseColor;
+                ctx.arc(px, py, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Espiculaciones periféricas largas retráctiles
+                ctx.strokeStyle = spiculeColor;
+                ctx.lineWidth = 1.8;
+                for (let i = 0; i < p.spicules; i++) {
+                    const angle = (i / p.spicules) * (Math.PI * 2);
+                    const length = p.radius + 15 + ((i % 3) * 8);
+                    ctx.beginPath();
+                    ctx.moveTo(px + Math.cos(angle) * (p.radius * 0.7), py + Math.sin(angle) * (p.radius * 0.7));
+                    ctx.lineTo(px + Math.cos(angle) * length, py + Math.sin(angle) * length);
+                    ctx.stroke();
+                }
+            } else if (p.type === "popcorn_calc") {
+                // Calcificaciones en palomitas de maíz (toscas, multilobuladas)
+                const cColor = isInverted ? "#090d16" : "#ffffff";
+                ctx.fillStyle = cColor;
+                for (let i = 0; i < 6; i++) {
+                    const ox = px + Math.cos(i * 1.1) * (p.radius * 0.45);
+                    const oy = py + Math.sin(i * 1.1) * (p.radius * 0.45);
+                    ctx.beginPath();
+                    ctx.arc(ox, oy, 6 + (i % 2) * 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (p.type === "circumscribed_mass") {
+                // Nódulo oval regular bien delimitado
+                const mColor = isInverted ? "#334155" : "#e2e8f0";
+                ctx.beginPath();
+                ctx.fillStyle = mColor;
+                ctx.ellipse(px, py, p.radius * 1.3, p.radius * 0.9, 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = isInverted ? "#1e293b" : "#ffffff";
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            } else if (p.type === "architectural_distortion") {
+                // Distorsión sin centro denso radiada
+                ctx.strokeStyle = isInverted ? "#1e293b" : "#e2e8f0";
+                ctx.lineWidth = 1.5;
+                for (let i = 0; i < 14; i++) {
+                    const angle = (i / 14) * (Math.PI * 2);
+                    ctx.beginPath();
+                    ctx.moveTo(px + Math.cos(angle) * 4, py + Math.sin(angle) * 4);
+                    ctx.lineTo(px + Math.cos(angle) * p.radius, py + Math.sin(angle) * p.radius);
+                    ctx.stroke();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        // --- SISTEMA DE LUPA DE MAGNIFICACIÓN DIGITAL (3.0x) ---
+        let lastMouseX = null;
+        let lastMouseY = null;
+
+        function updateMagnifier(mx, my) {
+            if (!isMagnifierActive) {
+                magnifierGlass.style.display = 'none';
+                return;
+            }
+
+            const rect = canvas.getBoundingClientRect();
+            if (mx < rect.left || mx > rect.right || my < rect.top || my > rect.bottom) {
+                magnifierGlass.style.display = 'none';
+                return;
+            }
+
+            magnifierGlass.style.display = 'block';
+            magnifierGlass.style.left = `${mx - rect.left - 85}px`;
+            magnifierGlass.style.top = `${my - rect.top - 85}px`;
+
+            const factor = 3.0;
+            const srcSize = 170 / factor;
+            const srcX = (mx - rect.left) * (canvas.width / rect.width) - (srcSize / 2);
+            const srcY = (my - rect.top) * (canvas.height / rect.height) - (srcSize / 2);
+
+            magCtx.clearRect(0, 0, 170, 170);
+            magCtx.drawImage(
+                canvas,
+                Math.max(0, srcX), Math.max(0, srcY), srcSize, srcSize,
+                0, 0, 170, 170
+            );
+
+            // Retícula de medición en la lupa
+            magCtx.strokeStyle = 'rgba(244, 63, 94, 0.4)';
+            magCtx.lineWidth = 1;
+            magCtx.beginPath();
+            magCtx.moveTo(85, 0); magCtx.lineTo(85, 170);
+            magCtx.moveTo(0, 85); magCtx.lineTo(170, 85);
+            magCtx.stroke();
+        }
+
+        mammoContainer.addEventListener('mousemove', (e) => {
+            lastMouseX = e.clientX;
+            lastMouseY = e.clientY;
+            updateMagnifier(e.clientX, e.clientY);
+        });
+
+        mammoContainer.addEventListener('mouseleave', () => {
+            magnifierGlass.style.display = 'none';
+        });
+
+        // --- CARGA DE CASO CLÍNICO ---
+        function loadCase(idx) {
+            currentCaseIndex = idx;
+            const c = CASES[idx];
+
+            document.getElementById('case-code').textContent = `#${c.id}`;
+            document.getElementById('case-patient').textContent = `Mujer ${c.age} • ${c.title}`;
+            document.getElementById('case-age').textContent = c.age;
+            document.getElementById('clinical-title').textContent = c.title;
+            document.getElementById('clinical-antecedents').textContent = c.antecedents;
+            document.getElementById('stat-case-idx').textContent = `${idx + 1} / ${CASES.length}`;
+            document.getElementById('hud-laterality').textContent = c.laterality;
+            document.getElementById('hud-density-tip').textContent = `DENSIDAD: ACR TIPO ${c.density}`;
+
+            // Reset selecciones de botones
+            selectedDensity = "B";
+            selectedFinding = "none";
+            selectedBirads = "1";
+            document.getElementById('select-conduct').value = "annual";
+
+            updateButtonStates();
+            renderMammogram();
+        }
+
+        function updateButtonStates() {
+            document.querySelectorAll('.btn-density').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.density === selectedDensity);
+            });
+            document.querySelectorAll('.btn-finding').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.finding === selectedFinding);
+            });
+            document.querySelectorAll('.btn-birads').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.birads === selectedBirads);
+            });
+        }
+
+        // --- EVENT LISTENERS DE CONTROLES ---
+        document.querySelectorAll('.btn-density').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedDensity = btn.dataset.density;
+                soundEngine.playClick();
+                updateButtonStates();
+            });
+        });
+
+        document.querySelectorAll('.btn-finding').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedFinding = btn.dataset.finding;
+                soundEngine.playClick();
+                updateButtonStates();
+            });
+        });
+
+        document.querySelectorAll('.btn-birads').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedBirads = btn.dataset.birads;
+                soundEngine.playClick();
+                updateButtonStates();
+            });
+        });
+
+        // Inversión de imagen (Negativo / Positivo)
+        document.getElementById('tool-invert').addEventListener('click', () => {
+            isInverted = !isInverted;
+            soundEngine.playClick();
+            renderMammogram();
+        });
+
+        // Activar / Desactivar Lupa
+        document.getElementById('tool-zoom').addEventListener('click', () => {
+            isMagnifierActive = !isMagnifierActive;
+            soundEngine.playClick();
+            document.getElementById('hud-tool').textContent = isMagnifierActive ? "LUPA ACTIVA (Pasa el cursor)" : "LUPA DESACTIVADA";
+            if (!isMagnifierActive) magnifierGlass.style.display = 'none';
+        });
+
+        // Proyecciones MLO / CC
+        document.getElementById('proj-mlo').addEventListener('click', () => {
+            activeProjection = "MLO";
+            document.getElementById('proj-mlo').className = "px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-600 text-white";
+            document.getElementById('proj-cc').className = "px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+            soundEngine.playClick();
+            renderMammogram();
+        });
+
+        document.getElementById('proj-cc').addEventListener('click', () => {
+            activeProjection = "CC";
+            document.getElementById('proj-cc').className = "px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-600 text-white";
+            document.getElementById('proj-mlo').className = "px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-800 text-slate-400 hover:text-white";
+            soundEngine.playClick();
+            renderMammogram();
+        });
+
+        // Slider Tomosíntesis 3D
+        document.getElementById('slider-tomo').addEventListener('input', (e) => {
+            tomoSlice = parseInt(e.target.value);
+            document.getElementById('tomo-slice-num').textContent = `${tomoSlice < 10 ? '0' + tomoSlice : tomoSlice}/15`;
+            renderMammogram();
+        });
+
+        // Calibre / Medición simple
+        document.getElementById('tool-measure').addEventListener('click', () => {
+            soundEngine.playClick();
+            alert("📏 Modo Calibre: La resolución espacial del detector es de 50 μm por píxel. Distancia calibrada en escala 1:1.");
+        });
+
+        // Sonido On / Off
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundEngine.enabled = !soundEngine.enabled;
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
+        });
+
+        // Modal Atlas
+        document.getElementById('btn-birads-atlas').addEventListener('click', () => {
+            document.getElementById('modal-atlas').classList.remove('hidden');
+        });
+        document.getElementById('density-help').addEventListener('click', () => {
+            document.getElementById('modal-atlas').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-atlas').addEventListener('click', () => {
+            document.getElementById('modal-atlas').classList.add('hidden');
+        });
+
+        // --- EVALUACIÓN Y EMISIÓN DE DICTAMEN ---
+        document.getElementById('btn-submit-report').addEventListener('click', () => {
+            const c = CASES[currentCaseIndex];
+            const chosenConduct = document.getElementById('select-conduct').value;
+
+            totalEvaluated++;
+            
+            // Comprobación de acierto: BI-RADS exacto o agrupado correctamente (ej. 4C)
+            const isBiradsCorrect = (selectedBirads === c.targetBirads);
+            const isFindingCorrect = (selectedFinding === c.targetFinding);
+            const isDensityCorrect = (selectedDensity === c.density);
+            const isConductCorrect = (chosenConduct === c.targetConduct);
+
+            let pointsGained = 0;
+            if (isBiradsCorrect) pointsGained += 100;
+            if (isFindingCorrect) pointsGained += 40;
+            if (isDensityCorrect) pointsGained += 30;
+            if (isConductCorrect) pointsGained += 50;
+
+            const isSuccess = isBiradsCorrect;
+
+            if (isSuccess) {
+                correctAnswersCount++;
+                soundEngine.playSuccess();
+                document.getElementById('feedback-result-title').textContent = "¡Diagnóstico Exacto!";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
+                document.getElementById('feedback-icon').textContent = "✓";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = `+${pointsGained} PUNTOS OBTENIDOS`;
+            } else {
+                soundEngine.playWarning();
+                document.getElementById('feedback-result-title').textContent = "Discordancia Diagnóstica";
+                document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
+                document.getElementById('feedback-icon').textContent = "⚠";
+                document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl font-bold";
+                document.getElementById('feedback-points').textContent = `+${pointsGained} PUNTOS PARCIALES`;
+            }
+
+            score += pointsGained;
+            const accuracy = Math.round((correctAnswersCount / totalEvaluated) * 100);
+
+            document.getElementById('stat-score').textContent = `${score} pts`;
+            document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
+
+            // Modal text
+            document.getElementById('feedback-user-birads').textContent = `BI-RADS ${selectedBirads}`;
+            document.getElementById('feedback-gold-birads').textContent = `BI-RADS ${c.targetBirads}`;
+            
+            const conductLabels = {
+                "annual": "Cribado mamográfico anual de rutina",
+                "short_followup": "Control semestral (6 meses)",
+                "eco_complementary": "Completar con Ecografía Mamaria",
+                "biopsy_core": "Biopsia percutánea Core (BAG)",
+                "biopsy_stereo": "Biopsia asistida por vacío / Estereotaxia (BAV)"
+            };
+            document.getElementById('feedback-conduct').textContent = conductLabels[c.targetConduct];
+            document.getElementById('feedback-pearl').textContent = c.pearl;
+
+            document.getElementById('modal-feedback').classList.remove('hidden');
+        });
+
+        // Siguiente caso
+        document.getElementById('btn-next-case').addEventListener('click', () => {
+            document.getElementById('modal-feedback').classList.add('hidden');
+            if (currentCaseIndex < CASES.length - 1) {
+                loadCase(currentCaseIndex + 1);
+            } else {
+                alert(`🎉 ¡Completaste todos los casos del Módulo de Senología!\nPuntaje Final: ${score} pts\nPrecisión: ${Math.round((correctAnswersCount / totalEvaluated) * 100)}%`);
+                loadCase(0);
+            }
+        });
+
+        // Iniciar
+        setTimeout(() => {
+            resizeCanvas();
+            loadCase(0);
+        }, 100);
+    </script>
+</body>
+</html>

@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Imaging Defense | Tower Defense del Servicio de Radiología</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: hidden;
+        }
+
+        .hud-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Lienzo del Hospital */
+        #game-canvas {
+            background-color: #0b0f19;
+            box-shadow: 0 0 35px rgba(0, 0, 0, 0.8), inset 0 0 40px rgba(15, 23, 42, 0.8);
+            cursor: default;
+        }
+
+        /* Botón de torre en la tienda */
+        .shop-tower-card {
+            transition: all 0.15s ease;
+        }
+        .shop-tower-card:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.15);
+        }
+        .shop-tower-card.selected {
+            border-color: #38bdf8;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
+            background-color: #082f49;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col h-full w-full">
+
+    <!-- HEADER / HUD DEL HOSPITAL -->
+    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
+        <!-- Logo y Hospital -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
+                🏥
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">IMAGING DEFENSE</span>
+                    <span class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded hud-font font-bold">PACS TD</span>
+                </div>
+                <div class="text-[11px] text-slate-400 hud-font">
+                    Servicio de Imagenología • <span id="hud-wave-text" class="text-amber-400 font-bold">Ola 1 / 8</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Centrales: Fondos Presupuestarios ($), Vidas/Pacientes, Score -->
+        <div class="flex items-center gap-4 sm:gap-6 hud-font text-xs sm:text-sm">
+            <!-- Presupuesto Hospitalario -->
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-emerald-400 font-bold text-base">$</span>
+                <span id="stat-money" class="text-emerald-300 font-black text-base">450</span>
+            </div>
+
+            <!-- Vidas de Guardia (Pacientes sin diagnosticar permitidos) -->
+            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-rose-500 text-base">❤️</span>
+                <span id="stat-lives" class="text-rose-400 font-black text-base">20</span>
+            </div>
+
+            <!-- Prestigio / Puntos -->
+            <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">SCORE:</span>
+                <span id="stat-score" class="text-cyan-400 font-bold">0 pts</span>
+            </div>
+        </div>
+
+        <!-- Controles de Utilidad -->
+        <div class="flex items-center gap-2">
+            <button id="btn-speed" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 text-xs font-mono transition font-bold" title="Velocidad del Juego">
+                1x ⏩
+            </button>
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+                🔊
+            </button>
+            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Manual de Equipos">
+                ❓
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA CENTRAL DE JUEGO (CANVAS + BANDEJA DE EQUIPOS) -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+        <!-- TABLERO HOSPITALARIO EN CANVAS -->
+        <section class="flex-1 relative flex items-center justify-center p-2 sm:p-4 bg-slate-950 overflow-hidden">
+            <canvas id="game-canvas" width="850" height="580" class="rounded-2xl border border-slate-800 max-w-full max-h-full"></canvas>
+
+            <!-- Menú Flotante de Torre Seleccionada (Mejorar / Vender) -->
+            <div id="tower-upgrade-menu" class="hidden absolute top-4 right-4 bg-slate-900/95 backdrop-blur border border-cyan-500/60 p-4 rounded-2xl shadow-2xl z-30 text-xs w-64">
+                <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-2">
+                    <span id="menu-tower-name" class="font-bold text-white text-sm">Tomógrafo TC 64</span>
+                    <button id="btn-close-upgrade-menu" class="text-slate-400 hover:text-white">✕</button>
+                </div>
+                <div class="text-[11px] hud-font text-slate-300 space-y-1 mb-3">
+                    <div>Nivel: <span id="menu-tower-level" class="text-amber-400 font-bold">1</span></div>
+                    <div>Poder Diagnóstico (DPS): <span id="menu-tower-dps" class="text-emerald-400 font-bold">45</span></div>
+                    <div>Alcance: <span id="menu-tower-range" class="text-cyan-400 font-bold">120 px</span></div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="btn-upgrade-tower" class="flex-1 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold py-2 rounded-xl text-xs transition">
+                        Mejorar ($<span id="menu-upgrade-cost">150</span>)
+                    </button>
+                    <button id="btn-sell-tower" class="bg-rose-950/80 hover:bg-rose-900 border border-rose-700 text-rose-300 font-bold px-3 py-2 rounded-xl text-xs transition">
+                        Vender ($<span id="menu-sell-val">75</span>)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Botón Grande Iniciar Próxima Ola -->
+            <div id="wave-control-container" class="absolute bottom-6 right-6 z-20">
+                <button id="btn-start-wave" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black px-6 py-3.5 rounded-2xl text-xs sm:text-sm tracking-wider uppercase shadow-xl flex items-center gap-2 active:scale-95 transition border border-white/20">
+                    <span>🔔</span> <span>INICIAR OLA DE URGENCIAS</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- PANEL LATERAL: TIENDA DE EQUIPOS RADIOLÓGICOS (TORRES) -->
+        <aside class="w-full md:w-80 bg-slate-950 p-4 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col justify-between shrink-0 overflow-y-auto">
+            
+            <div class="space-y-3">
+                <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 hud-font block mb-1">
+                    EQUIPAMIENTO DIAGNÓSTICO
+                </span>
+
+                <!-- Tarjeta 1: Rayos X Portátil -->
+                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="XRAY">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">☢️</span>
+                            <span class="font-bold text-xs text-white">Rayos X Digital</span>
+                        </div>
+                        <span class="hud-font font-bold text-emerald-400 text-xs">$100</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-tight">Cadencia rápida, costo bajo. Ideal para fracturas leves y tórax.</p>
+                </div>
+
+                <!-- Tarjeta 2: Ecógrafo POCUS -->
+                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="ULTRASOUND">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">📡</span>
+                            <span class="font-bold text-xs text-white">Ecógrafo POCUS</span>
+                        </div>
+                        <span class="hud-font font-bold text-emerald-400 text-xs">$175</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-tight">Haz ultrasónico continuo sin radiación. Especializado en pediatría y abdomen.</p>
+                </div>
+
+                <!-- Tarjeta 3: Tomógrafo Multicorte (TC) -->
+                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="CT">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">🔄</span>
+                            <span class="font-bold text-xs text-white">Tomógrafo TC 64</span>
+                        </div>
+                        <span class="hud-font font-bold text-emerald-400 text-xs">$320</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-tight">Escaneo helicoidal en área (AoE). Destroza la duda diagnóstica de politraumas.</p>
+                </div>
+
+                <!-- Tarjeta 4: Resonador Magnético 3T -->
+                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="MRI">
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xl">🧲</span>
+                            <span class="font-bold text-xs text-white">Resonador 3.0T</span>
+                        </div>
+                        <span class="hud-font font-bold text-emerald-400 text-xs">$500</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-tight">Campo magnético potente. Ralentiza a los pacientes (-40% vel) y daño masivo.</p>
+                </div>
+            </div>
+
+            <!-- Guía de Control Rápido -->
+            <div class="mt-4 pt-3 border-t border-slate-800/80 text-[11px] hud-font text-slate-400 space-y-1">
+                <div>• Haz clic en una torre para seleccionarla.</div>
+                <div>• Haz clic en una plataforma azul del mapa para colocarla.</div>
+                <div>• Haz clic en una torre colocada para mejorarla.</div>
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- MODAL DE VICTORIA / DERROTA -->
+    <div id="modal-game-end" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div id="end-icon" class="text-6xl mb-2">🎖️</div>
+            <h2 id="end-title" class="text-2xl font-black text-white mb-1">¡Servicio de Radiología Exitoso!</h2>
+            <p id="end-subtitle" class="text-xs text-slate-400 hud-font mb-4">Has diagnosticado a todos los pacientes del turno</p>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-xs hud-font space-y-2 mb-5 text-left">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Puntaje Final:</span>
+                    <span id="end-score" class="font-bold text-emerald-400 text-base">0 pts</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Pacientes Atendidos:</span>
+                    <span id="end-patients-count" class="font-bold text-cyan-300">65</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Presupuesto Remanente:</span>
+                    <span id="end-money-left" class="font-bold text-amber-300">$850</span>
+                </div>
+            </div>
+
+            <button id="btn-restart-game" class="w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-3 rounded-xl text-sm transition">
+                Iniciar Nuevo Turno de Guardia 🔄
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE LÓGICA Y MOTOR DE TOWER DEFENSE -->
+    <script>
+        // --- MOTOR DE SONIDO (WEB AUDIO SINTETIZADO) ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playShoot(type) {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                if (type === 'XRAY') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.exponentialRampToValueAtTime(300, now + 0.08);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                } else if (type === 'ULTRASOUND') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1200, now);
+                    osc.frequency.exponentialRampToValueAtTime(900, now + 0.12);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                } else if (type === 'CT') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.2);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                } else if (type === 'MRI') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(140, now);
+                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.25);
+                    gain.gain.setValueAtTime(0.1, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                }
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playCoin() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(987.77, now); // B5
+                osc.frequency.setValueAtTime(1318.51, now + 0.07); // E6
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+
+            playAlarm() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(350, now);
+                osc.frequency.linearRampToValueAtTime(150, now + 0.18);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+        }
+
+        const sound = new SoundFX();
+
+        // --- DEFINICIÓN DE TORRES (EQUIPOS DE RADIOLOGÍA) ---
+        const TOWER_SPECS = {
+            XRAY: {
+                name: "Rayos X Digital",
+                icon: "☢️",
+                cost: 100,
+                range: 120,
+                damage: 22,
+                fireRate: 28, // disparos cada 28 frames
+                color: "#38bdf8",
+                bulletSpeed: 9
+            },
+            ULTRASOUND: {
+                name: "Ecógrafo POCUS",
+                icon: "📡",
+                cost: 175,
+                range: 100,
+                damage: 10,
+                fireRate: 10, // disparo casi continuo
+                color: "#10b981",
+                bulletSpeed: 12
+            },
+            CT: {
+                name: "Tomógrafo TC 64",
+                icon: "🔄",
+                cost: 320,
+                range: 140,
+                damage: 65,
+                fireRate: 48,
+                color: "#f59e0b",
+                bulletSpeed: 7,
+                splashRange: 45 // Daño de área
+            },
+            MRI: {
+                name: "Resonador 3.0T",
+                icon: "🧲",
+                cost: 500,
+                range: 160,
+                damage: 110,
+                fireRate: 60,
+                color: "#a855f7",
+                bulletSpeed: 6,
+                slowFactor: 0.55 // Ralentiza al 55% de velocidad
+            }
+        };
+
+        // Camino del Pasillo del Hospital (Waypoints)
+        const WAYPOINTS = [
+            { x: 0, y: 140 },
+            { x: 260, y: 140 },
+            { x: 260, y: 380 },
+            { x: 550, y: 380 },
+            { x: 550, y: 180 },
+            { x: 850, y: 180 }
+        ];
+
+        // Posiciones fijas de salas/plataformas para colocar equipos
+        const TOWER_SLOTS = [
+            { x: 120, y: 70, tower: null },
+            { x: 180, y: 220, tower: null },
+            { x: 120, y: 380, tower: null },
+            { x: 340, y: 220, tower: null },
+            { x: 420, y: 460, tower: null },
+            { x: 420, y: 280, tower: null },
+            { x: 460, y: 100, tower: null },
+            { x: 640, y: 280, tower: null },
+            { x: 720, y: 100, tower: null },
+            { x: 700, y: 380, tower: null }
+        ];
+
+        // Tipos de Pacientes
+        const ENEMY_TYPES = [
+            { name: "Esguince / Trauma Leve", hp: 70, speed: 1.4, reward: 25, color: "#94a3b8", icon: "🤕" },
+            { name: "Apendicitis Pediátrica", hp: 130, speed: 1.7, reward: 35, color: "#38bdf8", icon: "🧒" },
+            { name: "Politrauma de Alta Energía", hp: 320, speed: 1.0, reward: 65, color: "#ef4444", icon: "🚑" },
+            { name: "Sospecha ACV (Código Ictus)", hp: 550, speed: 1.25, reward: 90, color: "#f59e0b", icon: "🧠" },
+            { name: "Aneurisma Disecante Masivo (Jefe)", hp: 1400, speed: 0.85, reward: 220, color: "#a855f7", icon: "💔" }
+        ];
+
+        // --- ESTADO GENERAL DEL JUEGO ---
+        const state = {
+            money: 450,
+            lives: 20,
+            score: 0,
+            wave: 1,
+            maxWaves: 8,
+            gameSpeed: 1,
+            isWaveActive: false,
+            selectedShopTower: null,
+            selectedPlacedTower: null,
+            selectedSlot: null,
+            patients: [],
+            projectiles: [],
+            patientsToSpawn: [],
+            spawnTimer: 0,
+            totalPatientsAttended: 0
+        };
+
+        // --- REFERENCIAS AL DOM ---
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const dom = {
+            statMoney: document.getElementById('stat-money'),
+            statLives: document.getElementById('stat-lives'),
+            statScore: document.getElementById('stat-score'),
+            hudWaveText: document.getElementById('hud-wave-text'),
+            btnStartWave: document.getElementById('btn-start-wave'),
+            btnSpeed: document.getElementById('btn-speed'),
+            btnSound: document.getElementById('btn-sound'),
+            btnHelp: document.getElementById('btn-help'),
+            towerUpgradeMenu: document.getElementById('tower-upgrade-menu'),
+            menuTowerName: document.getElementById('menu-tower-name'),
+            menuTowerLevel: document.getElementById('menu-tower-level'),
+            menuTowerDps: document.getElementById('menu-tower-dps'),
+            menuTowerRange: document.getElementById('menu-tower-range'),
+            menuUpgradeCost: document.getElementById('menu-upgrade-cost'),
+            menuSellVal: document.getElementById('menu-sell-val'),
+            btnUpgradeTower: document.getElementById('btn-upgrade-tower'),
+            btnSellTower: document.getElementById('btn-sell-tower'),
+            btnCloseUpgradeMenu: document.getElementById('btn-close-upgrade-menu'),
+            modalGameEnd: document.getElementById('modal-game-end'),
+            endTitle: document.getElementById('end-title'),
+            endIcon: document.getElementById('end-icon'),
+            endScore: document.getElementById('end-score'),
+            endPatientsCount: document.getElementById('end-patients-count'),
+            endMoneyLeft: document.getElementById('end-money-left'),
+            btnRestartGame: document.getElementById('btn-restart-game')
+        };
+
+        // Generar lista de pacientes según la ola
+        function prepareWave(waveNum) {
+            state.patientsToSpawn = [];
+            const count = 6 + waveNum * 4;
+            for (let i = 0; i < count; i++) {
+                let enemyType = ENEMY_TYPES[0];
+                if (waveNum >= 2 && Math.random() > 0.4) enemyType = ENEMY_TYPES[1];
+                if (waveNum >= 4 && Math.random() > 0.5) enemyType = ENEMY_TYPES[2];
+                if (waveNum >= 6 && Math.random() > 0.6) enemyType = ENEMY_TYPES[3];
+                if (waveNum === 8 && i === count - 1) enemyType = ENEMY_TYPES[4]; // Jefe final
+
+                state.patientsToSpawn.push({
+                    ...enemyType,
+                    hp: enemyType.hp * (1 + (waveNum - 1) * 0.25),
+                    maxHp: enemyType.hp * (1 + (waveNum - 1) * 0.25),
+                    x: WAYPOINTS[0].x,
+                    y: WAYPOINTS[0].y,
+                    wpIdx: 0,
+                    slowDuration: 0
+                });
+            }
+        }
+
+        // --- SISTEMA DE ACTUALIZACIÓN DEL JUEGO (TICKS) ---
+        function updateGame() {
+            // Generador de pacientes de la ola
+            if (state.isWaveActive && state.patientsToSpawn.length > 0) {
+                state.spawnTimer++;
+                if (state.spawnTimer >= 40 / state.gameSpeed) {
+                    state.spawnTimer = 0;
+                    state.patients.push(state.patientsToSpawn.shift());
+                }
+            }
+
+            // Mover pacientes a lo largo del pasillo
+            for (let i = state.patients.length - 1; i >= 0; i--) {
+                const p = state.patients[i];
+                const currentWp = WAYPOINTS[p.wpIdx];
+                const nextWp = WAYPOINTS[p.wpIdx + 1];
+
+                if (!nextWp) {
+                    // Paciente llegó al final sin diagnóstico -> Fuga / Pérdida de vida
+                    state.patients.splice(i, 1);
+                    state.lives--;
+                    sound.playAlarm();
+                    dom.statLives.innerText = state.lives;
+                    if (state.lives <= 0) {
+                        handleGameOver(false);
+                        return;
+                    }
+                    continue;
+                }
+
+                // Cálculo de velocidad con posible ralentización por RM
+                let currentSpeed = p.speed * state.gameSpeed;
+                if (p.slowDuration > 0) {
+                    currentSpeed *= 0.55;
+                    p.slowDuration--;
+                }
+
+                const dx = nextWp.x - p.x;
+                const dy = nextWp.y - p.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < currentSpeed) {
+                    p.x = nextWp.x;
+                    p.y = nextWp.y;
+                    p.wpIdx++;
+                } else {
+                    p.x += (dx / dist) * currentSpeed;
+                    p.y += (dy / dist) * currentSpeed;
+                }
+            }
+
+            // Lógica de Torres (Adquisición de objetivos y disparo)
+            TOWER_SLOTS.forEach(slot => {
+                if (!slot.tower) return;
+                const t = slot.tower;
+                t.cooldown = Math.max(0, t.cooldown - state.gameSpeed);
+
+                // Buscar paciente más adelantado dentro de su rango
+                let target = null;
+                let maxProgress = -1;
+
+                state.patients.forEach(p => {
+                    const d = Math.hypot(p.x - slot.x, p.y - slot.y);
+                    if (d <= t.range) {
+                        const progress = p.wpIdx * 1000 + (p.x + p.y);
+                        if (progress > maxProgress) {
+                            maxProgress = progress;
+                            target = p;
+                        }
+                    }
+                });
+
+                if (target && t.cooldown <= 0) {
+                    t.cooldown = t.fireRate;
+                    sound.playShoot(t.type);
+
+                    state.projectiles.push({
+                        x: slot.x,
+                        y: slot.y,
+                        target: target,
+                        towerType: t.type,
+                        damage: t.damage,
+                        color: t.color,
+                        speed: t.bulletSpeed,
+                        splashRange: t.splashRange || 0,
+                        slowFactor: t.slowFactor || null
+                    });
+                }
+            });
+
+            // Mover Proyectiles
+            for (let i = state.projectiles.length - 1; i >= 0; i--) {
+                const proj = state.projectiles[i];
+                const dx = proj.target.x - proj.x;
+                const dy = proj.target.y - proj.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < proj.speed * state.gameSpeed || !state.patients.includes(proj.target)) {
+                    // Impacto en paciente
+                    applyDamage(proj);
+                    state.projectiles.splice(i, 1);
+                } else {
+                    proj.x += (dx / dist) * proj.speed * state.gameSpeed;
+                    proj.y += (dy / dist) * proj.speed * state.gameSpeed;
+                }
+            }
+
+            // Comprobar Fin de la Ola
+            if (state.isWaveActive && state.patientsToSpawn.length === 0 && state.patients.length === 0) {
+                state.isWaveActive = false;
+                dom.btnStartWave.classList.remove('hidden');
+                state.money += 120 + state.wave * 25; // Bono por finalizar la ola
+                dom.statMoney.innerText = state.money;
+                sound.playCoin();
+
+                if (state.wave >= state.maxWaves) {
+                    handleGameOver(true);
+                } else {
+                    state.wave++;
+                    dom.hudWaveText.innerText = `Ola ${state.wave} / ${state.maxWaves}`;
+                }
+            }
+        }
+
+        // Aplicar Daño Diagnóstico al Paciente
+        function applyDamage(proj) {
+            if (proj.splashRange > 0) {
+                // Daño en área (TC)
+                state.patients.forEach(p => {
+                    const d = Math.hypot(p.x - proj.target.x, p.y - proj.target.y);
+                    if (d <= proj.splashRange) {
+                        p.hp -= proj.damage * 0.75;
+                    }
+                });
+            } else {
+                proj.target.hp -= proj.damage;
+            }
+
+            if (proj.slowFactor) {
+                proj.target.slowDuration = 60; // Ralentizado por RM
+            }
+
+            // Comprobar si se diagnosticó / curó el paciente
+            for (let i = state.patients.length - 1; i >= 0; i--) {
+                const p = state.patients[i];
+                if (p.hp <= 0) {
+                    state.patients.splice(i, 1);
+                    state.money += p.reward;
+                    state.score += p.reward * 2;
+                    state.totalPatientsAttended++;
+                    sound.playCoin();
+                    dom.statMoney.innerText = state.money;
+                    dom.statScore.innerText = `${state.score} pts`;
+                }
+            }
+        }
+
+        // --- RENDERIZADO EN CANVAS ---
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. DIBUJAR PISO HOSPITALARIO (CUADRÍCULA DE BALDOSAS CLÍNICAS)
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < canvas.width; x += 40) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += 40) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+            }
+
+            // 2. DIBUJAR EL PASILLO DE URGENCIAS
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 48;
+            ctx.beginPath();
+            ctx.moveTo(WAYPOINTS[0].x, WAYPOINTS[0].y);
+            for (let i = 1; i < WAYPOINTS.length; i++) {
+                ctx.lineTo(WAYPOINTS[i].x, WAYPOINTS[i].y);
+            }
+            ctx.stroke();
+
+            // Línea central de guía del pasillo
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 8]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Cartel de Entrada y Salida
+            ctx.fillStyle = '#10b981';
+            ctx.font = 'bold 11px monospace';
+            ctx.fillText("ENTRADA URGENCIAS ➔", 10, 110);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillText("SALIDA / UCI ➔", 740, 150);
+
+            // 3. DIBUJAR PLATAFORMAS DE INSTALACIÓN DE EQUIPOS (SLOTS)
+            TOWER_SLOTS.forEach(slot => {
+                const isSelected = state.selectedSlot === slot;
+                ctx.fillStyle = isSelected ? '#0369a1' : '#0f172a';
+                ctx.strokeStyle = isSelected ? '#38bdf8' : '#334155';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(slot.x, slot.y, 22, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                if (slot.tower) {
+                    // Dibujar Torre colocada
+                    ctx.font = '20px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(slot.tower.icon, slot.x, slot.y);
+
+                    // Indicador de nivel
+                    if (slot.tower.level > 1) {
+                        ctx.fillStyle = '#f59e0b';
+                        ctx.font = 'bold 10px monospace';
+                        ctx.fillText(`L${slot.tower.level}`, slot.x + 12, slot.y - 12);
+                    }
+
+                    // Si está seleccionada, dibujar círculo de alcance (Rango)
+                    if (state.selectedPlacedTower === slot.tower) {
+                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(slot.x, slot.y, slot.tower.range, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
+                        ctx.fill();
+                    }
+                } else {
+                    // Ranura vacía disponible
+                    ctx.fillStyle = '#475569';
+                    ctx.font = '12px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText("+", slot.x, slot.y);
+                }
+            });
+
+            // 4. DIBUJAR PACIENTES
+            state.patients.forEach(p => {
+                // Icono del Paciente
+                ctx.font = '22px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(p.icon, p.x, p.y);
+
+                // Barra de Duda Diagnóstica (Vida / HP)
+                const barWidth = 32;
+                const hpPct = Math.max(0, p.hp / p.maxHp);
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(p.x - barWidth / 2, p.y - 20, barWidth, 4);
+
+                ctx.fillStyle = hpPct > 0.5 ? '#10b981' : (hpPct > 0.25 ? '#f59e0b' : '#ef4444');
+                ctx.fillRect(p.x - barWidth / 2, p.y - 20, barWidth * hpPct, 4);
+            });
+
+            // 5. DIBUJAR DISPAROS / HACES RADIOLÓGICOS (PROYECTILES)
+            state.projectiles.forEach(pr => {
+                ctx.fillStyle = pr.color;
+                ctx.beginPath();
+                ctx.arc(pr.x, pr.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // Bucle del Juego
+        function mainLoop() {
+            updateGame();
+            draw();
+            requestAnimationFrame(mainLoop);
+        }
+
+        // --- INTERACCIÓN Y MANEJO DE CLICS ---
+
+        // Selección de torre en la tienda
+        document.querySelectorAll('.shop-tower-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.shop-tower-card').forEach(c => c.classList.remove('selected'));
+                const type = card.dataset.towerType;
+                if (state.selectedShopTower === type) {
+                    state.selectedShopTower = null;
+                } else {
+                    state.selectedShopTower = type;
+                    card.classList.add('selected');
+                }
+            });
+        });
+
+        // Clic en el Canvas (Colocar torre o seleccionar torre existente)
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const clickX = (e.clientX - rect.left) * scaleX;
+            const clickY = (e.clientY - rect.top) * scaleY;
+
+            let clickedSlot = null;
+            TOWER_SLOTS.forEach(slot => {
+                if (Math.hypot(clickX - slot.x, clickY - slot.y) <= 25) {
+                    clickedSlot = slot;
+                }
+            });
+
+            if (clickedSlot) {
+                if (clickedSlot.tower) {
+                    // Seleccionar torre para ver mejoras
+                    openTowerMenu(clickedSlot);
+                } else if (state.selectedShopTower) {
+                    // Comprar e instalar torre en la ranura vacía
+                    const spec = TOWER_SPECS[state.selectedShopTower];
+                    if (state.money >= spec.cost) {
+                        state.money -= spec.cost;
+                        dom.statMoney.innerText = state.money;
+                        clickedSlot.tower = {
+                            ...spec,
+                            type: state.selectedShopTower,
+                            level: 1,
+                            cooldown: 0
+                        };
+                        sound.playCoin();
+                        // Deseleccionar tienda
+                        document.querySelectorAll('.shop-tower-card').forEach(c => c.classList.remove('selected'));
+                        state.selectedShopTower = null;
+                    } else {
+                        sound.playAlarm();
+                    }
+                }
+            } else {
+                closeTowerMenu();
+            }
+        });
+
+        // Abrir Menú de Mejora / Venta
+        function openTowerMenu(slot) {
+            state.selectedSlot = slot;
+            state.selectedPlacedTower = slot.tower;
+            const t = slot.tower;
+
+            dom.menuTowerName.innerText = t.name;
+            dom.menuTowerLevel.innerText = t.level;
+            dom.menuTowerDps.innerText = Math.round(t.damage * (60 / t.fireRate));
+            dom.menuTowerRange.innerText = `${t.range} px`;
+            
+            const upgradeCost = Math.round(t.cost * 0.8 * t.level);
+            const sellValue = Math.round(t.cost * 0.5 * t.level);
+            dom.menuUpgradeCost.innerText = upgradeCost;
+            dom.menuSellVal.innerText = sellValue;
+
+            dom.towerUpgradeMenu.classList.remove('hidden');
+        }
+
+        function closeTowerMenu() {
+            dom.towerUpgradeMenu.classList.add('hidden');
+            state.selectedSlot = null;
+            state.selectedPlacedTower = null;
+        }
+
+        dom.btnCloseUpgradeMenu.addEventListener('click', closeTowerMenu);
+
+        // Mejorar Torre
+        dom.btnUpgradeTower.addEventListener('click', () => {
+            if (!state.selectedPlacedTower) return;
+            const t = state.selectedPlacedTower;
+            const cost = Math.round(t.cost * 0.8 * t.level);
+
+            if (state.money >= cost) {
+                state.money -= cost;
+                dom.statMoney.innerText = state.money;
+                t.level++;
+                t.damage = Math.round(t.damage * 1.4);
+                t.range += 15;
+                sound.playCoin();
+                openTowerMenu(state.selectedSlot);
+            } else {
+                sound.playAlarm();
+            }
+        });
+
+        // Vender Torre
+        dom.btnSellTower.addEventListener('click', () => {
+            if (!state.selectedSlot || !state.selectedPlacedTower) return;
+            const t = state.selectedPlacedTower;
+            const val = Math.round(t.cost * 0.5 * t.level);
+            state.money += val;
+            dom.statMoney.innerText = state.money;
+            state.selectedSlot.tower = null;
+            sound.playCoin();
+            closeTowerMenu();
+        });
+
+        // Iniciar Ola
+        dom.btnStartWave.addEventListener('click', () => {
+            if (state.isWaveActive) return;
+            sound.init();
+            state.isWaveActive = true;
+            dom.btnStartWave.classList.add('hidden');
+            prepareWave(state.wave);
+        });
+
+        // Velocidad 1x / 2x
+        dom.btnSpeed.addEventListener('click', () => {
+            state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+            dom.btnSpeed.innerText = `${state.gameSpeed}x ⏩`;
+        });
+
+        // Toggle Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Fin del Juego (Victoria / Derrota)
+        function handleGameOver(won) {
+            dom.modalGameEnd.classList.remove('hidden');
+            if (won) {
+                dom.endIcon.innerText = '🏆';
+                dom.endTitle.innerText = '¡Guardia Exitosa! Servicio en Orden';
+                dom.endTitle.className = 'text-2xl font-black text-emerald-400 mb-1';
+            } else {
+                dom.endIcon.innerText = '🚨';
+                dom.endTitle.innerText = '¡Colapso del Servicio de Urgencias!';
+                dom.endTitle.className = 'text-2xl font-black text-rose-500 mb-1';
+            }
+            dom.endScore.innerText = `${state.score} pts`;
+            dom.endPatientsCount.innerText = state.totalPatientsAttended;
+            dom.endMoneyLeft.innerText = `$${state.money}`;
+        }
+
+        // Reiniciar
+        dom.btnRestartGame.addEventListener('click', () => {
+            dom.modalGameEnd.classList.add('hidden');
+            state.money = 450;
+            state.lives = 20;
+            state.score = 0;
+            state.wave = 1;
+            state.totalPatientsAttended = 0;
+            state.patients = [];
+            state.projectiles = [];
+            state.isWaveActive = false;
+            TOWER_SLOTS.forEach(s => s.tower = null);
+            dom.statMoney.innerText = state.money;
+            dom.statLives.innerText = state.lives;
+            dom.statScore.innerText = "0 pts";
+            dom.hudWaveText.innerText = "Ola 1 / 8";
+            dom.btnStartWave.classList.remove('hidden');
+            closeTowerMenu();
+        });
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            mainLoop();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Racer: Vascular Grand Prix | Carreras de Contraste & Código Ictus</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter, Press Start 2P & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        .arcade-font { font-family: 'Press Start 2P', monospace; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        
+        /* CRT Scanline & Arcade Cabinet Styling */
+        .arcade-cabinet {
+            position: relative;
+            background: #020617;
+            box-shadow: 0 0 50px rgba(239, 68, 68, 0.25), inset 0 0 80px rgba(0, 0, 0, 0.95);
+            border: 4px solid #1e293b;
+        }
+        .arcade-cabinet::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0.65;
+        }
+
+        .neon-text-red {
+            text-shadow: 0 0 5px #ef4444, 0 0 15px #b91c1c;
+        }
+        .neon-text-cyan {
+            text-shadow: 0 0 5px #06b6d4, 0 0 15px #0891b2;
+        }
+        .neon-text-amber {
+            text-shadow: 0 0 5px #f59e0b, 0 0 15px #d97706;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 select-none overflow-x-hidden">
+
+    <!-- HEADER RETRO ARCADE GRAND PRIX -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-red-950 border border-red-500/60 flex items-center justify-center text-red-400 font-bold text-lg shadow-lg shadow-red-950/50">
+                    🏎️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wider uppercase text-white arcade-font text-xs neon-text-red">RAD-RACER</h1>
+                        <span class="text-[9px] bg-red-950 text-red-300 border border-red-700 px-1.5 py-0.5 rounded mono-console font-bold">VASCULAR GRAND PRIX</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mono-console">Carreras de Contraste Yodado & Ambulancia de Código Ictus a 300 PSI</p>
+                </div>
+            </div>
+
+            <!-- Marcadores Arcade Superiores -->
+            <div class="flex items-center gap-4 arcade-font text-[10px]">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">RECORD TIEMPO</span>
+                    <span id="best-time-val" class="text-amber-400 font-bold neon-text-amber">01:45.00</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-center">
+                    <span class="text-slate-500 block text-[8px]">SCORE HU</span>
+                    <span id="score-val" class="text-cyan-400 font-bold neon-text-cyan">000000</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[9px] border border-slate-700 transition">
+                    🔊 SFX: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: PISTA DE CARRERAS & CONSOLA VASCULAR -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: PISTA PSEUDO-3D RETRO OUTRUN EN CANVAS (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col items-center">
+            
+            <div class="arcade-cabinet rounded-2xl w-full max-w-[640px] aspect-[4/3] relative overflow-hidden flex flex-col items-center justify-center">
+                
+                <!-- HUD de Carrera Superior (Dentro del Monitor Arcade) -->
+                <div class="absolute top-3 left-4 right-4 flex justify-between items-center z-30 arcade-font text-[10px] pointer-events-none">
+                    <div class="flex items-center gap-2">
+                        <span class="text-red-400">TIEMPO:</span>
+                        <span id="timer-val" class="text-white font-bold text-xs">60.0s</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-amber-400">VEL:</span>
+                        <span id="speed-val" class="text-emerald-400 font-bold text-xs">0 KM/H</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-cyan-400">FASE:</span>
+                        <span id="checkpoint-val" class="text-yellow-300 text-[9px]">AORTA RAÍZ</span>
+                    </div>
+                </div>
+
+                <!-- Canvas de Juego Pseudo-3D Retro (640 x 480 nativo) -->
+                <canvas id="raceCanvas" width="640" height="480" class="w-full h-full object-contain cursor-default z-10"></canvas>
+
+                <!-- Barra de Nitro / Saline Chaser en Pantalla -->
+                <div class="absolute bottom-4 left-6 right-6 flex items-center gap-3 z-30 pointer-events-none">
+                    <span class="arcade-font text-[8px] text-cyan-300 neon-text-cyan">NITRO SALINO:</span>
+                    <div class="flex-1 h-3 bg-slate-950/80 rounded-full border border-cyan-500/60 overflow-hidden">
+                        <div id="nitro-bar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-75" style="width: 100%"></div>
+                    </div>
+                    <span id="nitro-pct" class="mono-console text-[10px] text-cyan-300 font-bold">100%</span>
+                </div>
+
+                <!-- Pantalla de Inicio / Game Over Overlay -->
+                <div id="overlay-screen" class="absolute inset-0 bg-black/85 z-40 flex flex-col items-center justify-center p-6 text-center space-y-4">
+                    <div class="space-y-1">
+                        <h2 id="overlay-title" class="arcade-font text-lg sm:text-xl text-red-500 neon-text-red leading-relaxed">
+                            RAD-RACER
+                        </h2>
+                        <p id="overlay-subtitle" class="arcade-font text-[9px] text-amber-300 neon-text-amber">
+                            VASCULAR GRAND PRIX • BOLUS 370
+                        </p>
+                    </div>
+
+                    <div id="overlay-body" class="max-w-md text-xs text-slate-300 mono-console space-y-2 leading-relaxed bg-slate-950/80 p-4 rounded-xl border border-slate-800">
+                        <p class="text-red-400 font-bold">¡Inyecta el bolo de contraste y alcanza los checkpoints antes de que el lecho arterial se desvanezca!</p>
+                        <p>Pilota el <strong>Bólido de Contraste Yodado Iso-Osmolar</strong> a través de la autopista aórtica. Esquiva placas de ateroma calcificadas, trombos murales y turbulencias.</p>
+                        <div class="text-[10px] text-slate-400 pt-2 border-t border-slate-800 space-y-1">
+                            <p>⬆️ o [W]: Acelerar • ⬇️ o [S]: Frenar / Reversa</p>
+                            <p>⬅️ ➡️ o [A] [D]: Girar y Derrapar</p>
+                            <p>[ESPACIO] o [SHIFT]: Turbo Nitro (Saline Chaser 300 PSI)</p>
+                            <p>Recoge Cápsulas de Yodo [⚡] para mantener la atenuación &gt; 350 HU.</p>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3">
+                        <button id="btn-start-race" class="arcade-font text-xs px-6 py-3 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold rounded-xl shadow-lg shadow-red-900/60 transition active:scale-95 animate-pulse">
+                            INICIAR CIRCUITO AÓRTICO
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Controles Táctiles para Móviles / Tablets -->
+                <div class="sm:hidden absolute bottom-12 left-3 right-3 flex justify-between items-center z-30 pointer-events-auto">
+                    <div class="flex gap-2">
+                        <button id="touch-left" class="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-red-600">⬅️</button>
+                        <button id="touch-right" class="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-red-600">➡️</button>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="touch-brake" class="w-12 h-12 rounded-full bg-slate-900/80 border border-slate-700 text-white font-bold flex items-center justify-center active:bg-amber-600">🛑</button>
+                        <button id="touch-nitro" class="w-12 h-12 rounded-full bg-cyan-900/80 border border-cyan-500 text-white font-bold flex items-center justify-center text-[10px] active:bg-cyan-600">NOS</button>
+                        <button id="touch-gas" class="w-14 h-14 rounded-full bg-red-600 border border-red-400 text-white font-bold flex items-center justify-center active:bg-red-400 text-lg">⚡</button>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <!-- COLUMNA DERECHA: TELEMETRÍA DEL BOLO & CHECKPOINTS (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- PANEL DE TELEMETRÍA DE LA BOMBA INYECTORA DUAL -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5 arcade-font text-[10px]">
+                        <span>💉</span> TELEMETRÍA BOLO
+                    </span>
+                    <span id="contrast-brand-tag" class="text-[10px] bg-red-950 text-red-300 border border-red-800 px-2 py-0.5 rounded mono-console font-bold">
+                        IOPAMIDOL 370
+                    </span>
+                </div>
+
+                <!-- Atenuación del Bolo en Unidades Hounsfield (HU) -->
+                <div class="space-y-1.5 font-mono text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">Densidad Arterial:</span>
+                        <strong id="telemetry-hu" class="text-cyan-400 text-sm font-bold">420 HU (Óptimo)</strong>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                        <div id="bar-hu" class="h-full bg-cyan-400 transition-all duration-100" style="width: 85%"></div>
+                    </div>
+                    <div class="flex justify-between text-[10px] text-slate-500">
+                        <span>0 HU (Agua)</span>
+                        <span class="text-amber-400">Trigger: 150 HU</span>
+                        <span>500 HU</span>
+                    </div>
+                </div>
+
+                <!-- Presión de Inyección (PSI) y Caudal (ml/s) -->
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 font-mono text-xs">
+                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <span class="text-[10px] text-slate-500 block">CAUDAL FLUJO:</span>
+                        <strong id="telemetry-flow" class="text-emerald-400 font-bold text-xs">5.0 ml/s</strong>
+                    </div>
+                    <div class="bg-slate-950 p-2 rounded-xl border border-slate-800">
+                        <span class="text-[10px] text-slate-500 block">PRESIÓN LÍMITE:</span>
+                        <strong id="telemetry-psi" class="text-amber-400 font-bold text-xs">280 PSI</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RUTA DEL CIRCUITO ARTERIAL (CHECKPOINTS) -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                        <span>🗺️</span> Ruta Aórtica & Checkpoints
+                    </h3>
+                </div>
+
+                <div class="space-y-2 text-[11px]" id="checkpoints-list">
+                    <div class="checkpoint-item bg-slate-950 p-2 rounded-xl border border-red-500/80 flex items-center justify-between" id="cp-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">🫀</span>
+                            <div>
+                                <strong class="text-white block text-xs">1. Cayado Aórtico</strong>
+                                <span class="text-slate-400 text-[10px]">Tronco braquiocefálico & Carótidas</span>
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-red-400 font-bold status-cp">ACTUAL</span>
+                    </div>
+
+                    <div class="checkpoint-item bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center justify-between" id="cp-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">🩸</span>
+                            <div>
+                                <strong class="text-white block text-xs">2. Aorta Torácica Descendente</strong>
+                                <span class="text-slate-400 text-[10px]">Esquiva placas de ateroma</span>
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-slate-500 font-bold status-cp">PENDIENTE</span>
+                    </div>
+
+                    <div class="checkpoint-item bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center justify-between" id="cp-3">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">🫘</span>
+                            <div>
+                                <strong class="text-white block text-xs">3. Tronco Celíaco & Renales</strong>
+                                <span class="text-slate-400 text-[10px]">Paso clave de nefrograma cortical</span>
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-slate-500 font-bold status-cp">PENDIENTE</span>
+                    </div>
+
+                    <div class="checkpoint-item bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center justify-between" id="cp-4">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base">🏁</span>
+                            <div>
+                                <strong class="text-white block text-xs">4. Bifurcación Ilíaca (Meta)</strong>
+                                <span class="text-slate-400 text-[10px]">Adquisición tomográfica completa</span>
+                            </div>
+                        </div>
+                        <span class="text-[10px] text-slate-500 font-bold status-cp">PENDIENTE</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REGLAS DE CONDUCCIÓN & TIPS PEDAGÓGICOS -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-2 font-mono text-xs">
+                <div class="font-bold text-amber-300 text-[11px] flex items-center gap-1.5">
+                    <span>💡</span> Principio de Angio-TC:
+                </div>
+                <p class="text-[11px] text-slate-300 leading-relaxed">
+                    Un retraso en la llegada del bolo produce <strong>pérdida de la ventana arterial</strong> y contaminación venosa temprana. Chocar contra placas de ateroma reduce la concentración de yodo y genera artefactos de turbulencia.
+                </p>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- LOGICA JAVASCRIPT DEL SIMULADOR DE CARRERAS -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO RETRO DE MOTOR & EFECTOS ---
+        class RacerAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.engineOsc = null;
+                this.engineGain = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            startEngine() {
+                if (!this.enabled || this.engineOsc) return;
+                this.init();
+                try {
+                    this.engineOsc = this.ctx.createOscillator();
+                    this.engineGain = this.ctx.createGain();
+                    this.engineOsc.type = 'sawtooth';
+                    this.engineOsc.frequency.setValueAtTime(65, this.ctx.currentTime);
+                    this.engineGain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+                    this.engineOsc.connect(this.engineGain);
+                    this.engineGain.connect(this.ctx.destination);
+                    this.engineOsc.start();
+                } catch(e) {}
+            }
+            updateEngine(speedNormalized) {
+                if (!this.engineOsc) return;
+                try {
+                    const targetFreq = 65 + (speedNormalized * 180);
+                    this.engineOsc.frequency.setValueAtTime(targetFreq, this.ctx.currentTime);
+                } catch(e) {}
+            }
+            stopEngine() {
+                if (this.engineOsc) {
+                    try {
+                        this.engineOsc.stop();
+                        this.engineOsc.disconnect();
+                    } catch(e) {}
+                    this.engineOsc = null;
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    if (slideFreq) {
+                        osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                    }
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            nitroWhoosh() {
+                this.playTone(200, 'triangle', 0.4, 0.15, 800);
+            }
+            crashSound() {
+                this.playTone(140, 'sawtooth', 0.3, 0.25, 40);
+            }
+            checkpointJingle() {
+                this.playTone(523.25, 'sine', 0.1, 0.12);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.1, 0.12), 90);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.1, 0.12), 180);
+                setTimeout(() => this.playTone(1046.5, 'sine', 0.25, 0.15), 270);
+            }
+        }
+
+        const audio = new RacerAudio();
+
+        // --- 2. MOTOR DEL JUEGO PSEUDO-3D RETRO OUTRUN ---
+        const canvas = document.getElementById('raceCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameState = "MENU"; // "MENU", "PLAYING", "GAMEOVER", "VICTORY"
+        let score = 0;
+        let timeRemaining = 60.0;
+        let bestTime = localStorage.getItem('rad_racer_best_time') || "01:45.00";
+        let currentCheckpoint = 1; // 1: Cayado, 2: Torácica, 3: Renales, 4: Bifurcación
+
+        // Estado del Bólido de Contraste
+        const car = {
+            x: 0, // Posición horizontal (-1.0 izquierda a +1.0 derecha de la pista)
+            speed: 0, // Velocidad actual (0 a maxSpeed)
+            maxSpeed: 240, // km/h
+            accel: 1.2,
+            braking: 2.2,
+            decel: 0.5,
+            handling: 0.038,
+            huDensity: 420, // Densidad en HU
+            nitroLevel: 100, // 0 a 100%
+            isNitroActive: false
+        };
+
+        // Estado de la Pista (Carretera Curva Pseudo-3D)
+        let trackPosition = 0; // Distancia recorrida
+        let trackCurve = 0; // Curvatura actual de la carretera
+        let targetCurve = 0;
+        let curveTimer = 0;
+
+        // Obstáculos en la pista (Placas de ateroma, trombos y cápsulas de yodo)
+        let obstacles = [];
+        let items = [];
+
+        // Teclado
+        const keys = {
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+            nitro: false
+        };
+
+        // Referencias DOM
+        const timerVal = document.getElementById('timer-val');
+        const speedVal = document.getElementById('speed-val');
+        const checkpointVal = document.getElementById('checkpoint-val');
+        const nitroBar = document.getElementById('nitro-bar');
+        const nitroPct = document.getElementById('nitro-pct');
+        const scoreVal = document.getElementById('score-val');
+        const bestTimeVal = document.getElementById('best-time-val');
+        const telemetryHu = document.getElementById('telemetry-hu');
+        const barHu = document.getElementById('bar-hu');
+        const telemetryFlow = document.getElementById('telemetry-flow');
+        const overlayScreen = document.getElementById('overlay-screen');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlaySubtitle = document.getElementById('overlay-subtitle');
+        const overlayBody = document.getElementById('overlay-body');
+        const btnStartRace = document.getElementById('btn-start-race');
+
+        bestTimeVal.textContent = bestTime;
+
+        // --- 3. CONFIGURACIÓN DE EVENTOS ---
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+                keys.nitro = true;
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.nitro = false;
+        });
+
+        // Controles táctiles
+        const setupTouch = (btnId, onDown, onUp) => {
+            const btn = document.getElementById(btnId);
+            if (!btn) return;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); onDown(); });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); onUp(); });
+        };
+
+        setupTouch('touch-left', () => keys.left = true, () => keys.left = false);
+        setupTouch('touch-right', () => keys.right = true, () => keys.right = false);
+        setupTouch('touch-gas', () => keys.up = true, () => keys.up = false);
+        setupTouch('touch-brake', () => keys.down = true, () => keys.down = false);
+        setupTouch('touch-nitro', () => keys.nitro = true, () => keys.nitro = false);
+
+        btnStartRace.addEventListener('click', startRace);
+
+        document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+            audio.enabled = !audio.enabled;
+            e.target.textContent = audio.enabled ? "🔊 SFX: ON" : "🔇 SFX: OFF";
+            if (!audio.enabled) audio.stopEngine();
+            else if (gameState === "PLAYING") audio.startEngine();
+        });
+
+        // --- 4. INICIAR CARRERA ---
+        function startRace() {
+            gameState = "PLAYING";
+            score = 0;
+            timeRemaining = 60.0;
+            currentCheckpoint = 1;
+            car.x = 0;
+            car.speed = 0;
+            car.huDensity = 420;
+            car.nitroLevel = 100;
+            trackPosition = 0;
+            trackCurve = 0;
+            targetCurve = 0;
+            obstacles = [];
+            items = [];
+
+            overlayScreen.classList.add('hidden');
+            audio.startEngine();
+
+            updateCheckpointsUI();
+            updateTelemetryUI();
+        }
+
+        // --- 5. BUCLE PRINCIPAL DE FÍSICA Y SIMULACIÓN (60 FPS) ---
+        function updateGame() {
+            if (gameState === "PLAYING") {
+                // 1. Cronómetro de ventana arterial
+                timeRemaining -= 0.016;
+                if (timeRemaining <= 0) {
+                    timeRemaining = 0;
+                    gameOver("¡Ventana Arterial Vencida! El bolo de contraste llegó tarde y el estudio quedó en fase venosa tardía.");
+                }
+
+                // 2. Aceleración y Frenado
+                const maxCurrentSpeed = car.isNitroActive ? car.maxSpeed * 1.35 : car.maxSpeed;
+
+                if (keys.up) {
+                    car.speed += car.accel;
+                } else if (keys.down) {
+                    car.speed -= car.braking;
+                } else {
+                    car.speed -= car.decel;
+                }
+
+                // Nitro Salino (Saline Chaser Boost)
+                if (keys.nitro && car.nitroLevel > 0 && car.speed > 40) {
+                    car.isNitroActive = true;
+                    car.speed += car.accel * 2.2;
+                    car.nitroLevel = Math.max(0, car.nitroLevel - 0.45);
+                    if (Math.random() < 0.1) audio.nitroWhoosh();
+                } else {
+                    car.isNitroActive = false;
+                    // Recarga lenta de solución salina
+                    if (car.nitroLevel < 100) car.nitroLevel += 0.08;
+                }
+
+                // Límites de velocidad
+                car.speed = Math.max(0, Math.min(maxCurrentSpeed, car.speed));
+
+                // 3. Dirección y Derrapes en Curvas
+                if (keys.left) car.x -= car.handling * (car.speed / car.maxSpeed + 0.3);
+                if (keys.right) car.x += car.handling * (car.speed / car.maxSpeed + 0.3);
+
+                // Fuerza centrífuga por la curvatura de la aorta
+                car.x -= trackCurve * (car.speed / car.maxSpeed) * 0.035;
+
+                // Fricción en las paredes vasculares (si sale de la carretera)
+                if (Math.abs(car.x) > 0.85) {
+                    car.speed *= 0.94; // Rozamiento severo con el endotelio
+                    car.huDensity = Math.max(100, car.huDensity - 0.5);
+                }
+
+                // 4. Avance por la Pista Aórtica
+                trackPosition += car.speed * 0.15;
+                score += Math.round(car.speed * 0.05);
+
+                // Audio del motor
+                audio.updateEngine(car.speed / car.maxSpeed);
+
+                // Modulación de curvas de la aorta
+                curveTimer++;
+                if (curveTimer > 160) {
+                    curveTimer = 0;
+                    targetCurve = (Math.random() - 0.5) * 2.2; // Curva a la izquierda o derecha
+                }
+                trackCurve += (targetCurve - trackCurve) * 0.02;
+
+                // 5. Generación y Movimiento de Obstáculos (Placas de ateroma)
+                if (Math.random() < 0.04 && obstacles.length < 5) {
+                    obstacles.push({
+                        x: (Math.random() - 0.5) * 1.5,
+                        z: 600, // Distancia lejana
+                        type: Math.random() > 0.4 ? "calcified_plaque" : "thrombus"
+                    });
+                }
+
+                // Generación de Cápsulas de Yodo
+                if (Math.random() < 0.025 && items.length < 3) {
+                    items.push({
+                        x: (Math.random() - 0.5) * 1.3,
+                        z: 600,
+                        type: "iodine_boost"
+                    });
+                }
+
+                // Actualizar Obstáculos
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    const ob = obstacles[i];
+                    ob.z -= car.speed * 0.22;
+
+                    // Colisión con el bólido cuando está cerca (z entre 20 y 60)
+                    if (ob.z < 60 && ob.z > 20 && Math.abs(ob.x - car.x) < 0.32) {
+                        car.speed *= 0.45; // Fuerte impacto
+                        car.huDensity = Math.max(80, car.huDensity - 45); // Pérdida de contraste por dispersión
+                        audio.crashSound();
+                        obstacles.splice(i, 1);
+                        continue;
+                    }
+
+                    if (ob.z < 10) {
+                        obstacles.splice(i, 1);
+                    }
+                }
+
+                // Actualizar Ítems de Yodo
+                for (let i = items.length - 1; i >= 0; i--) {
+                    const it = items[i];
+                    it.z -= car.speed * 0.22;
+
+                    if (it.z < 60 && it.z > 20 && Math.abs(it.x - car.x) < 0.35) {
+                        car.huDensity = Math.min(500, car.huDensity + 60);
+                        car.nitroLevel = Math.min(100, car.nitroLevel + 25);
+                        score += 500;
+                        audio.playTone(880, 'sine', 0.12);
+                        items.splice(i, 1);
+                        continue;
+                    }
+
+                    if (it.z < 10) {
+                        items.splice(i, 1);
+                    }
+                }
+
+                // 6. Progresión de Checkpoints
+                checkCheckpoints();
+
+                updateTelemetryUI();
+            }
+
+            // Renderizar la carretera y el bólido
+            renderRaceFrame();
+
+            requestAnimationFrame(updateGame);
+        }
+
+        // Progresión de la ruta vascular
+        function checkCheckpoints() {
+            if (currentCheckpoint === 1 && trackPosition > 2500) {
+                reachCheckpoint(2, "AORTA TORÁCICA DESCENDENTE", 25.0);
+            } else if (currentCheckpoint === 2 && trackPosition > 5500) {
+                reachCheckpoint(3, "TRONCO CELÍACO & RENALES", 25.0);
+            } else if (currentCheckpoint === 3 && trackPosition > 9000) {
+                reachCheckpoint(4, "BIFURCACIÓN ILÍACA (META)", 20.0);
+            } else if (currentCheckpoint === 4 && trackPosition > 12500) {
+                victory();
+            }
+        }
+
+        function reachCheckpoint(nextCp, name, bonusSeconds) {
+            currentCheckpoint = nextCp;
+            timeRemaining += bonusSeconds;
+            checkpointVal.textContent = name;
+            audio.checkpointJingle();
+            updateCheckpointsUI();
+        }
+
+        function updateCheckpointsUI() {
+            for (let i = 1; i <= 4; i++) {
+                const el = document.getElementById(`cp-${i}`);
+                const statusSpan = el.querySelector('.status-cp');
+                if (i < currentCheckpoint) {
+                    el.className = "checkpoint-item bg-slate-950 p-2 rounded-xl border border-emerald-500/80 flex items-center justify-between";
+                    statusSpan.textContent = "COMPLETADO";
+                    statusSpan.className = "text-[10px] text-emerald-400 font-bold status-cp";
+                } else if (i === currentCheckpoint) {
+                    el.className = "checkpoint-item bg-slate-950 p-2 rounded-xl border border-red-500/80 flex items-center justify-between";
+                    statusSpan.textContent = "ACTUAL";
+                    statusSpan.className = "text-[10px] text-red-400 font-bold status-cp";
+                } else {
+                    el.className = "checkpoint-item bg-slate-950 p-2 rounded-xl border border-slate-800 flex items-center justify-between";
+                    statusSpan.textContent = "PENDIENTE";
+                    statusSpan.className = "text-[10px] text-slate-500 font-bold status-cp";
+                }
+            }
+        }
+
+        function updateTelemetryUI() {
+            timerVal.textContent = `${timeRemaining.toFixed(1)}s`;
+            speedVal.textContent = `${Math.round(car.speed)} KM/H`;
+            scoreVal.textContent = String(score).padStart(6, '0');
+
+            nitroPct.textContent = `${Math.round(car.nitroLevel)}%`;
+            nitroBar.style.width = `${car.nitroLevel}%`;
+
+            telemetryHu.textContent = `${Math.round(car.huDensity)} HU ${car.huDensity > 250 ? '(Óptimo)' : '(Baja Opacificación)'}`;
+            telemetryHu.className = car.huDensity > 250 ? "text-cyan-400 text-sm font-bold" : "text-amber-400 text-sm font-bold";
+            barHu.style.width = `${(car.huDensity / 500) * 100}%`;
+            barHu.className = car.huDensity > 250 ? "h-full bg-cyan-400" : "h-full bg-amber-500";
+
+            // Flujo en ml/s modulado por velocidad
+            const flowRate = (2.0 + (car.speed / car.maxSpeed) * 4.5).toFixed(1);
+            telemetryFlow.textContent = `${flowRate} ml/s`;
+        }
+
+        function gameOver(msg) {
+            gameState = "GAMEOVER";
+            audio.stopEngine();
+            overlayTitle.textContent = "ESTUDIO FALLIDO";
+            overlayTitle.className = "arcade-font text-lg sm:text-xl text-red-500 neon-text-red leading-relaxed";
+            overlaySubtitle.textContent = `PUNTAJE: ${score} PTS`;
+            overlayBody.innerHTML = `
+                <p class="text-white font-bold">${msg}</p>
+                <p class="text-slate-300">Atenuación final: <strong>${Math.round(car.huDensity)} HU</strong>.</p>
+                <p class="text-[10px] text-amber-300 pt-2 border-t border-slate-800">
+                    💡 <em>Tip de Protocolo:</em> Mantén activo el nitro de salino en rectas para no perder el pico de realce arterial y esquiva las placas ateromatosas.
+                </p>
+            `;
+            btnStartRace.textContent = "REPETIR ADQUISICIÓN";
+            overlayScreen.classList.remove('hidden');
+        }
+
+        function victory() {
+            gameState = "VICTORY";
+            audio.stopEngine();
+            audio.checkpointJingle();
+            overlayTitle.textContent = "¡ANGIO-TC PERFECTA!";
+            overlayTitle.className = "arcade-font text-lg sm:text-xl text-emerald-400 neon-text-cyan leading-relaxed";
+            overlaySubtitle.textContent = `TIEMPO RÉCORD: ${60 - Math.round(timeRemaining)}s`;
+            overlayBody.innerHTML = `
+                <p class="text-emerald-300 font-bold">¡Has alcanzado la bifurcación ilíaca en plena fase arterial!</p>
+                <p class="text-slate-300">Excelente opacificación con <strong>${Math.round(car.huDensity)} HU</strong> y sin artefactos por turbulencia.</p>
+                <p class="text-white font-bold">Puntaje Final: ${score + 5000} PTS</p>
+            `;
+            btnStartRace.textContent = "CORRER DE NUEVO";
+            overlayScreen.classList.remove('hidden');
+        }
+
+        // --- 6. MOTOR DE RENDERIZADO GRÁFICO RETRO (PSEUDO-3D OUTRUN) ---
+        function renderRaceFrame() {
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // 1. Fondo Superior (Pared Arterial / Luz Endovascular Roja Profunda)
+            const horizon = h * 0.45;
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, horizon);
+            skyGrad.addColorStop(0, "#090204");
+            skyGrad.addColorStop(0.6, "#2e0814");
+            skyGrad.addColorStop(1, "#4c0519");
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, horizon);
+
+            // Ondas de flujo pulsátil en el fondo
+            ctx.strokeStyle = "rgba(244, 63, 94, 0.25)";
+            ctx.lineWidth = 1.5;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, horizon - 20 - i * 14);
+                ctx.bezierCurveTo(w * 0.35, horizon - 35 - i * 14, w * 0.65, horizon - 5 - i * 14, w, horizon - 20 - i * 14);
+                ctx.stroke();
+            }
+
+            // 2. Carretera Pseudo-3D (Lumen de la Aorta)
+            const roadW = w * 0.75;
+            const segmentCount = 60;
+
+            for (let i = segmentCount; i > 0; i--) {
+                const z = i / segmentCount;
+                const nextZ = (i - 1) / segmentCount;
+
+                const y1 = horizon + (h - horizon) * Math.pow(z, 2.2);
+                const y2 = horizon + (h - horizon) * Math.pow(nextZ, 2.2);
+
+                const curveOffset1 = Math.pow(z, 2) * trackCurve * 140;
+                const curveOffset2 = Math.pow(nextZ, 2) * trackCurve * 140;
+
+                const currentRoadW1 = roadW * Math.pow(z, 1.8);
+                const currentRoadW2 = roadW * Math.pow(nextZ, 1.8);
+
+                const cx1 = (w / 2) + curveOffset1;
+                const cx2 = (w / 2) + curveOffset2;
+
+                // Color alternado de los segmentos (sensación de velocidad ochentera)
+                const isOdd = Math.floor((trackPosition * 0.05 + i)) % 2 === 0;
+
+                // Paredes vasculares exteriores (endotelio)
+                ctx.fillStyle = isOdd ? "#881337" : "#4c0519";
+                ctx.fillRect(0, y2, w, y1 - y2 + 1);
+
+                // Calzada arterial (torrente sanguíneo)
+                ctx.fillStyle = isOdd ? "#9f1239" : "#be123c";
+                ctx.beginPath();
+                ctx.moveTo(cx1 - currentRoadW1 / 2, y1);
+                ctx.lineTo(cx1 + currentRoadW1 / 2, y1);
+                ctx.lineTo(cx2 + currentRoadW2 / 2, y2);
+                ctx.lineTo(cx2 - currentRoadW2 / 2, y2);
+                ctx.closePath();
+                ctx.fill();
+
+                // Líneas de carril centrales luminosas
+                if (isOdd) {
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+                    const lineW1 = currentRoadW1 * 0.04;
+                    const lineW2 = currentRoadW2 * 0.04;
+                    ctx.beginPath();
+                    ctx.moveTo(cx1 - lineW1 / 2, y1);
+                    ctx.lineTo(cx1 + lineW1 / 2, y1);
+                    ctx.lineTo(cx2 + lineW2 / 2, y2);
+                    ctx.lineTo(cx2 - lineW2 / 2, y2);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            // 3. Renderizar Obstáculos (Placas de ateroma calcificadas y trombos)
+            obstacles.forEach(ob => {
+                const zNorm = (600 - ob.z) / 600;
+                if (zNorm < 0 || zNorm > 1) return;
+
+                const y = horizon + (h - horizon) * Math.pow(zNorm, 2.2);
+                const curveOffset = Math.pow(zNorm, 2) * trackCurve * 140;
+                const curRoadW = roadW * Math.pow(zNorm, 1.8);
+                const screenX = (w / 2) + curveOffset + (ob.x * curRoadW * 0.5);
+
+                const size = 12 + zNorm * 40;
+
+                ctx.save();
+                ctx.translate(screenX, y);
+
+                if (ob.type === "calcified_plaque") {
+                    // Placa de ateroma calcificada (amarillo denso irregular)
+                    ctx.fillStyle = "#fef08a";
+                    ctx.strokeStyle = "#eab308";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, -size / 2, size * 0.45, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = "#713f12";
+                    ctx.font = "bold 9px monospace";
+                    ctx.textAlign = "center";
+                    ctx.fillText("PLACA", 0, -size / 2 + 3);
+                } else {
+                    // Trombo mural flotante (rojo oscuro coagulado)
+                    ctx.fillStyle = "#450a0a";
+                    ctx.strokeStyle = "#991b1b";
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.ellipse(0, -size / 2, size * 0.5, size * 0.35, 0.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            });
+
+            // 4. Renderizar Cápsulas de Yodo [⚡]
+            items.forEach(it => {
+                const zNorm = (600 - it.z) / 600;
+                if (zNorm < 0 || zNorm > 1) return;
+
+                const y = horizon + (h - horizon) * Math.pow(zNorm, 2.2);
+                const curveOffset = Math.pow(zNorm, 2) * trackCurve * 140;
+                const curRoadW = roadW * Math.pow(zNorm, 1.8);
+                const screenX = (w / 2) + curveOffset + (it.x * curRoadW * 0.5);
+
+                const size = 10 + zNorm * 30;
+
+                ctx.save();
+                ctx.translate(screenX, y);
+                ctx.fillStyle = "#38bdf8";
+                ctx.shadowColor = "#38bdf8";
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(0, -size / 2, size * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 10px monospace";
+                ctx.textAlign = "center";
+                ctx.fillText("I-370", 0, -size / 2 + 3);
+                ctx.restore();
+            });
+
+            // 5. Renderizar el Bólido del Contraste (Carro Deportivo Retro)
+            const carScreenX = (w / 2) + (car.x * (roadW * 0.42));
+            const carScreenY = h - 65;
+
+            ctx.save();
+            ctx.translate(carScreenX, carScreenY);
+
+            // Sombra del carro
+            ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+            ctx.beginPath();
+            ctx.ellipse(0, 20, 48, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Chasis del Bólido Inyector de Contraste (Rojo / Blanco estilo Testarossa)
+            ctx.fillStyle = "#dc2626"; // Rojo deportivo
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+
+            ctx.beginPath();
+            ctx.moveTo(-38, 12);
+            ctx.lineTo(-32, -8);
+            ctx.lineTo(-20, -18);
+            ctx.lineTo(20, -18);
+            ctx.lineTo(32, -8);
+            ctx.lineTo(38, 12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Cabina de Cristal / Cubierta aerodinámica
+            ctx.fillStyle = "#0284c7";
+            ctx.beginPath();
+            ctx.moveTo(-16, -8);
+            ctx.lineTo(-10, -16);
+            ctx.lineTo(10, -16);
+            ctx.lineTo(16, -8);
+            ctx.closePath();
+            ctx.fill();
+
+            // Alerón trasero
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(-36, -6, 72, 5);
+
+            // Luces traseras de freno y escape de contraste
+            ctx.fillStyle = keys.down ? "#ffffff" : "#ef4444";
+            ctx.shadowColor = "#ef4444";
+            ctx.shadowBlur = keys.down ? 15 : 6;
+            ctx.fillRect(-32, 2, 14, 6);
+            ctx.fillRect(18, 2, 14, 6);
+            ctx.shadowBlur = 0;
+
+            // Ruedas deportivas
+            ctx.fillStyle = "#0f172a";
+            ctx.fillRect(-42, 6, 8, 16);
+            ctx.fillRect(34, 6, 8, 16);
+
+            // Llamas de Nitro Salino si está activo
+            if (car.isNitroActive) {
+                ctx.fillStyle = "#38bdf8";
+                ctx.shadowColor = "#38bdf8";
+                ctx.shadowBlur = 15;
+                ctx.beginPath();
+                ctx.moveTo(-14, 14);
+                ctx.lineTo(-10, 28 + Math.random() * 8);
+                ctx.lineTo(-6, 14);
+                ctx.moveTo(6, 14);
+                ctx.lineTo(10, 28 + Math.random() * 8);
+                ctx.lineTo(14, 14);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            ctx.restore();
+        }
+
+        // Iniciar bucle
+        requestAnimationFrame(updateGame);
+    </script>
+</body>
+</html>

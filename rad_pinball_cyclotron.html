@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rad-Pinball: Acelerador Ciclotrón</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-dmd {
+            font-family: 'Press Start 2P', monospace, cursive;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', monospace, sans-serif;
+        }
+        .pinball-glass {
+            box-shadow: 0 0 35px rgba(6, 182, 212, 0.3), inset 0 0 20px rgba(0, 0, 0, 0.8);
+        }
+        .dmd-screen {
+            background-color: #110500;
+            color: #f97316;
+            text-shadow: 0 0 6px #ea580c;
+        }
+    </style>
+</head>
+<body class="bg-black text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between">
+
+    <!-- BARRA SUPERIOR ARCADE -->
+    <header class="bg-slate-950 border-b border-cyan-900/60 px-4 py-2 flex items-center justify-between z-20">
+        <div class="flex items-center space-x-3">
+            <a href="index.html" class="bg-slate-900 hover:bg-cyan-950 text-cyan-400 hover:text-white px-3 py-1.5 rounded-lg border border-cyan-700/60 text-xs font-bold flex items-center transition">
+                <span>◀ Hub</span>
+            </a>
+            <div class="border-l border-slate-800 h-6"></div>
+            <div>
+                <h1 class="text-xs md:text-sm font-orbitron text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 tracking-wider flex items-center gap-2">
+                    <span>⚡</span> RAD-PINBALL: <span class="text-cyan-400 text-xs font-black uppercase">Cyclotron Accelerator</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- PANTALLA DMD DOT MATRIX (SCORE & STATUS) -->
+        <div class="flex items-center space-x-4">
+            <div class="dmd-screen border-2 border-amber-900/80 px-4 py-1.5 rounded-lg font-dmd text-center shadow-inner">
+                <div class="text-[8px] text-amber-500 uppercase tracking-widest mb-0.5">SCORE / BALL <span id="ball-num">1</span></div>
+                <div id="dmd-score" class="text-sm md:text-base font-bold tracking-widest text-orange-400">000,000</div>
+            </div>
+            <div class="hidden sm:block dmd-screen border-2 border-amber-900/80 px-3 py-1.5 rounded-lg font-dmd text-center">
+                <div class="text-[8px] text-amber-500 uppercase tracking-widest mb-0.5">HIGH SCORE</div>
+                <div id="dmd-high-score" class="text-xs md:text-sm font-bold text-amber-400">250,000</div>
+            </div>
+        </div>
+
+        <!-- CONTROLES -->
+        <div class="flex items-center space-x-2">
+            <button id="btn-sound" class="bg-slate-900 text-cyan-300 p-2 rounded-lg border border-slate-800 text-xs">
+                <span id="sound-icon">🔊</span>
+            </button>
+            <button id="btn-new-game" class="bg-amber-950 hover:bg-amber-900 text-amber-300 px-3 py-1.5 rounded-lg border border-amber-600 text-xs font-bold transition">
+                NUEVA BOLA
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA DE JUEGO PRINCIPAL -->
+    <main class="relative flex-1 w-full h-full flex flex-col items-center justify-center bg-black overflow-hidden p-1">
+        
+        <!-- MESA DE PINBALL (CANVAS) -->
+        <div class="relative flex items-center justify-center max-w-full max-h-full">
+            <canvas id="pinballCanvas" class="block rounded-3xl border-4 border-slate-800 pinball-glass bg-slate-950"></canvas>
+
+            <!-- OVERLAY DE INICIO / GAME OVER -->
+            <div id="game-overlay" class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center z-30 p-4 text-center">
+                <div class="text-6xl mb-2">⚡🧲⚡</div>
+                <h2 id="overlay-title" class="font-orbitron text-2xl md:text-3xl text-amber-400 font-black mb-1">PARTICLE DRAIN</h2>
+                <p id="overlay-desc" class="text-xs text-slate-300 max-w-sm mb-4 font-dmd leading-relaxed">
+                    Tus 3 protones se han desintegrado.
+                </p>
+
+                <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 mb-5 max-w-xs w-full text-center font-dmd text-xs space-y-2">
+                    <div class="text-slate-400">Puntaje Final:</div>
+                    <div id="final-score-display" class="text-lg text-emerald-400 font-bold">0</div>
+                </div>
+
+                <button id="btn-start-overlay" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-orbitron font-black text-sm px-6 py-3 rounded-xl shadow-lg transition transform hover:scale-105 active:scale-95">
+                    LANZAR PROTÓN ⚡
+                </button>
+            </div>
+        </div>
+
+        <!-- CONTROLES TÁCTILES VIRTUALES INFERIORES -->
+        <div class="w-full max-w-md px-4 pb-2 grid grid-cols-3 gap-3 z-20 mt-1">
+            <button id="touch-flipper-left" class="bg-cyan-950 active:bg-cyan-600 border-2 border-cyan-500 hover:border-cyan-300 text-cyan-300 active:text-white rounded-2xl py-3 font-orbitron font-black text-sm shadow-lg flex flex-col items-center justify-center">
+                <span>◀ FLIPPER IZQ</span>
+                <span class="text-[9px] opacity-75 font-mono">Tecla A / ⬅️</span>
+            </button>
+            <button id="touch-plunger" class="bg-amber-950 active:bg-amber-600 border-2 border-amber-500 hover:border-amber-300 text-amber-300 active:text-white rounded-2xl py-3 font-orbitron font-black text-sm shadow-lg flex flex-col items-center justify-center">
+                <span>🚀 LANZADOR</span>
+                <span class="text-[9px] opacity-75 font-mono">Espacio / ⬇️</span>
+            </button>
+            <button id="touch-flipper-right" class="bg-cyan-950 active:bg-cyan-600 border-2 border-cyan-500 hover:border-cyan-300 text-cyan-300 active:text-white rounded-2xl py-3 font-orbitron font-black text-sm shadow-lg flex flex-col items-center justify-center">
+                <span>FLIPPER DER ▶</span>
+                <span class="text-[9px] opacity-75 font-mono">Tecla D / ➡️</span>
+            </button>
+        </div>
+
+    </main>
+
+    <!-- MOTOR FÍSICO DE PINBALL COMPLETO -->
+    <script>
+    /* ==========================================================================
+       RAD-PINBALL: CYCLOTRON PARTICLE ACCELERATOR
+       Motor de física de pinball 2D, paletas rotacionales, resortes y Web Audio.
+       ========================================================================== */
+
+    // --- SÍNTESIS DE AUDIO PROCEDURAL (PINBALL FX) ---
+    class PinballAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        // Activación de paleta (Flipper clack mecánico)
+        playFlipper() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, t);
+            osc.frequency.exponentialRampToValueAtTime(80, t + 0.05);
+
+            gain.gain.setValueAtTime(0.25, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.05);
+        }
+
+        // Bumper electromagnético (Campanada de 100 puntos)
+        playBumper(freq = 880) {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.12);
+
+            gain.gain.setValueAtTime(0.35, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.12);
+        }
+
+        // Resorte del lanzador (Plunger release)
+        playPlunger() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(90, t);
+            osc.frequency.exponentialRampToValueAtTime(350, t + 0.18);
+
+            gain.gain.setValueAtTime(0.35, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.18);
+        }
+
+        // Slingshot elástico
+        playSlingshot() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, t);
+            osc.frequency.exponentialRampToValueAtTime(140, t + 0.07);
+
+            gain.gain.setValueAtTime(0.3, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.07);
+        }
+
+        // Pérdida de bola (Drain)
+        playDrain() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(300, t);
+            osc.frequency.linearRampToValueAtTime(60, t + 0.5);
+
+            gain.gain.setValueAtTime(0.3, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.5);
+        }
+
+        // Multiball o Gran Bono
+        playMultiball() {
+            if (this.muted) return;
+            this.init();
+            [440, 554, 659, 880, 1108].forEach((f, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, this.ctx.currentTime + i * 0.08);
+                gain.gain.setValueAtTime(0.22, this.ctx.currentTime + i * 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + i * 0.08 + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + i * 0.08);
+                osc.stop(this.ctx.currentTime + i * 0.08 + 0.2);
+            });
+        }
+    }
+
+    const audio = new PinballAudioEngine();
+
+    // --- CLASE: BOLA DEL PINBALL (PROTÓN) ---
+    class PinballBall {
+        constructor(x, y, radius = 9.5) {
+            this.x = x;
+            this.y = y;
+            this.vx = 0;
+            this.vy = 0;
+            this.radius = radius;
+            this.alive = true;
+            this.trail = [];
+        }
+
+        update(dt, gravity) {
+            if (!this.alive) return;
+
+            // Gravedad
+            this.vy += gravity * dt;
+
+            // Fricción aérea y rodadura mínima
+            this.vx *= 0.998;
+            this.vy *= 0.998;
+
+            // Límite de velocidad terminal para evitar tunelado cuántico a través de muros
+            const maxSpeed = 1600;
+            const curSpeed = Math.hypot(this.vx, this.vy);
+            if (curSpeed > maxSpeed) {
+                this.vx = (this.vx / curSpeed) * maxSpeed;
+                this.vy = (this.vy / curSpeed) * maxSpeed;
+            }
+
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+
+            // Rastro de brillo
+            this.trail.push({ x: this.x, y: this.y, alpha: 1.0 });
+            if (this.trail.length > 8) this.trail.shift();
+        }
+
+        draw(ctx) {
+            if (!this.alive) return;
+
+            // Rastro
+            ctx.save();
+            for (let i = 0; i < this.trail.length; i++) {
+                const pt = this.trail[i];
+                const alpha = (i / this.trail.length) * 0.35;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, this.radius * 0.7, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Bola metálica cromada de alta refracción
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Sombra
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.beginPath();
+            ctx.ellipse(2, 3, this.radius, this.radius * 0.7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Esfera metálica cromada
+            const grad = ctx.createRadialGradient(
+                -this.radius * 0.35, -this.radius * 0.35, 1,
+                0, 0, this.radius
+            );
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.3, '#cbd5e1');
+            grad.addColorStop(0.8, '#475569');
+            grad.addColorStop(1, '#0f172a');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Reflejo central
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-this.radius * 0.3, -this.radius * 0.3, this.radius * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    // --- CLASE: PALETA / FLIPPER ROTACIONAL ---
+    class Flipper {
+        constructor(pivotX, pivotY, length, isLeft) {
+            this.pivotX = pivotX;
+            this.pivotY = pivotY;
+            this.length = length;
+            this.isLeft = isLeft;
+
+            // Ángulos de reposo y activo
+            if (isLeft) {
+                this.restAngle = (30 * Math.PI) / 180;
+                this.upAngle = (-25 * Math.PI) / 180;
+            } else {
+                this.restAngle = (150 * Math.PI) / 180;
+                this.upAngle = (205 * Math.PI) / 180;
+            }
+
+            this.angle = this.restAngle;
+            this.prevAngle = this.angle;
+            this.angularVelocity = 0;
+            this.isEngaged = false;
+            this.thickness = 11;
+        }
+
+        update(dt) {
+            this.prevAngle = this.angle;
+            const targetAngle = this.isEngaged ? this.upAngle : this.restAngle;
+            const flipSpeed = 38.0; // radianes por segundo
+
+            if (this.isLeft) {
+                if (this.isEngaged && this.angle > targetAngle) {
+                    this.angle -= flipSpeed * dt;
+                    if (this.angle < targetAngle) this.angle = targetAngle;
+                } else if (!this.isEngaged && this.angle < targetAngle) {
+                    this.angle += flipSpeed * 0.65 * dt;
+                    if (this.angle > targetAngle) this.angle = targetAngle;
+                }
+            } else {
+                if (this.isEngaged && this.angle < targetAngle) {
+                    this.angle += flipSpeed * dt;
+                    if (this.angle > targetAngle) this.angle = targetAngle;
+                } else if (!this.isEngaged && this.angle > targetAngle) {
+                    this.angle -= flipSpeed * 0.65 * dt;
+                    if (this.angle < targetAngle) this.angle = targetAngle;
+                }
+            }
+
+            this.angularVelocity = (this.angle - this.prevAngle) / (dt || 0.001);
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.pivotX, this.pivotY);
+            ctx.rotate(this.angle);
+
+            // Cuerpo del flipper con goma amarilla / naranja
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.arc(0, 0, this.thickness, Math.PI / 2, -Math.PI / 2);
+            ctx.arc(this.length, 0, this.thickness * 0.45, -Math.PI / 2, Math.PI / 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Borde reforzado
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Pivote circular central
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Comprueba y resuelve colisión dinámica con la bola
+        resolveCollision(ball) {
+            // Transformar la posición de la bola al sistema local del flipper
+            const dx = ball.x - this.pivotX;
+            const dy = ball.y - this.pivotY;
+            const cos = Math.cos(-this.angle);
+            const sin = Math.sin(-this.angle);
+
+            const localX = cos * dx - sin * dy;
+            const localY = sin * dx + cos * dy;
+
+            // Proyección sobre el segmento del flipper [0, this.length] en Y=0
+            const clampedX = Math.max(0, Math.min(this.length, localX));
+            const distX = localX - clampedX;
+            const distY = localY;
+            const distSq = distX * distX + distY * distY;
+
+            const radiusSum = ball.radius + this.thickness * (1 - (clampedX / this.length) * 0.5);
+
+            if (distSq < radiusSum * radiusSum) {
+                const dist = Math.sqrt(distSq) || 1;
+                const overlap = radiusSum - dist;
+
+                // Normal en espacio local
+                const normLocalX = distX / dist;
+                const normLocalY = distY / dist;
+
+                // Normal en espacio global
+                const normGlobalX = Math.cos(this.angle) * normLocalX - Math.sin(this.angle) * normLocalY;
+                const normGlobalY = Math.sin(this.angle) * normLocalX + Math.cos(this.angle) * normLocalY;
+
+                // Separar bola
+                ball.x += normGlobalX * overlap;
+                ball.y += normGlobalY * overlap;
+
+                // Velocidad lineal de la pala en el punto de contacto: V = w * r
+                const rArm = clampedX;
+                const paddleVelLocalY = this.angularVelocity * rArm;
+                const paddleVelGlobalX = -Math.sin(this.angle) * paddleVelLocalY;
+                const paddleVelGlobalY = Math.cos(this.angle) * paddleVelLocalY;
+
+                // Velocidad relativa
+                const relVx = ball.vx - paddleVelGlobalX;
+                const relVy = ball.vy - paddleVelGlobalY;
+                const velAlongNorm = relVx * normGlobalX + relVy * normGlobalY;
+
+                if (velAlongNorm < 0) {
+                    const restitution = 0.72;
+                    let impulse = -(1 + restitution) * velAlongNorm;
+
+                    // Si el flipper se está moviendo hacia arriba activamente, aplicar patada adicional
+                    if (Math.abs(this.angularVelocity) > 4) {
+                        impulse += Math.abs(this.angularVelocity) * 35;
+                    }
+
+                    ball.vx += impulse * normGlobalX;
+                    ball.vy += impulse * normGlobalY;
+
+                    audio.playFlipper();
+                }
+            }
+        }
+    }
+
+    // --- CLASE: BUMPER ELECTROMAGNÉTICO (BOBINA RF) ---
+    class Bumper {
+        constructor(x, y, radius = 24, pts = 100, freq = 880) {
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            this.pts = pts;
+            this.freq = freq;
+            this.flashTimer = 0;
+        }
+
+        update(dt) {
+            if (this.flashTimer > 0) this.flashTimer -= dt;
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            const isFlashing = this.flashTimer > 0;
+
+            // Halo de luz
+            if (isFlashing) {
+                ctx.fillStyle = 'rgba(6, 182, 212, 0.4)';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius * 1.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Cuerpo del bumper
+            ctx.fillStyle = isFlashing ? '#67e8f9' : '#0891b2';
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Anillo exterior de bobina
+            ctx.strokeStyle = isFlashing ? '#ffffff' : '#06b6d4';
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+
+            // Núcleo central
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('RF', 0, 0);
+
+            ctx.restore();
+        }
+
+        resolveCollision(ball, game) {
+            const dx = ball.x - this.x;
+            const dy = ball.y - this.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = ball.radius + this.radius;
+
+            if (dist < minDist && dist > 0) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+
+                // Separar bola
+                ball.x = this.x + nx * minDist;
+                ball.y = this.y + ny * minDist;
+
+                // Impulso enérgico hacia afuera
+                const kickSpeed = 650;
+                ball.vx = nx * kickSpeed;
+                ball.vy = ny * kickSpeed;
+
+                this.flashTimer = 0.15;
+                audio.playBumper(this.freq);
+                game.addScore(this.pts);
+            }
+        }
+    }
+
+    // --- CONTROLADOR PRINCIPAL DE LA MESA DE PINBALL ---
+    class RadPinballGame {
+        constructor() {
+            this.canvas = document.getElementById('pinballCanvas');
+            this.ctx = this.canvas.getContext('2d');
+
+            // Dimensiones de la mesa
+            this.width = 460;
+            this.height = 720;
+            this.gravity = 620; // Gravedad constante hacia abajo
+
+            this.score = 0;
+            this.highScore = parseInt(localStorage.getItem('radpinball_high') || '250000');
+            this.ballCount = 3;
+            this.currentBallNum = 1;
+
+            this.balls = [];
+            this.flippers = [];
+            this.bumpers = [];
+            this.walls = [];
+
+            // Resorte del lanzador (Plunger)
+            this.plungerPower = 0;
+            this.plungerCharging = false;
+            this.plungerX = 435;
+            this.plungerY = 660;
+
+            this.lastTime = performance.now();
+
+            this.initTable();
+            this.resize();
+            this.bindEvents();
+            this.updateHud();
+            this.loop();
+        }
+
+        initTable() {
+            // 1. PALETAS (FLIPPERS)
+            const flipperLength = 58;
+            this.leftFlipper = new Flipper(145, 625, flipperLength, true);
+            this.rightFlipper = new Flipper(275, 625, flipperLength, false);
+            this.flippers = [this.leftFlipper, this.rightFlipper];
+
+            // 2. BUMPERS ELECTROMAGNÉTICOS SUPERIORES
+            this.bumpers = [
+                new Bumper(170, 200, 24, 100, 880),
+                new Bumper(250, 200, 24, 100, 1046),
+                new Bumper(210, 270, 24, 100, 659)
+            ];
+
+            // 3. MUROS, RAMPAS Y GUÍAS PERIMETRALES
+            this.walls = [
+                // Pared izquierda exterior
+                { x1: 20, y1: 180, x2: 20, y2: 560 },
+                // Pared derecha del canal del lanzador
+                { x1: 415, y1: 180, x2: 415, y2: 660 },
+                { x1: 450, y1: 180, x2: 450, y2: 660 },
+                // Fondo inferior del plunger
+                { x1: 415, y1: 660, x2: 450, y2: 660 },
+
+                // Cúpula superior arqueada (aproximación por segmentos)
+                { x1: 20, y1: 180, x2: 50, y2: 100 },
+                { x1: 50, y1: 100, x2: 120, y2: 40 },
+                { x1: 120, y1: 40, x2: 230, y2: 20 },
+                { x1: 230, y1: 20, x2: 340, y2: 40 },
+                { x1: 340, y1: 40, x2: 415, y2: 100 },
+                { x1: 415, y1: 100, x2: 450, y2: 180 },
+
+                // Guías inclinadas hacia los flippers
+                { x1: 20, y1: 560, x2: 145, y2: 625 },
+                { x1: 415, y1: 560, x2: 275, y2: 625 },
+
+                // Slingshots triangulares elásticos
+                { x1: 85, y1: 450, x2: 85, y2: 535 },
+                { x1: 85, y1: 535, x2: 135, y2: 565 },
+                { x1: 135, y1: 565, x2: 85, y2: 450 },
+
+                { x1: 335, y1: 450, x2: 335, y2: 535 },
+                { x1: 335, y1: 535, x2: 285, y2: 565 },
+                { x1: 285, y1: 565, x2: 335, y2: 450 }
+            ];
+
+            // Cargar la primera bola en el canal de lanzamiento
+            this.spawnBall();
+        }
+
+        spawnBall() {
+            // Colocar en el canal del lanzador derecho
+            const b = new PinballBall(432, 620);
+            this.balls = [b];
+        }
+
+        resize() {
+            const scale = Math.min(
+                (window.innerWidth - 24) / this.width,
+                (window.innerHeight - 150) / this.height
+            );
+            this.canvas.width = this.width * scale;
+            this.canvas.height = this.height * scale;
+            this.scale = scale;
+        }
+
+        addScore(pts) {
+            this.score += pts;
+            if (this.score > this.highScore) {
+                this.highScore = this.score;
+                localStorage.setItem('radpinball_high', this.highScore);
+            }
+            this.updateHud();
+        }
+
+        updateHud() {
+            document.getElementById('dmd-score').textContent = this.score.toString().padStart(6, '0');
+            document.getElementById('dmd-high-score').textContent = this.highScore.toString().padStart(6, '0');
+            document.getElementById('ball-num').textContent = this.currentBallNum;
+        }
+
+        bindEvents() {
+            window.addEventListener('resize', () => this.resize());
+
+            // Teclado
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+                    this.leftFlipper.isEngaged = true;
+                }
+                if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+                    this.rightFlipper.isEngaged = true;
+                }
+                if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+                    e.preventDefault();
+                    this.plungerCharging = true;
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+                    this.leftFlipper.isEngaged = false;
+                }
+                if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+                    this.rightFlipper.isEngaged = false;
+                }
+                if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
+                    this.releasePlunger();
+                }
+            });
+
+            // Controles táctiles
+            const bindTouchFlipper = (btnId, flipper) => {
+                const btn = document.getElementById(btnId);
+                btn.addEventListener('pointerdown', (e) => { e.preventDefault(); flipper.isEngaged = true; });
+                btn.addEventListener('pointerup', () => { flipper.isEngaged = false; });
+                btn.addEventListener('pointerleave', () => { flipper.isEngaged = false; });
+            };
+
+            bindTouchFlipper('touch-flipper-left', this.leftFlipper);
+            bindTouchFlipper('touch-flipper-right', this.rightFlipper);
+
+            const pBtn = document.getElementById('touch-plunger');
+            pBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.plungerCharging = true; });
+            pBtn.addEventListener('pointerup', () => { this.releasePlunger(); });
+
+            // Botones de UI
+            document.getElementById('btn-new-game').addEventListener('click', () => this.startNewGame());
+            document.getElementById('btn-start-overlay').addEventListener('click', () => this.startNewGame());
+
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                audio.muted = !audio.muted;
+                document.getElementById('sound-icon').textContent = audio.muted ? '🔇' : '🔊';
+            });
+        }
+
+        releasePlunger() {
+            if (!this.plungerCharging) return;
+            this.plungerCharging = false;
+            audio.init();
+
+            // Impulso hacia arriba al protón si está en el canal
+            for (let b of this.balls) {
+                if (b.x > 415 && b.y > 550) {
+                    const launchVel = -Math.max(450, this.plungerPower * 1100);
+                    b.vy = launchVel;
+                    b.vx = (Math.random() - 0.5) * 40;
+                    audio.playPlunger();
+                }
+            }
+            this.plungerPower = 0;
+        }
+
+        startNewGame() {
+            audio.init();
+            this.score = 0;
+            this.currentBallNum = 1;
+            this.spawnBall();
+            document.getElementById('game-overlay').classList.add('hidden');
+            this.updateHud();
+        }
+
+        handleDrain() {
+            audio.playDrain();
+            this.currentBallNum++;
+
+            if (this.currentBallNum > this.ballCount) {
+                // Fin de partida
+                document.getElementById('game-overlay').classList.remove('hidden');
+                document.getElementById('final-score-display').textContent = this.score.toLocaleString();
+            } else {
+                this.spawnBall();
+                this.updateHud();
+            }
+        }
+
+        update(dt) {
+            // Carga de resorte del lanzador
+            if (this.plungerCharging) {
+                this.plungerPower = Math.min(1.0, this.plungerPower + dt * 1.5);
+            }
+
+            // Actualizar paletas
+            this.flippers.forEach(f => f.update(dt));
+
+            // Actualizar bumpers
+            this.bumpers.forEach(b => b.update(dt));
+
+            // Subpasos de física para evitar atravieses de bolas a alta velocidad
+            const subSteps = 4;
+            const subDt = dt / subSteps;
+
+            for (let s = 0; s < subSteps; s++) {
+                for (let i = this.balls.length - 1; i >= 0; i--) {
+                    const b = this.balls[i];
+                    if (!b.alive) continue;
+
+                    b.update(subDt, this.gravity);
+
+                    // Colisiones con paletas (Flippers)
+                    this.flippers.forEach(f => f.resolveCollision(b));
+
+                    // Colisiones con bumpers electromagnéticos
+                    this.bumpers.forEach(bump => bump.resolveCollision(b, this));
+
+                    // Colisiones con muros y segmentos de línea
+                    for (let w of this.walls) {
+                        this.resolveSegmentCollision(b, w.x1, w.y1, w.x2, w.y2);
+                    }
+
+                    // Caída por el desagüe inferior (Drain)
+                    if (b.y > this.height + 30) {
+                        b.alive = false;
+                        this.balls.splice(i, 1);
+                        if (this.balls.length === 0) {
+                            this.handleDrain();
+                        }
+                    }
+                }
+            }
+        }
+
+        resolveSegmentCollision(ball, x1, y1, x2, y2) {
+            const dx = x2 - x1;
+            const dy = y2 - y1;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return;
+
+            // Proyección sobre el segmento
+            let t = ((ball.x - x1) * dx + (ball.y - y1) * dy) / lenSq;
+            t = Math.max(0, Math.min(1, t));
+
+            const closestX = x1 + t * dx;
+            const closestY = y1 + t * dy;
+
+            const distX = ball.x - closestX;
+            const distY = ball.y - closestY;
+            const distSq = distX * distX + distY * distY;
+
+            if (distSq < ball.radius * ball.radius && distSq > 0) {
+                const dist = Math.sqrt(distSq);
+                const nx = distX / dist;
+                const ny = distY / dist;
+
+                // Separar bola
+                ball.x = closestX + nx * ball.radius;
+                ball.y = closestY + ny * ball.radius;
+
+                // Reflejo elástico
+                const velAlongNorm = ball.vx * nx + ball.vy * ny;
+                if (velAlongNorm < 0) {
+                    const restitution = 0.65;
+                    ball.vx -= (1 + restitution) * velAlongNorm * nx;
+                    ball.vy -= (1 + restitution) * velAlongNorm * ny;
+                }
+            }
+        }
+
+        draw() {
+            const ctx = this.ctx;
+            ctx.save();
+            ctx.scale(this.scale, this.scale);
+
+            ctx.clearRect(0, 0, this.width, this.height);
+
+            // 1. FONDO DE MESA: TÚNEL DE CICLOTRÓN SCI-FI
+            const bgGrad = ctx.createRadialGradient(
+                this.width / 2, this.height * 0.4, 40,
+                this.width / 2, this.height * 0.5, this.width * 0.8
+            );
+            bgGrad.addColorStop(0, '#042f2e');
+            bgGrad.addColorStop(0.7, '#0f172a');
+            bgGrad.addColorStop(1, '#020617');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, this.width, this.height);
+
+            // Anillos magnéticos concéntricos decorativos del acelerador
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.12)';
+            ctx.lineWidth = 1.5;
+            for (let r = 80; r < 360; r += 55) {
+                ctx.beginPath();
+                ctx.arc(this.width / 2 - 10, 240, r, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // 2. DIBUJAR MUROS, GUÍAS Y RAMPAS
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            for (let w of this.walls) {
+                ctx.beginPath();
+                ctx.moveTo(w.x1, w.y1);
+                ctx.lineTo(w.x2, w.y2);
+                ctx.stroke();
+            }
+
+            // 3. SLINGSHOTS ILUMINADOS (TRIÁNGULOS SOBRE FLIPPERS)
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.2)';
+            ctx.beginPath();
+            ctx.moveTo(85, 450); ctx.lineTo(85, 535); ctx.lineTo(135, 565); ctx.closePath();
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(335, 450); ctx.lineTo(335, 535); ctx.lineTo(285, 565); ctx.closePath();
+            ctx.fill();
+
+            // 4. BUMPERS ELECTROMAGNÉTICOS
+            this.bumpers.forEach(b => b.draw(ctx));
+
+            // 5. RESORTE DEL LANZADOR (PLUNGER)
+            const compress = this.plungerPower * 28;
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(422, 635 + compress, 22, 25);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(422, 635 + compress, 22, 25);
+
+            // 6. PALETAS (FLIPPERS)
+            this.flippers.forEach(f => f.draw(ctx));
+
+            // 7. PROTONES / BOLAS EN JUEGO
+            this.balls.forEach(b => b.draw(ctx));
+
+            ctx.restore();
+        }
+
+        loop() {
+            const now = performance.now();
+            const dt = Math.min((now - this.lastTime) / 1000, 0.04);
+            this.lastTime = now;
+
+            this.update(dt);
+            this.draw();
+
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // --- ARRANQUE AUTOMÁTICO ---
+    let game;
+    window.addEventListener('DOMContentLoaded', () => {
+        game = new RadPinballGame();
+    });
+    </script>
+</body>
+</html>

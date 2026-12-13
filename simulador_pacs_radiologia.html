@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador PACS - Maestro de Ventanas TAC</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Estilos estilo PACS (Sistema de Archivo y Comunicación de Imágenes) */
+    .pacs-container {
+      background-color: #000000;
+      color: #00ff00;
+      font-family: 'Courier New', Courier, monospace;
+    }
+    .slider-custom {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #334155;
+      border-radius: 4px;
+      outline: none;
+    }
+    .slider-custom::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0ea5e9;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .slider-custom::-webkit-slider-thumb:active {
+      transform: scale(1.3);
+    }
+    canvas {
+      image-rendering: pixelated;
+    }
+    @keyframes pulseSuccess {
+      0%, 100% { box-shadow: 0 0 10px rgba(16, 185, 129, 0.4); border-color: rgba(16, 185, 129, 0.5); }
+      50% { box-shadow: 0 0 25px rgba(16, 185, 129, 0.9); border-color: rgba(16, 185, 129, 1); }
+    }
+    .success-glow {
+      animation: pulseSuccess 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
+  
+  <div class="max-w-2xl mx-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    
+    <!-- Cabecera estilo Estación Médica -->
+    <header class="flex items-center justify-between px-4 py-3 border-b border-slate-700 bg-slate-950 text-slate-100">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded bg-blue-600 text-white flex items-center justify-center font-black text-xl shadow">
+          🩻
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight tracking-wide">
+            SIMULADOR PACS <span class="text-blue-400 font-mono text-xs ml-1 border border-blue-500/30 px-1 rounded">v1.0</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 font-mono">Entrenamiento en Unidades Hounsfield (UH)</p>
+        </div>
+      </div>
+      <div class="text-right">
+        <div class="text-[10px] text-slate-400 uppercase tracking-widest">Paciente Oculto</div>
+        <div class="text-xs font-mono text-slate-200">ID: SIM-8472-X</div>
+      </div>
+    </header>
+
+    <div class="flex flex-col sm:flex-row h-full">
+      
+      <!-- Panel Principal del Visor DICOM (Canvas) -->
+      <main class="relative flex-1 pacs-container flex flex-col items-center justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-700 min-h-[340px]">
+        
+        <!-- Indicadores OSD (On-Screen Display) -->
+        <div class="absolute top-2 left-2 text-[10px] text-cyan-500/80 pointer-events-none">
+          Corte Axial<br>Espesor: 5.0 mm
+        </div>
+        <div class="absolute top-2 right-2 text-[10px] text-cyan-500/80 text-right pointer-events-none">
+          WL: <span id="osdWl">40</span><br>
+          WW: <span id="osdWw">80</span>
+        </div>
+        
+        <canvas id="dicomCanvas" width="256" height="256" class="w-full max-w-[320px] aspect-square rounded-lg border border-slate-800 shadow-2xl transition-all duration-300 cursor-crosshair"></canvas>
+        
+        <!-- Alerta de Diagnóstico Superpuesto -->
+        <div id="diagnosisAlert" class="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-emerald-900/90 border border-emerald-500 text-emerald-100 px-4 py-2 rounded-lg text-xs font-bold shadow-lg hidden flex-col items-center gap-1 z-10 w-3/4 max-w-[280px] text-center">
+          <span class="text-xl">✅</span>
+          <span id="diagnosisText">¡Hematoma Detectado!</span>
+        </div>
+
+      </main>
+
+      <!-- Panel Lateral de Control y Misiones -->
+      <aside class="w-full sm:w-64 bg-slate-900 flex flex-col p-4 font-sans h-full">
+        
+        <!-- Selección de Caso -->
+        <div class="mb-5">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">Caso Clínico</h3>
+          <select id="caseSelector" class="w-full bg-slate-800 border border-slate-600 text-slate-200 text-sm rounded-lg p-1.5 outline-none focus:border-blue-500 transition">
+            <option value="head">Cráneo: Trauma Craneoencefálico</option>
+            <option value="thorax">Tórax: Nódulo Sospechoso</option>
+          </select>
+        </div>
+
+        <!-- Objetivo / Misión -->
+        <div class="bg-blue-950/40 border border-blue-900/50 rounded-lg p-2.5 mb-5">
+          <div class="flex items-center gap-1.5 text-blue-400 mb-1">
+            <span class="text-sm">🎯</span>
+            <span class="text-xs font-bold uppercase tracking-wide">Misión</span>
+          </div>
+          <p id="missionText" class="text-[11px] text-slate-300 leading-snug">
+            Encuentra el <strong>Hematoma Subdural Agudo</strong>. Modifica la ventana (WL/WW) hasta que la sangre resalte claramente contra el tejido cerebral.
+          </p>
+        </div>
+
+        <!-- Controles de Ventana (Windowing) -->
+        <div class="flex-1">
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-3">Controles de Ventana</h3>
+          
+          <div class="mb-4">
+            <div class="flex justify-between text-xs mb-1">
+              <label class="text-slate-300">Window Level (WL)</label>
+              <span id="valWl" class="font-mono text-blue-400 font-bold">40</span>
+            </div>
+            <input type="range" id="sliderWl" min="-1000" max="1000" value="40" class="slider-custom">
+            <div class="flex justify-between text-[9px] text-slate-500 mt-0.5">
+              <span>-1000 (Aire)</span>
+              <span>+1000 (Hueso)</span>
+            </div>
+          </div>
+
+          <div class="mb-5">
+            <div class="flex justify-between text-xs mb-1">
+              <label class="text-slate-300">Window Width (WW)</label>
+              <span id="valWw" class="font-mono text-blue-400 font-bold">80</span>
+            </div>
+            <input type="range" id="sliderWw" min="1" max="2000" value="80" class="slider-custom">
+            <div class="flex justify-between text-[9px] text-slate-500 mt-0.5">
+              <span>1 (Alto Contraste)</span>
+              <span>2000 (Amplia)</span>
+            </div>
+          </div>
+
+          <!-- Presets -->
+          <h3 class="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-2">Preajustes Rápidos (Presets)</h3>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="40" data-ww="80">Cerebro</button>
+            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="400" data-ww="1500">Hueso</button>
+            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="-600" data-ww="1500">Pulmón</button>
+            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="40" data-ww="400">Mediastino</button>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    // Theme Fallback
+    (function checkThemeFallback() {
+      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+      if (!cardVar) {
+        document.body.classList.add('bg-slate-950');
+      }
+    })();
+
+    // Sistema de Audio Web API
+    let audioCtx = null;
+    function playSuccessSound() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+        osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // E5
+        osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // G5
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.5);
+      } catch(e) {}
+    }
+
+    // Lógica del Canvas y Generación Sintética de TAC
+    const canvas = document.getElementById('dicomCanvas');
+    const ctx = canvas.getContext('2d');
+    const width = 256;
+    const height = 256;
+    
+    // UI Elements
+    const sliderWl = document.getElementById('sliderWl');
+    const sliderWw = document.getElementById('sliderWw');
+    const valWl = document.getElementById('valWl');
+    const valWw = document.getElementById('valWw');
+    const osdWl = document.getElementById('osdWl');
+    const osdWw = document.getElementById('osdWw');
+    const caseSelector = document.getElementById('caseSelector');
+    const missionText = document.getElementById('missionText');
+    const diagnosisAlert = document.getElementById('diagnosisAlert');
+    const diagnosisText = document.getElementById('diagnosisText');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    let currentCase = 'head';
+    let pixelDataHU = new Float32Array(width * height);
+    let diagnosisMade = false;
+
+    // Generador de Ruido Simple
+    function randNoise(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    // Generar TAC de Cráneo Sintético
+    function generateHeadCT() {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          let cx = 128, cy = 128;
+          let dx = x - cx;
+          let dy = y - cy;
+          let r = Math.sqrt(dx*dx + dy*dy);
+          
+          let hu = -1000; // Aire
+          
+          if (r < 100 && r > 92) {
+            // Hueso Craneal (+1000 HU)
+            hu = 1000 + randNoise(-100, 100);
+          } else if (r <= 92) {
+            // Parénquima Cerebral (+35 HU)
+            hu = 35 + randNoise(-6, 6);
+            
+            // Ventrículos Laterales (Líquido Cefalorraquídeo +15 HU)
+            if (Math.abs(dx) < 12 && Math.abs(dy) < 25 && r < 35) {
+              hu = 15 + randNoise(-2, 2);
+            }
+            
+            // PATOLOGÍA: Hematoma Subdural Agudo (Sangre +75 HU)
+            // Forma de luna creciente en el borde derecho
+            if (dx > 70 && r <= 92 && dy > -40 && dy < 40) {
+              let crescentDepth = 92 - r; // Profundidad desde el cráneo
+              if (crescentDepth < 14) {
+                hu = 75 + randNoise(-4, 4); 
+              }
+            }
+          }
+          pixelDataHU[y * width + x] = hu;
+        }
+      }
+    }
+
+    // Generar TAC de Tórax Sintético
+    function generateThoraxCT() {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          let cx = 128, cy = 128;
+          let dx = x - cx;
+          let dy = y - cy;
+          
+          // Elipse para el tórax
+          let r = Math.sqrt((dx*dx)/1.5 + (dy*dy)/0.8);
+          
+          let hu = -1000; // Aire exterior
+          
+          if (r < 95 && r > 85) {
+            // Pared Torácica / Músculo (+40 HU)
+            hu = 40 + randNoise(-10, 10);
+            // Costillas (+800 HU)
+            if ((Math.abs(dx) > 60 && Math.abs(dy) < 60 && Math.sin(y/4) > 0.8)) {
+                hu = 800 + randNoise(-100, 100);
+            }
+          } else if (r <= 85) {
+            // Pulmones (Aire atrapado -850 HU)
+            hu = -850 + randNoise(-40, 40);
+            
+            // Mediastino y Corazón en el centro
+            if (Math.sqrt(dx*dx + dy*dy) < 35 || (dx > -20 && dx < 40 && dy > -10 && dy < 50)) {
+              hu = 45 + randNoise(-5, 5); // Tejido blando mediastinal
+            }
+            
+            // Columna Vertebral (Hueso +800)
+            if (Math.abs(dx) < 15 && dy > 60 && dy < 85) {
+              hu = 800 + randNoise(-50, 100);
+            }
+
+            // PATOLOGÍA: Nódulo Pulmonar Solitario (+40 HU) en pulmón izquierdo (derecha de la imagen)
+            if (dx > 50 && dx < 75 && dy > -30 && dy < -5) {
+              let distNodule = Math.sqrt((dx - 62)**2 + (dy + 18)**2);
+              if (distNodule < 6) {
+                hu = 40 + randNoise(-5, 5); // Densidad tejido blando
+              }
+            }
+          }
+          pixelDataHU[y * width + x] = hu;
+        }
+      }
+    }
+
+    // Aplicar Transformación de Ventana (Windowing) a los píxeles
+    function renderCT() {
+      const wl = parseInt(sliderWl.value);
+      const ww = parseInt(sliderWw.value);
+      
+      const imgData = ctx.createImageData(width, height);
+      const data = imgData.data;
+      
+      const lower_bound = wl - (ww / 2);
+      const upper_bound = wl + (ww / 2);
+      
+      for (let i = 0; i < pixelDataHU.length; i++) {
+        let hu = pixelDataHU[i];
+        let color = 0;
+        
+        if (hu <= lower_bound) {
+          color = 0; // Negro
+        } else if (hu >= upper_bound) {
+          color = 255; // Blanco
+        } else {
+          // Transformación Lineal
+          color = Math.round(((hu - lower_bound) / ww) * 255);
+        }
+        
+        const idx = i * 4;
+        data[idx] = color;     // R
+        data[idx+1] = color;   // G
+        data[idx+2] = color;   // B
+        data[idx+3] = 255;     // Alpha
+      }
+      
+      ctx.putImageData(imgData, 0, 0);
+      
+      // Actualizar UI OSD
+      valWl.textContent = wl;
+      valWw.textContent = ww;
+      osdWl.textContent = wl;
+      osdWw.textContent = ww;
+
+      checkDiagnosis(wl, ww);
+    }
+
+    // Evaluar si la ventana elegida revela la patología
+    function checkDiagnosis(wl, ww) {
+      if (diagnosisMade) return;
+
+      const lower_bound = wl - (ww / 2);
+      const upper_bound = wl + (ww / 2);
+      
+      const transform = (hu) => {
+        if (hu <= lower_bound) return 0;
+        if (hu >= upper_bound) return 255;
+        return ((hu - lower_bound) / ww) * 255;
+      };
+
+      if (currentCase === 'head') {
+        // Sangre (+75) vs Cerebro (+35)
+        let colorBlood = transform(75);
+        let colorBrain = transform(35);
+        let contrast = colorBlood - colorBrain;
+        
+        // Ventana correcta aprox WL 40, WW 80 -> contraste alto
+        if (contrast > 100 && colorBlood < 254 && colorBrain > 5) {
+          triggerSuccess("¡Hematoma Subdural Detectado!");
+        }
+      } else if (currentCase === 'thorax') {
+        // Nódulo (+40) vs Pulmón (-850)
+        let colorNodule = transform(40);
+        let colorLung = transform(-850);
+        let contrast = colorNodule - colorLung;
+        
+        // Ventana Pulmonar correcta aprox WL -600, WW 1500
+        if (contrast > 120 && colorNodule > 150 && colorLung < 80) {
+          triggerSuccess("¡Nódulo Pulmonar Detectado!");
+        }
+      }
+    }
+
+    function triggerSuccess(msg) {
+      diagnosisMade = true;
+      playSuccessSound();
+      diagnosisText.textContent = msg;
+      diagnosisAlert.classList.remove('hidden');
+      canvas.classList.add('success-glow');
+    }
+
+    // Inicializar Caso
+    function loadCase(caseId) {
+      currentCase = caseId;
+      diagnosisMade = false;
+      diagnosisAlert.classList.add('hidden');
+      canvas.classList.remove('success-glow');
+
+      if (caseId === 'head') {
+        generateHeadCT();
+        missionText.innerHTML = "Encuentra el <strong>Hematoma Subdural Agudo</strong>. Modifica la ventana hasta que la sangre (hiperdensa) resalte contra el parénquima cerebral.";
+        // Reset a una ventana mala para forzar al usuario a buscar
+        sliderWl.value = 400;
+        sliderWw.value = 1500;
+      } else if (caseId === 'thorax') {
+        generateThoraxCT();
+        missionText.innerHTML = "Encuentra el <strong>Nódulo Pulmonar Solitario</strong>. Cambia a una ventana que te permita evaluar el parénquima pulmonar lleno de aire.";
+        sliderWl.value = 40;
+        sliderWw.value = 400; // Ventana mediastino (nódulo no se ve)
+      }
+      
+      renderCT();
+    }
+
+    // Listeners
+    sliderWl.addEventListener('input', renderCT);
+    sliderWw.addEventListener('input', renderCT);
+    
+    caseSelector.addEventListener('change', (e) => {
+      loadCase(e.target.value);
+    });
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        sliderWl.value = btn.dataset.wl;
+        sliderWw.value = btn.dataset.ww;
+        renderCT();
+      });
+    });
+
+    // Arrancar el simulador
+    loadCase('head');
+
+  </script>
+</body>
+</html>

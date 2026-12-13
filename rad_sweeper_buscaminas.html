@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rad-Sweeper | Buscaminas Radiológico & Detector de Metástasis</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030712;
+            overflow: auto;
+        }
+
+        .lcd-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Display LED digital retro estilo clásico */
+        .led-display {
+            background-color: #000000;
+            color: #ef4444;
+            font-family: 'Share Tech Mono', monospace;
+            text-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+            letter-spacing: 2px;
+        }
+
+        /* Celda del tablero Buscaminas */
+        .mine-cell {
+            width: 32px;
+            height: 32px;
+            box-sizing: border-box;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-top: 2px solid #334155;
+            border-left: 2px solid #334155;
+            border-bottom: 2px solid #020617;
+            border-right: 2px solid #020617;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Share Tech Mono', monospace;
+            font-weight: 900;
+            font-size: 14px;
+            cursor: pointer;
+            transition: filter 0.05s ease;
+        }
+        .mine-cell:hover:not(.revealed) {
+            filter: brightness(1.2);
+            border-color: #38bdf8;
+        }
+        .mine-cell:active:not(.revealed) {
+            border-top: 2px solid #020617;
+            border-left: 2px solid #020617;
+            border-bottom: 2px solid #334155;
+            border-right: 2px solid #334155;
+            background: #090d16;
+        }
+
+        /* Celda revelada */
+        .mine-cell.revealed {
+            background: #020617;
+            border: 1px solid #1e293b;
+            cursor: default;
+        }
+
+        /* Colores clásicos de los números según vecindad */
+        .num-1 { color: #38bdf8; } /* 1: Azul Cian */
+        .num-2 { color: #10b981; } /* 2: Verde */
+        .num-3 { color: #ef4444; } /* 3: Rojo */
+        .num-4 { color: #818cf8; } /* 4: Azul oscuro / Púrpura */
+        .num-5 { color: #b91c1c; } /* 5: Granate */
+        .num-6 { color: #06b6d4; } /* 6: Turquesa */
+        .num-7 { color: #f59e0b; } /* 7: Ámbar */
+        .num-8 { color: #94a3b8; } /* 8: Gris */
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col min-h-screen items-center justify-between p-2 sm:p-4 select-none">
+
+    <!-- HEADER / HUD DEL BUSCAMINAS -->
+    <header class="w-full max-w-xl border-b border-slate-800 bg-slate-950/90 px-4 py-2.5 rounded-2xl flex items-center justify-between shadow-xl mb-3">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-base shadow-inner">
+                ☢️
+            </div>
+            <div>
+                <h1 class="font-black text-sm tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400">
+                    RAD-SWEEPER
+                </h1>
+                <div class="text-[10px] text-slate-400 lcd-font">Detector de Metástasis & Nódulos</div>
+            </div>
+        </div>
+
+        <!-- Selector de Dificultad -->
+        <div class="flex items-center gap-1.5 text-xs font-mono">
+            <button id="btn-diff-easy" class="px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold">
+                Fácil
+            </button>
+            <button id="btn-diff-med" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">
+                Medio
+            </button>
+            <button id="btn-diff-hard" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">
+                Difícil
+            </button>
+        </div>
+
+        <!-- Toggle Sonido -->
+        <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs ml-1" title="Sonido">
+            🔊
+        </button>
+    </header>
+
+    <!-- TABLERO CLÁSICO DE BUSCAMINAS (VENTANA DEL ESCÁNER) -->
+    <div id="game-window" class="bg-slate-900 border-4 border-slate-700 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col items-center">
+        
+        <!-- CABECERA DEL TABLERO: MINAS RESTANTES | CARA EMOTICON | CRONÓMETRO -->
+        <div class="w-full bg-slate-950 border-2 border-slate-800 rounded-2xl p-3 flex items-center justify-between mb-4 shadow-inner">
+            
+            <!-- Contador de Metástasis Restantes -->
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500 font-mono hidden sm:inline">LESIONES:</span>
+                <div id="display-mines" class="led-display px-3 py-1 rounded-lg text-xl sm:text-2xl font-black">
+                    010
+                </div>
+            </div>
+
+            <!-- Botón Central de Reinicio (Cara del Radiólogo) -->
+            <button id="btn-reset-face" class="w-12 h-12 rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 border-2 border-slate-600 hover:border-cyan-400 flex items-center justify-center text-2xl shadow-lg active:scale-95 transition" title="Reiniciar Escáner">
+                <span id="face-icon">👨‍⚕️</span>
+            </button>
+
+            <!-- Cronómetro Digital -->
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] text-slate-500 font-mono hidden sm:inline">TIEMPO:</span>
+                <div id="display-timer" class="led-display px-3 py-1 rounded-lg text-xl sm:text-2xl font-black">
+                    000
+                </div>
+            </div>
+
+        </div>
+
+        <!-- CONTENEDOR DE LA CUADRÍCULA DE CELDAS -->
+        <div id="board-container" class="overflow-auto max-w-full max-h-[65vh] p-2 bg-slate-950 rounded-2xl border-2 border-slate-800 shadow-inner">
+            <div id="grid-element" class="inline-grid gap-[2px] bg-slate-950">
+                <!-- Celdas generadas dinámicamente -->
+            </div>
+        </div>
+
+        <!-- BARRA INFERIOR DE ACCESO MÓVIL / TÁCTIL (MODO BANDERA / BIOPSIA) -->
+        <div class="w-full mt-3 flex items-center justify-between text-xs font-mono text-slate-400">
+            <div class="flex items-center gap-2">
+                <button id="btn-toggle-flag-mode" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 flex items-center gap-1.5 active:scale-95 transition">
+                    <span id="flag-mode-icon">🚩</span>
+                    <span>Modo Bandera / Biopsia: <strong id="flag-mode-state" class="text-cyan-400">DESACTIVADO</strong></span>
+                </button>
+            </div>
+            <div class="text-[11px] text-slate-500 hidden sm:block">
+                Clic Izq = Escaneo | Clic Der = Biopsia 🚩
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL DE VICTORIA O DERROTA -->
+    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl relative">
+            <div id="modal-icon" class="text-6xl mb-2">🎉</div>
+            <h2 id="modal-title" class="text-2xl font-black text-cyan-300 mb-1">¡MAPA ONCOLÓGICO LIMPIO!</h2>
+            <p id="modal-subtitle" class="text-xs text-slate-300 font-sans mb-4">Has identificado todas las metástasis sin biopsiar tejido sano.</p>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-xs lcd-font space-y-2 mb-5 text-left">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Tiempo de Escaneo:</span>
+                    <span id="modal-time" class="font-bold text-amber-400 text-base">45s</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Dificultad:</span>
+                    <span id="modal-diff" class="font-bold text-cyan-300">Fácil (9x9)</span>
+                </div>
+                <div class="flex justify-between border-t border-slate-800 pt-1.5">
+                    <span class="text-slate-400">Puntaje Diagnóstico:</span>
+                    <span id="modal-score" class="font-black text-emerald-400 text-base">+500 pts</span>
+                </div>
+            </div>
+
+            <button id="btn-play-again" class="w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
+                Nuevo Estudio Oncológico 🔄
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE LÓGICA DE BUSCAMINAS CON FÍSICA Y REGLAS ORIGINALES -->
+    <script>
+        // --- MOTOR DE AUDIO SINTETIZADO ---
+        class RadSound {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playClick() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(500, now);
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.03);
+            }
+
+            playFlag() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(750, now);
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.06);
+            }
+
+            playExplosion() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.35;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.value = 320;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playWin() {
+                if (!this.enabled) return;
+                this.init();
+                const freqs = [523.25, 659.25, 783.99, 1046.5];
+                freqs.forEach((f, i) => {
+                    const now = this.ctx.currentTime + (i * 0.09);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = f;
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                });
+            }
+        }
+
+        const sound = new RadSound();
+
+        // --- CONFIGURACIÓN DE DIFICULTADES CLÁSICAS DE BUSCAMINAS ---
+        const CONFIGS = {
+            EASY: { rows: 9, cols: 9, mines: 10, label: "Fácil (9x9)" },
+            MEDIUM: { rows: 16, cols: 16, mines: 40, label: "Medio (16x16)" },
+            HARD: { rows: 16, cols: 30, mines: 99, label: "Difícil (16x30)" }
+        };
+
+        // --- ESTADO DEL JUEGO ---
+        const state = {
+            currentDiff: "EASY",
+            rows: 9,
+            cols: 9,
+            totalMines: 10,
+            flagsLeft: 10,
+            board: [], // matriz de celdas
+            isFirstClick: true,
+            isGameOver: false,
+            timerSeconds: 0,
+            timerInterval: null,
+            flagModeActive: false // para pantallas táctiles
+        };
+
+        // --- REFERENCIAS AL DOM ---
+        const dom = {
+            gridElement: document.getElementById('grid-element'),
+            displayMines: document.getElementById('display-mines'),
+            displayTimer: document.getElementById('display-timer'),
+            faceIcon: document.getElementById('face-icon'),
+            btnResetFace: document.getElementById('btn-reset-face'),
+            btnDiffEasy: document.getElementById('btn-diff-easy'),
+            btnDiffMed: document.getElementById('btn-diff-med'),
+            btnDiffHard: document.getElementById('btn-diff-hard'),
+            btnToggleFlagMode: document.getElementById('btn-toggle-flag-mode'),
+            flagModeIcon: document.getElementById('flag-mode-icon'),
+            flagModeState: document.getElementById('flag-mode-state'),
+            btnSound: document.getElementById('btn-sound'),
+            modalGameover: document.getElementById('modal-gameover'),
+            modalIcon: document.getElementById('modal-icon'),
+            modalTitle: document.getElementById('modal-title'),
+            modalSubtitle: document.getElementById('modal-subtitle'),
+            modalTime: document.getElementById('modal-time'),
+            modalDiff: document.getElementById('modal-diff'),
+            modalScore: document.getElementById('modal-score'),
+            btnPlayAgain: document.getElementById('btn-play-again')
+        };
+
+        // Formato LED a 3 dígitos (ej: 009 o 045)
+        function formatLed(num) {
+            const clamped = Math.max(-99, Math.min(999, num));
+            if (clamped < 0) {
+                return `-${String(Math.abs(clamped)).padStart(2, '0')}`;
+            }
+            return String(clamped).padStart(3, '0');
+        }
+
+        // Iniciar Nueva Partida
+        function initGame(diffKey) {
+            clearInterval(state.timerInterval);
+            state.timerSeconds = 0;
+            dom.displayTimer.innerText = "000";
+
+            state.currentDiff = diffKey;
+            const cfg = CONFIGS[diffKey];
+            state.rows = cfg.rows;
+            state.cols = cfg.cols;
+            state.totalMines = cfg.mines;
+            state.flagsLeft = cfg.mines;
+            state.isFirstClick = true;
+            state.isGameOver = false;
+
+            dom.displayMines.innerText = formatLed(state.flagsLeft);
+            dom.faceIcon.innerText = "👨‍⚕️";
+            dom.modalGameover.classList.add('hidden');
+
+            // Actualizar botones de dificultad
+            [dom.btnDiffEasy, dom.btnDiffMed, dom.btnDiffHard].forEach(b => {
+                b.className = 'px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white';
+            });
+            if (diffKey === "EASY") dom.btnDiffEasy.className = 'px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
+            if (diffKey === "MEDIUM") dom.btnDiffMed.className = 'px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
+            if (diffKey === "HARD") dom.btnDiffHard.className = 'px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
+
+            // Generar matriz de celdas vacía
+            state.board = [];
+            for (let r = 0; r < state.rows; r++) {
+                state.board[r] = [];
+                for (let c = 0; c < state.cols; c++) {
+                    state.board[r][c] = {
+                        row: r,
+                        col: c,
+                        hasMine: false,
+                        revealed: false,
+                        flagged: false,
+                        adjacentMines: 0,
+                        element: null
+                    };
+                }
+            }
+
+            // Configurar Grid CSS dinámico
+            dom.gridElement.style.gridTemplateColumns = `repeat(${state.cols}, 32px)`;
+            dom.gridElement.innerHTML = '';
+
+            // Crear elementos DOM de las celdas
+            for (let r = 0; r < state.rows; r++) {
+                for (let c = 0; c < state.cols; c++) {
+                    const cell = state.board[r][c];
+                    const div = document.createElement('div');
+                    div.className = 'mine-cell';
+                    div.dataset.row = r;
+                    div.dataset.col = c;
+
+                    // Eventos de Clic
+                    div.addEventListener('click', (e) => {
+                        if (state.flagModeActive) {
+                            toggleFlag(cell);
+                        } else {
+                            handleCellClick(cell);
+                        }
+                    });
+
+                    div.addEventListener('contextmenu', (e) => {
+                        e.preventDefault(); // Deshabilitar menú contextual
+                        toggleFlag(cell);
+                    });
+
+                    cell.element = div;
+                    dom.gridElement.appendChild(div);
+                }
+            }
+        }
+
+        // Sembrar Minas asegurando que el PRIMER CLIC sea siempre 0 (Seguro con cascada inicial)
+        function plantMines(startRow, startCol) {
+            let planted = 0;
+            while (planted < state.totalMines) {
+                const r = Math.floor(Math.random() * state.rows);
+                const c = Math.floor(Math.random() * state.cols);
+
+                // No plantar en la celda inicial ni en sus 8 vecinas inmediatas
+                const isNearStart = Math.abs(r - startRow) <= 1 && Math.abs(c - startCol) <= 1;
+                if (!state.board[r][c].hasMine && !isNearStart) {
+                    state.board[r][c].hasMine = true;
+                    planted++;
+                }
+            }
+
+            // Calcular números adyacentes
+            for (let r = 0; r < state.rows; r++) {
+                for (let c = 0; c < state.cols; c++) {
+                    if (state.board[r][c].hasMine) continue;
+                    let count = 0;
+                    for (let dr = -1; dr <= 1; dr++) {
+                        for (let dc = -1; dc <= 1; dc++) {
+                            const nr = r + dr;
+                            const nc = c + dc;
+                            if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+                                if (state.board[nr][nc].hasMine) count++;
+                            }
+                        }
+                    }
+                    state.board[r][c].adjacentMines = count;
+                }
+            }
+        }
+
+        // Iniciar Cronómetro al primer clic
+        function startTimer() {
+            state.timerInterval = setInterval(() => {
+                state.timerSeconds = Math.min(999, state.timerSeconds + 1);
+                dom.displayTimer.innerText = formatLed(state.timerSeconds);
+            }, 1000);
+        }
+
+        // Clic Primario en Celda (Revelar)
+        function handleCellClick(cell) {
+            if (state.isGameOver || cell.revealed || cell.flagged) return;
+
+            // Primer clic seguro: plantar minas ahora
+            if (state.isFirstClick) {
+                state.isFirstClick = false;
+                plantMines(cell.row, cell.col);
+                startTimer();
+            }
+
+            // Si es mina -> ¡Explosión / Derrota!
+            if (cell.hasMine) {
+                triggerGameOver(false, cell);
+                return;
+            }
+
+            sound.playClick();
+            revealCell(cell);
+            checkVictory();
+        }
+
+        // Revelación Recursiva de Celdas (Cascada Clásica de 0s)
+        function revealCell(cell) {
+            if (cell.revealed || cell.flagged) return;
+            cell.revealed = true;
+
+            const div = cell.element;
+            div.classList.add('revealed');
+
+            if (cell.adjacentMines > 0) {
+                div.innerText = cell.adjacentMines;
+                div.classList.add(`num-${cell.adjacentMines}`);
+            } else {
+                div.innerText = '';
+                // Cascada automática a las 8 vecinas
+                for (let dr = -1; dr <= 1; dr++) {
+                    for (let dc = -1; dc <= 1; dc++) {
+                        const nr = cell.row + dr;
+                        const nc = cell.col + dc;
+                        if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+                            revealCell(state.board[nr][nc]);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Alternar Bandera de Biopsia (🚩)
+        function toggleFlag(cell) {
+            if (state.isGameOver || cell.revealed) return;
+
+            sound.playFlag();
+            cell.flagged = !cell.flagged;
+
+            if (cell.flagged) {
+                cell.element.innerText = '🚩';
+                cell.element.classList.add('text-amber-400');
+                state.flagsLeft--;
+            } else {
+                cell.element.innerText = '';
+                cell.element.classList.remove('text-amber-400');
+                state.flagsLeft++;
+            }
+
+            dom.displayMines.innerText = formatLed(state.flagsLeft);
+        }
+
+        // Comprobar Condición de Victoria
+        function checkVictory() {
+            let revealedCount = 0;
+            for (let r = 0; r < state.rows; r++) {
+                for (let c = 0; c < state.cols; c++) {
+                    if (state.board[r][c].revealed) revealedCount++;
+                }
+            }
+
+            const totalSafeCells = (state.rows * state.cols) - state.totalMines;
+            if (revealedCount === totalSafeCells) {
+                triggerGameOver(true);
+            }
+        }
+
+        // Fin de Partida (Victoria o Derrota)
+        function triggerGameOver(won, clickedMineCell = null) {
+            state.isGameOver = true;
+            clearInterval(state.timerInterval);
+
+            if (won) {
+                sound.playWin();
+                dom.faceIcon.innerText = "😎";
+                dom.modalIcon.innerText = "🏆";
+                dom.modalTitle.innerText = "¡ESTUDIO ONCOLÓGICO PERFECTO!";
+                dom.modalTitle.className = "text-2xl font-black text-emerald-400 mb-1";
+                dom.modalSubtitle.innerText = "Has delimitado todas las metástasis sin biopsiar tejido sano.";
+                
+                const scorePts = Math.max(100, (1000 - state.timerSeconds * 5) * (state.totalMines / 10));
+                dom.modalScore.innerText = `+${Math.round(scorePts)} pts`;
+            } else {
+                sound.playExplosion();
+                dom.faceIcon.innerText = "😵";
+                dom.modalIcon.innerText = "💥";
+                dom.modalTitle.innerText = "¡METÁSTASIS INADVERTIDA!";
+                dom.modalTitle.className = "text-2xl font-black text-rose-500 mb-1";
+                dom.modalSubtitle.innerText = "Se biopsió accidentalmente un foco neoplásico sin cobertura.";
+                dom.modalScore.innerText = "0 pts";
+
+                // Revelar todas las minas
+                for (let r = 0; r < state.rows; r++) {
+                    for (let c = 0; c < state.cols; c++) {
+                        const cell = state.board[r][c];
+                        if (cell.hasMine) {
+                            cell.element.innerText = '☢️';
+                            cell.element.classList.add('revealed', 'bg-rose-950/80', 'text-rose-400');
+                        }
+                    }
+                }
+
+                if (clickedMineCell) {
+                    clickedMineCell.element.classList.add('bg-red-600', 'text-white');
+                }
+            }
+
+            dom.modalTime.innerText = `${state.timerSeconds}s`;
+            dom.modalDiff.innerText = CONFIGS[state.currentDiff].label;
+            
+            setTimeout(() => {
+                dom.modalGameover.classList.remove('hidden');
+            }, 1000);
+        }
+
+        // --- MANEJADORES DE INTERFAZ ---
+
+        // Selector de Dificultad
+        dom.btnDiffEasy.addEventListener('click', () => initGame("EASY"));
+        dom.btnDiffMed.addEventListener('click', () => initGame("MEDIUM"));
+        dom.btnDiffHard.addEventListener('click', () => initGame("HARD"));
+
+        // Botón Cara / Reinicio
+        dom.btnResetFace.addEventListener('click', () => initGame(state.currentDiff));
+        dom.btnPlayAgain.addEventListener('click', () => initGame(state.currentDiff));
+
+        // Alternar Modo Bandera Táctil
+        dom.btnToggleFlagMode.addEventListener('click', () => {
+            state.flagModeActive = !state.flagModeActive;
+            dom.flagModeState.innerText = state.flagModeActive ? "ACTIVADO (🚩)" : "DESACTIVADO";
+            dom.flagModeState.className = state.flagModeActive ? "text-amber-400 font-bold" : "text-cyan-400";
+            dom.btnToggleFlagMode.classList.toggle('border-amber-500', state.flagModeActive);
+            dom.btnToggleFlagMode.classList.toggle('bg-amber-950/60', state.flagModeActive);
+        });
+
+        // Alternar Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Carga Inicial
+        window.addEventListener('DOMContentLoaded', () => {
+            initGame("EASY");
+        });
+    </script>
+</body>
+</html>

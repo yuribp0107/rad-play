@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Metal Lead Solid: Infiltración Táctica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Share Tech Mono', monospace, sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+        .crt-overlay {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.04));
+            background-size: 100% 3px, 6px 100%;
+            pointer-events: none;
+        }
+        .radar-glow {
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.4), inset 0 0 10px rgba(34, 197, 94, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-black text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between">
+
+    <!-- BARRA SUPERIOR TÁCTICA HUD -->
+    <header class="bg-slate-950 border-b border-emerald-900/80 px-4 py-2 flex items-center justify-between z-20">
+        <div class="flex items-center space-x-3">
+            <a href="index.html" class="bg-slate-900 hover:bg-emerald-950 text-emerald-400 hover:text-white px-3 py-1.5 rounded border border-emerald-700/60 text-xs font-bold flex items-center transition">
+                <span>◀ SALIR AL HUB</span>
+            </a>
+            <div class="border-l border-emerald-900 h-6"></div>
+            <div>
+                <h1 class="text-sm md:text-base font-orbitron text-emerald-400 tracking-wider flex items-center gap-2">
+                    <span>🎖️</span> METAL LEAD SOLID: <span class="text-amber-400 text-xs">TACTICAL ESPIONAGE</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- MODO DE ALERTA & RADAR SOLITON STATUS -->
+        <div class="flex items-center space-x-6">
+            <div id="alert-status-container" class="flex items-center space-x-2">
+                <span class="text-xs text-slate-400 uppercase font-bold">ESTADO:</span>
+                <div id="alert-badge" class="bg-emerald-950 border border-emerald-500 text-emerald-300 px-3 py-1 rounded font-orbitron font-black text-xs md:text-sm tracking-widest">
+                    INFILTRACIÓN
+                </div>
+                <div id="alert-timer" class="hidden text-rose-500 font-orbitron font-black text-base animate-pulse">
+                    99.99
+                </div>
+            </div>
+
+            <!-- SALUD DEL AGENTE (LIFE) -->
+            <div class="hidden sm:flex flex-col items-start">
+                <div class="flex justify-between w-28 text-[9px] text-emerald-400 font-bold uppercase mb-0.5">
+                    <span>LIFE</span>
+                    <span id="life-text">100%</span>
+                </div>
+                <div class="w-28 h-2.5 bg-slate-900 border border-emerald-600 rounded-sm overflow-hidden p-0.5">
+                    <div id="life-bar" class="h-full bg-emerald-500 transition-all duration-200" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTONES TÁCTICOS SUPERIORES -->
+        <div class="flex items-center space-x-2">
+            <button id="btn-codec" class="bg-emerald-950 hover:bg-emerald-900 text-emerald-300 px-3 py-1.5 rounded border border-emerald-500 text-xs font-bold transition flex items-center gap-1">
+                <span>📻</span> CODEC (140.85)
+            </button>
+            <button id="btn-sound" class="bg-slate-900 text-emerald-400 p-2 rounded border border-slate-700 text-xs">
+                <span id="sound-icon">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA DE JUEGO PRINCIPAL -->
+    <main class="relative flex-1 w-full h-full flex items-center justify-center bg-slate-950 overflow-hidden">
+        
+        <!-- CANVAS DEL ESCENARIO -->
+        <canvas id="stealthCanvas" class="block bg-slate-900 cursor-crosshair"></canvas>
+
+        <!-- RADAR SOLITON EN LA ESQUINA SUPERIOR DERECHA -->
+        <div class="absolute top-4 right-4 z-20 pointer-events-none hidden md:block">
+            <div class="bg-slate-950/85 border-2 border-emerald-600 rounded-lg p-1.5 radar-glow">
+                <div class="text-[9px] font-bold text-emerald-400 uppercase tracking-widest flex justify-between mb-1">
+                    <span>SOLITON RADAR</span>
+                    <span id="radar-status-label" class="text-emerald-300">ONLINE</span>
+                </div>
+                <canvas id="radarCanvas" width="140" height="140" class="block bg-emerald-950/50 rounded border border-emerald-800"></canvas>
+            </div>
+        </div>
+
+        <!-- EQUIPO Y ARMAS ACTIVAS (ESQUINA INFERIOR DERECHA) -->
+        <div class="absolute bottom-4 right-4 z-20 flex space-x-2">
+            <div class="bg-slate-950/85 border border-emerald-700 rounded-lg px-3 py-1.5 text-center">
+                <span class="text-[9px] text-slate-400 block uppercase font-bold">ITEM</span>
+                <span id="item-equipped" class="font-bold text-xs text-amber-300">📦 Caja Blindada (B)</span>
+            </div>
+            <div class="bg-slate-950/85 border border-emerald-700 rounded-lg px-3 py-1.5 text-center">
+                <span class="text-[9px] text-slate-400 block uppercase font-bold">ARMA</span>
+                <span id="weapon-equipped" class="font-bold text-xs text-cyan-300">🔫 Dardo Sedante (Espacio)</span>
+            </div>
+        </div>
+
+        <!-- MODAL / INTERFAZ DEL CODEC (COMUNICADOR) -->
+        <div id="codec-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center z-40 p-4">
+            <div class="bg-slate-900 border-2 border-emerald-500 rounded-2xl max-w-lg w-full p-5 text-emerald-400 shadow-2xl relative font-mono">
+                <div class="flex items-center justify-between border-b border-emerald-800 pb-2 mb-4">
+                    <span class="text-xs text-emerald-500 font-bold uppercase tracking-widest">TRANSCEIVER FREQ: 140.85 MHz</span>
+                    <button id="btn-close-codec" class="text-slate-400 hover:text-white text-sm font-bold">[CERRAR ESC]</button>
+                </div>
+
+                <div class="flex space-x-4 mb-4">
+                    <!-- Retrato de Solid Sn-ake -->
+                    <div class="w-24 text-center">
+                        <div class="w-20 h-24 bg-emerald-950 border border-emerald-500 rounded mx-auto flex flex-col items-center justify-center text-3xl">
+                            🥷
+                        </div>
+                        <span class="text-[10px] text-emerald-300 font-bold block mt-1">SOLID SN-AKE</span>
+                    </div>
+
+                    <!-- Ondas de transmisión -->
+                    <div class="flex-1 flex flex-col justify-center space-y-1">
+                        <div class="h-1 bg-emerald-500/40 rounded animate-pulse"></div>
+                        <div class="h-1 bg-emerald-500/70 rounded animate-pulse" style="animation-delay: 150ms;"></div>
+                        <div class="h-1 bg-emerald-500/40 rounded animate-pulse" style="animation-delay: 300ms;"></div>
+                    </div>
+
+                    <!-- Retrato del Coronel / Físico Médico -->
+                    <div class="w-24 text-center">
+                        <div class="w-20 h-24 bg-emerald-950 border border-emerald-500 rounded mx-auto flex flex-col items-center justify-center text-3xl">
+                            👨‍⚕️
+                        </div>
+                        <span class="text-[10px] text-amber-300 font-bold block mt-1">DR. CAMPBELL</span>
+                    </div>
+                </div>
+
+                <!-- Cuadro de diálogo del Codec -->
+                <div class="bg-slate-950 border border-emerald-700/80 rounded-xl p-3 text-xs leading-relaxed text-emerald-200 min-h-[90px]" id="codec-dialog-text">
+                    "Snake, has penetrado en el búnker subterráneo de Outer Calibrator. Tu objetivo es recuperar la Llave Criptográfica DICOM y la Crioválvula de Helio antes de que activen el Cañón de Megavoltaje. Usa las sombras y tu caja de cartón plomada para no ser detectado."
+                </div>
+
+                <div class="mt-4 flex justify-end">
+                    <button id="btn-next-dialog" class="bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold px-4 py-2 rounded border border-emerald-600">
+                        SIGUIENTE MENSAJE ▶
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL OVERLAY: ALERTA DE CAPTURA / VICTORIA -->
+        <div id="game-over-modal" class="hidden absolute inset-0 bg-red-950/90 backdrop-blur-md flex items-center justify-center z-50 p-4 text-center">
+            <div class="bg-slate-900 border-2 border-red-500 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+                <div id="modal-icon" class="text-6xl mb-2">🚨</div>
+                <h2 id="modal-title" class="font-orbitron text-3xl text-rose-500 font-black mb-1">¡SNAKE? RESPONDE!</h2>
+                <p id="modal-subtitle" class="text-slate-300 text-xs mb-6">Has sido descubierto y neutralizado por las fuerzas de Outer Calibrator.</p>
+
+                <div class="space-y-3">
+                    <button id="btn-restart-game" class="w-full bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-orbitron font-black py-3 rounded-xl shadow-lg transition">
+                        CONTINUAR (CONTINUE) 🔄
+                    </button>
+                    <a href="index.html" class="block w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl border border-slate-600 text-xs transition">
+                        ABANDONAR AL HUB 🏠
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTROLES TÁCTILES VIRTUALES (PARA MÓVIL / TABLET) -->
+        <div class="md:hidden absolute bottom-4 left-4 z-30 flex items-center space-x-2">
+            <div class="grid grid-cols-3 gap-1 w-28 h-28">
+                <div></div>
+                <button id="touch-up" class="bg-slate-800 text-white rounded flex items-center justify-center font-bold">⬆️</button>
+                <div></div>
+                <button id="touch-left" class="bg-slate-800 text-white rounded flex items-center justify-center font-bold">⬅️</button>
+                <div class="bg-emerald-950 text-emerald-400 flex items-center justify-center text-xs font-bold">SNK</div>
+                <button id="touch-right" class="bg-slate-800 text-white rounded flex items-center justify-center font-bold">➡️</button>
+                <div></div>
+                <button id="touch-down" class="bg-slate-800 text-white rounded flex items-center justify-center font-bold">⬇️</button>
+                <div></div>
+            </div>
+        </div>
+        <div class="md:hidden absolute bottom-4 right-4 z-30 flex flex-col space-y-2">
+            <button id="touch-box" class="bg-amber-900 border border-amber-500 text-amber-200 px-3 py-2 rounded font-bold text-xs">📦 Caja</button>
+            <button id="touch-shoot" class="bg-cyan-900 border border-cyan-500 text-cyan-200 px-3 py-2 rounded font-bold text-xs">🔫 Dardo</button>
+        </div>
+
+        <div class="crt-overlay absolute inset-0"></div>
+    </main>
+
+    <!-- MOTOR DEL JUEGO COMPLETO -->
+    <script>
+    /* ==========================================================================
+       METAL LEAD SOLID: TACTICAL ESPIONAGE
+       Motor de sigilo 2D, conos de visión, IA de patrulla, radar Soliton y Audio.
+       ========================================================================== */
+
+    // --- SÍNTESIS DE AUDIO PROCEDURAL (MGS STYLE) ---
+    class StealthAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        // El icónico sonido de exclamación "!" (Alert) de Metal Gear Solid
+        playAlert() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(1450, t);
+            osc.frequency.exponentialRampToValueAtTime(520, t + 0.32);
+
+            gain.gain.setValueAtTime(0.55, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.32);
+        }
+
+        // Tono del Codec (Beep-beep, beep-beep)
+        playCodecCall() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            [0, 0.12].forEach(offset => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(960, t + offset);
+                gain.gain.setValueAtTime(0.2, t + offset);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + offset + 0.08);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t + offset);
+                osc.stop(t + offset + 0.08);
+            });
+        }
+
+        // Dardo tranquilizante con silenciador (pffft)
+        playTranquilizer() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const bufferSize = this.ctx.sampleRate * 0.12;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(700, t);
+            filter.frequency.exponentialRampToValueAtTime(120, t + 0.12);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.35, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start(t);
+            noise.stop(t + 0.12);
+        }
+
+        // Golpear en la pared para atraer guardias (Knock)
+        playKnock() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(180, t);
+            osc.frequency.exponentialRampToValueAtTime(50, t + 0.09);
+            gain.gain.setValueAtTime(0.4, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.09);
+        }
+
+        // Guardia roncando / sedado
+        playZzz() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, t);
+            osc.frequency.linearRampToValueAtTime(160, t + 0.25);
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.25);
+        }
+
+        // Fanfarria de objetivo cumplido
+        playMissionComplete() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            [261.63, 329.63, 392.00, 523.25].forEach((f, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(f, t + i * 0.14);
+                gain.gain.setValueAtTime(0.25, t + i * 0.14);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.14 + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t + i * 0.14);
+                osc.stop(t + i * 0.14 + 0.3);
+            });
+        }
+    }
+
+    const sound = new StealthAudioEngine();
+
+    // --- DIÁLOGOS TÁCTICOS DEL CODEC ---
+    const CODEC_MESSAGES = [
+        "Snake, estás en el sector subterráneo de Calibración. Tu objetivo es infiltrarte sin activar las alarmas. Si los guardias te ven, el temporizador de alerta comenzará a descontar.",
+        "Recuerda: la Caja de Cartón Plomada (Tecla B) te oculta por completo si te quedas inmóvil. Pero si te mueves mientras un guardia te está mirando directamente, sospechará de inmediato.",
+        "Usa tu pistola de dardos sedantes (Barra Espaciadora) para dormir a los centinelas durante 12 segundos sin hacer ruido.",
+        "También puedes golpear muros (Tecla E) para atraer a los centinelas hacia una esquina y flanquearlos por detrás."
+    ];
+
+    // --- CLASE: JUGADOR (SOLID SN-AKE) ---
+    class AgentSnake {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.vx = 0;
+            this.vy = 0;
+            this.angle = 0;
+            this.speed = 135;
+            this.radius = 14;
+            this.inBox = false;
+            this.isMoving = false;
+            this.tranquilizerAmmo = 8;
+            this.hp = 100;
+        }
+
+        update(dt, keys, walls) {
+            let dx = 0;
+            let dy = 0;
+
+            if (keys['KeyW'] || keys['ArrowUp']) dy -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) dy += 1;
+            if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
+
+            if (dx !== 0 && dy !== 0) {
+                dx *= 0.7071;
+                dy *= 0.7071;
+            }
+
+            this.isMoving = (dx !== 0 || dy !== 0);
+
+            // Si está dentro de la caja de cartón, se mueve más lento
+            const curSpeed = this.inBox ? this.speed * 0.5 : this.speed;
+
+            if (this.isMoving) {
+                this.angle = Math.atan2(dy, dx);
+            }
+
+            // Movimiento con resolución de colisión con muros
+            const nextX = this.x + dx * curSpeed * dt;
+            const nextY = this.y + dy * curSpeed * dt;
+
+            if (!this.checkWallCollision(nextX, this.y, walls)) {
+                this.x = nextX;
+            }
+            if (!this.checkWallCollision(this.x, nextY, walls)) {
+                this.y = nextY;
+            }
+        }
+
+        checkWallCollision(x, y, walls) {
+            for (let w of walls) {
+                // Punto más cercano del rectángulo al centro del jugador
+                const closestX = Math.max(w.x, Math.min(x, w.x + w.w));
+                const closestY = Math.max(w.y, Math.min(y, w.y + w.h));
+                const distX = x - closestX;
+                const distY = y - closestY;
+                if ((distX * distX + distY * distY) < (this.radius * this.radius)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            if (this.inBox) {
+                // Dibujar Caja de Cartón Plomada
+                ctx.rotate(this.angle);
+                ctx.fillStyle = '#b45309';
+                ctx.fillRect(-18, -14, 36, 28);
+                ctx.strokeStyle = '#78350f';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-18, -14, 36, 28);
+
+                // Letrero "FRAGILE / DICOM"
+                ctx.fillStyle = '#fef3c7';
+                ctx.font = 'bold 8px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('DICOM', 0, 3);
+            } else {
+                ctx.rotate(this.angle);
+
+                // Sombra
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                ctx.beginPath();
+                ctx.ellipse(0, 4, this.radius, this.radius * 0.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Traje táctico de infiltración (Sneaking Suit gris/oliva)
+                ctx.fillStyle = '#334155';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Chaleco protector plomado (Lead Apron)
+                ctx.fillStyle = '#0f766e';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius * 0.75, -Math.PI * 0.7, Math.PI * 0.7);
+                ctx.fill();
+
+                // Cabeza y bandana característica de Snake
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(4, 0, this.radius * 0.45, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Bandana verde ondeando
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-this.radius * 0.3, -4);
+                ctx.lineTo(-this.radius * 0.9, -6);
+                ctx.stroke();
+
+                // Arma silenciada extendida hacia adelante
+                ctx.fillStyle = '#64748b';
+                ctx.fillRect(8, 5, 12, 3);
+            }
+
+            ctx.restore();
+        }
+    }
+
+    // --- CLASE: GUARDIA / CENTINELA DE SEGURIDAD ---
+    class SecurityGuard {
+        constructor(waypoints, fov = 1.1, viewDist = 175) {
+            this.waypoints = waypoints;
+            this.curWpIdx = 0;
+            this.x = waypoints[0].x;
+            this.y = waypoints[0].y;
+            this.angle = 0;
+            this.speed = 55;
+            this.fov = fov; // Ángulo de apertura del cono de visión en radianes
+            this.viewDist = viewDist; // Alcance visual
+            this.state = 'PATROL'; // 'PATROL', 'SUSPICIOUS', 'ALERT', 'ASLEEP'
+            this.sleepTimer = 0;
+            this.suspiciousTimer = 0;
+            this.investigateTarget = null;
+            this.radius = 14;
+        }
+
+        update(dt, player, walls, game) {
+            if (this.state === 'ASLEEP') {
+                this.sleepTimer -= dt;
+                if (this.sleepTimer <= 0) {
+                    this.state = 'PATROL';
+                }
+                return;
+            }
+
+            // 1. COMPROBAR VISIÓN HACIA EL JUGADOR
+            const seesPlayer = this.checkLineOfSight(player, walls);
+
+            if (seesPlayer) {
+                // Si el jugador está dentro de la caja de cartón y se queda inmóvil, pasa desapercibido
+                if (player.inBox && !player.isMoving) {
+                    // Ignorar la caja quieta
+                } else {
+                    // ¡Descubierto!
+                    if (this.state !== 'ALERT') {
+                        sound.playAlert();
+                        this.state = 'ALERT';
+                        game.triggerAlertMode();
+                    }
+                }
+            }
+
+            // 2. COMPORTAMIENTO SEGÚN ESTADO
+            if (this.state === 'ALERT') {
+                // Perseguir al jugador directamente
+                const dx = player.x - this.x;
+                const dy = player.y - this.y;
+                this.angle = Math.atan2(dy, dx);
+                this.moveTowards(player.x, player.y, this.speed * 1.5, dt, walls);
+
+                // Si atrapa al jugador
+                const distToPlayer = Math.hypot(dx, dy);
+                if (distToPlayer < (this.radius + player.radius + 6)) {
+                    game.triggerPlayerCaught();
+                }
+            } else if (this.state === 'SUSPICIOUS') {
+                // Moverse al punto del sonido/golpe
+                if (this.investigateTarget) {
+                    const dx = this.investigateTarget.x - this.x;
+                    const dy = this.investigateTarget.y - this.y;
+                    this.angle = Math.atan2(dy, dx);
+                    this.moveTowards(this.investigateTarget.x, this.investigateTarget.y, this.speed, dt, walls);
+
+                    if (Math.hypot(dx, dy) < 15) {
+                        this.suspiciousTimer += dt;
+                        if (this.suspiciousTimer > 3.0) {
+                            this.state = 'PATROL';
+                            this.suspiciousTimer = 0;
+                        }
+                    }
+                }
+            } else {
+                // Patrulla entre waypoints
+                const wp = this.waypoints[this.curWpIdx];
+                const dx = wp.x - this.x;
+                const dy = wp.y - this.y;
+                const dist = Math.hypot(dx, dy);
+
+                this.angle = Math.atan2(dy, dx);
+                this.moveTowards(wp.x, wp.y, this.speed, dt, walls);
+
+                if (dist < 10) {
+                    this.curWpIdx = (this.curWpIdx + 1) % this.waypoints.length;
+                }
+            }
+        }
+
+        moveTowards(targetX, targetY, speed, dt, walls) {
+            const dx = targetX - this.x;
+            const dy = targetY - this.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 2) return;
+
+            const moveDist = Math.min(speed * dt, dist);
+            const stepX = (dx / dist) * moveDist;
+            const stepY = (dy / dist) * moveDist;
+
+            // Simple deslizamiento
+            if (!this.checkWallCollision(this.x + stepX, this.y, walls)) {
+                this.x += stepX;
+            }
+            if (!this.checkWallCollision(this.x, this.y + stepY, walls)) {
+                this.y += stepY;
+            }
+        }
+
+        checkWallCollision(x, y, walls) {
+            for (let w of walls) {
+                const closestX = Math.max(w.x, Math.min(x, w.x + w.w));
+                const closestY = Math.max(w.y, Math.min(y, w.y + w.h));
+                const distX = x - closestX;
+                const distY = y - closestY;
+                if ((distX * distX + distY * distY) < (this.radius * this.radius)) return true;
+            }
+            return false;
+        }
+
+        checkLineOfSight(player, walls) {
+            const dx = player.x - this.x;
+            const dy = player.y - this.y;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > this.viewDist) return false;
+
+            // Verificar si está dentro del arco del cono de visión
+            const angleToPlayer = Math.atan2(dy, dx);
+            let diffAngle = angleToPlayer - this.angle;
+            while (diffAngle < -Math.PI) diffAngle += Math.PI * 2;
+            while (diffAngle > Math.PI) diffAngle -= Math.PI * 2;
+
+            if (Math.abs(diffAngle) > this.fov / 2) return false;
+
+            // Trazado de rayos (Raycast) para comprobar si hay muros intermedios
+            const steps = 15;
+            for (let i = 1; i < steps; i++) {
+                const rx = this.x + (dx * i) / steps;
+                const ry = this.y + (dy * i) / steps;
+                for (let w of walls) {
+                    if (rx >= w.x && rx <= w.x + w.w && ry >= w.y && ry <= w.y + w.h) {
+                        return false; // Muro bloquea la visión
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        tranquilize() {
+            this.state = 'ASLEEP';
+            this.sleepTimer = 12.0; // 12 segundos dormido
+            sound.playZzz();
+        }
+
+        draw(ctx) {
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // 1. DIBUJAR CONO DE VISIÓN (Si no está dormido)
+            if (this.state !== 'ASLEEP') {
+                ctx.save();
+                const coneColor = (this.state === 'ALERT') ? 'rgba(239, 68, 68, 0.28)' : ((this.state === 'SUSPICIOUS') ? 'rgba(245, 158, 11, 0.22)' : 'rgba(34, 197, 94, 0.16)');
+                const strokeColor = (this.state === 'ALERT') ? 'rgba(239, 68, 68, 0.8)' : ((this.state === 'SUSPICIOUS') ? 'rgba(245, 158, 11, 0.7)' : 'rgba(34, 197, 94, 0.6)');
+
+                ctx.fillStyle = coneColor;
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = 1.5;
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, this.viewDist, this.angle - this.fov / 2, this.angle + this.fov / 2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2. CUERPO DEL GUARDIA
+            ctx.rotate(this.angle);
+
+            // Sombra
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.ellipse(0, 3, this.radius, this.radius * 0.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Uniforme rojo/gris de fuerzas enemigas
+            ctx.fillStyle = (this.state === 'ALERT') ? '#b91c1c' : '#475569';
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Casco protector
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(3, 0, this.radius * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rifle
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(8, 4, 14, 3);
+
+            ctx.restore();
+
+            // 3. ICONO DE ESTADO FLOTANTE (! / ? / Zzz)
+            ctx.save();
+            ctx.translate(this.x, this.y - 24);
+            if (this.state === 'ALERT') {
+                ctx.fillStyle = '#ef4444';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('!', 0, 0);
+            } else if (this.state === 'SUSPICIOUS') {
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = 'bold 18px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('?', 0, 0);
+            } else if (this.state === 'ASLEEP') {
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('Zzz...', 0, 0);
+            }
+            ctx.restore();
+        }
+    }
+
+    // --- CONTROLADOR PRINCIPAL DEL JUEGO DE INFILTRACIÓN ---
+    class MetalLeadSolidGame {
+        constructor() {
+            this.canvas = document.getElementById('stealthCanvas');
+            this.ctx = this.canvas.getContext('2d');
+
+            this.radarCanvas = document.getElementById('radarCanvas');
+            this.radarCtx = this.radarCanvas.getContext('2d');
+
+            this.worldWidth = 920;
+            this.worldHeight = 640;
+
+            this.walls = [];
+            this.guards = [];
+            this.keys = {};
+            this.player = new AgentSnake(70, 560);
+
+            // Misión: Recoger la Llave Criptográfica y alcanzar el Helipuerto
+            this.objectiveItem = { x: 820, y: 90, w: 26, h: 26, collected: false, name: 'Llave DICOM' };
+            this.extractionHelipad = { x: 70, y: 80, radius: 45 };
+
+            this.isAlertMode = false;
+            this.alertTimer = 0;
+            this.gameWon = false;
+            this.isGameOver = false;
+
+            this.projectiles = []; // Dardos sedantes en vuelo
+
+            this.codecIndex = 0;
+
+            this.lastTime = performance.now();
+
+            this.initMap();
+            this.resize();
+            this.bindEvents();
+            this.loop();
+        }
+
+        initMap() {
+            // Muros y estructuras del búnker
+            this.walls = [
+                // Límites perimetrales
+                { x: 0, y: 0, w: this.worldWidth, h: 20 },
+                { x: 0, y: this.worldHeight - 20, w: this.worldWidth, h: 20 },
+                { x: 0, y: 0, w: 20, h: this.worldHeight },
+                { x: this.worldWidth - 20, y: 0, w: 20, h: this.worldHeight },
+
+                // Sector Hangar (Inferior)
+                { x: 160, y: 440, w: 22, h: 180 },
+                { x: 160, y: 380, w: 280, h: 22 },
+                { x: 420, y: 380, w: 22, h: 180 },
+
+                // Laberinto Central & Blindaje Plomado
+                { x: 280, y: 160, w: 22, h: 160 },
+                { x: 280, y: 160, w: 260, h: 22 },
+                { x: 520, y: 160, w: 22, h: 180 },
+                { x: 620, y: 280, w: 220, h: 22 },
+
+                // Sala de Control DICOM (Superior Derecha)
+                { x: 700, y: 20, w: 22, h: 180 },
+                { x: 700, y: 180, w: 140, h: 22 },
+
+                // Cajas y coberturas tácticas
+                { x: 80, y: 300, w: 45, h: 45 },
+                { x: 640, y: 450, w: 55, h: 55 },
+                { x: 760, y: 420, w: 50, h: 50 }
+            ];
+
+            // 4 Centinelas de patrulla
+            this.guards = [
+                // Guardia 1: Hangar inferior
+                new SecurityGuard([
+                    { x: 220, y: 560 }, { x: 380, y: 560 }, { x: 380, y: 440 }, { x: 220, y: 440 }
+                ]),
+                // Guardia 2: Corredor central
+                new SecurityGuard([
+                    { x: 480, y: 280 }, { x: 480, y: 480 }, { x: 580, y: 480 }, { x: 580, y: 280 }
+                ]),
+                // Guardia 3: Sala de alta seguridad
+                new SecurityGuard([
+                    { x: 760, y: 120 }, { x: 860, y: 120 }
+                ]),
+                // Guardia 4: Perímetro superior
+                new SecurityGuard([
+                    { x: 240, y: 80 }, { x: 640, y: 80 }
+                ])
+            ];
+        }
+
+        resize() {
+            const container = this.canvas.parentElement;
+            const scale = Math.min(
+                (window.innerWidth - 20) / this.worldWidth,
+                (window.innerHeight - 110) / this.worldHeight
+            );
+            this.canvas.width = this.worldWidth * scale;
+            this.canvas.height = this.worldHeight * scale;
+            this.scale = scale;
+        }
+
+        triggerAlertMode() {
+            this.isAlertMode = true;
+            this.alertTimer = 99.99;
+            document.getElementById('alert-badge').className = 'bg-rose-950 border border-rose-500 text-rose-300 px-3 py-1 rounded font-orbitron font-black text-xs md:text-sm tracking-widest animate-pulse';
+            document.getElementById('alert-badge').textContent = '¡ALERTA 99.99!';
+            document.getElementById('alert-timer').classList.remove('hidden');
+            document.getElementById('radar-status-label').textContent = 'JAMMED';
+            document.getElementById('radar-status-label').className = 'text-rose-400 animate-pulse';
+        }
+
+        triggerPlayerCaught() {
+            if (this.isGameOver) return;
+            this.isGameOver = true;
+            sound.playAlert();
+
+            const modal = document.getElementById('game-over-modal');
+            modal.classList.remove('hidden');
+            document.getElementById('modal-icon').textContent = '🚨';
+            document.getElementById('modal-title').textContent = '¡SNAKE? RESPONDE!';
+            document.getElementById('modal-subtitle').textContent = 'El agente fue capturado en la Zona IV de la base.';
+        }
+
+        triggerVictory() {
+            if (this.gameWon) return;
+            this.gameWon = true;
+            sound.playMissionComplete();
+
+            const modal = document.getElementById('game-over-modal');
+            modal.classList.remove('hidden');
+            document.getElementById('modal-icon').textContent = '🚁';
+            document.getElementById('modal-title').textContent = '¡MISIÓN CUMPLIDA!';
+            document.getElementById('modal-title').className = 'font-orbitron text-3xl text-emerald-400 font-black mb-1';
+            document.getElementById('modal-subtitle').textContent = '¡Extracción en el helipuerto exitosa con la Llave DICOM a salvo!';
+            document.getElementById('btn-restart-game').textContent = 'REJUGAR OPERACIÓN 🌟';
+        }
+
+        shootTranquilizer() {
+            if (this.player.tranquilizerAmmo <= 0 || this.isGameOver) return;
+            this.player.tranquilizerAmmo--;
+            sound.playTranquilizer();
+
+            const speed = 420;
+            this.projectiles.push({
+                x: this.player.x,
+                y: this.player.y,
+                vx: Math.cos(this.player.angle) * speed,
+                vy: Math.sin(this.player.angle) * speed,
+                life: 0.8
+            });
+        }
+
+        knockWall() {
+            sound.playKnock();
+            // Alertar guardias cercanos en modo sospecha
+            this.guards.forEach(g => {
+                if (g.state !== 'ASLEEP') {
+                    const dist = Math.hypot(this.player.x - g.x, this.player.y - g.y);
+                    if (dist < 260) {
+                        g.state = 'SUSPICIOUS';
+                        g.investigateTarget = { x: this.player.x, y: this.player.y };
+                        g.suspiciousTimer = 0;
+                    }
+                }
+            });
+        }
+
+        bindEvents() {
+            window.addEventListener('resize', () => this.resize());
+
+            window.addEventListener('keydown', (e) => {
+                this.keys[e.code] = true;
+
+                if (e.code === 'KeyB') {
+                    // Alternar caja de cartón
+                    this.player.inBox = !this.player.inBox;
+                }
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    this.shootTranquilizer();
+                }
+                if (e.code === 'KeyE') {
+                    this.knockWall();
+                }
+                if (e.code === 'KeyC') {
+                    this.openCodec();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                this.keys[e.code] = false;
+            });
+
+            // Controles táctiles móviles
+            const bindBtn = (id, keyCode) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.keys[keyCode] = true; });
+                el.addEventListener('pointerup', () => { this.keys[keyCode] = false; });
+                el.addEventListener('pointerleave', () => { this.keys[keyCode] = false; });
+            };
+
+            bindBtn('touch-up', 'KeyW');
+            bindBtn('touch-down', 'KeyS');
+            bindBtn('touch-left', 'KeyA');
+            bindBtn('touch-right', 'KeyD');
+
+            document.getElementById('touch-box').addEventListener('click', () => {
+                this.player.inBox = !this.player.inBox;
+            });
+            document.getElementById('touch-shoot').addEventListener('click', () => {
+                this.shootTranquilizer();
+            });
+
+            // Botón Codec
+            document.getElementById('btn-codec').addEventListener('click', () => this.openCodec());
+            document.getElementById('btn-close-codec').addEventListener('click', () => {
+                document.getElementById('codec-modal').classList.add('hidden');
+            });
+            document.getElementById('btn-next-dialog').addEventListener('click', () => {
+                this.codecIndex = (this.codecIndex + 1) % CODEC_MESSAGES.length;
+                document.getElementById('codec-dialog-text').textContent = CODEC_MESSAGES[this.codecIndex];
+            });
+
+            // Botón reiniciar
+            document.getElementById('btn-restart-game').addEventListener('click', () => {
+                this.resetGame();
+            });
+
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                sound.muted = !sound.muted;
+                document.getElementById('sound-icon').textContent = sound.muted ? '🔇' : '🔊';
+            });
+        }
+
+        openCodec() {
+            sound.playCodecCall();
+            const modal = document.getElementById('codec-modal');
+            modal.classList.remove('hidden');
+            document.getElementById('codec-dialog-text').textContent = CODEC_MESSAGES[this.codecIndex];
+        }
+
+        resetGame() {
+            this.player = new AgentSnake(70, 560);
+            this.objectiveItem.collected = false;
+            this.isAlertMode = false;
+            this.isGameOver = false;
+            this.gameWon = false;
+            this.alertTimer = 0;
+            this.projectiles = [];
+            this.initMap();
+
+            document.getElementById('game-over-modal').classList.add('hidden');
+            document.getElementById('alert-badge').className = 'bg-emerald-950 border border-emerald-500 text-emerald-300 px-3 py-1 rounded font-orbitron font-black text-xs md:text-sm tracking-widest';
+            document.getElementById('alert-badge').textContent = 'INFILTRACIÓN';
+            document.getElementById('alert-timer').classList.add('hidden');
+            document.getElementById('radar-status-label').textContent = 'ONLINE';
+            document.getElementById('radar-status-label').className = 'text-emerald-300';
+        }
+
+        update(dt) {
+            if (this.isGameOver || this.gameWon) return;
+
+            // Actualizar jugador
+            this.player.update(dt, this.keys, this.walls);
+
+            // Temporizador de alerta
+            if (this.isAlertMode) {
+                this.alertTimer -= dt * 6;
+                document.getElementById('alert-timer').textContent = Math.max(0, this.alertTimer).toFixed(2);
+                if (this.alertTimer <= 0) {
+                    this.isAlertMode = false;
+                    document.getElementById('alert-badge').className = 'bg-emerald-950 border border-emerald-500 text-emerald-300 px-3 py-1 rounded font-orbitron font-black text-xs md:text-sm tracking-widest';
+                    document.getElementById('alert-badge').textContent = 'INFILTRACIÓN';
+                    document.getElementById('alert-timer').classList.add('hidden');
+                    document.getElementById('radar-status-label').textContent = 'ONLINE';
+                    document.getElementById('radar-status-label').className = 'text-emerald-300';
+                    this.guards.forEach(g => { if (g.state === 'ALERT') g.state = 'PATROL'; });
+                }
+            }
+
+            // Actualizar guardias
+            this.guards.forEach(g => g.update(dt, this.player, this.walls, this));
+
+            // Actualizar proyectiles sedantes
+            for (let i = this.projectiles.length - 1; i >= 0; i--) {
+                const p = this.projectiles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+
+                // Colisión con guardias
+                for (let g of this.guards) {
+                    if (g.state !== 'ASLEEP' && Math.hypot(p.x - g.x, p.y - g.y) < g.radius) {
+                        g.tranquilize();
+                        p.life = 0;
+                        break;
+                    }
+                }
+
+                // Colisión con muros
+                for (let w of this.walls) {
+                    if (p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h) {
+                        p.life = 0;
+                        break;
+                    }
+                }
+
+                if (p.life <= 0) this.projectiles.splice(i, 1);
+            }
+
+            // Recoger objetivo (Llave DICOM)
+            if (!this.objectiveItem.collected) {
+                const distToObj = Math.hypot(this.player.x - this.objectiveItem.x, this.player.y - this.objectiveItem.y);
+                if (distToObj < 30) {
+                    this.objectiveItem.collected = true;
+                    sound.playMissionComplete();
+                }
+            }
+
+            // Verificar evacuación en el helipuerto
+            if (this.objectiveItem.collected) {
+                const distToHeli = Math.hypot(this.player.x - this.extractionHelipad.x, this.player.y - this.extractionHelipad.y);
+                if (distToHeli < this.extractionHelipad.radius) {
+                    this.triggerVictory();
+                }
+            }
+        }
+
+        draw() {
+            const ctx = this.ctx;
+            ctx.save();
+            ctx.scale(this.scale, this.scale);
+
+            // 1. PISO INDUSTRIAL DEL BÚNKER
+            ctx.fillStyle = '#090d16';
+            ctx.fillRect(0, 0, this.worldWidth, this.worldHeight);
+
+            // Rejilla de paneles de suelo
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.05)';
+            ctx.lineWidth = 1;
+            for (let x = 0; x < this.worldWidth; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, this.worldHeight);
+                ctx.stroke();
+            }
+            for (let y = 0; y < this.worldHeight; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(this.worldWidth, y);
+                ctx.stroke();
+            }
+
+            // 2. HELIPUERTO DE EXTRACCIÓN (ZONA DE EVACUACIÓN)
+            ctx.strokeStyle = this.objectiveItem.collected ? '#10b981' : '#475569';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(this.extractionHelipad.x, this.extractionHelipad.y, this.extractionHelipad.radius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = this.objectiveItem.collected ? 'rgba(16, 185, 129, 0.15)' : 'rgba(71, 85, 105, 0.1)';
+            ctx.fill();
+
+            ctx.fillStyle = this.objectiveItem.collected ? '#10b981' : '#64748b';
+            ctx.font = 'bold 24px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('H', this.extractionHelipad.x, this.extractionHelipad.y);
+
+            // 3. OBJETIVO: LLAVE DICOM CRIPTOGRÁFICA
+            if (!this.objectiveItem.collected) {
+                const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+                ctx.save();
+                ctx.shadowColor = '#06b6d4';
+                ctx.shadowBlur = 15;
+                ctx.fillStyle = '#06b6d4';
+                ctx.beginPath();
+                ctx.arc(this.objectiveItem.x, this.objectiveItem.y, 10 + pulse * 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🔑', this.objectiveItem.x, this.objectiveItem.y);
+                ctx.restore();
+            }
+
+            // 4. DIBUJAR MUROS Y ESTRUCTURAS
+            this.walls.forEach(w => {
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(w.x, w.y, w.w, w.h);
+                ctx.strokeStyle = '#047857';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(w.x, w.y, w.w, w.h);
+
+                // Patrón de blindaje
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                ctx.beginPath();
+                ctx.moveTo(w.x, w.y);
+                ctx.lineTo(w.x + w.w, w.y + w.h);
+                ctx.stroke();
+            });
+
+            // 5. DARDOS SEDANTES EN VUELO
+            ctx.fillStyle = '#38bdf8';
+            this.projectiles.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 6. DIBUJAR GUARDIAS
+            this.guards.forEach(g => g.draw(ctx));
+
+            // 7. DIBUJAR AGENTE SNAKE
+            this.player.draw(ctx);
+
+            ctx.restore();
+
+            // 8. DIBUJAR RADAR SOLITON EN TIEMPO REAL
+            this.drawRadar();
+        }
+
+        drawRadar() {
+            const rCtx = this.radarCtx;
+            const rw = this.radarCanvas.width;
+            const rh = this.radarCanvas.height;
+
+            rCtx.clearRect(0, 0, rw, rh);
+
+            if (this.isAlertMode) {
+                // Radar interferido durante la alerta (JAMMED)
+                rCtx.fillStyle = 'rgba(239, 68, 68, 0.15)';
+                rCtx.fillRect(0, 0, rw, rh);
+                rCtx.fillStyle = '#ef4444';
+                rCtx.font = 'bold 12px monospace';
+                rCtx.textAlign = 'center';
+                rCtx.fillText('JAMMED', rw / 2, rh / 2);
+                return;
+            }
+
+            // Escala del minimapa
+            const sx = rw / this.worldWidth;
+            const sy = rh / this.worldHeight;
+
+            // Muros en el radar
+            rCtx.fillStyle = '#065f46';
+            this.walls.forEach(w => {
+                rCtx.fillRect(w.x * sx, w.y * sy, w.w * sx, w.h * sy);
+            });
+
+            // Objetivo en el radar
+            if (!this.objectiveItem.collected) {
+                rCtx.fillStyle = '#38bdf8';
+                rCtx.beginPath();
+                rCtx.arc(this.objectiveItem.x * sx, this.objectiveItem.y * sy, 3, 0, Math.PI * 2);
+                rCtx.fill();
+            } else {
+                rCtx.fillStyle = '#10b981';
+                rCtx.beginPath();
+                rCtx.arc(this.extractionHelipad.x * sx, this.extractionHelipad.y * sy, 4, 0, Math.PI * 2);
+                rCtx.fill();
+            }
+
+            // Guardias en el radar (Puntos rojos)
+            this.guards.forEach(g => {
+                rCtx.fillStyle = (g.state === 'ASLEEP') ? '#0284c7' : '#ef4444';
+                rCtx.beginPath();
+                rCtx.arc(g.x * sx, g.y * sy, 2.5, 0, Math.PI * 2);
+                rCtx.fill();
+            });
+
+            // Jugador en el radar (Punto blanco/verde)
+            rCtx.fillStyle = '#ffffff';
+            rCtx.beginPath();
+            rCtx.arc(this.player.x * sx, this.player.y * sy, 3, 0, Math.PI * 2);
+            rCtx.fill();
+        }
+
+        loop() {
+            const now = performance.now();
+            const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+            this.lastTime = now;
+
+            this.update(dt);
+            this.draw();
+
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // --- ARRANQUE AUTOMÁTICO ---
+    let game;
+    window.addEventListener('DOMContentLoaded', () => {
+        game = new MetalLeadSolidGame();
+    });
+    </script>
+</body>
+</html>

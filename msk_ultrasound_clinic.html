@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MSK Ultrasound Clinic | Tendones & Anisotropía Dinámica</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        /* CRT scanline effect on US display */
+        .us-monitor-frame {
+            position: relative;
+            background: #030712;
+            box-shadow: inset 0 0 40px rgba(0,0,0,0.9), 0 0 25px rgba(6, 182, 212, 0.15);
+            border: 2px solid #1e293b;
+        }
+        .us-monitor-frame::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%);
+            background-size: 100% 3px;
+            pointer-events: none;
+            opacity: 0.45;
+        }
+        /* Custom range styling */
+        input[type=range] {
+            accent-color: #06b6d4;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 selection:bg-cyan-500 selection:text-black">
+
+    <!-- TOP NAV / HEADER CLÍNICO -->
+    <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-4 py-2.5 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-lg shadow-cyan-950/40">
+                    🦴
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wide uppercase text-white">MSK ULTRASOUND CLINIC</h1>
+                        <span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-1.5 py-0.5 rounded font-mono font-bold">18 MHz HIGH-RES</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Simulador de Ecografía Musculoesquelética, Artefacto de Anisotropía & Maniobras Dinámicas</p>
+                </div>
+            </div>
+
+            <!-- Panel de Paciente / Caso Actual & Métricas -->
+            <div class="flex items-center gap-3 font-mono text-xs">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg">
+                    <span class="text-slate-500 block text-[9px] uppercase">CASO CLÍNICO</span>
+                    <span id="case-counter-badge" class="text-cyan-400 font-bold">CASO 1 / 6</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg hidden sm:block">
+                    <span class="text-slate-500 block text-[9px] uppercase">SCORE PRECISIÓN</span>
+                    <span id="score-badge" class="text-emerald-400 font-bold">1,000 PTS</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs border border-slate-700 transition">
+                    🔊 Sonido: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DIVIDIDA EN CONSOLA ECOGRÁFICA Y CONTROL CLÍNICO -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: MONITOR ECOGRÁFICO (CANVAS) Y CONTROLES FÍSICOS (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col gap-3">
+            
+            <!-- CONTENEDOR MONITOR CRT ECOGRÁFICO -->
+            <div class="us-monitor-frame rounded-2xl p-2 relative flex flex-col items-center">
+                
+                <!-- HUD Overlay Superior del Monitor -->
+                <div class="w-full flex justify-between items-center text-[10px] font-mono text-cyan-400 px-3 py-1 border-b border-slate-900 bg-slate-950/70 z-10">
+                    <div class="flex items-center gap-3">
+                        <span class="text-amber-400 font-bold">RAD-MSK v4.2</span>
+                        <span id="hud-transducer">SONDA: LINEAL ML6-15</span>
+                        <span id="hud-freq">FREQ: 15.0 MHz</span>
+                        <span id="hud-depth">PROF: 3.5 cm</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="hud-gain">GAIN: 68%</span>
+                        <span id="hud-angle" class="text-emerald-300 font-bold">ÁNGULO HAZ: 90° (PERPENDICULAR)</span>
+                        <span id="hud-fps" class="text-slate-500">60 FPS</span>
+                    </div>
+                </div>
+
+                <!-- Canvas Ecográfico B-Mode -->
+                <div class="relative w-full aspect-[4/3] sm:aspect-[16/10] bg-black rounded-lg overflow-hidden flex items-center justify-center cursor-crosshair">
+                    <canvas id="usCanvas" width="800" height="500" class="w-full h-full object-contain"></canvas>
+                    
+                    <!-- Caliper Overlay Layer -->
+                    <div id="caliper-layer" class="absolute inset-0 pointer-events-none"></div>
+
+                    <!-- Indicador visual del transductor y haz ultrasónico -->
+                    <div id="transducer-angle-indicator" class="absolute top-2 left-1/2 -translate-x-1/2 bg-slate-900/90 border border-cyan-500/60 px-3 py-1 rounded-full text-[11px] font-mono text-cyan-300 flex items-center gap-2 pointer-events-none shadow-lg">
+                        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                        <span id="indicator-text">Haz a 90°: Fibra Ecorreflectante</span>
+                    </div>
+
+                    <!-- Power Doppler Warning Badge si está activo -->
+                    <div id="doppler-active-tag" class="hidden absolute bottom-3 left-3 bg-red-950/80 border border-red-500/80 px-2 py-0.5 rounded text-[10px] font-mono text-red-300 font-bold flex items-center gap-1.5 shadow">
+                        <span class="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+                        POWER DOPPLER (VASCULARIDAD ACTIVA)
+                    </div>
+                </div>
+
+                <!-- Barra de Estado Inferior del Monitor -->
+                <div class="w-full flex justify-between items-center text-[10px] font-mono text-slate-400 px-3 py-1 mt-1">
+                    <span id="hud-structure-info" class="text-slate-300">Región: Tendón Supraespinoso en Eje Longitudinal</span>
+                    <span id="caliper-measure-result" class="text-amber-400 font-bold">Caliper: Inactivo (Click 'Medir con Caliper')</span>
+                </div>
+            </div>
+
+            <!-- CONSOLA DE HARDWARE: MANIOBRAS TÉCNICAS & FÍSICA ULTRASÓNICA -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+                
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h2 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <span>🕹️</span> Consola de Operación: Maniobras Físicas & Dinámicas
+                    </h2>
+                    <span class="text-[11px] text-cyan-400 font-mono">Regla de Oro: Haz a 90° respecto al tendón</span>
+                </div>
+
+                <!-- CONTROLES PRINCIPALES EN REJILLA -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    
+                    <!-- Control 1: Báscula / Heel-Toe (Corrector de Anisotropía) -->
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="font-bold text-amber-300 flex items-center gap-1.5">
+                                📐 Maniobra de Báscula (Heel-Toe)
+                            </span>
+                            <span id="angle-val-label" class="font-mono text-xs text-amber-400 bg-amber-950/50 px-2 py-0.5 rounded border border-amber-800">
+                                Inclinación: 0° (90° Normal)
+                            </span>
+                        </div>
+                        <input id="angle-slider" type="range" min="-18" max="18" value="0" step="1" 
+                               class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer">
+                        <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+                            <span>-18° (Talón)</span>
+                            <span class="text-emerald-400 font-bold">0° (Perpendicular Óptimo)</span>
+                            <span>+18° (Punta)</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 leading-tight">
+                            Inclina la sonda para verificar si el área hipoecoica/negra desaparece (es <strong>anisotropía</strong>) o si persiste inalterada (es una <strong>rotura tendinosa real</strong>).
+                        </p>
+                    </div>
+
+                    <!-- Control 2: Modos & Transductor -->
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+                        <div class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                            ⚙️ Parámetros de la Sonda
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <!-- Frecuencia -->
+                            <div>
+                                <label class="text-[10px] text-slate-400 block mb-1">Frecuencia Sonda:</label>
+                                <select id="freq-select" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white font-mono text-xs focus:outline-none focus:border-cyan-500">
+                                    <option value="12">12 MHz (Profundo)</option>
+                                    <option value="15" selected>15 MHz (Estándar)</option>
+                                    <option value="18">18 MHz (Ultra Alta Res.)</option>
+                                </select>
+                            </div>
+
+                            <!-- Ganancia General -->
+                            <div>
+                                <label class="text-[10px] text-slate-400 block mb-1">Ganancia: <span id="gain-num">68%</span></label>
+                                <input id="gain-slider" type="range" min="30" max="100" value="68" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer">
+                            </div>
+                        </div>
+
+                        <!-- Herramientas auxiliares: Power Doppler y Calipers -->
+                        <div class="flex gap-2 pt-1">
+                            <button id="btn-toggle-doppler" class="flex-1 py-1.5 px-2 bg-slate-900 hover:bg-red-950/40 text-slate-300 hover:text-red-300 border border-slate-700 hover:border-red-600 rounded text-xs font-bold transition flex items-center justify-center gap-1.5">
+                                <span>🩸</span> Power Doppler
+                            </button>
+                            <button id="btn-toggle-caliper" class="flex-1 py-1.5 px-2 bg-slate-900 hover:bg-amber-950/40 text-slate-300 hover:text-amber-300 border border-slate-700 hover:border-amber-600 rounded text-xs font-bold transition flex items-center justify-center gap-1.5">
+                                <span>📏</span> Caliper (Medir mm)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Maniobras Dinámicas en Vivo (Posición del Paciente / Estrés Funcional) -->
+                <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[11px] font-bold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-2">
+                        <span>🤸‍♂️</span> Maniobras Dinámicas y Posicionamiento Articular:
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button id="maneuver-crass" class="maneuver-btn py-1.5 px-2 bg-cyan-950/70 border border-cyan-600 text-cyan-200 rounded text-xs font-medium hover:bg-cyan-900 transition flex items-center justify-center gap-1">
+                            <span>👉</span> Crass Modificada
+                        </button>
+                        <button id="maneuver-rotation" class="maneuver-btn py-1.5 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-800 transition flex items-center justify-center gap-1">
+                            <span>🔄</span> Rot. Externa / Interna
+                        </button>
+                        <button id="maneuver-abduction" class="maneuver-btn py-1.5 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-800 transition flex items-center justify-center gap-1">
+                            <span>⚡</span> Pinzamiento (Abducción)
+                        </button>
+                        <button id="maneuver-compress" class="maneuver-btn py-1.5 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded text-xs font-medium hover:bg-slate-800 transition flex items-center justify-center gap-1">
+                            <span>👇</span> Compresión con Sonda
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: HISTORIA CLÍNICA, INFORME RADIOLÓGICO Y EVALUACIÓN (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- TARJETA DEL CASO CLÍNICO & MOTIVO DE CONSULTA -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 border border-cyan-800 px-2 py-0.5 rounded uppercase font-bold" id="case-anatomy-tag">
+                        HOMBRO • SUPRAESPINOSO
+                    </span>
+                    <span class="text-xs text-slate-400 font-mono" id="case-patient-age">54 años, Varon</span>
+                </div>
+
+                <div>
+                    <h3 id="case-title" class="font-bold text-sm text-white leading-snug">
+                        Caso 1: Dolor anterior de hombro con sospecha de rotura
+                    </h3>
+                    <p id="case-history" class="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Paciente pintor de brocha gorda. Dolor nocturno e incapacidad para elevación por encima de 90°. En la visualización inicial de la inserción en el troquíter se aprecia un área marcadamente hipoecoica. ¿Es una rotura articular o un efecto de la convexidad anatómica?
+                    </p>
+                </div>
+
+                <!-- TIPS / GUÍA PEDAGÓGICA -->
+                <div class="bg-cyan-950/30 border border-cyan-800/40 rounded-xl p-2.5 text-xs text-cyan-200/90 flex items-start gap-2">
+                    <span class="text-base">💡</span>
+                    <p id="case-pedagogic-tip" class="text-[11px] leading-tight">
+                        <strong>Perla diagnóstica:</strong> Las fibras del supraespinoso se curvan hacia su inserción. Si la sonda está horizontal, el haz incide oblicuamente (~70-80°), simulando un desgarro anecoico. Utiliza la <strong>báscula (Heel-Toe)</strong> para colocar el haz estrictamente perpendicular.
+                    </p>
+                </div>
+            </div>
+
+            <!-- FORMULARIO DE INFORME ECOGRÁFICO ESTRUCTURADO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4 flex-1 flex flex-col justify-between">
+                
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                            <span>📝</span> Informe Ecográfico Estructurado
+                        </h3>
+                        <span class="text-[10px] text-slate-400 font-mono">CRITERIOS SSR / EFSUMB</span>
+                    </div>
+
+                    <!-- 1. Evaluación de Anisotropía -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            1. Comportamiento a la Báscula (Anisotropía):
+                        </label>
+                        <select id="report-anisotropy" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            <option value="">-- Selecciona el hallazgo a la inclinación --</option>
+                            <option value="disappears">El defecto hipoecoico DESAPARECE al bascular (Es Anisotropía fisiológica)</option>
+                            <option value="persists">El defecto anecoico PERSISTE en todos los ángulos (Defecto tisular real)</option>
+                            <option value="calcification">Refuerza sombra acústica posterior persistente con calcificación</option>
+                        </select>
+                    </div>
+
+                    <!-- 2. Patrón Tendinoso e Integridad -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            2. Integridad de Fibras & Grosor:
+                        </label>
+                        <select id="report-integrity" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            <option value="">-- Diagnóstico de Integridad Fibrilar --</option>
+                            <option value="intact">Tendón Íntegro / Patrón fibrilar continuo normal</option>
+                            <option value="tendinosis">Tendinosis (Engrosamiento hipoecoico difuso sin rotura focal)</option>
+                            <option value="partial_articular">Rotura Parcial de la vertiente Articular (Lesión PASTA)</option>
+                            <option value="full_tear">Rotura de Espesor Completo con retracción / defecto líquido</option>
+                            <option value="calcifying">Tendinopatía Calcificante (Foco hiperecogénico intra-sustancia)</option>
+                            <option value="dislocation">Luxación / Inestabilidad dinámica fuera de la corredera</option>
+                        </select>
+                    </div>
+
+                    <!-- 3. Señal Power Doppler & Bolsa SASD -->
+                    <div class="space-y-1">
+                        <label class="text-[11px] font-bold text-slate-300 block">
+                            3. Power Doppler & Bolsa Subacromial-Subdeltoidea:
+                        </label>
+                        <select id="report-doppler" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+                            <option value="">-- Estado de Vasculatura y Bursas --</option>
+                            <option value="negative">Power Doppler Negativo (Grado 0) / Bolsa SASD normal (<1.5 mm)</option>
+                            <option value="hyperemic_bursitis">Bursitis SASD activa (derrame > 2mm) y/o hiperemia peritendinosa</option>
+                            <option value="peri_calcic">Hiperemia pericálcica marcada (Fase reabsortiva dolorosa)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- BOTÓN DE EMISIÓN DE INFORME -->
+                <div class="pt-3 border-t border-slate-800 space-y-2">
+                    <button id="btn-submit-report" class="w-full py-2.5 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-cyan-900/40 transition flex items-center justify-center gap-2">
+                        <span>🩺</span> Validar Diagnóstico Ecográfico
+                    </button>
+                    
+                    <button id="btn-next-case" class="hidden w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-900/40 transition flex items-center justify-center gap-2">
+                        <span>➡️</span> Siguiente Caso Clínico
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL DE FEEDBACK DIAGNÓSTICO DOCENTE -->
+    <div id="feedback-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            
+            <div class="flex items-center gap-3">
+                <div id="modal-icon-badge" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold">
+                    <!-- Icono dinámico -->
+                </div>
+                <div>
+                    <h3 id="modal-title" class="font-bold text-base text-white"></h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-400"></p>
+                </div>
+            </div>
+
+            <div id="modal-body" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed space-y-2 font-mono">
+                <!-- Explicación pedagógica -->
+            </div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button id="modal-close-btn" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition">
+                    Cerrar y Revisar
+                </button>
+                <button id="modal-proceed-btn" class="px-5 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-bold transition">
+                    Avanzar de Caso
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGICA JAVASCRIPT DEL SIMULADOR -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO WEB AUDIO API ---
+        class RadSoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playTone(freq, type, duration, vol = 0.1) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            playDopplerPulsatile() {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(320, this.ctx.currentTime + 0.15);
+                    osc.frequency.exponentialRampToValueAtTime(90, this.ctx.currentTime + 0.35);
+                    gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + 0.36);
+                } catch(e) {}
+            }
+            playSuccess() {
+                this.playTone(523.25, 'sine', 0.15, 0.12);
+                setTimeout(() => this.playTone(659.25, 'sine', 0.15, 0.12), 120);
+                setTimeout(() => this.playTone(783.99, 'sine', 0.3, 0.15), 240);
+            }
+            playError() {
+                this.playTone(220, 'sawtooth', 0.25, 0.12);
+                setTimeout(() => this.playTone(180, 'sawtooth', 0.35, 0.15), 180);
+            }
+            playClick() {
+                this.playTone(1200, 'sine', 0.04, 0.05);
+            }
+        }
+
+        const sound = new RadSoundManager();
+
+        // --- 2. BASE DE DATOS DE CASOS CLÍNICOS MSK ---
+        const MSK_CASES = [
+            {
+                id: 1,
+                title: "Caso 1: Paciente pintor con aparente desgarro del supraespinoso",
+                patient: "54 años, Pintor brocha gorda",
+                anatomy: "Hombro • Tendón Supraespinoso",
+                history: "Dolor anterior de hombro con la abducción repetitiva sobre la cabeza. A la posición habitual de la sonda se observa un área hipoecoica oscura en la curvatura de inserción del troquíter.",
+                pedagogicTip: "El supraespinoso se curva distalmente antes de insertarse en la huella anatómica del troquíter. Si mantienes la sonda horizontal, el ángulo no es 90° y las fibras se ven negras por anisotropía. Bascula (Heel-Toe) a +8° / +12° para ver si la hipoecogenicidad desaparece.",
+                // Atributos de simulación gráfica:
+                tendonCondition: "anisotropy_pseudotear", // Al bascular a +8..+14 desaparece y se vuelve ecogénico
+                optimalTilt: 10,
+                optimalTiltTolerance: 4,
+                hasRealTear: false,
+                hasFluidSASD: false,
+                dopplerActive: false,
+                hasCalcification: false,
+                bicepsDislocation: false,
+                // Respuestas correctas del formulario:
+                correctAnisotropy: "disappears",
+                correctIntegrity: "intact",
+                correctDoppler: "negative",
+                explanation: "¡Excelente diagnóstico de exclusión! Al realizar la maniobra de báscula hacia la tuberosidad mayor (inclinación de +10°), el haz ultrasónico impactó a 90° sobre las fibras distales del supraespinoso, revelando un patrón fibrilar ecogénico totalmente íntegro y continuo. Salvaste al paciente de una artroscopia innecesaria."
+            },
+            {
+                id: 2,
+                title: "Caso 2: Deportista de crossfit con rotura articular (PASTA)",
+                patient: "36 años, Levantamiento de pesas",
+                anatomy: "Hombro • Vertiente Articular Supraespinoso",
+                history: "Sensación de crujido agudo al realizar un press de banca militar. Dolor focalizado a la palpación sobre la tuberosidad mayor. Sospecha de avulsión tendinosa.",
+                pedagogicTip: "Una rotura parcial de espesor focal articular (PASTA) muestra un defecto anecoico relleno de líquido en la cara articular que contacta con el cartílago de la cabeza humeral (signo de la interfase cartilaginosa). Este defecto NO desaparece al bascular.",
+                tendonCondition: "pasta_tear",
+                optimalTilt: 0,
+                optimalTiltTolerance: 6,
+                hasRealTear: true,
+                tearType: "articular_partial",
+                tearSizeMm: 4.8,
+                hasFluidSASD: false,
+                dopplerActive: false,
+                hasCalcification: false,
+                bicepsDislocation: false,
+                correctAnisotropy: "persists",
+                correctIntegrity: "partial_articular",
+                correctDoppler: "negative",
+                explanation: "¡Diagnóstico certero! La maniobra de báscula no borró el defecto anecoico en la huella articular del troquíter (4.8 mm). La persistencia del defecto líquido con cartílago adyacente visible confirma una rotura de espesor parcial de la superficie articular (lesión PASTA)."
+            },
+            {
+                id: 3,
+                title: "Caso 3: Tendinopatía Calcificante aguda en fase reabsortiva",
+                patient: "42 años, Secretaria",
+                anatomy: "Hombro • Vientre del Supraespinoso",
+                history: "Dolor hiperagudo incapacitante e insomnio de 48 horas de evolución. Signos inflamatorios locales. No recuerda traumatismo.",
+                pedagogicTip: "En la tendinopatía calcificante en fase reabsortiva (leche cálcica), el depósito es hiperecogénico con intensa sombra acústica posterior. El Power Doppler revela una profusa corona de hiperemia inflamatoria peritendinosa.",
+                tendonCondition: "calcifying",
+                optimalTilt: 0,
+                optimalTiltTolerance: 8,
+                hasRealTear: false,
+                hasFluidSASD: true,
+                dopplerActive: true,
+                hasCalcification: true,
+                calcificationSizeMm: 7.2,
+                bicepsDislocation: false,
+                correctAnisotropy: "calcification",
+                correctIntegrity: "calcifying",
+                correctDoppler: "peri_calcic",
+                explanation: "¡Brillante correlación clínica! Identificaste el foco cálcico hiperecogénico intra-tendón de 7.2 mm con sombra sónica neta. Al activar el Power Doppler se constata una intensa neovascularización periférica típica de la fase de reabsorción licuefactiva (responsable del dolor intratable)."
+            },
+            {
+                id: 4,
+                title: "Caso 4: Adulto mayor con rotura transfixiante completa y retracción",
+                patient: "71 años, Jubilado",
+                anatomy: "Hombro • Manguito Rotador Completo",
+                history: "Caída de su propia altura sobre el brazo en extensión. Pérdida total de la fuerza de abducción y signo de la caída del brazo positivo.",
+                pedagogicTip: "En la rotura de espesor completo, el tendón no se visualiza en la huella (signo del tendón desnudo o invisible). El espacio es ocupado por derrame anecoico y la grasa peribursal se colapsa directamente contra la cortical ósea irregular.",
+                tendonCondition: "full_thickness_tear",
+                optimalTilt: 0,
+                optimalTiltTolerance: 10,
+                hasRealTear: true,
+                tearType: "complete_retracted",
+                tearSizeMm: 16.5,
+                hasFluidSASD: true,
+                dopplerActive: false,
+                hasCalcification: false,
+                bicepsDislocation: false,
+                correctAnisotropy: "persists",
+                correctIntegrity: "full_tear",
+                correctDoppler: "hyperemic_bursitis",
+                explanation: "¡Excelente! Ausencia completa de fibras tendinosas en la tuberosidad mayor con signo de la interfase cortical irregular, colapso de la bolsa subdeltoidea y retracción tendinosa proximal mayor a 1.5 cm. Se sugiere derivación inmediata a Traumatología."
+            },
+            {
+                id: 5,
+                title: "Caso 5: Inestabilidad / Luxación dinámica del tendón bicipital largo",
+                patient: "29 años, Jugador de voleibol",
+                anatomy: "Hombro Anterior • Corredera Bicipital",
+                history: "Resalte palpable ('clunk') y dolor agudo en la cara anterior del brazo al realizar el saque con rotación externa máxima.",
+                pedagogicTip: "El tendón de la porción larga del bíceps (LHBT) normalmente reposa dentro de la corredera bicipital sostenido por el ligamento humeral transverso y fibras del subescapular. En rotación externa activa puede luxarse medialmente si hay rotura de polea.",
+                tendonCondition: "biceps_groove",
+                optimalTilt: 0,
+                optimalTiltTolerance: 5,
+                hasRealTear: false,
+                hasFluidSASD: true,
+                dopplerActive: false,
+                hasCalcification: false,
+                bicepsDislocation: true,
+                correctAnisotropy: "disappears",
+                correctIntegrity: "dislocation",
+                correctDoppler: "hyperemic_bursitis",
+                explanation: "¡Diagnóstico dinámico magistral! Durante la maniobra de rotación externa, la sonda demostró que la corredera bicipital quedó vacía y el tendón se luxó medialmente sobre la tuberosidad menor, confirmando rotura de la polea estabilizadora del bíceps."
+            },
+            {
+                id: 6,
+                title: "Caso 6: Corredor de maratón con tendinosis difusa sin rotura",
+                patient: "48 años, Corredor de fondo",
+                anatomy: "Tendón de Aquiles • Tercio Medio",
+                history: "Rigidez matinal severa y dolor sordo en el tendón de Aquiles tras carreras largas. A la palpación hay engrosamiento fusiforme sin brecha palpable.",
+                pedagogicTip: "La tendinosis muestra un engrosamiento fusiforme con pérdida del patrón fibrilar fino (ecotextura heterogénea hipoecoica), pero sin brechas anecoicas focales ni retracción. Las maniobras de flexión demuestran continuidad íntegra.",
+                tendonCondition: "achilles_tendinosis",
+                optimalTilt: 0,
+                optimalTiltTolerance: 8,
+                hasRealTear: false,
+                hasFluidSASD: false,
+                dopplerActive: true,
+                hasCalcification: false,
+                bicepsDislocation: false,
+                correctAnisotropy: "persists",
+                correctIntegrity: "tendinosis",
+                correctDoppler: "hyperemic_bursitis",
+                explanation: "¡Exacto! El tendón presenta engrosamiento fusiforme de 8.5 mm (normal < 6 mm) con pérdida de la arquitectura fibrilar laminar regular y neovasos en el Power Doppler (neovascularización peritendinosa), sin evidencia de brecha o solución de continuidad."
+            }
+        ];
+
+        // --- 3. ESTADO GLOBAL DE LA APLICACIÓN ---
+        let currentCaseIndex = 0;
+        let score = 1000;
+        let currentTilt = 0; // -18 a +18 grados
+        let currentGain = 68;
+        let currentFreq = 15;
+        let powerDopplerEnabled = false;
+        let caliperMode = false;
+        let caliperPoints = []; // [{x, y}, {x, y}]
+        let activeManeuver = "crass"; // crass, rotation, abduction, compress
+        let animationFrameId = null;
+        let noisePhase = 0;
+
+        // Referencias del DOM
+        const canvas = document.getElementById('usCanvas');
+        const ctx = canvas.getContext('2d');
+        const angleSlider = document.getElementById('angle-slider');
+        const angleValLabel = document.getElementById('angle-val-label');
+        const gainSlider = document.getElementById('gain-slider');
+        const gainNum = document.getElementById('gain-num');
+        const freqSelect = document.getElementById('freq-select');
+        const btnToggleDoppler = document.getElementById('btn-toggle-doppler');
+        const btnToggleCaliper = document.getElementById('btn-toggle-caliper');
+        const indicatorText = document.getElementById('indicator-text');
+        const dopplerActiveTag = document.getElementById('doppler-active-tag');
+        const hudAngle = document.getElementById('hud-angle');
+        const caliperResultSpan = document.getElementById('caliper-measure-result');
+
+        // Controles de Casos
+        const caseCounterBadge = document.getElementById('case-counter-badge');
+        const scoreBadge = document.getElementById('score-badge');
+        const caseAnatomyTag = document.getElementById('case-anatomy-tag');
+        const casePatientAge = document.getElementById('case-patient-age');
+        const caseTitle = document.getElementById('case-title');
+        const caseHistory = document.getElementById('case-history');
+        const casePedagogicTip = document.getElementById('case-pedagogic-tip');
+        const hudStructureInfo = document.getElementById('hud-structure-info');
+
+        // Formulario
+        const reportAnisotropy = document.getElementById('report-anisotropy');
+        const reportIntegrity = document.getElementById('report-integrity');
+        const reportDoppler = document.getElementById('report-doppler');
+        const btnSubmitReport = document.getElementById('btn-submit-report');
+        const btnNextCase = document.getElementById('btn-next-case');
+
+        // Modal
+        const feedbackModal = document.getElementById('feedback-modal');
+        const modalIconBadge = document.getElementById('modal-icon-badge');
+        const modalTitle = document.getElementById('modal-title');
+        const modalSubtitle = document.getElementById('modal-subtitle');
+        const modalBody = document.getElementById('modal-body');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const modalProceedBtn = document.getElementById('modal-proceed-btn');
+
+        // --- 4. MOTOR GRÁFICO ECOGRÁFICO (HTML5 CANVAS) ---
+        function renderUltrasoundFrame() {
+            noisePhase += 0.05;
+            const currentCase = MSK_CASES[currentCaseIndex];
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Limpieza con negro profundo
+            ctx.fillStyle = "#020408";
+            ctx.fillRect(0, 0, w, h);
+
+            // Factor de ganancia (0.5 a 1.4)
+            const gainFactor = currentGain / 70;
+
+            // 1. CAPA SUBCUTÁNEA (Piel y tejido celular subcutáneo)
+            // Epidermis / Dermis (Línea ecogénica superior)
+            ctx.fillStyle = `rgba(200, 210, 220, ${0.85 * gainFactor})`;
+            ctx.fillRect(40, 20, w - 80, 5);
+
+            // Grasa subcutánea (Hipoecoica con tractos conectivos lineales oblicuos)
+            ctx.fillStyle = `rgba(30, 35, 45, ${0.4 * gainFactor})`;
+            ctx.fillRect(40, 25, w - 80, 50);
+
+            // Septos conjuntivos ecogénicos en la grasa
+            ctx.strokeStyle = `rgba(140, 160, 180, ${0.5 * gainFactor})`;
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 5; i++) {
+                ctx.beginPath();
+                ctx.moveTo(60 + i * 140, 35 + (i % 2) * 10);
+                ctx.lineTo(140 + i * 140, 55 - (i % 2) * 8);
+                ctx.stroke();
+            }
+
+            // 2. MÚSCULO DELTOIDES (Estructura peniforme con septos perimisiales)
+            const deltoidTop = 75;
+            const deltoidHeight = activeManeuver === "compress" ? 50 : 80;
+            ctx.fillStyle = `rgba(22, 27, 34, ${0.7 * gainFactor})`;
+            ctx.fillRect(40, deltoidTop, w - 80, deltoidHeight);
+
+            // Fascículos musculares oblicuos
+            ctx.strokeStyle = `rgba(100, 120, 140, ${0.35 * gainFactor})`;
+            ctx.lineWidth = 1.2;
+            for (let x = 60; x < w - 60; x += 30) {
+                ctx.beginPath();
+                ctx.moveTo(x, deltoidTop + 5);
+                ctx.lineTo(x + 25, deltoidTop + deltoidHeight - 5);
+                ctx.stroke();
+            }
+
+            // 3. FASCIA PROFUNDA Y BOLSA SUBACROMIAL-SUBDELTOIDEA (SASD)
+            const bursaY = deltoidTop + deltoidHeight + 4;
+            // Línea hiperecogénica superficial de grasa peribursal
+            ctx.strokeStyle = `rgba(210, 225, 240, ${0.9 * gainFactor})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(40, bursaY);
+            ctx.bezierCurveTo(w * 0.35, bursaY + 2, w * 0.65, bursaY + 5, w - 40, bursaY + 15);
+            ctx.stroke();
+
+            // Líquido en la bolsa si tiene derrame
+            if (currentCase.hasFluidSASD) {
+                ctx.fillStyle = "rgba(5, 8, 12, 0.95)"; // Anecoico líquido
+                ctx.beginPath();
+                ctx.moveTo(40, bursaY + 2);
+                ctx.lineTo(w - 40, bursaY + 17);
+                ctx.lineTo(w - 40, bursaY + 25);
+                ctx.lineTo(40, bursaY + 10);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 4. TENDÓN EVALUADO (SUPRAESPINOSO / BÍCEPS / AQUILES)
+            const tendonTop = bursaY + (currentCase.hasFluidSASD ? 12 : 5);
+            const tendonBottom = 340;
+            const tendonMidX = w * 0.5;
+
+            // FÍSICA DE ANISOTROPÍA:
+            // Si el tendón es normal pero el haz NO está perpendicular, se vuelve hipoecoico (negro).
+            // Para el Caso 1, el ángulo óptimo es +10° (desaparece el artefacto).
+            let anisotropyDarkening = 0;
+            if (currentCase.tendonCondition === "anisotropy_pseudotear") {
+                const angleDiff = Math.abs(currentTilt - currentCase.optimalTilt);
+                // Si la diferencia de ángulo es alta, el oscurecimiento es severo
+                anisotropyDarkening = Math.min(1.0, angleDiff / 8.0);
+            }
+
+            // DIBUJO DEL CONTORNO DEL TENDÓN
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(40, tendonTop);
+            // Curvatura convexa anatómica típica del supraespinoso
+            ctx.bezierCurveTo(w * 0.4, tendonTop + 4, w * 0.7, tendonTop + 25, w - 40, tendonTop + 55);
+            ctx.lineTo(w - 40, tendonBottom);
+            ctx.bezierCurveTo(w * 0.7, tendonBottom - 10, w * 0.4, tendonBottom - 15, 40, tendonBottom - 5);
+            ctx.closePath();
+            ctx.clip();
+
+            // Fondo base del tendón
+            ctx.fillStyle = `rgba(35, 42, 54, ${gainFactor})`;
+            ctx.fillRect(0, 0, w, h);
+
+            // Fibras tendinosas (Líneas finas hiperecogénicas paralelas)
+            const fiberCount = currentFreq === 18 ? 45 : (currentFreq === 15 ? 32 : 20);
+            for (let f = 0; f < fiberCount; f++) {
+                const progress = f / fiberCount;
+                const fiberYStart = tendonTop + progress * (tendonBottom - tendonTop - 40);
+                const fiberYEnd = tendonTop + 55 + progress * (tendonBottom - tendonTop - 30);
+
+                // Brillo de las fibras según anisotropía
+                let fiberAlpha = (0.75 - anisotropyDarkening * 0.65) * gainFactor;
+                if (currentCase.tendonCondition === "achilles_tendinosis") {
+                    fiberAlpha *= 0.35; // Tendinosis: pérdida del patrón fibrilar brillante
+                }
+
+                ctx.strokeStyle = `rgba(200, 215, 235, ${Math.max(0.05, fiberAlpha)})`;
+                ctx.lineWidth = currentFreq === 18 ? 0.9 : 1.4;
+
+                ctx.beginPath();
+                ctx.moveTo(40, fiberYStart);
+                ctx.bezierCurveTo(
+                    w * 0.35, fiberYStart + 5, 
+                    w * 0.7, fiberYStart + 22, 
+                    w - 40, fiberYEnd
+                );
+                ctx.stroke();
+            }
+
+            // PATOLOGÍAS ESPECÍFICAS DENTRO DEL TENDÓN:
+            if (currentCase.tendonCondition === "anisotropy_pseudotear") {
+                // Zona donde las fibras se curvan: troquíter distal (x: 480 a 640)
+                // Se dibuja mancha hipoecoica oscura modulada por anisotropyDarkening
+                if (anisotropyDarkening > 0.08) {
+                    const grad = ctx.createRadialGradient(560, 275, 5, 560, 275, 80);
+                    grad.addColorStop(0, `rgba(4, 6, 10, ${0.98 * anisotropyDarkening})`);
+                    grad.addColorStop(0.7, `rgba(15, 20, 28, ${0.75 * anisotropyDarkening})`);
+                    grad.addColorStop(1, 'rgba(35, 42, 54, 0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.arc(560, 275, 85, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (currentCase.tendonCondition === "pasta_tear") {
+                // Rotura parcial de vertiente articular (PASTA lesion)
+                // Defecto anecoico focal en la cara profunda/articular contra la cabeza humeral
+                ctx.fillStyle = "rgba(2, 4, 8, 0.98)";
+                ctx.beginPath();
+                ctx.moveTo(480, 285);
+                ctx.lineTo(580, 305);
+                ctx.lineTo(570, 335);
+                ctx.lineTo(490, 330);
+                ctx.closePath();
+                ctx.fill();
+                // Borde irregular hiperecogénico
+                ctx.strokeStyle = "rgba(180, 200, 230, 0.8)";
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            } else if (currentCase.tendonCondition === "full_thickness_tear") {
+                // Rotura de espesor completo con retracción
+                // Brecha anecoica total de lado a lado
+                ctx.fillStyle = "rgba(2, 4, 8, 0.98)";
+                ctx.beginPath();
+                ctx.moveTo(420, tendonTop + 10);
+                ctx.lineTo(620, tendonTop + 45);
+                ctx.lineTo(610, tendonBottom);
+                ctx.lineTo(430, tendonBottom - 10);
+                ctx.closePath();
+                ctx.fill();
+
+                // Extremo del tendón retraído y edematoso
+                ctx.fillStyle = "rgba(100, 120, 145, 0.6)";
+                ctx.beginPath();
+                ctx.arc(425, 230, 18, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (currentCase.tendonCondition === "calcifying") {
+                // Depósito cálcico hiperecogénico brillante en el espesor del tendón
+                ctx.fillStyle = "#ffffff";
+                ctx.beginPath();
+                ctx.ellipse(380, 220, 24, 14, Math.PI / 12, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Sombra acústica posterior neta (cono negro que se proyecta hacia abajo)
+                const shadowGrad = ctx.createLinearGradient(380, 230, 380, 480);
+                shadowGrad.addColorStop(0, "rgba(2, 4, 8, 0.98)");
+                shadowGrad.addColorStop(1, "rgba(2, 4, 8, 0.95)");
+                ctx.fillStyle = shadowGrad;
+                ctx.beginPath();
+                ctx.moveTo(355, 230);
+                ctx.lineTo(405, 230);
+                ctx.lineTo(425, 480);
+                ctx.lineTo(335, 480);
+                ctx.closePath();
+                ctx.fill();
+            } else if (currentCase.tendonCondition === "biceps_groove") {
+                // Corredera bicipital: Si hay rotura de polea y rotación externa activa,
+                // el tendón se sale de la corredera
+                const isDislocated = activeManeuver === "rotation";
+                // Dibujo de la corredera (valle en el hueso)
+                const tendonX = isDislocated ? 310 : 420;
+                ctx.fillStyle = isDislocated ? "rgba(150, 180, 210, 0.85)" : "rgba(210, 230, 255, 0.9)";
+                ctx.beginPath();
+                ctx.ellipse(tendonX, 230, 22, 16, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (isDislocated) {
+                    // Corredera vacía con líquido anecoico
+                    ctx.fillStyle = "rgba(4, 6, 12, 0.95)";
+                    ctx.beginPath();
+                    ctx.arc(420, 230, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+
+            // 5. CORTICAL ÓSEA HIPERECOGÉNICA PROFUNDA (Troquíter / Cabeza Humeral)
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+            ctx.lineWidth = 3.5;
+            ctx.shadowColor = "rgba(255, 255, 255, 0.8)";
+            ctx.shadowBlur = 4;
+            ctx.beginPath();
+            ctx.moveTo(40, tendonBottom - 5);
+            if (currentCase.tendonCondition === "biceps_groove") {
+                // Relieve con surco intertubercular (corredera)
+                ctx.lineTo(350, tendonBottom - 10);
+                ctx.lineTo(390, tendonBottom + 25);
+                ctx.lineTo(450, tendonBottom + 25);
+                ctx.lineTo(490, tendonBottom - 10);
+                ctx.lineTo(w - 40, tendonBottom);
+            } else {
+                // Convexidad del troquíter humeral
+                ctx.bezierCurveTo(w * 0.45, tendonBottom - 12, w * 0.75, tendonBottom - 6, w - 40, tendonBottom + 5);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            // Sombra acústica bajo el hueso (anecoico total)
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(40, tendonBottom + 2, w - 80, h - tendonBottom);
+
+            // 6. POWER DOPPLER OVERLAY SI ESTÁ ACTIVADO
+            if (powerDopplerEnabled && currentCase.dopplerActive) {
+                renderPowerDopplerFlow(ctx, currentCase);
+            }
+
+            // 7. ARTEFACTO DE RUIDO DE MOTEADO (SPECKLE NOISE) SIMULADO
+            renderSpeckleNoise(ctx, w, h);
+
+            // 8. ESCALA LATERAL DE PROFUNDIDAD EN CENTÍMETROS
+            renderDepthRuler(ctx, w, h);
+
+            // 9. DIBUJO DE CALIPERS SI HAY PUNTOS ACTIVOS
+            renderCalipers(ctx);
+
+            // Continuar bucle de animación
+            animationFrameId = requestAnimationFrame(renderUltrasoundFrame);
+        }
+
+        // Simulación de Power Doppler (flujo color naranja/rojo/dorado sin dirección)
+        function renderPowerDopplerFlow(ctx, currentCase) {
+            ctx.save();
+            // Caja ROI del Doppler
+            ctx.strokeStyle = "rgba(239, 68, 68, 0.8)";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(300, 160, 200, 140);
+            ctx.fillStyle = "rgba(239, 68, 68, 0.04)";
+            ctx.fillRect(300, 160, 200, 140);
+
+            // Manchas de señal doppler vascular
+            const time = Date.now() * 0.003;
+            const flicker = Math.sin(time) * 0.2 + 0.8;
+            
+            ctx.fillStyle = `rgba(249, 115, 22, ${0.85 * flicker})`;
+            if (currentCase.tendonCondition === "calcifying") {
+                // Corona hiperémica pericálcica
+                ctx.beginPath();
+                ctx.arc(380, 200, 16, 0, Math.PI * 2);
+                ctx.arc(410, 225, 12, 0, Math.PI * 2);
+                ctx.arc(355, 228, 14, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Hiperemia peritendinosa general
+                ctx.beginPath();
+                ctx.arc(380, 260, 14, 0, Math.PI * 2);
+                ctx.arc(430, 255, 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // Ruido acústico de moteado (speckle) característico del ultrasonido
+        function renderSpeckleNoise(ctx, w, h) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.02)";
+            for (let i = 0; i < 400; i++) {
+                const rx = 40 + Math.random() * (w - 80);
+                const ry = 30 + Math.random() * 320;
+                ctx.fillRect(rx, ry, 1.5, 1.5);
+            }
+        }
+
+        // Regla de profundidad en cm (margen derecho)
+        function renderDepthRuler(ctx, w, h) {
+            ctx.fillStyle = "rgba(100, 116, 139, 0.8)";
+            ctx.font = "9px 'JetBrains Mono'";
+            ctx.textAlign = "right";
+
+            const step = 60;
+            for (let d = 1; d <= 5; d++) {
+                const y = 30 + d * step;
+                ctx.fillRect(w - 25, y, 8, 1.5);
+                ctx.fillText(`${d}cm`, w - 30, y + 3);
+            }
+        }
+
+        // Renderizado interactivo de Calipers (cruces de medición en mm)
+        function renderCalipers(ctx) {
+            if (caliperPoints.length === 0) return;
+
+            ctx.save();
+            ctx.strokeStyle = "#fbbf24"; // Amarillo ámbar
+            ctx.fillStyle = "#fbbf24";
+            ctx.lineWidth = 1.5;
+
+            caliperPoints.forEach((pt, idx) => {
+                // Cruz de medición
+                ctx.beginPath();
+                ctx.moveTo(pt.x - 7, pt.y);
+                ctx.lineTo(pt.x + 7, pt.y);
+                ctx.moveTo(pt.x, pt.y - 7);
+                ctx.lineTo(pt.x, pt.y + 7);
+                ctx.stroke();
+                ctx.fillText(`+${idx+1}`, pt.x + 8, pt.y - 5);
+            });
+
+            if (caliperPoints.length === 2) {
+                // Línea discontinua entre ambos puntos
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(caliperPoints[0].x, caliperPoints[0].y);
+                ctx.lineTo(caliperPoints[1].x, caliperPoints[1].y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Cálculo en mm (asumiendo escala aproximada: 60px = 1cm = 10mm -> 6px = 1mm)
+                const distPx = Math.hypot(caliperPoints[1].x - caliperPoints[0].x, caliperPoints[1].y - caliperPoints[0].y);
+                const distMm = (distPx / 6.0).toFixed(1);
+                
+                const midX = (caliperPoints[0].x + caliperPoints[1].x) / 2;
+                const midY = (caliperPoints[0].y + caliperPoints[1].y) / 2;
+
+                ctx.fillStyle = "#000000";
+                ctx.fillRect(midX - 25, midY - 14, 50, 18);
+                ctx.strokeStyle = "#fbbf24";
+                ctx.strokeRect(midX - 25, midY - 14, 50, 18);
+
+                ctx.fillStyle = "#fbbf24";
+                ctx.font = "bold 10px 'JetBrains Mono'";
+                ctx.textAlign = "center";
+                ctx.fillText(`${distMm} mm`, midX, midY);
+
+                caliperResultSpan.textContent = `Caliper Medición: ${distMm} mm`;
+            }
+            ctx.restore();
+        }
+
+        // --- 5. GESTIÓN DE EVENTOS E INTERACCIÓN ---
+        function setupEventListeners() {
+            // Slider de Inclinación / Heel-Toe
+            angleSlider.addEventListener('input', (e) => {
+                currentTilt = parseInt(e.target.value);
+                updateTiltDisplay();
+                sound.playClick();
+            });
+
+            // Slider de Ganancia
+            gainSlider.addEventListener('input', (e) => {
+                currentGain = parseInt(e.target.value);
+                gainNum.textContent = `${currentGain}%`;
+                document.getElementById('hud-gain').textContent = `GAIN: ${currentGain}%`;
+            });
+
+            // Selector de Frecuencia
+            freqSelect.addEventListener('change', (e) => {
+                currentFreq = parseInt(e.target.value);
+                document.getElementById('hud-freq').textContent = `FREQ: ${currentFreq}.0 MHz`;
+                sound.playClick();
+            });
+
+            // Power Doppler Toggle
+            btnToggleDoppler.addEventListener('click', () => {
+                powerDopplerEnabled = !powerDopplerEnabled;
+                if (powerDopplerEnabled) {
+                    btnToggleDoppler.classList.add('bg-red-950', 'text-red-300', 'border-red-500');
+                    dopplerActiveTag.classList.remove('hidden');
+                    sound.playDopplerPulsatile();
+                } else {
+                    btnToggleDoppler.classList.remove('bg-red-950', 'text-red-300', 'border-red-500');
+                    dopplerActiveTag.classList.add('hidden');
+                }
+            });
+
+            // Caliper Toggle & Click en Canvas
+            btnToggleCaliper.addEventListener('click', () => {
+                caliperMode = !caliperMode;
+                caliperPoints = [];
+                if (caliperMode) {
+                    btnToggleCaliper.classList.add('bg-amber-950', 'text-amber-300', 'border-amber-500');
+                    caliperResultSpan.textContent = "Haz click en 2 puntos del monitor para medir...";
+                } else {
+                    btnToggleCaliper.classList.remove('bg-amber-950', 'text-amber-300', 'border-amber-500');
+                    caliperResultSpan.textContent = "Caliper: Inactivo";
+                }
+                sound.playClick();
+            });
+
+            canvas.addEventListener('click', (e) => {
+                if (!caliperMode) return;
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+
+                const clickX = (e.clientX - rect.left) * scaleX;
+                const clickY = (e.clientY - rect.top) * scaleY;
+
+                if (caliperPoints.length >= 2) {
+                    caliperPoints = [];
+                }
+                caliperPoints.push({ x: clickX, y: clickY });
+                sound.playClick();
+            });
+
+            // Maniobras dinámicas
+            document.querySelectorAll('.maneuver-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.maneuver-btn').forEach(b => {
+                        b.classList.remove('bg-cyan-950/70', 'border-cyan-600', 'text-cyan-200');
+                        b.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-300');
+                    });
+                    btn.classList.remove('bg-slate-900', 'border-slate-700', 'text-slate-300');
+                    btn.classList.add('bg-cyan-950/70', 'border-cyan-600', 'text-cyan-200');
+
+                    if (btn.id === 'maneuver-crass') activeManeuver = 'crass';
+                    if (btn.id === 'maneuver-rotation') activeManeuver = 'rotation';
+                    if (btn.id === 'maneuver-abduction') activeManeuver = 'abduction';
+                    if (btn.id === 'maneuver-compress') activeManeuver = 'compress';
+
+                    sound.playClick();
+                });
+            });
+
+            // Sonido on/off
+            document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+                sound.enabled = !sound.enabled;
+                e.target.textContent = sound.enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF";
+            });
+
+            // Validación del Informe
+            btnSubmitReport.addEventListener('click', validateReport);
+
+            // Siguiente Caso
+            btnNextCase.addEventListener('click', nextCase);
+            modalProceedBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+                nextCase();
+            });
+            modalCloseBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+            });
+        }
+
+        // Actualizar visualización del ángulo de insonación
+        function updateTiltDisplay() {
+            let label = `Inclinación: ${currentTilt > 0 ? '+' : ''}${currentTilt}° `;
+            let incidentAngle = 90 - currentTilt;
+
+            if (currentTilt === 0) {
+                label += "(Haz a 90° Perpendicular)";
+                indicatorText.textContent = "Haz a 90°: Máxima Ecorreflexión";
+                hudAngle.className = "text-emerald-400 font-bold";
+                hudAngle.textContent = "ÁNGULO HAZ: 90° (PERPENDICULAR)";
+            } else {
+                label += `(Ángulo incidente: ${incidentAngle}°)`;
+                indicatorText.textContent = `Báscula ${currentTilt > 0 ? 'Punta (+)' : 'Talón (-)'} ${Math.abs(currentTilt)}°`;
+                hudAngle.className = "text-amber-400 font-bold";
+                hudAngle.textContent = `ÁNGULO HAZ: ${incidentAngle}° (OBLICUO)`;
+            }
+
+            angleValLabel.textContent = label;
+        }
+
+        // Carga de Caso Clínico
+        function loadCase(index) {
+            currentCaseIndex = index;
+            const c = MSK_CASES[currentCaseIndex];
+
+            // Resetear controles
+            currentTilt = 0;
+            angleSlider.value = 0;
+            updateTiltDisplay();
+
+            powerDopplerEnabled = false;
+            btnToggleDoppler.classList.remove('bg-red-950', 'text-red-300', 'border-red-500');
+            dopplerActiveTag.classList.add('hidden');
+
+            caliperMode = false;
+            caliperPoints = [];
+            btnToggleCaliper.classList.remove('bg-amber-950', 'text-amber-300', 'border-amber-500');
+            caliperResultSpan.textContent = "Caliper: Inactivo";
+
+            // Actualizar textos
+            caseCounterBadge.textContent = `CASO ${c.id} / ${MSK_CASES.length}`;
+            caseAnatomyTag.textContent = c.anatomy;
+            casePatientAge.textContent = c.patient;
+            caseTitle.textContent = c.title;
+            caseHistory.textContent = c.history;
+            casePedagogicTip.innerHTML = `<strong>Perla diagnóstica:</strong> ${c.pedagogicTip}`;
+            hudStructureInfo.textContent = `Exploración: ${c.anatomy}`;
+
+            // Resetear selects
+            reportAnisotropy.value = "";
+            reportIntegrity.value = "";
+            reportDoppler.value = "";
+
+            btnNextCase.classList.add('hidden');
+            btnSubmitReport.classList.remove('hidden');
+        }
+
+        // Validación clínica y feedback
+        function validateReport() {
+            const c = MSK_CASES[currentCaseIndex];
+
+            const valAnisotropy = reportAnisotropy.value;
+            const valIntegrity = reportIntegrity.value;
+            const valDoppler = reportDoppler.value;
+
+            if (!valAnisotropy || !valIntegrity || !valDoppler) {
+                alert("Por favor completa los 3 puntos del informe ecográfico antes de validar.");
+                return;
+            }
+
+            const okAnisotropy = (valAnisotropy === c.correctAnisotropy);
+            const okIntegrity = (valIntegrity === c.correctIntegrity);
+            const okDoppler = (valDoppler === c.correctDoppler);
+
+            const isAllCorrect = okAnisotropy && okIntegrity && okDoppler;
+
+            if (isAllCorrect) {
+                sound.playSuccess();
+                score += 350;
+                scoreBadge.textContent = `${score} PTS`;
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl";
+                modalIconBadge.textContent = "🎯";
+                modalTitle.textContent = "¡INFORME ECOGRÁFICO EXACTO!";
+                modalSubtitle.textContent = "Concordancia anatomo-radiológica del 100%";
+
+                modalBody.innerHTML = `
+                    <p class="text-emerald-300 font-bold mb-2">✔️ ${c.explanation}</p>
+                    <p class="text-slate-400"><strong>Puntaje ganado:</strong> +350 puntos por excelente técnica de exploración ecográfica.</p>
+                `;
+
+                btnSubmitReport.classList.add('hidden');
+                btnNextCase.classList.remove('hidden');
+            } else {
+                sound.playError();
+                score = Math.max(0, score - 100);
+                scoreBadge.textContent = `${score} PTS`;
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl";
+                modalIconBadge.textContent = "⚠️";
+                modalTitle.textContent = "DISCORDANCIA DIAGNÓSTICA";
+                modalSubtitle.textContent = "Revisa las maniobras técnicas de insonación";
+
+                let details = "<ul class='list-disc pl-4 space-y-1 text-slate-300'>";
+                if (!okAnisotropy) details += "<li><strong>Báscula / Anisotropía:</strong> Reevalúa si el defecto persiste tras cambiar la angulación del haz a 90°.</li>";
+                if (!okIntegrity) details += "<li><strong>Integridad Fibrilar:</strong> Revisa si hay solución de continuidad anecoica real o sólo adelgazamiento/desorganización.</li>";
+                if (!okDoppler) details += "<li><strong>Power Doppler / Bursa:</strong> Comprueba si la señal vascular o el engrosamiento bursal son significativos.</li>";
+                details += "</ul>";
+
+                modalBody.innerHTML = `
+                    <p class="text-rose-300 font-bold mb-2">Hallazgos incorrectos detectados:</p>
+                    ${details}
+                    <p class="text-slate-400 mt-2">Prueba inclinar la sonda con el slider de báscula y activar el Power Doppler para obtener más certezas.</p>
+                `;
+            }
+
+            feedbackModal.classList.remove('hidden');
+        }
+
+        // Pasar al siguiente caso
+        function nextCase() {
+            if (currentCaseIndex < MSK_CASES.length - 1) {
+                loadCase(currentCaseIndex + 1);
+            } else {
+                // Final del juego
+                alert(`¡Felicitaciones! Has completado con éxito la rotación clínica de Ecografía Musculoesquelética. Puntaje final: ${score} PTS.`);
+                loadCase(0);
+            }
+        }
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            loadCase(0);
+            renderUltrasoundFrame();
+        });
+    </script>
+</body>
+</html>

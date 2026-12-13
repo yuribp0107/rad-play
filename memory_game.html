@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memorice de Resonancia Magnética</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #090d16;
+      --foreground: #f1f5f9;
+      --card: #131c2e;
+      --card-hover: #1e293b;
+      --border: #22324e;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-foreground: #ffffff;
+      --muted: #1e293b;
+      --muted-foreground: #94a3b8;
+      --accent: #1e293b;
+      --accent-foreground: #f8fafc;
+      --success: #10b981;
+      --warning: #f59e0b;
+    }
+    body {
+      background-color: var(--background);
+      color: var(--foreground);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .perspective {
+      perspective: 1000px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .drag-over {
+      outline: 2px dashed var(--primary);
+      outline-offset: -4px;
+      background-color: rgba(37, 99, 235, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-2 sm:p-5 flex flex-col items-center justify-start">
+  
+  <div id="drop-zone" class="bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl p-4 sm:p-6 shadow-xl w-full max-w-4xl mx-auto flex flex-col items-center transition-all duration-200">
+    
+    <!-- Header -->
+    <div class="w-full flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 border-b border-[var(--border)] pb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 bg-blue-600/20 text-blue-400 rounded-lg text-lg">🧠</span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">Memorice RM</h1>
+          <span id="data-source-badge" class="ml-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-800">
+            Base Predeterminada
+          </span>
+        </div>
+        <p class="text-[var(--muted-foreground)] text-xs sm:text-sm mt-1" id="stage-desc">
+          Cargando etapa...
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 self-stretch sm:self-auto justify-between sm:justify-end">
+        <!-- Stats -->
+        <div class="text-left sm:text-right bg-slate-900/60 sm:bg-transparent px-3 py-1.5 sm:p-0 rounded-lg border sm:border-0 border-[var(--border)]">
+          <div class="flex items-center sm:justify-end gap-2">
+            <span class="inline-block px-2.5 py-0.5 text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] rounded-full shadow-sm" id="etapa-badge">Etapa 1 / 4</span>
+            <span class="text-xs text-[var(--muted-foreground)] font-mono" id="moves-display">Intentos: 0</span>
+          </div>
+          <div class="text-xs font-semibold text-emerald-400 mt-1" id="matches-display">Pares: 0 / 6</div>
+        </div>
+
+        <!-- File Upload Actions Menu -->
+        <div class="flex items-center gap-1.5">
+          <button id="btn-load-folder" title="Cargar carpeta con secuencias desde tu PC" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--muted)] text-[var(--foreground)] hover:bg-slate-700 border border-[var(--border)] flex items-center gap-1.5 transition-colors">
+            <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>
+            <span class="hidden md:inline">Cargar Carpeta</span>
+          </button>
+          
+          <button id="btn-reshuffle" title="Obtener imágenes distintas al azar de esta etapa" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-[var(--muted)] text-[var(--foreground)] hover:bg-slate-700 border border-[var(--border)] flex items-center gap-1 transition-colors">
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span class="hidden md:inline">Rebarajar</span>
+          </button>
+
+          <button id="btn-reset-default" title="Volver a la base de datos predeterminada" class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg bg-red-950/60 text-red-300 hover:bg-red-900/60 border border-red-800 transition-colors">
+            Restablecer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hidden file inputs -->
+    <input type="file" id="folder-input" webkitdirectory directory multiple class="hidden">
+    <input type="file" id="file-input" multiple accept="image/*" class="hidden">
+
+    <!-- Notification / Fallback banner for browser security -->
+    <div id="file-access-warning" class="hidden w-full mb-4 p-3 bg-amber-950/40 border border-amber-800/80 rounded-xl text-amber-200 text-xs flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="text-base">⚠️</span>
+        <div>
+          <span class="font-semibold">Aviso de seguridad del navegador:</span>
+          <span>Si las imágenes locales no se muestran directamente, pulsa <strong>"Cargar Carpeta"</strong> y selecciona tu carpeta <em>secuencias_potenciaciones_rm</em> para lectura instantánea sin bloqueos.</span>
+        </div>
+      </div>
+      <button onclick="document.getElementById('folder-input').click()" class="shrink-0 px-3 py-1 bg-amber-700 hover:bg-amber-600 text-white font-medium rounded-lg transition-colors">
+        Seleccionar Carpeta
+      </button>
+    </div>
+
+    <!-- Navigation between Stages -->
+    <div class="w-full flex flex-wrap gap-1.5 sm:gap-2 mb-4 justify-center" id="stage-tabs-container">
+      <!-- Tabs injected dynamically -->
+    </div>
+
+    <!-- Game Board -->
+    <div id="game-board" class="grid gap-2.5 sm:gap-3 w-full perspective mb-4 grid-cols-3 sm:grid-cols-4 md:grid-cols-6">
+      <!-- Cards injected here -->
+    </div>
+
+    <!-- Status / Victory Message -->
+    <div id="status-message" class="hidden flex-col items-center justify-center p-8 bg-slate-900/80 border border-slate-700 text-[var(--foreground)] rounded-xl w-full text-center shadow-2xl my-4">
+      <div class="w-14 h-14 rounded-full bg-emerald-950 text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-inner border border-emerald-800">
+        ✓
+      </div>
+      <h3 class="text-xl sm:text-2xl font-bold mb-2 text-white" id="status-title">¡Etapa Completada!</h3>
+      <p class="text-sm text-[var(--muted-foreground)] max-w-md mb-6" id="status-subtitle">Has identificado con precisión todas las secuencias médicas.</p>
+      
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="replay-btn" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 rounded-lg text-sm font-semibold transition-all">
+          Rejugar con Nuevas Imágenes
+        </button>
+        <button id="next-btn" class="px-6 py-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white rounded-lg text-sm font-semibold shadow-lg shadow-blue-500/20 transition-all">
+          Siguiente Etapa
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer info & drag drop note -->
+    <div class="w-full pt-3 mt-auto border-t border-[var(--border)] flex flex-col sm:flex-row items-center justify-between text-[11px] text-[var(--muted-foreground)] gap-2">
+      <div class="flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>Cada partida selecciona <strong>imágenes aleatorias distintas</strong> de cada secuencia.</span>
+      </div>
+      <div>
+        <span>💡 Arrastra y suelta cualquier carpeta con imágenes para jugar</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Modal for High-Resolution Image Inspection -->
+  <div id="image-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="relative bg-slate-900 border border-slate-700 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950/60">
+        <div>
+          <h3 id="modal-label" class="font-bold text-white text-base">Detalle de Secuencia RM</h3>
+          <p id="modal-sub" class="text-xs text-slate-400">Inspección anatómica y contraste tisular</p>
+        </div>
+        <button id="modal-close-btn" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-lg font-bold">×</button>
+      </div>
+      <div class="p-3 flex-1 flex items-center justify-center bg-black overflow-auto">
+        <img id="modal-img" src="" alt="Secuencia RM" class="max-h-[75vh] w-auto max-w-full object-contain rounded-lg">
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- 1. DEFAULT DATABASE WITH RICH IMAGE POOLS ---
+    const BASE_LOCAL_PATH = "file:///C:/Users/Imagenologia/BaseDeDatos/secuencias_potenciaciones_rm/";
+
+    const defaultSequencePools = {
+      t1: {
+        id: "t1",
+        label: "T1 (SE / TSE)",
+        folder: "T1 MRI Sequence (T1 SE and TSE)",
+        images: [
+          "imagen_1.jpg", "imagen_2.jpg", "imagen_3.jpg", "imagen_4.jpg", "imagen_5.jpg",
+          "imagen_6.jpg", "imagen_7.jpg", "imagen_8.jpg", "imagen_9.png", "imagen_10.jpg",
+          "imagen_11.jpg", "imagen_12.jpg", "imagen_13.jpg", "imagen_14.jpg", "imagen_15.jpg",
+          "imagen_16.jpg", "imagen_17.jpg", "imagen_18.jpg", "imagen_19.jpg", "imagen_20.jpg",
+          "imagen_21.jpg", "imagen_22.jpg", "imagen_23.jpg", "imagen_24.jpg", "imagen_25.jpg"
+        ]
+      },
+      t2: {
+        id: "t2",
+        label: "T2 (TSE / FSE)",
+        folder: "T2 Weighted MRI (T2 TSE _ FSE)",
+        images: [
+          "imagen_1.jpg", "imagen_2.jpg", "imagen_3.webp", "imagen_4.jpg", "imagen_5.webp",
+          "imagen_6.jpg", "imagen_7.webp", "imagen_8.jpg", "imagen_9.jpg", "imagen_10.jpg",
+          "imagen_11.jpg", "imagen_12.jpg", "imagen_13.jpg", "imagen_14.jpg", "imagen_15.jpg",
+          "imagen_16.jpg", "imagen_17.webp", "imagen_18.jpg"
+        ]
+      },
+      dp: {
+        id: "dp",
+        label: "Densidad Protones (DP)",
+        folder: "Proton Density _PD_ MRI",
+        images: [
+          "imagen_1.jpg", "imagen_2.jpg", "imagen_3.jpg", "imagen_4.jpg", "imagen_5.jpg",
+          "imagen_6.jpg", "imagen_7.jpg", "imagen_8.jpg", "imagen_9.jpg"
+        ]
+      },
+      t1_fs: {
+        id: "t1_fs",
+        label: "T1 FS (Fat Sat)",
+        folder: "T1_Fat_Suppressed_MRI_Sequence",
+        images: ["imagen_1.jpg", "imagen_2.jpg", "imagen_3.jpg"]
+      },
+      t2_fs: {
+        id: "t2_fs",
+        label: "T2 FS (Fat Sat)",
+        folder: "T2_TSE_T2_FSE_Fat_Saturated_MRI_Sequence",
+        images: ["imagen_1.jpg", "imagen_2.jpg", "imagen_3.jpg", "imagen_4.jpg"]
+      },
+      dp_fs: {
+        id: "dp_fs",
+        label: "DP FS (Fat Sat)",
+        folder: "Proton_Density_PD_Fat_Saturated",
+        images: ["imagen_1.jpg", "imagen_2.jpg", "imagen_3.webp"]
+      },
+      flair: {
+        id: "flair",
+        label: "FLAIR (Fluid Attenuated)",
+        folder: "FLAIR_MRI_Long_Tau_Inversion_Recovery_Turbo_Dark_Fluid",
+        images: [
+          "imagen_1.jpeg", "imagen_2.jpg", "imagen_3.jpeg", "imagen_4.jpeg", "imagen_5.jpeg",
+          "imagen_6.jpg", "imagen_7.jpeg", "imagen_8.jpeg", "imagen_9.jpg", "imagen_10.jpeg",
+          "imagen_11.jpg", "imagen_12.jpg", "imagen_13.jpg", "imagen_14.jpg", "imagen_15.jpg", "imagen_16.jpg"
+        ]
+      },
+      stir: {
+        id: "stir",
+        label: "STIR (Short Tau)",
+        folder: "Short_Tau_Inversion_Recovery_STIR_MRI",
+        images: [
+          "imagen_1.jpg", "imagen_2.png", "imagen_3.jpg", "imagen_4.jpg", "imagen_5.webp",
+          "imagen_6.webp", "imagen_7.jpg", "imagen_8.jpg", "imagen_9.webp", "imagen_10.webp",
+          "imagen_11.jpg", "imagen_12.jpg", "imagen_13.webp", "imagen_14.jpg", "imagen_15.jpg"
+        ]
+      },
+      dwi: {
+        id: "dwi",
+        label: "DWI (Difusión)",
+        folder: "Diffusion Weighted Imaging (DWI MRI)_EPI DWI",
+        images: [
+          "imagen_1.jpg", "imagen_2.jpg", "imagen_3.jpg", "imagen_4.jpg", "imagen_5.jpg",
+          "imagen_6.jpg", "imagen_7.jpg", "imagen_8.jpg", "imagen_9.jpg", "imagen_10.jpg",
+          "imagen_11.jpg", "imagen_12.jpg"
+        ]
+      },
+      adc: {
+        id: "adc",
+        label: "Mapa ADC",
+        folder: "Apparent_Diffusion_Coefficient_ADC_Map_MRI",
+        images: [
+          "imagen_1.jpg", "imagen_2.png", "imagen_3.jpg", "imagen_4.jpg", "imagen_5.jpg",
+          "imagen_6.jpg", "imagen_7.jpg", "imagen_8.jpg", "imagen_9.jpg", "imagen_10.jpg"
+        ]
+      },
+      tof: {
+        id: "tof",
+        label: "Angio TOF MRA",
+        folder: "Time_Of_Flight_TOF_MRA",
+        images: ["imagen_1.jpg", "imagen_2.jpg", "imagen_3.jpg", "imagen_4.jpg"]
+      },
+      swi: {
+        id: "swi",
+        label: "SWI (Susceptibilidad)",
+        folder: "MRI_Susceptibility_weighted_imaging__SWI_",
+        images: ["imagen_1.webp", "imagen_2.jpg", "imagen_3.webp", "imagen_4.webp", "imagen_5.jpg", "imagen_6.jpg"]
+      }
+    };
+
+    // Active database (defaults or user uploaded)
+    let activePools = null;
+    let isCustomSource = false;
+    let customBlobs = [];
+
+    // Stages definition
+    const baseStages = [
+      {
+        level: 1,
+        title: "Etapa 1: Ponderaciones Básicas",
+        desc: "Empareja secuencias estándar: T1, T2 y Densidad Protónica (DP).",
+        categories: ["t1", "t2", "dp"],
+        pairsPerCat: 2 // 3 cats * 2 = 6 pairs (12 cards)
+      },
+      {
+        level: 2,
+        title: "Etapa 2: Saturación Grasa (Fat Sat)",
+        desc: "Diferencia secuencias con supresión grasa: T1 FS, T2 FS y DP FS.",
+        categories: ["t1_fs", "t2_fs", "dp_fs"],
+        pairsPerCat: 2
+      },
+      {
+        level: 3,
+        title: "Etapa 3: Secuencias de Recuperación de Inversión y Difusión",
+        desc: "Reconoce FLAIR, STIR, Difusión (DWI) y Mapa ADC.",
+        categories: ["flair", "stir", "dwi", "adc"],
+        pairsPerCat: 1 // 4 cats * 1 = 4 pairs or add T1/T2 to make 6
+      },
+      {
+        level: 4,
+        title: "Etapa 4: Desafío Clínico RM Total",
+        desc: "Prueba integral con muestras aleatorias de todas las familias de secuencias.",
+        categories: ["t1", "t2", "dp", "t1_fs", "t2_fs", "flair", "stir", "dwi"],
+        pairsPerCat: 1 // 6 to 8 pairs selected randomly
+      }
+    ];
+
+    let currentStageIndex = 0;
+    let flippedCards = [];
+    let matchedPairs = 0;
+    let totalPairsInCurrentStage = 0;
+    let totalMoves = 0;
+    let lockBoard = false;
+    let hasShownWarning = false;
+
+    // DOM Elements
+    const boardEl = document.getElementById('game-board');
+    const stageTabsContainer = document.getElementById('stage-tabs-container');
+    const stageBadge = document.getElementById('etapa-badge');
+    const stageDesc = document.getElementById('stage-desc');
+    const matchesDisplay = document.getElementById('matches-display');
+    const movesDisplay = document.getElementById('moves-display');
+    const statusMessage = document.getElementById('status-message');
+    const statusTitle = document.getElementById('status-title');
+    const statusSubtitle = document.getElementById('status-subtitle');
+    const nextBtn = document.getElementById('next-btn');
+    const replayBtn = document.getElementById('replay-btn');
+    const reshuffleBtn = document.getElementById('btn-reshuffle');
+    const loadFolderBtn = document.getElementById('btn-load-folder');
+    const folderInput = document.getElementById('folder-input');
+    const resetDefaultBtn = document.getElementById('btn-reset-default');
+    const dataSourceBadge = document.getElementById('data-source-badge');
+    const fileAccessWarning = document.getElementById('file-access-warning');
+    const dropZone = document.getElementById('drop-zone');
+
+    // Modal elements
+    const imageModal = document.getElementById('image-modal');
+    const modalImg = document.getElementById('modal-img');
+    const modalLabel = document.getElementById('modal-label');
+    const modalSub = document.getElementById('modal-sub');
+    const modalCloseBtn = document.getElementById('modal-close-btn');
+
+    // --- 2. RANDOM SAMPLE UTILITIES ---
+    function getRandomSample(array, count) {
+      if (!array || array.length === 0) return [];
+      const shuffled = [...array].sort(() => 0.5 - Math.random());
+      return shuffled.slice(0, Math.min(count, array.length));
+    }
+
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    // --- 3. DYNAMIC POOL BUILDER ---
+    function initializeDefaultPools() {
+      activePools = {};
+      for (const [key, cat] of Object.entries(defaultSequencePools)) {
+        activePools[key] = {
+          id: key,
+          label: cat.label,
+          items: cat.images.map(filename => ({
+            src: `${BASE_LOCAL_PATH}${encodeURIComponent(cat.folder)}/${encodeURIComponent(filename)}`,
+            filename: filename,
+            label: cat.label,
+            category: key
+          }))
+        };
+      }
+      isCustomSource = false;
+      dataSourceBadge.textContent = "Base Predeterminada";
+      dataSourceBadge.className = "ml-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-800";
+      resetDefaultBtn.classList.add('hidden');
+    }
+
+    // --- 4. STAGE TABS CREATION ---
+    function renderStageTabs() {
+      stageTabsContainer.innerHTML = '';
+      baseStages.forEach((stage, idx) => {
+        const btn = document.createElement('button');
+        btn.id = `stage-btn-${idx}`;
+        btn.textContent = stage.title.split(':')[0] + ': ' + (stage.title.split(':')[1] || '');
+        btn.className = idx === currentStageIndex
+          ? "px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-white shadow-sm border border-transparent transition-all"
+          : "px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-white transition-all";
+        btn.addEventListener('click', () => {
+          currentStageIndex = idx;
+          initGame();
+        });
+        stageTabsContainer.appendChild(btn);
+      });
+    }
+
+    function updateStageTabs() {
+      baseStages.forEach((_, idx) => {
+        const btn = document.getElementById(`stage-btn-${idx}`);
+        if (!btn) return;
+        if (idx === currentStageIndex) {
+          btn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--primary)] text-white shadow-sm border border-transparent transition-all";
+        } else {
+          btn.className = "px-3 py-1.5 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-white transition-all";
+        }
+      });
+    }
+
+    // --- 5. GAME INITIALIZATION WITH RANDOM SELECTION ---
+    function initGame() {
+      if (!activePools) {
+        initializeDefaultPools();
+      }
+
+      const stage = baseStages[currentStageIndex];
+      matchedPairs = 0;
+      totalMoves = 0;
+      flippedCards = [];
+      lockBoard = false;
+
+      updateStageTabs();
+
+      // UI header updates
+      stageBadge.textContent = `Etapa ${stage.level} / ${baseStages.length}`;
+      stageDesc.textContent = stage.desc;
+      movesDisplay.textContent = `Intentos: 0`;
+      statusMessage.classList.add('hidden');
+      statusMessage.classList.remove('flex');
+      boardEl.classList.remove('hidden');
+
+      // Select items dynamically from available categories
+      let stageItems = [];
+
+      // Check if custom folder categories are being used
+      const availableCatKeys = Object.keys(activePools);
+      
+      if (isCustomSource) {
+        // In custom source, take available categories
+        const selectedCats = getRandomSample(availableCatKeys, 6);
+        selectedCats.forEach(catKey => {
+          const pool = activePools[catKey];
+          if (pool && pool.items.length > 0) {
+            const picked = getRandomSample(pool.items, 1);
+            if (picked[0]) stageItems.push(picked[0]);
+          }
+        });
+      } else {
+        // In default mode, sample according to stage recipe
+        if (stage.level === 4) {
+          // Mixed challenge: pick 6 random distinct categories
+          const catsToUse = getRandomSample(stage.categories, 6);
+          catsToUse.forEach(catKey => {
+            const pool = activePools[catKey];
+            if (pool && pool.items.length > 0) {
+              const picked = getRandomSample(pool.items, 1);
+              if (picked[0]) stageItems.push(picked[0]);
+            }
+          });
+        } else {
+          stage.categories.forEach(catKey => {
+            const pool = activePools[catKey];
+            if (pool && pool.items.length > 0) {
+              const countToPick = stage.pairsPerCat || 2;
+              const picked = getRandomSample(pool.items, countToPick);
+              stageItems.push(...picked);
+            }
+          });
+        }
+      }
+
+      // If less than 3 items found, fallback to anything available
+      if (stageItems.length < 3) {
+        for (const catKey of availableCatKeys) {
+          if (stageItems.length >= 6) break;
+          const pool = activePools[catKey];
+          if (pool && pool.items.length > 0) {
+            stageItems.push(pool.items[Math.floor(Math.random() * pool.items.length)]);
+          }
+        }
+      }
+
+      totalPairsInCurrentStage = stageItems.length;
+      matchesDisplay.textContent = `Pares: 0 / ${totalPairsInCurrentStage}`;
+
+      // Duplicate each selected item to form pairs
+      const cardPairs = [];
+      stageItems.forEach((item, id) => {
+        cardPairs.push({ ...item, pairId: `pair_${id}` });
+        cardPairs.push({ ...item, pairId: `pair_${id}` });
+      });
+
+      shuffleArray(cardPairs);
+
+      // Render cards
+      boardEl.innerHTML = '';
+      
+      // Dynamic grid columns
+      if (cardPairs.length <= 8) {
+        boardEl.className = "grid gap-2.5 sm:gap-3 w-full perspective mb-4 grid-cols-2 sm:grid-cols-4 max-w-2xl mx-auto";
+      } else if (cardPairs.length <= 12) {
+        boardEl.className = "grid gap-2.5 sm:gap-3 w-full perspective mb-4 grid-cols-3 sm:grid-cols-4 md:grid-cols-4 max-w-3xl mx-auto";
+      } else {
+        boardEl.className = "grid gap-2.5 sm:gap-3 w-full perspective mb-4 grid-cols-3 sm:grid-cols-4 md:grid-cols-6 max-w-4xl mx-auto";
+      }
+
+      cardPairs.forEach((cardData, index) => {
+        const cardContainer = document.createElement('div');
+        cardContainer.className = 'relative w-full aspect-[4/5] cursor-pointer perspective group select-none';
+        
+        const cardInner = document.createElement('div');
+        cardInner.className = 'w-full h-full preserve-3d transition-transform duration-500 relative rounded-xl shadow-md';
+        cardInner.dataset.pairId = cardData.pairId;
+        cardInner.dataset.index = index;
+
+        // Front Face (Cover)
+        const cardFront = document.createElement('div');
+        cardFront.className = 'absolute w-full h-full backface-hidden bg-gradient-to-br from-slate-800 to-slate-900 rounded-xl border border-slate-700/80 group-hover:border-blue-500/50 flex flex-col items-center justify-center p-2 transition-all shadow-inner';
+        cardFront.innerHTML = `
+          <div class="w-10 h-10 rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-xs tracking-wider mb-2 group-hover:scale-110 transition-transform">
+            RM
+          </div>
+          <span class="text-[11px] text-slate-300 font-semibold text-center">Secuencia</span>
+          <span class="text-[9px] text-slate-500 mt-0.5">Toca para voltear</span>
+        `;
+
+        // Back Face (Medical Image + Sequence Label)
+        const cardBack = document.createElement('div');
+        cardBack.className = 'absolute w-full h-full backface-hidden rotate-y-180 bg-black rounded-xl border border-slate-700 overflow-hidden flex flex-col justify-between shadow-2xl';
+        
+        // Image element with error handling
+        const img = document.createElement('img');
+        img.src = cardData.src;
+        img.alt = cardData.label;
+        img.className = 'w-full h-[78%] object-cover bg-black';
+        img.loading = 'eager';
+
+        // Error fallback in case browser policy restricts direct file access
+        img.onerror = () => {
+          if (!hasShownWarning && !isCustomSource) {
+            fileAccessWarning.classList.remove('hidden');
+            hasShownWarning = true;
+          }
+          img.style.display = 'none';
+          const fallbackBox = document.createElement('div');
+          fallbackBox.className = 'w-full h-[78%] bg-slate-950 flex flex-col items-center justify-center p-2 text-center';
+          fallbackBox.innerHTML = `
+            <svg class="w-8 h-8 text-blue-400 mb-1 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span class="text-[10px] text-blue-300 font-mono font-bold leading-tight">${cardData.label}</span>
+          `;
+          cardBack.insertBefore(fallbackBox, cardBack.firstChild);
+        };
+
+        // Zoom inspection icon button on the card
+        const zoomBtn = document.createElement('button');
+        zoomBtn.title = 'Ampliar imagen';
+        zoomBtn.className = 'absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-blue-600 text-white flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity z-10';
+        zoomBtn.innerHTML = '🔍';
+        zoomBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openImageModal(cardData.src, cardData.label);
+        });
+
+        // Bottom Label
+        const label = document.createElement('div');
+        label.className = 'w-full h-[22%] bg-slate-950/95 border-t border-slate-800 text-slate-100 text-[10px] sm:text-xs font-semibold flex items-center justify-center px-1 text-center truncate';
+        label.textContent = cardData.label;
+        label.title = cardData.label;
+
+        cardBack.appendChild(zoomBtn);
+        cardBack.appendChild(img);
+        cardBack.appendChild(label);
+
+        cardInner.appendChild(cardFront);
+        cardInner.appendChild(cardBack);
+        cardContainer.appendChild(cardInner);
+
+        cardContainer.addEventListener('click', () => flipCard(cardInner));
+        boardEl.appendChild(cardContainer);
+      });
+    }
+
+    // --- 6. FLIP & MATCH GAMEPLAY LOGIC ---
+    function flipCard(card) {
+      if (lockBoard) return;
+      if (card.classList.contains('rotate-y-180')) return;
+      if (flippedCards.length > 0 && flippedCards[0] === card) return;
+
+      card.classList.add('rotate-y-180');
+      flippedCards.push(card);
+
+      if (flippedCards.length === 2) {
+        totalMoves++;
+        movesDisplay.textContent = `Intentos: ${totalMoves}`;
+        checkForMatch();
+      }
+    }
+
+    function checkForMatch() {
+      const [card1, card2] = flippedCards;
+      const match = card1.dataset.pairId === card2.dataset.pairId;
+
+      if (match) {
+        disableCards();
+      } else {
+        unflipCards();
+      }
+    }
+
+    function disableCards() {
+      const [card1, card2] = flippedCards;
+      
+      // Visual feedback on matched cards
+      setTimeout(() => {
+        card1.parentElement.classList.add('ring-2', 'ring-emerald-500', 'ring-offset-2', 'ring-offset-slate-900', 'rounded-xl');
+        card2.parentElement.classList.add('ring-2', 'ring-emerald-500', 'ring-offset-2', 'ring-offset-slate-900', 'rounded-xl');
+      }, 200);
+
+      matchedPairs++;
+      matchesDisplay.textContent = `Pares: ${matchedPairs} / ${totalPairsInCurrentStage}`;
+      flippedCards = [];
+
+      if (matchedPairs === totalPairsInCurrentStage) {
+        setTimeout(handleStageComplete, 600);
+      }
+    }
+
+    function unflipCards() {
+      lockBoard = true;
+      setTimeout(() => {
+        flippedCards[0].classList.remove('rotate-y-180');
+        flippedCards[1].classList.remove('rotate-y-180');
+        flippedCards = [];
+        lockBoard = false;
+      }, 950);
+    }
+
+    function handleStageComplete() {
+      const isLastStage = currentStageIndex === baseStages.length - 1;
+      
+      if (isLastStage) {
+        statusTitle.textContent = '¡Felicidades! Has completado todas las etapas';
+        statusSubtitle.textContent = `Lograste emparejar todas las secuencias en ${totalMoves} intentos. Demostraste gran conocimiento de RM.`;
+        nextBtn.textContent = 'Volver a Etapa 1';
+      } else {
+        statusTitle.textContent = `¡Etapa ${currentStageIndex + 1} Superada!`;
+        statusSubtitle.textContent = `Completada en ${totalMoves} intentos. ¿Listo para el siguiente reto?`;
+        nextBtn.textContent = `Avanzar a Etapa ${currentStageIndex + 2}`;
+      }
+
+      boardEl.classList.add('hidden');
+      statusMessage.classList.remove('hidden');
+      statusMessage.classList.add('flex');
+    }
+
+    // --- 7. FOLDER PICKER & DYNAMIC FILE LOADER (PUNTO 4) ---
+    function cleanLabelFromFolderName(folderName) {
+      let clean = folderName
+        .replace(/_/g, ' ')
+        .replace(/MRI/gi, '')
+        .replace(/Sequence/gi, '')
+        .replace(/physics and image appearance/gi, '')
+        .trim();
+      return clean || folderName;
+    }
+
+    async function loadFilesFromFolder(fileList) {
+      if (!fileList || fileList.length === 0) return;
+
+      // Revoke previous blob URLs to prevent memory leaks
+      customBlobs.forEach(url => URL.revokeObjectURL(url));
+      customBlobs = [];
+
+      const newPools = {};
+      let totalLoadedImages = 0;
+
+      for (let i = 0; i < fileList.length; i++) {
+        const file = fileList[i];
+        if (!file.type.startsWith('image/') && !file.name.match(/\.(jpg|jpeg|png|webp|gif|bmp)$/i)) {
+          continue;
+        }
+
+        // Determine category name from path or file name
+        let folderName = "General";
+        if (file.webkitRelativePath) {
+          const parts = file.webkitRelativePath.split('/');
+          if (parts.length > 1) {
+            folderName = parts[parts.length - 2];
+          }
+        }
+
+        const categoryKey = folderName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const readableLabel = cleanLabelFromFolderName(folderName);
+
+        if (!newPools[categoryKey]) {
+          newPools[categoryKey] = {
+            id: categoryKey,
+            label: readableLabel,
+            items: []
+          };
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        customBlobs.push(objectUrl);
+
+        newPools[categoryKey].items.push({
+          src: objectUrl,
+          filename: file.name,
+          label: readableLabel,
+          category: categoryKey
+        });
+
+        totalLoadedImages++;
+      }
+
+      const categoryKeys = Object.keys(newPools);
+      if (categoryKeys.length === 0 || totalLoadedImages === 0) {
+        alert("No se encontraron imágenes compatibles en la carpeta seleccionada.");
+        return;
+      }
+
+      // Set active pools
+      activePools = newPools;
+      isCustomSource = true;
+      fileAccessWarning.classList.add('hidden');
+
+      // Update badge
+      dataSourceBadge.textContent = `Carpeta: ${totalLoadedImages} imgs (${categoryKeys.length} secuencias)`;
+      dataSourceBadge.className = "ml-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800";
+      resetDefaultBtn.classList.remove('hidden');
+
+      currentStageIndex = 0;
+      initGame();
+    }
+
+    // --- 8. MODAL PREVIEW ---
+    function openImageModal(src, label) {
+      modalImg.src = src;
+      modalLabel.textContent = label;
+      modalSub.textContent = 'Inspección de alta resolución de la secuencia médica';
+      imageModal.classList.remove('hidden');
+    }
+
+    function closeImageModal() {
+      imageModal.classList.add('hidden');
+      modalImg.src = '';
+    }
+
+    // --- 9. EVENT LISTENERS ---
+    nextBtn.addEventListener('click', () => {
+      if (currentStageIndex < baseStages.length - 1) {
+        currentStageIndex++;
+      } else {
+        currentStageIndex = 0;
+      }
+      initGame();
+    });
+
+    replayBtn.addEventListener('click', () => {
+      initGame();
+    });
+
+    reshuffleBtn.addEventListener('click', () => {
+      initGame();
+    });
+
+    loadFolderBtn.addEventListener('click', () => {
+      folderInput.click();
+    });
+
+    folderInput.addEventListener('change', (e) => {
+      loadFilesFromFolder(e.target.files);
+    });
+
+    resetDefaultBtn.addEventListener('click', () => {
+      initializeDefaultPools();
+      initGame();
+    });
+
+    modalCloseBtn.addEventListener('click', closeImageModal);
+    imageModal.addEventListener('click', (e) => {
+      if (e.target === imageModal) closeImageModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !imageModal.classList.contains('hidden')) {
+        closeImageModal();
+      }
+    });
+
+    // Drag and Drop support
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      }, false);
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+      }, false);
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      if (files && files.length > 0) {
+        loadFilesFromFolder(files);
+      }
+    });
+
+    // Start application
+    renderStageTabs();
+    initializeDefaultPools();
+    initGame();
+  </script>
+</body>
+</html>

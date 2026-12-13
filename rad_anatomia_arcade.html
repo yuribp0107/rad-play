@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RadAnatomía Arcade - Mini Juegos de Imagenología</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .game-tab {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .game-tab:hover {
+      transform: translateY(-1px);
+    }
+    .game-tab:active {
+      transform: translateY(1px);
+    }
+    .card-flip-inner {
+      transition: transform 0.4s;
+      transform-style: preserve-3d;
+    }
+    .card-flipped .card-flip-inner {
+      transform: rotateY(180deg);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.25s ease-out forwards;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 10px rgba(6, 182, 212, 0.4); }
+      50% { box-shadow: 0 0 20px rgba(6, 182, 212, 0.8); }
+    }
+    .pacs-glow {
+      animation: pulseGlow 2.5s infinite;
+    }
+    @keyframes floatScore {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-26px); }
+    }
+    .float-score {
+      animation: floatScore 0.65s ease-out forwards;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+
+  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    
+    <!-- Header PACS Estilo Médico -->
+    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-cyan-600 text-white flex items-center justify-center font-black text-base shadow-sm pacs-glow">
+          🩻
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
+            RadAnatomía <span class="text-cyan-500 font-mono">Arcade</span>
+            <span class="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">Anatomía & RX</span>
+          </h1>
+          <p class="text-[11px] text-[var(--muted-foreground)]">Entrenamiento lúdico de imagenología y anatomía</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar audio">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <div class="text-[11px] font-mono px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--secondary-foreground)] flex items-center gap-1">
+          <span>🩺</span> <span id="totalPoints">0</span> <span class="text-[9px] text-[var(--muted-foreground)]">EXP</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de Navegación de Juegos -->
+    <nav class="flex items-center justify-between gap-1 p-2 bg-[var(--sidebar)] border-b border-[var(--border)] overflow-x-auto text-xs">
+      <button class="game-tab flex-1 min-w-[70px] py-1.5 px-1.5 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-transparent bg-cyan-600 text-white shadow-sm" data-game="catheter">
+        <span class="text-sm">🫀</span>
+        <span class="text-[11px]">Catéter RX</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[70px] py-1.5 px-1.5 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="signs">
+        <span class="text-sm">🔍</span>
+        <span class="text-[11px]">Signos RX</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[70px] py-1.5 px-1.5 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="urgency">
+        <span class="text-sm">🚨</span>
+        <span class="text-[11px]">Triage Urg.</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[70px] py-1.5 px-1.5 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="biopsy">
+        <span class="text-sm">🎯</span>
+        <span class="text-[11px]">Biopsia</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[70px] py-1.5 px-1.5 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="quizttt">
+        <span class="text-sm">📝</span>
+        <span class="text-[11px]">Quiz 3 Raya</span>
+      </button>
+    </nav>
+
+    <!-- Área Principal de Juegos -->
+    <main class="relative p-3 min-h-[380px] flex flex-col justify-center items-center">
+
+      <!-- ==================== JUEGO 1: CATETERISMO ENDOVASCULAR (SNAKE ANATÓMICO) ==================== -->
+      <section id="view-catheter" class="game-view w-full flex flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-1.5 px-1">
+          <div class="text-[var(--muted-foreground)]">Órgano objetivo: <span id="vesselTarget" class="font-bold text-cyan-400">Aorta Torácica</span></div>
+          <div class="text-[var(--muted-foreground)]">Stents colocados: <span id="catheterScore" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
+          <button id="catheterRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border-2 border-cyan-900/60 bg-black shadow-inner">
+          <canvas id="catheterCanvas" width="290" height="210" class="block"></canvas>
+          
+          <!-- Fluoroscopy Vignette/Scanlines Effect -->
+          <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.6)_100%)]"></div>
+
+          <div id="catheterOverlay" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white backdrop-blur-[2px] transition-opacity">
+            <span class="text-3xl mb-1">🫀</span>
+            <h3 class="font-bold text-base mb-1" id="catheterOverlayTitle">Navegación Endovascular</h3>
+            <p class="text-xs text-zinc-300 max-w-xs text-center mb-3" id="catheterOverlaySubtitle">Guía el catéter por la luz vascular, alcanza los vasos diana y evita perforar la pared arterial.</p>
+            <button id="catheterStartBtn" class="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs shadow-lg transform active:scale-95 transition flex items-center gap-1">
+              <span>🚀</span> INICIAR ANGIOGRAFÍA
+            </button>
+          </div>
+        </div>
+
+        <!-- Info Anatómica en vivo -->
+        <div id="vesselFact" class="w-full max-w-[290px] mt-1.5 text-[10px] text-cyan-400/90 text-center font-mono truncate h-4">
+          Navegación guiada por fluoroscopía
+        </div>
+
+        <!-- Mini D-Pad Controls -->
+        <div class="grid grid-cols-3 gap-1 mt-1.5 w-36">
+          <div></div>
+          <button id="cathUp" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-cyan-600 active:text-white text-xs font-bold text-center">▲</button>
+          <div></div>
+          <button id="cathLeft" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-cyan-600 active:text-white text-xs font-bold text-center">◀</button>
+          <button id="cathDown" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-cyan-600 active:text-white text-xs font-bold text-center">▼</button>
+          <button id="cathRight" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-cyan-600 active:text-white text-xs font-bold text-center">▶</button>
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 2: MEMORIA DE SIGNOS RADIOLÓGICOS ==================== -->
+      <section id="view-signs" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
+          <div class="text-[var(--muted-foreground)]">Intentos: <span id="signsMoves" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
+          <div class="text-[var(--muted-foreground)]">Signos descifrados: <span id="signsMatches" class="font-bold text-cyan-400 font-mono">0 / 6</span></div>
+          <button id="signsRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div id="signsGrid" class="grid grid-cols-4 gap-2 w-full max-w-[340px] aspect-[4/3] p-1">
+          <!-- 12 cartas generadas dinámicamente -->
+        </div>
+
+        <!-- Detalle de Signo Clínico Revelado -->
+        <div id="signExplainer" class="mt-2 text-[11px] p-2 rounded-lg bg-cyan-950/30 border border-cyan-800/40 text-cyan-200 text-center max-w-[340px] transition-all min-h-[36px] flex items-center justify-center">
+          💡 Haz clic en dos tarjetas para emparejar el signo radiológico con su patología.
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 3: TRIAGE & REFLEJO RADIOLÓGICO DE URGENCIA ==================== -->
+      <section id="view-urgency" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[330px]">
+          <span class="text-[var(--muted-foreground)]">Récord de Alerta: <strong id="bestTriage" class="text-cyan-400 font-mono">-- ms</strong></span>
+          <span class="text-[11px] text-[var(--muted-foreground)]">Guardián de Shock Trauma</span>
+        </div>
+
+        <div id="urgencyTarget" class="w-full max-w-[330px] h-52 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-cyan-800/50 bg-cyan-950/20 hover:bg-cyan-900/30">
+          <span id="urgencyIcon" class="text-4xl mb-2">⚡</span>
+          <h3 id="urgencyTitle" class="font-bold text-base leading-tight mb-1 text-[var(--foreground)]">Iniciar Guardia de Urgencias</h3>
+          <p id="urgencySubtitle" class="text-xs text-[var(--muted-foreground)] max-w-xs">
+            Monitoriza el escáner. Cuando aparezca el <strong>HALLAZGO DE ALERTA ROJA</strong>, haz clic de inmediato para ordenar intervención.
+          </p>
+        </div>
+
+        <div id="urgencyFeedback" class="mt-2 text-xs font-semibold text-[var(--muted-foreground)] h-5 text-center"></div>
+      </section>
+
+      <!-- ==================== JUEGO 4: BIOPSIA DIRIGIDA (WHACK-A-MOLE DE LESIONES) ==================== -->
+      <section id="view-biopsy" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[310px]">
+          <div class="text-[var(--muted-foreground)]">Tiempo: <span id="biopsyTimer" class="font-bold text-[var(--foreground)] font-mono">20s</span></div>
+          <div class="text-[var(--muted-foreground)]">Precisión: <span id="biopsyScore" class="font-bold text-cyan-400 font-mono">0</span> pts</div>
+          <div class="text-[var(--muted-foreground)]">Récord: <span id="biopsyBest" class="font-mono font-bold">0</span></div>
+        </div>
+
+        <div class="w-full max-w-[310px] text-[11px] mb-1.5 px-2 py-1 rounded bg-[var(--secondary)] border border-[var(--border)] flex justify-around text-center">
+          <span class="text-emerald-400 font-semibold">🎯 Nódulo Sospechoso (+15)</span>
+          <span class="text-amber-400 font-semibold">⚠️ Quiste Benigno (-10)</span>
+          <span class="text-rose-400 font-semibold">🩸 Vaso Mayor (-20)</span>
+        </div>
+
+        <div class="relative w-full max-w-[310px]">
+          <div id="biopsyGrid" class="grid grid-cols-3 gap-2.5 p-2 bg-[var(--sidebar)] rounded-2xl border border-[var(--border)] shadow-inner">
+            <!-- 9 Cuadrantes Anatómicos / Segmentos -->
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. I">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">I</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. II">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">II</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. III">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">III</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. IV">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">IV</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. V">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">V</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. VI">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">VI</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. VII">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">VII</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Seg. VIII">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">VIII</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+            <div class="biopsy-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex flex-col items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-seg="Hilio">
+              <span class="text-[9px] text-[var(--muted-foreground)] absolute top-1 left-1 opacity-60">Hilio</span>
+              <span class="biopsy-target hidden text-2xl select-none transform transition">🎯</span>
+            </div>
+          </div>
+
+          <!-- Overlay de Inicio Biopsia -->
+          <div id="biopsyOverlay" class="absolute inset-0 bg-black/80 flex flex-col items-center justify-center text-white rounded-2xl backdrop-blur-[2px]">
+            <span class="text-3xl mb-1">🎯</span>
+            <h3 id="biopsyOverlayTitle" class="font-bold text-base mb-1">Intervencionismo Ecoguiado</h3>
+            <p id="biopsyOverlaySubtitle" class="text-xs text-zinc-300 max-w-xs text-center mb-3">Punciona las lesiones espiculadas (🎯). ¡No toques vasos sanguíneos (🩸) ni quistes simples (💧)!</p>
+            <button id="biopsyStartBtn" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-lg active:scale-95 transition">
+              COMENZAR PROCEDIMIENTO
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 5: TRES EN RAYA CON QUIZ DE ANATOMÍA ==================== -->
+      <section id="view-quizttt" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[310px]">
+          <div class="text-[var(--muted-foreground)]">Residente (X): <strong class="text-cyan-400" id="resWins">0</strong> | IA Adjunto (O): <strong class="text-rose-400" id="aiWins">0</strong></div>
+          <button id="tttResetGameBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div id="quizContainer" class="hidden w-full max-w-[310px] mb-2 p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-800/50 text-xs">
+          <div class="font-bold text-cyan-300 mb-1 flex items-center justify-between">
+            <span>❓ Caso para conquistar la casilla</span>
+            <span class="text-[10px] bg-cyan-800/40 px-1.5 py-0.5 rounded text-cyan-200" id="quizCategory">Anatomía</span>
+          </div>
+          <p id="quizQuestion" class="text-[11px] text-[var(--foreground)] mb-2 font-medium"></p>
+          <div id="quizOptions" class="grid grid-cols-1 gap-1.5">
+            <!-- Botones de opciones -->
+          </div>
+        </div>
+
+        <div id="tttBoard" class="grid grid-cols-3 gap-2 w-full max-w-[280px] aspect-square p-2 bg-[var(--sidebar)] rounded-2xl border border-[var(--border)] shadow-inner">
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="0"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="1"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="2"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="3"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="4"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="5"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="6"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="7"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95" data-idx="8"></button>
+        </div>
+
+        <div id="tttStatus" class="mt-2.5 text-xs font-semibold text-[var(--foreground)] h-5 text-center">
+          Haz clic en una casilla para responder la pregunta anatómica
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer Clínico -->
+    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+      <span>🏥 Educación Médica en Imagenología</span>
+      <span class="flex items-center gap-1">RadAnatomía v2.0</span>
+    </footer>
+
+  </div>
+
+  <script>
+    // Theme Fallback para visualización directa en navegador externo
+    (function checkThemeFallback() {
+      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+      if (!cardVar) {
+        const root = document.documentElement;
+        root.style.setProperty('--background', '#0b1120');
+        root.style.setProperty('--card', '#0f172a');
+        root.style.setProperty('--sidebar', '#020617');
+        root.style.setProperty('--border', '#1e293b');
+        root.style.setProperty('--foreground', '#f1f5f9');
+        root.style.setProperty('--muted-foreground', '#94a3b8');
+        root.style.setProperty('--primary', '#06b6d4');
+        root.style.setProperty('--primary-foreground', '#ffffff');
+        root.style.setProperty('--secondary', '#1e293b');
+        root.style.setProperty('--secondary-foreground', '#f8fafc');
+        root.style.setProperty('--accent', '#334155');
+        root.style.setProperty('--accent-foreground', '#ffffff');
+        document.body.classList.add('bg-slate-950');
+      }
+    })();
+
+    // ==========================================
+    // AUDIO SYNTHESIZER (Efectos Sonoros Médicos)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sound = {
+      click: () => playTone(600, 'triangle', 0.04, 0.1),
+      beepVital: () => playTone(850, 'sine', 0.07, 0.18),
+      alertAlarm: () => {
+        playTone(920, 'square', 0.1, 0.2);
+        setTimeout(() => playTone(740, 'square', 0.1, 0.2), 120);
+      },
+      correct: () => {
+        playTone(523.25, 'sine', 0.08, 0.15);
+        setTimeout(() => playTone(659.25, 'sine', 0.08, 0.15), 90);
+        setTimeout(() => playTone(783.99, 'sine', 0.18, 0.2), 180);
+      },
+      incorrect: () => {
+        playTone(220, 'sawtooth', 0.15, 0.2);
+        setTimeout(() => playTone(150, 'sawtooth', 0.25, 0.25), 120);
+      },
+      biopsyPuncture: () => playTone(350, 'triangle', 0.05, 0.15),
+      vesselHemorrhage: () => playTone(110, 'sawtooth', 0.25, 0.3)
+    };
+
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) sound.click();
+    });
+
+    // Puntos Globales de Experiencia (EXP)
+    let totalPoints = parseInt(localStorage.getItem('rad_arcade_exp') || '0', 10);
+    const totalPtsEl = document.getElementById('totalPoints');
+    function addExp(points) {
+      totalPoints = Math.max(0, totalPoints + points);
+      totalPtsEl.textContent = totalPoints;
+      localStorage.setItem('rad_arcade_exp', totalPoints);
+    }
+    totalPtsEl.textContent = totalPoints;
+
+    // ==========================================
+    // SISTEMA DE PESTAÑAS
+    // ==========================================
+    const tabs = document.querySelectorAll('.game-tab');
+    const views = {
+      catheter: document.getElementById('view-catheter'),
+      signs: document.getElementById('view-signs'),
+      urgency: document.getElementById('view-urgency'),
+      biopsy: document.getElementById('view-biopsy'),
+      quizttt: document.getElementById('view-quizttt')
+    };
+
+    let activeGame = 'catheter';
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        sound.click();
+        const target = tab.dataset.game;
+        if (target === activeGame) return;
+
+        tabs.forEach(t => {
+          t.classList.remove('bg-cyan-600', 'text-white', 'shadow-sm');
+          t.classList.add('bg-[var(--card)]', 'text-[var(--muted-foreground)]', 'border-[var(--border)]');
+        });
+        tab.classList.remove('bg-[var(--card)]', 'text-[var(--muted-foreground)]');
+        tab.classList.add('bg-cyan-600', 'text-white', 'shadow-sm');
+
+        Object.keys(views).forEach(key => {
+          if (key === target) {
+            views[key].classList.remove('hidden');
+            views[key].classList.add('flex');
+          } else {
+            views[key].classList.add('hidden');
+            views[key].classList.remove('flex');
+          }
+        });
+
+        // Limpieza de bucles al cambiar de pestaña
+        if (activeGame === 'catheter' && catheterRunning) pauseCatheter();
+        if (activeGame === 'biopsy' && biopsyTimerId) stopBiopsyGame();
+
+        activeGame = target;
+
+        if (target === 'signs' && signsCards.length === 0) initSignsGame();
+        if (target === 'quizttt' && tttBoardState.every(c => c === null)) resetTicTacToe();
+      });
+    });
+
+    // =======================================================
+    // JUEGO 1: CATETERISMO ENDOVASCULAR (SNAKE ANATÓMICO)
+    // =======================================================
+    const cathCanvas = document.getElementById('catheterCanvas');
+    const cathCtx = cathCanvas.getContext('2d');
+    const catheterScoreEl = document.getElementById('catheterScore');
+    const vesselTargetEl = document.getElementById('vesselTarget');
+    const vesselFactEl = document.getElementById('vesselFact');
+    const catheterOverlay = document.getElementById('catheterOverlay');
+    const catheterOverlayTitle = document.getElementById('catheterOverlayTitle');
+    const catheterOverlaySubtitle = document.getElementById('catheterOverlaySubtitle');
+    const catheterStartBtn = document.getElementById('catheterStartBtn');
+    const catheterRestartBtn = document.getElementById('catheterRestartBtn');
+
+    const CATH_GRID = 14;
+    const CATH_COLS = Math.floor(cathCanvas.width / CATH_GRID);
+    const CATH_ROWS = Math.floor(cathCanvas.height / CATH_GRID);
+
+    const ANATOMICAL_VESSELS = [
+      { name: "Aorta Ascendente", fact: "Origina las arterias coronarias derecha e izquierda." },
+      { name: "Arco Aórtico", fact: "Da origen al TBC, carótida común izq y subclavia izq." },
+      { name: "Tronco Celíaco", fact: "Irriga hígado, estómago, bazo y parte del páncreas." },
+      { name: "Arteria Renal Derecha", fact: "Pasa por detrás de la Vena Cava Inferior." },
+      { name: "Mesentérica Superior", fact: "Cruza sobre la 3ra porción del duodeno." },
+      { name: "Bifurcación Ilíaca (L4)", fact: "Se divide en ilíaca común derecha e izquierda." },
+      { name: "Arteria Carótida Interna", fact: "Entra por el conducto carotídeo sin ramas en cuello." },
+      { name: "Arteria Femoral Común", fact: "Vía de acceso clásico en punción de Seldinger." }
+    ];
+
+    let catheter = [];
+    let vesselTarget = { x: 5, y: 5, infoIndex: 0 };
+    let cathDir = { x: 1, y: 0 };
+    let cathNextDir = { x: 1, y: 0 };
+    let stentsPlaced = 0;
+    let catheterRunning = false;
+    let catheterLoop = null;
+
+    function resetCatheter() {
+      catheter = [
+        { x: 6, y: 7 },
+        { x: 5, y: 7 },
+        { x: 4, y: 7 }
+      ];
+      cathDir = { x: 1, y: 0 };
+      cathNextDir = { x: 1, y: 0 };
+      stentsPlaced = 0;
+      catheterScoreEl.textContent = '0';
+      spawnVesselTarget();
+      drawCatheter();
+    }
+
+    function spawnVesselTarget() {
+      let valid = false;
+      while (!valid) {
+        vesselTarget.x = Math.floor(Math.random() * CATH_COLS);
+        vesselTarget.y = Math.floor(Math.random() * CATH_ROWS);
+        valid = !catheter.some(seg => seg.x === vesselTarget.x && seg.y === vesselTarget.y);
+      }
+      vesselTarget.infoIndex = (vesselTarget.infoIndex + 1) % ANATOMICAL_VESSELS.length;
+      const v = ANATOMICAL_VESSELS[vesselTarget.infoIndex];
+      vesselTargetEl.textContent = v.name;
+      vesselFactEl.textContent = `💡 ${v.fact}`;
+    }
+
+    function startCatheter() {
+      initAudio();
+      resetCatheter();
+      catheterOverlay.classList.add('hidden');
+      catheterRunning = true;
+      clearInterval(catheterLoop);
+      catheterLoop = setInterval(updateCatheter, 130);
+    }
+
+    function pauseCatheter() {
+      catheterRunning = false;
+      clearInterval(catheterLoop);
+      catheterOverlayTitle.textContent = "Fluoroscopía en Pausa";
+      catheterOverlaySubtitle.textContent = "Procedimiento detenido temporalmente.";
+      catheterStartBtn.innerHTML = "<span>▶</span> CONTINUAR CATETERISMO";
+      catheterOverlay.classList.remove('hidden');
+    }
+
+    function gameOverCatheter(reason = "perforation") {
+      catheterRunning = false;
+      clearInterval(catheterLoop);
+      sound.vesselHemorrhage();
+      addExp(stentsPlaced * 5);
+
+      catheterOverlayTitle.textContent = "⚠️ ¡Disección / Perforación Vascular!";
+      catheterOverlaySubtitle.textContent = `Has colocado ${stentsPlaced} stents exitosamente antes de la complicación.`;
+      catheterStartBtn.innerHTML = "<span>🔄</span> REINTENTAR PROCEDIMIENTO";
+      catheterOverlay.classList.remove('hidden');
+    }
+
+    function updateCatheter() {
+      cathDir = cathNextDir;
+      const head = { x: catheter[0].x + cathDir.x, y: catheter[0].y + cathDir.y };
+
+      // Pared vascular (límites)
+      if (head.x < 0 || head.x >= CATH_COLS || head.y < 0 || head.y >= CATH_ROWS) {
+        gameOverCatheter("pared");
+        return;
+      }
+
+      // Enredo del catéter
+      if (catheter.some(seg => seg.x === head.x && seg.y === head.y)) {
+        gameOverCatheter("nudo");
+        return;
+      }
+
+      catheter.unshift(head);
+
+      // Alcanzar vaso diana
+      if (head.x === vesselTarget.x && head.y === vesselTarget.y) {
+        stentsPlaced++;
+        catheterScoreEl.textContent = stentsPlaced;
+        sound.beepVital();
+        spawnVesselTarget();
+      } else {
+        catheter.pop();
+      }
+
+      drawCatheter();
+    }
+
+    function drawCatheter() {
+      cathCtx.fillStyle = '#050c18';
+      cathCtx.fillRect(0, 0, cathCanvas.width, cathCanvas.height);
+
+      // Cuadrícula tipo angiografía / fluoroscopía
+      cathCtx.strokeStyle = 'rgba(6, 182, 212, 0.07)';
+      cathCtx.lineWidth = 1;
+      for (let x = 0; x <= cathCanvas.width; x += CATH_GRID) {
+        cathCtx.beginPath(); cathCtx.moveTo(x, 0); cathCtx.lineTo(x, cathCanvas.height); cathCtx.stroke();
+      }
+      for (let y = 0; y <= cathCanvas.height; y += CATH_GRID) {
+        cathCtx.beginPath(); cathCtx.moveTo(0, y); cathCtx.lineTo(cathCanvas.width, y); cathCtx.stroke();
+      }
+
+      // Vaso diana (Target pulsante con contraste radiológico)
+      cathCtx.fillStyle = '#38bdf8';
+      cathCtx.shadowColor = '#38bdf8';
+      cathCtx.shadowBlur = 10;
+      cathCtx.beginPath();
+      cathCtx.arc(
+        vesselTarget.x * CATH_GRID + CATH_GRID / 2,
+        vesselTarget.y * CATH_GRID + CATH_GRID / 2,
+        CATH_GRID / 2 - 1, 0, Math.PI * 2
+      );
+      cathCtx.fill();
+      cathCtx.shadowBlur = 0;
+
+      // Dibujar catéter (Radio-opaco plateado/cian con punta visible)
+      catheter.forEach((seg, i) => {
+        if (i === 0) {
+          // Punta de platino radio-opaca
+          cathCtx.fillStyle = '#f8fafc';
+          cathCtx.shadowColor = '#ffffff';
+          cathCtx.shadowBlur = 8;
+        } else {
+          cathCtx.fillStyle = i % 2 === 0 ? '#0284c7' : '#0ea5e9';
+          cathCtx.shadowBlur = 0;
+        }
+        cathCtx.beginPath();
+        cathCtx.roundRect(seg.x * CATH_GRID + 1, seg.y * CATH_GRID + 1, CATH_GRID - 2, CATH_GRID - 2, 3);
+        cathCtx.fill();
+      });
+      cathCtx.shadowBlur = 0;
+    }
+
+    catheterStartBtn.addEventListener('click', startCatheter);
+    catheterRestartBtn.addEventListener('click', startCatheter);
+
+    function setCathDir(dx, dy) {
+      if (!catheterRunning) return;
+      if (dx !== 0 && cathDir.x === 0) cathNextDir = { x: dx, y: 0 };
+      if (dy !== 0 && cathDir.y === 0) cathNextDir = { x: 0, y: dy };
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (activeGame !== 'catheter') return;
+      if (['ArrowUp', 'KeyW'].includes(e.code)) { setCathDir(0, -1); e.preventDefault(); }
+      if (['ArrowDown', 'KeyS'].includes(e.code)) { setCathDir(0, 1); e.preventDefault(); }
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) { setCathDir(-1, 0); e.preventDefault(); }
+      if (['ArrowRight', 'KeyD'].includes(e.code)) { setCathDir(1, 0); e.preventDefault(); }
+    });
+
+    document.getElementById('cathUp').addEventListener('click', () => setCathDir(0, -1));
+    document.getElementById('cathDown').addEventListener('click', () => setCathDir(0, 1));
+    document.getElementById('cathLeft').addEventListener('click', () => setCathDir(-1, 0));
+    document.getElementById('cathRight').addEventListener('click', () => setCathDir(1, 0));
+
+    resetCatheter();
+
+    // =======================================================
+    // JUEGO 2: MEMORIA DE SIGNOS RADIOLÓGICOS CLÁSICOS
+    // =======================================================
+    const signsGrid = document.getElementById('signsGrid');
+    const signsMovesEl = document.getElementById('signsMoves');
+    const signsMatchesEl = document.getElementById('signsMatches');
+    const signsRestartBtn = document.getElementById('signsRestartBtn');
+    const signExplainer = document.getElementById('signExplainer');
+
+    const RADIOLOGY_SIGNS = [
+      {
+        id: 1,
+        sign: "Alas de Mariposa 🦋",
+        pathology: "Edema Agudo Pulmonar",
+        expl: "Infiltrados alveolares peri-hiliares bilaterales con respeto de periferia."
+      },
+      {
+        id: 2,
+        sign: "Grano de Café ☕",
+        pathology: "Vólvulo de Sigmoides",
+        expl: "Asa colónica muy dilatada en cuadrante inferior que apunta a hipocondrio derecho."
+      },
+      {
+        id: 3,
+        sign: "Broncograma Aéreo 🫁",
+        pathology: "Neumonía / Consolidación",
+        expl: "Visualización de bronquios llenos de aire dentro de un alvéolo opacificado."
+      },
+      {
+        id: 4,
+        sign: "Doble Contorno 🫧",
+        pathology: "Crecimiento Aurícula Izq.",
+        expl: "Superposición de aurícula izquierda agrandada tras el borde derecho del corazón."
+      },
+      {
+        id: 5,
+        sign: "Signo de la Diana 🎯",
+        pathology: "Invaginación Intestinal",
+        expl: "Capas concéntricas de pared intestinal visible en ecografía o TAC."
+      },
+      {
+        id: 6,
+        sign: "Arteria Hiperdensa 🧠",
+        pathology: "Trombo Agudo en ACM",
+        expl: "Hiperatenuación en TAC sin contraste por trombo en Arteria Cerebral Media."
+      }
+    ];
+
+    let signsCards = [];
+    let flippedSigns = [];
+    let signsMoves = 0;
+    let signsMatches = 0;
+    let signsLock = false;
+
+    function initSignsGame() {
+      signsGrid.innerHTML = '';
+      signsMoves = 0;
+      signsMatches = 0;
+      signsMovesEl.textContent = '0';
+      signsMatchesEl.textContent = '0 / 6';
+      signExplainer.innerHTML = '💡 Haz clic en dos tarjetas para emparejar el signo radiológico con su patología.';
+      flippedSigns = [];
+      signsLock = false;
+
+      // Crear baraja de pares (1 con nombre de signo, 1 con patología correspondiente)
+      let deck = [];
+      RADIOLOGY_SIGNS.forEach(item => {
+        deck.push({ id: item.id, label: item.sign, type: 'sign', expl: item.expl });
+        deck.push({ id: item.id, label: item.pathology, type: 'pathology', expl: item.expl });
+      });
+
+      deck.sort(() => Math.random() - 0.5);
+
+      signsCards = deck.map((cardData, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card relative cursor-pointer select-none rounded-xl';
+        card.dataset.id = cardData.id;
+        card.dataset.expl = cardData.expl;
+
+        const isSign = cardData.type === 'sign';
+        card.innerHTML = `
+          <div class="card-flip-inner w-full h-full relative rounded-xl shadow-sm border border-[var(--border)]">
+            <div class="backface-hidden absolute inset-0 bg-[var(--secondary)] text-cyan-400 flex flex-col items-center justify-center font-bold text-xs rounded-xl hover:bg-cyan-950/40 transition p-1 text-center">
+              <span class="text-base mb-0.5">🩻</span>
+              <span class="text-[9px] text-[var(--muted-foreground)]">CASO RX</span>
+            </div>
+            <div class="backface-hidden rotate-y-180 absolute inset-0 ${isSign ? 'bg-cyan-700 text-white' : 'bg-slate-800 text-cyan-200 border-2 border-cyan-500/50'} flex items-center justify-center p-1.5 text-center font-bold text-[10px] sm:text-[11px] leading-tight rounded-xl shadow-inner">
+              ${cardData.label}
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => flipSignCard(card));
+        signsGrid.appendChild(card);
+        return card;
+      });
+    }
+
+    function flipSignCard(card) {
+      if (signsLock) return;
+      if (card.classList.contains('card-flipped')) return;
+      initAudio();
+      sound.click();
+
+      card.classList.add('card-flipped');
+      flippedSigns.push(card);
+
+      if (flippedSigns.length === 2) {
+        signsMoves++;
+        signsMovesEl.textContent = signsMoves;
+        checkSignsMatch();
+      }
+    }
+
+    function checkSignsMatch() {
+      signsLock = true;
+      const [c1, c2] = flippedSigns;
+      const isMatch = c1.dataset.id === c2.dataset.id;
+
+      if (isMatch) {
+        sound.correct();
+        c1.classList.add('pointer-events-none');
+        c2.classList.add('pointer-events-none');
+        signsMatches++;
+        signsMatchesEl.textContent = `${signsMatches} / 6`;
+
+        signExplainer.innerHTML = `✅ <strong>¡Acertaste!</strong> ${c1.dataset.expl}`;
+        addExp(20);
+        flippedSigns = [];
+        signsLock = false;
+
+        if (signsMatches === 6) {
+          setTimeout(() => {
+            sound.correct();
+            signExplainer.innerHTML = `🏆 <strong>¡Diagnóstico Completo!</strong> Has demostrado dominio de signos radiológicos esenciales (+50 EXP).`;
+            addExp(50);
+          }, 300);
+        }
+      } else {
+        sound.incorrect();
+        setTimeout(() => {
+          c1.classList.remove('card-flipped');
+          c2.classList.remove('card-flipped');
+          flippedSigns = [];
+          signsLock = false;
+        }, 1100);
+      }
+    }
+
+    signsRestartBtn.addEventListener('click', () => {
+      sound.click();
+      initSignsGame();
+    });
+
+    // =======================================================
+    // JUEGO 3: TRIAGE & REFLEJO RADIOLÓGICO DE URGENCIA
+    // =======================================================
+    const urgencyTarget = document.getElementById('urgencyTarget');
+    const urgencyIcon = document.getElementById('urgencyIcon');
+    const urgencyTitle = document.getElementById('urgencyTitle');
+    const urgencySubtitle = document.getElementById('urgencySubtitle');
+    const urgencyFeedback = document.getElementById('urgencyFeedback');
+    const bestTriageEl = document.getElementById('bestTriage');
+
+    const URGENCY_CASES = [
+      {
+        danger: true,
+        icon: "🚨",
+        title: "¡NEUMOTÓRAX A TENSIÓN!",
+        desc: "¡Desviación traqueal y colapso cardiovascular inminente!",
+        callAction: "¡DRENAR INMEDIATO!"
+      },
+      {
+        danger: true,
+        icon: "🩸",
+        title: "¡HEMORRAGIA SUBARACNOIDEA!",
+        desc: "Hiperdensidad en cisternas de la base (Fisher IV).",
+        callAction: "¡INTERVENCIONISMO / UCI!"
+      },
+      {
+        danger: true,
+        icon: "🫁",
+        title: "¡TEP MASIVO EN SILLA DE MONTAR!",
+        desc: "Defecto de repleción oclusivo en tronco pulmonar.",
+        callAction: "¡TROMBÓLISIS DE EMERGENCIA!"
+      },
+      {
+        danger: true,
+        icon: "⚠️",
+        title: "¡NEUMOPERITONEO MASIVO!",
+        desc: "Aire libre subdiafragmático en bipedestación.",
+        callAction: "¡LAPAROTOMÍA EXPLORADORA!"
+      }
+    ];
+
+    let urgencyState = 'idle'; // 'idle', 'monitoring', 'critical', 'result'
+    let urgencyTimer = null;
+    let urgencyStartTime = 0;
+    let bestTriageTime = parseInt(localStorage.getItem('rad_best_triage') || '9999', 10);
+    if (bestTriageTime < 9000) bestTriageEl.textContent = `${bestTriageTime} ms`;
+
+    urgencyTarget.addEventListener('click', () => {
+      initAudio();
+
+      if (urgencyState === 'idle' || urgencyState === 'result') {
+        urgencyState = 'monitoring';
+        urgencyFeedback.textContent = "";
+        urgencyTarget.className = "w-full max-w-[330px] h-52 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-cyan-500/40 bg-cyan-950/40 text-cyan-200";
+        urgencyIcon.textContent = "📡";
+        urgencyTitle.textContent = "Escaneando TAC de Guardia...";
+        urgencySubtitle.textContent = "Espera con atención. Si detectas un hallazgo de urgencia extrema, presiona de inmediato.";
+
+        const delay = Math.floor(Math.random() * 2600) + 1500;
+        urgencyTimer = setTimeout(() => {
+          urgencyState = 'critical';
+          const urgentCase = URGENCY_CASES[Math.floor(Math.random() * URGENCY_CASES.length)];
+          urgencyStartTime = performance.now();
+
+          urgencyTarget.className = "w-full max-w-[330px] h-52 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-75 border-2 border-rose-500 bg-rose-600 text-white shadow-xl transform scale-[1.02]";
+          urgencyIcon.textContent = urgentCase.icon;
+          urgencyTitle.textContent = urgentCase.title;
+          urgencySubtitle.textContent = urgentCase.desc;
+          sound.alertAlarm();
+        }, delay);
+
+      } else if (urgencyState === 'monitoring') {
+        // Clic antes de tiempo
+        clearTimeout(urgencyTimer);
+        urgencyState = 'result';
+        sound.incorrect();
+        urgencyTarget.className = "w-full max-w-[330px] h-52 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors border-2 border-amber-500/50 bg-amber-950/40 text-amber-200";
+        urgencyIcon.textContent = "❌";
+        urgencyTitle.textContent = "¡Falsa Alarma!";
+        urgencySubtitle.textContent = "Activaste el código antes de que apareciera la patología de urgencia.";
+        urgencyFeedback.textContent = "Disparo en falso en guardia médica (-5 EXP)";
+        addExp(-5);
+
+      } else if (urgencyState === 'critical') {
+        const reactionMs = Math.round(performance.now() - urgencyStartTime);
+        urgencyState = 'result';
+        sound.correct();
+
+        if (reactionMs < bestTriageTime) {
+          bestTriageTime = reactionMs;
+          localStorage.setItem('rad_best_triage', bestTriageTime);
+          bestTriageEl.textContent = `${bestTriageTime} ms`;
+        }
+
+        let verdict = "🩺 Radiólogo Senior: ¡Respuesta instantánea!";
+        if (reactionMs > 350) verdict = "⚠️ Tiempo regular: el paciente requería respuesta más veloz.";
+
+        urgencyTarget.className = "w-full max-w-[330px] h-52 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors border-2 border-emerald-500/50 bg-emerald-950/40 text-emerald-200";
+        urgencyIcon.textContent = "⚡";
+        urgencyTitle.textContent = `${reactionMs} ms - ¡Conducta Correcta!`;
+        urgencySubtitle.textContent = "Paciente estabilizado a tiempo. Toca para el siguiente caso.";
+        urgencyFeedback.textContent = verdict;
+        addExp(Math.max(10, Math.floor(350 - reactionMs / 2)));
+      }
+    });
+
+    // =======================================================
+    // JUEGO 4: BIOPSIA DIRIGIDA (WHACK-A-MOLE DE LESIONES)
+    // =======================================================
+    const biopsyHoles = document.querySelectorAll('.biopsy-hole');
+    const biopsyTimerEl = document.getElementById('biopsyTimer');
+    const biopsyScoreEl = document.getElementById('biopsyScore');
+    const biopsyBestEl = document.getElementById('biopsyBest');
+    const biopsyOverlay = document.getElementById('biopsyOverlay');
+    const biopsyOverlayTitle = document.getElementById('biopsyOverlayTitle');
+    const biopsyOverlaySubtitle = document.getElementById('biopsyOverlaySubtitle');
+    const biopsyStartBtn = document.getElementById('biopsyStartBtn');
+
+    let biopsyScore = 0;
+    let biopsyTimeLeft = 20;
+    let biopsyTimerId = null;
+    let biopsySpawnId = null;
+    let biopsyBest = parseInt(localStorage.getItem('rad_biopsy_best') || '0', 10);
+    biopsyBestEl.textContent = biopsyBest;
+
+    function startBiopsyGame() {
+      initAudio();
+      biopsyScore = 0;
+      biopsyTimeLeft = 20;
+      biopsyScoreEl.textContent = '0';
+      biopsyTimerEl.textContent = `${biopsyTimeLeft}s`;
+      biopsyOverlay.classList.add('hidden');
+
+      clearInterval(biopsyTimerId);
+      clearInterval(biopsySpawnId);
+
+      biopsyTimerId = setInterval(() => {
+        biopsyTimeLeft--;
+        biopsyTimerEl.textContent = `${biopsyTimeLeft}s`;
+        if (biopsyTimeLeft <= 0) {
+          stopBiopsyGame();
+        }
+      }, 1000);
+
+      biopsySpawnId = setInterval(spawnBiopsyTarget, 680);
+    }
+
+    function stopBiopsyGame() {
+      clearInterval(biopsyTimerId);
+      clearInterval(biopsySpawnId);
+      biopsyTimerId = null;
+
+      biopsyHoles.forEach(h => {
+        const item = h.querySelector('.biopsy-target');
+        item.classList.add('hidden');
+      });
+
+      if (biopsyScore > biopsyBest) {
+        biopsyBest = biopsyScore;
+        localStorage.setItem('rad_biopsy_best', biopsyBest);
+        biopsyBestEl.textContent = biopsyBest;
+      }
+      addExp(biopsyScore);
+
+      sound.correct();
+      biopsyOverlayTitle.textContent = "Procedimiento Concluido";
+      biopsyOverlaySubtitle.textContent = `Puntaje de precisión en punciones: ${biopsyScore} pts`;
+      biopsyStartBtn.textContent = "SIGUIENTE PROCEDIMIENTO";
+      biopsyOverlay.classList.remove('hidden');
+    }
+
+    function spawnBiopsyTarget() {
+      const availHoles = Array.from(biopsyHoles).filter(h => h.querySelector('.biopsy-target').classList.contains('hidden'));
+      if (availHoles.length === 0) return;
+
+      const hole = availHoles[Math.floor(Math.random() * availHoles.length)];
+      const target = hole.querySelector('.biopsy-target');
+
+      // Tipos: Nódulo Sospechoso (60%), Quiste Benigno (25%), Vaso Sanguíneo (15%)
+      const rand = Math.random();
+      let type = 'nodule';
+      let icon = '🎯';
+
+      if (rand < 0.25) {
+        type = 'vessel';
+        icon = '🩸';
+      } else if (rand < 0.50) {
+        type = 'cyst';
+        icon = '💧';
+      }
+
+      target.textContent = icon;
+      target.dataset.type = type;
+      target.classList.remove('hidden');
+      target.classList.add('animate-pop');
+
+      const stayTime = Math.random() * 450 + 600;
+      setTimeout(() => {
+        if (!target.classList.contains('hidden')) {
+          target.classList.add('hidden');
+          target.classList.remove('animate-pop');
+        }
+      }, stayTime);
+    }
+
+    biopsyHoles.forEach(hole => {
+      hole.addEventListener('click', () => {
+        const target = hole.querySelector('.biopsy-target');
+        if (target.classList.contains('hidden')) return;
+
+        initAudio();
+        const type = target.dataset.type;
+        target.classList.add('hidden');
+        target.classList.remove('animate-pop');
+
+        if (type === 'nodule') {
+          sound.biopsyPuncture();
+          biopsyScore += 15;
+          showFloatFeedback(hole, '+15 Muestra OK', 'text-emerald-400');
+        } else if (type === 'cyst') {
+          sound.incorrect();
+          biopsyScore = Math.max(0, biopsyScore - 10);
+          showFloatFeedback(hole, '-10 Quiste Benigno', 'text-amber-400');
+        } else if (type === 'vessel') {
+          sound.vesselHemorrhage();
+          biopsyScore = Math.max(0, biopsyScore - 20);
+          showFloatFeedback(hole, '-20 ¡Hemorragia!', 'text-rose-500 font-bold');
+        }
+
+        biopsyScoreEl.textContent = biopsyScore;
+      });
+    });
+
+    function showFloatFeedback(container, text, colorClass) {
+      const span = document.createElement('span');
+      span.className = `float-score absolute font-bold text-[11px] ${colorClass}`;
+      span.textContent = text;
+      container.appendChild(span);
+      setTimeout(() => span.remove(), 650);
+    }
+
+    biopsyStartBtn.addEventListener('click', startBiopsyGame);
+
+    // =======================================================
+    // JUEGO 5: TRES EN RAYA CON QUIZ DE ANATOMÍA & IMAGENOLOGÍA
+    // =======================================================
+    const tttCells = document.querySelectorAll('.ttt-cell');
+    const tttStatus = document.getElementById('tttStatus');
+    const tttResetGameBtn = document.getElementById('tttResetGameBtn');
+    const quizContainer = document.getElementById('quizContainer');
+    const quizCategory = document.getElementById('quizCategory');
+    const quizQuestion = document.getElementById('quizQuestion');
+    const quizOptions = document.getElementById('quizOptions');
+    const resWinsEl = document.getElementById('resWins');
+    const aiWinsEl = document.getElementById('aiWins');
+
+    let tttBoardState = Array(9).fill(null);
+    let tttActive = true;
+    let pendingCellIndex = null;
+    let resWins = 0;
+    let aiWins = 0;
+
+    const QUIZ_BANK = [
+      {
+        cat: "Densidades TAC",
+        q: "¿Cuál es la atenuación típica en Unidades Hounsfield (UH) de la grasa?",
+        options: ["-100 a -50 UH", "0 UH", "+40 a +60 UH"],
+        ans: 0
+      },
+      {
+        cat: "Neuroanatomía",
+        q: "¿Qué par craneal emerge a nivel del surco bulbo-protuberancial medialmente?",
+        options: ["Par VI (Abducens)", "Par III (Oculomotor)", "Par VII (Facial)"],
+        ans: 0
+      },
+      {
+        cat: "Tórax Radiológico",
+        q: "¿Qué estructura anatómica forma el borde cardíaco derecho en una Rx PA?",
+        options: ["Aurícula Derecha", "Ventrículo Derecho", "Ventrículo Izquierdo"],
+        ans: 0
+      },
+      {
+        cat: "Musculoesquelético",
+        q: "¿Cuál es el hueso del carpo que se fractura con mayor frecuencia en caídas?",
+        options: ["Escafoides", "Semilunar", "Piramidal"],
+        ans: 0
+      },
+      {
+        cat: "Abdomen & TAC",
+        q: "¿En qué segmento hepático según Couinaud se ubica la fosa vesicular?",
+        options: ["Límite entre IVb y V", "Segmento II", "Segmento VII"],
+        ans: 0
+      },
+      {
+        cat: "Proyecciones RX",
+        q: "¿Cuál es la distancia recomendada foco-placa para una Rx de Tórax PA adecuada?",
+        options: ["1.80 metros", "1.00 metro", "0.50 metros"],
+        ans: 0
+      },
+      {
+        cat: "Resonancia Magnética",
+        q: "En una secuencia ponderada en T2, ¿cómo se visualiza el LCR?",
+        options: ["Hiperintenso (Brillante)", "Hipointenso (Oscuro)", "Isointenso"],
+        ans: 0
+      },
+      {
+        cat: "Cuello y Vascular",
+        q: "¿A qué nivel vertebral suele ocurrir la bifurcación carotídea clásica?",
+        options: ["C3 - C4", "C1 - C2", "C6 - C7"],
+        ans: 0
+      }
+    ];
+
+    let currentQuizIndex = 0;
+
+    function resetTicTacToe() {
+      tttBoardState = Array(9).fill(null);
+      tttActive = true;
+      pendingCellIndex = null;
+      quizContainer.classList.add('hidden');
+      tttStatus.textContent = "Haz clic en una casilla para responder el caso";
+      tttStatus.className = "mt-2.5 text-xs font-semibold text-[var(--foreground)] h-5 text-center";
+      tttCells.forEach(cell => {
+        cell.textContent = '';
+        cell.className = "ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-cyan-950/30 transition active:scale-95";
+      });
+    }
+
+    tttCells.forEach(cell => {
+      cell.addEventListener('click', () => {
+        const idx = parseInt(cell.dataset.idx, 10);
+        if (!tttActive || tttBoardState[idx] !== null) return;
+
+        initAudio();
+        sound.click();
+
+        // Mostrar pregunta para conquistar la casilla
+        pendingCellIndex = idx;
+        showQuizQuestion();
+      });
+    });
+
+    function showQuizQuestion() {
+      const qData = QUIZ_BANK[currentQuizIndex % QUIZ_BANK.length];
+      currentQuizIndex++;
+
+      quizCategory.textContent = qData.cat;
+      quizQuestion.textContent = qData.q;
+      quizOptions.innerHTML = '';
+
+      qData.options.forEach((optText, optIdx) => {
+        const btn = document.createElement('button');
+        btn.className = "py-1 px-2.5 rounded bg-cyan-900/30 hover:bg-cyan-800/50 border border-cyan-700/40 text-left text-[11px] text-cyan-100 transition";
+        btn.textContent = optText;
+        btn.addEventListener('click', () => handleQuizAnswer(optIdx === qData.ans));
+        quizOptions.appendChild(btn);
+      });
+
+      quizContainer.classList.remove('hidden');
+      tttStatus.textContent = "Responde correctamente para validar tu jugada";
+    }
+
+    function handleQuizAnswer(isCorrect) {
+      quizContainer.classList.add('hidden');
+
+      if (isCorrect) {
+        sound.correct();
+        addExp(15);
+        tttBoardState[pendingCellIndex] = 'X';
+        const cell = tttCells[pendingCellIndex];
+        cell.textContent = 'X';
+        cell.classList.add('text-cyan-400');
+
+        if (checkWinTTT(tttBoardState, 'X')) {
+          sound.correct();
+          resWins++;
+          resWinsEl.textContent = resWins;
+          tttStatus.textContent = "🎉 ¡Ganaste la partida anatómica!";
+          tttStatus.className = "mt-2.5 text-xs font-bold text-emerald-400 h-5 text-center";
+          tttActive = false;
+          addExp(30);
+          return;
+        }
+
+        if (tttBoardState.every(c => c !== null)) {
+          tttStatus.textContent = "🤝 ¡Empate médico!";
+          tttActive = false;
+          return;
+        }
+
+        // Turno de la IA
+        tttActive = false;
+        tttStatus.textContent = "El Médico Adjunto (IA) analiza el caso...";
+        setTimeout(playAITurnTTT, 360);
+
+      } else {
+        sound.incorrect();
+        tttStatus.textContent = "❌ Respuesta incorrecta. ¡Turno cedido al Adjunto!";
+        tttStatus.className = "mt-2.5 text-xs font-bold text-rose-400 h-5 text-center";
+
+        // Turno IA por penalización
+        tttActive = false;
+        setTimeout(playAITurnTTT, 450);
+      }
+    }
+
+    function playAITurnTTT() {
+      const bestMove = getAIBestMove();
+      if (bestMove !== null && tttBoardState[bestMove] === null) {
+        tttBoardState[bestMove] = 'O';
+        const cell = tttCells[bestMove];
+        cell.textContent = 'O';
+        cell.classList.add('text-rose-400');
+        playTone(320, 'sine', 0.05, 0.15);
+
+        if (checkWinTTT(tttBoardState, 'O')) {
+          sound.alertAlarm();
+          aiWins++;
+          aiWinsEl.textContent = aiWins;
+          tttStatus.textContent = "🤖 El Adjunto se lleva la ronda. ¡Repasa la anatomía!";
+          tttStatus.className = "mt-2.5 text-xs font-bold text-rose-400 h-5 text-center";
+          tttActive = false;
+          return;
+        }
+
+        if (tttBoardState.every(c => c !== null)) {
+          tttStatus.textContent = "🤝 ¡Empate médico!";
+          tttActive = false;
+          return;
+        }
+
+        tttActive = true;
+        tttStatus.textContent = "Tu turno: Elige otra casilla";
+        tttStatus.className = "mt-2.5 text-xs font-semibold text-[var(--foreground)] h-5 text-center";
+      }
+    }
+
+    function checkWinTTT(board, p) {
+      const wins = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return wins.some(comb => comb.every(idx => board[idx] === p));
+    }
+
+    function getAIBestMove() {
+      // 1. Ganar si es posible
+      for (let i = 0; i < 9; i++) {
+        if (tttBoardState[i] === null) {
+          tttBoardState[i] = 'O';
+          if (checkWinTTT(tttBoardState, 'O')) { tttBoardState[i] = null; return i; }
+          tttBoardState[i] = null;
+        }
+      }
+      // 2. Bloquear victoria de X
+      for (let i = 0; i < 9; i++) {
+        if (tttBoardState[i] === null) {
+          tttBoardState[i] = 'X';
+          if (checkWinTTT(tttBoardState, 'X')) { tttBoardState[i] = null; return i; }
+          tttBoardState[i] = null;
+        }
+      }
+      // 3. Centro
+      if (tttBoardState[4] === null) return 4;
+      // 4. Esquinas o aleatorio
+      const available = [0,2,6,8,1,3,5,7].filter(i => tttBoardState[i] === null);
+      return available.length > 0 ? available[0] : null;
+    }
+
+    tttResetGameBtn.addEventListener('click', () => {
+      sound.click();
+      resetTicTacToe();
+    });
+
+  </script>
+</body>
+</html>

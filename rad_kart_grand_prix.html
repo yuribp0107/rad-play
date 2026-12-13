@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rad-Kart: Emergency Grand Prix | Carreras Arcade de Imagenología & Urgencias</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow: hidden;
+            background-color: #030712;
+        }
+
+        .arcade-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Scanlines Arcade */
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+            background-size: 100% 3px;
+            pointer-events: none;
+        }
+
+        /* HUD Glow */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+        }
+        .glow-amber {
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+        }
+    </style>
+</head>
+<body id="game-body" class="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black text-slate-100">
+
+    <!-- OVERLAYS SCANLINES RETRO -->
+    <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
+
+    <!-- HUD SUPERIOR DE CARRERA -->
+    <header class="absolute top-0 left-0 right-0 z-30 px-4 py-2 flex items-center justify-between gap-3 pointer-events-auto bg-gradient-to-b from-slate-950/90 via-slate-950/50 to-transparent">
+        
+        <!-- Posición en Carrera & Vueltas -->
+        <div class="flex items-center gap-3">
+            <div class="bg-slate-900 border-2 border-amber-500 rounded-xl px-3 py-1 flex items-center gap-1 shadow-lg">
+                <span class="arcade-font text-base sm:text-lg text-amber-400" id="hud-position">1º</span>
+                <span class="text-[10px] mono-console text-slate-400 font-bold">/ 4</span>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-1 text-xs mono-console">
+                <span class="text-slate-400 font-bold">VUELTA:</span>
+                <span id="hud-laps" class="text-cyan-400 font-black">1 / 3</span>
+            </div>
+        </div>
+
+        <!-- Cronómetro y Mejor Vuelta -->
+        <div class="flex flex-col items-center">
+            <div id="hud-race-timer" class="arcade-font text-sm sm:text-base text-white tracking-wider">
+                00:00.00
+            </div>
+            <div class="text-[9px] mono-console text-slate-400">CIRCUITO: <span id="hud-track-name" class="text-amber-400 font-bold">PABELLÓN DE URGENCIAS</span></div>
+        </div>
+
+        <!-- Ítem Activo & Velocímetro -->
+        <div class="flex items-center gap-3">
+            <!-- Ranura de Ítem (Power-Up) -->
+            <div class="w-10 h-10 rounded-xl bg-slate-900 border-2 border-cyan-500/80 flex items-center justify-center text-xl shadow" id="hud-item-slot" title="Ítem obtenido (Presiona ESPACIO)">
+                ❓
+            </div>
+            <!-- Velocímetro Digital -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-1 text-xs mono-console flex flex-col items-end">
+                <span class="text-slate-400 text-[9px] font-bold">VELOCIDAD</span>
+                <span id="hud-speed" class="text-emerald-400 font-black text-sm">0 km/h</span>
+            </div>
+            <!-- Controles -->
+            <button onclick="toggleAudio()" id="btn-sound" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
+                🔊
+            </button>
+            <a href="index.html" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
+                🚪
+            </a>
+        </div>
+    </header>
+
+    <!-- MENSAJE DE CUENTA REGRESIVA ARCADE (3... 2... 1... GO!) -->
+    <div id="countdown-banner" class="hidden absolute z-30 pointer-events-none text-center">
+        <h2 id="countdown-text" class="arcade-font text-4xl sm:text-7xl text-amber-400 drop-shadow-[0_6px_20px_rgba(245,158,11,0.8)] animate-pulse">
+            3
+        </h2>
+    </div>
+
+    <!-- RADAR MINIMAPA EN PANTALLA -->
+    <div class="absolute bottom-4 right-4 z-20 pointer-events-none bg-slate-950/80 border-2 border-slate-800 rounded-2xl p-2 shadow-2xl backdrop-blur">
+        <canvas id="minimap-canvas" width="130" height="130" class="block"></canvas>
+    </div>
+
+    <!-- LIENZO DE CARRERAS (CANVAS 2D) -->
+    <canvas id="race-canvas" class="w-full h-full block bg-[#0a0f1d] cursor-crosshair"></canvas>
+
+    <!-- CONTROLES EN PANTALLA (TÁCTIL / MÓVIL) -->
+    <div class="absolute bottom-4 left-4 z-30 flex items-end gap-3 pointer-events-none">
+        <!-- Botones de Dirección -->
+        <div class="pointer-events-auto bg-slate-950/80 p-2 rounded-2xl border border-slate-800 flex gap-2">
+            <button onmousedown="setVirtualKey('ArrowLeft', true)" onmouseup="setVirtualKey('ArrowLeft', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">◀</button>
+            <button onmousedown="setVirtualKey('ArrowRight', true)" onmouseup="setVirtualKey('ArrowRight', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">▶</button>
+        </div>
+        <!-- Botones Gas / Freno / Ítem -->
+        <div class="pointer-events-auto bg-slate-950/80 p-2 rounded-2xl border border-slate-800 flex gap-2">
+            <button onmousedown="setVirtualKey('ArrowDown', true)" onmouseup="setVirtualKey('ArrowDown', false)" class="w-12 h-12 rounded-xl bg-rose-900/80 text-rose-300 font-bold text-xs active:scale-95">FRENO</button>
+            <button onclick="useCurrentItem()" class="w-12 h-12 rounded-xl bg-amber-600 text-slate-950 font-black text-xs active:scale-95">ÍTEM</button>
+            <button onmousedown="setVirtualKey('ArrowUp', true)" onmouseup="setVirtualKey('ArrowUp', false)" class="w-14 h-12 rounded-xl bg-emerald-600 text-slate-950 font-black text-xs active:scale-95">GAS ➔</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE SELECCIÓN DE VEHÍCULO & CIRCUITO -->
+    <div id="start-screen" class="absolute inset-0 z-40 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4">
+        <div class="max-w-2xl w-full flex flex-col items-center gap-4 text-center">
+            <div class="flex items-center gap-3">
+                <span class="text-4xl p-2 rounded-2xl bg-slate-900 border border-amber-500/60 shadow">🏎️</span>
+                <div class="text-left">
+                    <span class="arcade-font text-[10px] text-amber-400">GRAND PRIX RADIOLÓGICO</span>
+                    <h1 class="text-2xl sm:text-3xl font-black text-white mt-0.5">RAD-KART</h1>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-400">Elige tu vehículo de emergencia y compite contra la IA en circuitos hospitalarios</p>
+
+            <!-- Selección de Karts -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
+                <!-- Kart 1 -->
+                <div onclick="selectVehicle('samu')" id="card-samu" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-cyan-400 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
+                    <span class="text-3xl">🚑</span>
+                    <h4 class="font-black text-xs text-white">AMBULANCIA SAMU</h4>
+                    <span class="text-[9px] text-cyan-400 mono-console font-bold">Alta Velocidad Máxima</span>
+                </div>
+                <!-- Kart 2 -->
+                <div onclick="selectVehicle('cryo')" id="card-cryo" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
+                    <span class="text-3xl">🧲</span>
+                    <h4 class="font-black text-xs text-white">MÓVIL CRYO RM</h4>
+                    <span class="text-[9px] text-amber-400 mono-console font-bold">Tanque Pesado Antichoque</span>
+                </div>
+                <!-- Kart 3 -->
+                <div onclick="selectVehicle('drone')" id="card-drone" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
+                    <span class="text-3xl">🛸</span>
+                    <h4 class="font-black text-xs text-white">DRON DE ÓRGANOS</h4>
+                    <span class="text-[9px] text-emerald-400 mono-console font-bold">Aceleración Explosiva</span>
+                </div>
+                <!-- Kart 4 -->
+                <div onclick="selectVehicle('crash')" id="card-crash" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
+                    <span class="text-3xl">⚡</span>
+                    <h4 class="font-black text-xs text-white">CARRO DE PARO</h4>
+                    <span class="text-[9px] text-purple-400 mono-console font-bold">Manejo Ágil & Derrape</span>
+                </div>
+            </div>
+
+            <!-- Controles de Teclado -->
+            <div class="text-[11px] text-slate-400 mono-console bg-slate-900/80 border border-slate-800 p-3 rounded-xl max-w-lg w-full text-left">
+                <div class="font-bold text-slate-200 mb-1">🎮 CONTROLES:</div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><b>W / ▲:</b> Acelerar a Fondo</div>
+                    <div><b>S / ▼:</b> Frenar / Reversa</div>
+                    <div><b>A / D / ◀ ▶:</b> Girar Volante</div>
+                    <div><b>ESPACIO:</b> Usar Ítem / Power-Up</div>
+                </div>
+            </div>
+
+            <button onclick="startGrandPrix()" class="w-full max-w-sm py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
+                ¡Encender Motores y Correr! ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE FINAL DE CARRERA (PODIO) -->
+    <div id="finish-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-sm w-full bg-slate-900 border-2 border-amber-500 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
+            <span class="text-5xl" id="podium-trophy">🏆</span>
+            <div>
+                <span class="arcade-font text-[10px] text-amber-400">FIN DE LA CARRERA</span>
+                <h2 class="text-2xl font-black text-white mt-1" id="podium-title">¡1er LUGAR!</h2>
+                <p class="text-xs text-slate-400 mt-0.5" id="podium-desc">¡Has ganado el Grand Prix de Emergencias!</p>
+            </div>
+
+            <div class="w-full bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs mono-console flex flex-col gap-1.5 text-left">
+                <div class="flex justify-between text-slate-400">Tiempo Total: <span id="finish-time" class="font-bold text-white">01:24.50</span></div>
+                <div class="flex justify-between text-slate-400">Mejor Vuelta: <span id="finish-best-lap" class="font-bold text-emerald-400">00:26.12</span></div>
+            </div>
+
+            <button onclick="restartRace()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
+                Correr Nuevamente 🔄
+            </button>
+            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
+                Volver al Hub Rad-Play
+            </a>
+        </div>
+    </div>
+
+    <!-- MOTOR DEL JUEGO RAD-KART (ES6) -->
+    <script>
+        // ==========================================
+        // SISTEMA DE AUDIO PROCEDIMENTAL
+        // ==========================================
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+        }
+
+        function playTone(freq, type = 'sawtooth', duration = 0.1, vol = 0.1) {
+            if (isAudioMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxBeepCount(isGo = false) {
+            playTone(isGo ? 880 : 440, 'triangle', isGo ? 0.35 : 0.15, 0.2);
+        }
+
+        function sfxBoost() {
+            playTone(320, 'sine', 0.2, 0.2);
+            setTimeout(() => playTone(640, 'sine', 0.25, 0.25), 80);
+        }
+
+        function sfxItemPickup() {
+            playTone(523, 'triangle', 0.08, 0.15);
+            setTimeout(() => playTone(784, 'triangle', 0.12, 0.15), 60);
+        }
+
+        function sfxSpinout() {
+            playTone(180, 'sawtooth', 0.3, 0.2);
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
+        }
+
+        // ==========================================
+        // CATÁLOGO DE VEHÍCULOS & POWER-UPS
+        // ==========================================
+        const VEHICLES_DB = {
+            samu: { id: 'samu', name: 'Ambulancia SAMU', icon: '🚑', color: '#ef4444', maxSpeed: 7.2, accel: 0.14, turnSpeed: 0.055, handling: 0.94 },
+            cryo: { id: 'cryo', name: 'Móvil Cryo RM', icon: '🧲', color: '#0284c7', maxSpeed: 6.5, accel: 0.11, turnSpeed: 0.048, handling: 0.96 },
+            drone: { id: 'drone', name: 'Dron de Órganos', icon: '🛸', color: '#10b981', maxSpeed: 6.9, accel: 0.22, turnSpeed: 0.065, handling: 0.92 },
+            crash: { id: 'crash', name: 'Carro de Paro', icon: '⚡', color: '#eab308', maxSpeed: 6.8, accel: 0.16, turnSpeed: 0.060, handling: 0.95 }
+        };
+
+        const ITEMS_DB = [
+            { id: 'adrenalina', name: 'Adrenalina Turbo', icon: '💉', effect: 'boost' },
+            { id: 'gel', name: 'Charco de Gel Acústico', icon: '🧴', effect: 'trap' },
+            { id: 'desfibrilador', name: 'Onda Desfibriladora', icon: '⚡', effect: 'shock' },
+            { id: 'plomo', name: 'Escudo Plomado Pb', icon: '🛡️', effect: 'shield' }
+        ];
+
+        let selectedVehicleKey = 'samu';
+
+        function selectVehicle(key) {
+            selectedVehicleKey = key;
+            ['samu', 'cryo', 'drone', 'crash'].forEach(k => {
+                const card = document.getElementById(`card-${k}`);
+                if (k === key) {
+                    card.classList.add('border-cyan-400', 'scale-105');
+                    card.classList.remove('border-slate-700');
+                } else {
+                    card.classList.remove('border-cyan-400', 'scale-105');
+                    card.classList.add('border-slate-700');
+                }
+            });
+            playTone(550, 'sine', 0.06, 0.1);
+        }
+
+        // ==========================================
+        // MOTOR DE PISTA & FÍSICA
+        // ==========================================
+        const canvas = document.getElementById('race-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const mCtx = minimapCanvas.getContext('2d');
+
+        function resizeRaceCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeRaceCanvas);
+        resizeRaceCanvas();
+
+        let raceState = 'menu'; // menu, countdown, racing, finished
+        let raceTimer = 0;
+        let currentItem = null;
+
+        // Pista de carreras (Waypoints para trazado de circuito cerrado)
+        const TRACK_WAYPOINTS = [
+            { x: 300, y: 300 },
+            { x: 900, y: 300 },
+            { x: 1400, y: 400 },
+            { x: 1550, y: 800 },
+            { x: 1300, y: 1200 },
+            { x: 800, y: 1350 },
+            { x: 450, y: 1100 },
+            { x: 200, y: 700 }
+        ];
+
+        // Cajas de ítems en pista
+        const ITEM_BOXES = [
+            { x: 600, y: 300, active: true },
+            { x: 1500, y: 600, active: true },
+            { x: 1050, y: 1280, active: true },
+            { x: 320, y: 900, active: true }
+        ];
+
+        let trapsOnTrack = []; // Charcos de gel colocados
+        let tireSkids = [];
+
+        // Karts competidores
+        let karts = [];
+        let playerKart = null;
+
+        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, w: false, s: false, a: false, d: false, ' ': false };
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+            if (e.key === ' ' || e.code === 'Space') {
+                useCurrentItem();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        function setVirtualKey(key, isPressed) {
+            keys[key] = isPressed;
+        }
+
+        // ==========================================
+        // INICIO Y CONFIGURACIÓN DEL GRAND PRIX
+        // ==========================================
+        function startGrandPrix() {
+            initAudio();
+            document.getElementById('start-screen').classList.add('hidden');
+
+            // Crear Karts (Jugador + 3 IA)
+            const chosen = VEHICLES_DB[selectedVehicleKey];
+            const rivals = Object.values(VEHICLES_DB).filter(v => v.id !== selectedVehicleKey);
+
+            karts = [
+                createKart(chosen, 320, 270, 0, true),
+                createKart(rivals[0], 280, 330, 0, false),
+                createKart(rivals[1], 230, 270, 0, false),
+                createKart(rivals[2], 190, 330, 0, false)
+            ];
+
+            playerKart = karts[0];
+            raceTimer = 0;
+            trapsOnTrack = [];
+            tireSkids = [];
+
+            // Iniciar Cuenta Regresiva
+            startCountdown();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function createKart(veh, x, y, angle, isPlayer) {
+            return {
+                veh,
+                x, y,
+                angle,
+                speed: 0,
+                isPlayer,
+                currentWaypoint: 0,
+                lap: 1,
+                distanceOnLap: 0,
+                spinTimer: 0,
+                boostTimer: 0,
+                shieldTimer: 0,
+                finished: false
+            };
+        }
+
+        function startCountdown() {
+            raceState = 'countdown';
+            const banner = document.getElementById('countdown-banner');
+            const txt = document.getElementById('countdown-text');
+            banner.classList.remove('hidden');
+
+            let count = 3;
+            txt.innerText = count;
+            sfxBeepCount(false);
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    txt.innerText = count;
+                    sfxBeepCount(false);
+                } else if (count === 0) {
+                    txt.innerText = '¡GO!';
+                    txt.className = 'arcade-font text-5xl sm:text-8xl text-emerald-400 drop-shadow-[0_6px_25px_rgba(16,185,129,0.9)] animate-bounce';
+                    sfxBeepCount(true);
+                    raceState = 'racing';
+                } else {
+                    clearInterval(interval);
+                    banner.classList.add('hidden');
+                }
+            }, 900);
+        }
+
+        // ==========================================
+        // BUCLE PRINCIPAL DE CARRERA (60 FPS)
+        // ==========================================
+        let lastTimestamp = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+            lastTimestamp = timestamp;
+
+            if (raceState === 'racing') {
+                raceTimer += dt;
+                updateRaceTimerHUD();
+                updateKarts(dt);
+                checkItemCollisions();
+            }
+
+            renderTrack();
+            renderMinimap();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // FÍSICA Y MOVIMIENTO DE KARTS
+        // ==========================================
+        function updateKarts(dt) {
+            karts.forEach(k => {
+                if (k.spinTimer > 0) {
+                    k.spinTimer -= dt;
+                    k.angle += 12 * dt;
+                    k.speed *= 0.92;
+                } else if (k.isPlayer) {
+                    // Controles del Jugador
+                    const isGas = keys.ArrowUp || keys.w;
+                    const isBrake = keys.ArrowDown || keys.s;
+                    const isLeft = keys.ArrowLeft || keys.a;
+                    const isRight = keys.ArrowRight || keys.d;
+
+                    const accel = k.boostTimer > 0 ? k.veh.accel * 2.2 : k.veh.accel;
+                    const maxSpd = k.boostTimer > 0 ? k.veh.maxSpeed * 1.45 : k.veh.maxSpeed;
+
+                    if (k.boostTimer > 0) k.boostTimer -= dt;
+                    if (k.shieldTimer > 0) k.shieldTimer -= dt;
+
+                    if (isGas) {
+                        k.speed = Math.min(maxSpd, k.speed + accel);
+                    } else if (isBrake) {
+                        k.speed = Math.max(-2.5, k.speed - 0.2);
+                    } else {
+                        k.speed *= 0.96; // Fricción natural
+                    }
+
+                    if (Math.abs(k.speed) > 0.5) {
+                        const dir = k.speed > 0 ? 1 : -1;
+                        if (isLeft) k.angle -= k.veh.turnSpeed * dir;
+                        if (isRight) k.angle += k.veh.turnSpeed * dir;
+
+                        // Marcas de derrape si gira a gran velocidad
+                        if ((isLeft || isRight) && Math.abs(k.speed) > 4.5 && Math.random() < 0.3) {
+                            tireSkids.push({ x: k.x, y: k.y, alpha: 0.6 });
+                        }
+                    }
+                } else {
+                    // IA de Karts Rivales (Navegación por Waypoints)
+                    updateKartAI(k, dt);
+                }
+
+                // Aplicar movimiento
+                k.x += Math.cos(k.angle) * k.speed * 60 * dt;
+                k.y += Math.sin(k.angle) * k.speed * 60 * dt;
+
+                // Chequear paso de meta / waypoint
+                updateKartLapProgress(k);
+            });
+
+            // Actualizar HUD de velocidad y posición
+            const kmh = Math.round(playerKart.speed * 18);
+            document.getElementById('hud-speed').innerText = `${Math.max(0, kmh)} km/h`;
+            updateLeaderboardPosition();
+        }
+
+        function updateKartAI(k, dt) {
+            const target = TRACK_WAYPOINTS[k.currentWaypoint];
+            const dx = target.x - k.x;
+            const dy = target.y - k.y;
+            const dist = Math.hypot(dx, dy);
+
+            const targetAngle = Math.atan2(dy, dx);
+            let diff = targetAngle - k.angle;
+
+            // Normalizar ángulo entre -PI y PI
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+
+            if (diff > 0.05) k.angle += k.veh.turnSpeed;
+            if (diff < -0.05) k.angle -= k.veh.turnSpeed;
+
+            // Acelerar
+            k.speed = Math.min(k.veh.maxSpeed * 0.95, k.speed + k.veh.accel);
+
+            if (dist < 140) {
+                k.currentWaypoint = (k.currentWaypoint + 1) % TRACK_WAYPOINTS.length;
+            }
+        }
+
+        function updateKartLapProgress(k) {
+            // Distancia al siguiente waypoint
+            const target = TRACK_WAYPOINTS[k.currentWaypoint];
+            const dist = Math.hypot(target.x - k.x, target.y - k.y);
+
+            if (k.isPlayer && dist < 160) {
+                k.currentWaypoint = (k.currentWaypoint + 1) % TRACK_WAYPOINTS.length;
+                if (k.currentWaypoint === 0) {
+                    k.lap++;
+                    if (k.lap > 3) {
+                        finishGrandPrix();
+                    } else {
+                        document.getElementById('hud-laps').innerText = `${k.lap} / 3`;
+                        sfxBoost();
+                    }
+                }
+            }
+        }
+
+        function updateLeaderboardPosition() {
+            // Ordenar karts por vuelta y waypoint
+            const sorted = [...karts].sort((a, b) => {
+                if (a.lap !== b.lap) return b.lap - a.lap;
+                return b.currentWaypoint - a.currentWaypoint;
+            });
+
+            const pIndex = sorted.indexOf(playerKart) + 1;
+            document.getElementById('hud-position').innerText = `${pIndex}º`;
+        }
+
+        // ==========================================
+        // ÍTEMS Y POWER-UPS
+        // ==========================================
+        function checkItemCollisions() {
+            ITEM_BOXES.forEach(box => {
+                if (box.active && Math.hypot(playerKart.x - box.x, playerKart.y - box.y) < 35) {
+                    box.active = false;
+                    sfxItemPickup();
+                    giveRandomItem();
+                    setTimeout(() => box.active = true, 5000); // Reaparece en 5s
+                }
+            });
+
+            // Colisión con trampas (Gel)
+            for (let i = trapsOnTrack.length - 1; i >= 0; i--) {
+                const tr = trapsOnTrack[i];
+                karts.forEach(k => {
+                    if (k.shieldTimer <= 0 && Math.hypot(k.x - tr.x, k.y - tr.y) < 28) {
+                        k.spinTimer = 1.0;
+                        sfxSpinout();
+                        trapsOnTrack.splice(i, 1);
+                    }
+                });
+            }
+        }
+
+        function giveRandomItem() {
+            currentItem = ITEMS_DB[Math.floor(Math.random() * ITEMS_DB.length)];
+            const slot = document.getElementById('hud-item-slot');
+            slot.innerText = currentItem.icon;
+            slot.classList.add('glow-amber');
+        }
+
+        function useCurrentItem() {
+            if (!currentItem || raceState !== 'racing') return;
+
+            if (currentItem.effect === 'boost') {
+                playerKart.boostTimer = 2.0;
+                sfxBoost();
+            } else if (currentItem.effect === 'trap') {
+                trapsOnTrack.push({ x: playerKart.x, y: playerKart.y });
+                playTone(320, 'sine', 0.1, 0.1);
+            } else if (currentItem.effect === 'shield') {
+                playerKart.shieldTimer = 4.0;
+                sfxBoost();
+            } else if (currentItem.effect === 'shock') {
+                // Frena a rivales cercanos
+                karts.forEach(k => {
+                    if (!k.isPlayer && Math.hypot(k.x - playerKart.x, k.y - playerKart.y) < 280) {
+                        k.spinTimer = 1.2;
+                    }
+                });
+                sfxSpinout();
+            }
+
+            currentItem = null;
+            const slot = document.getElementById('hud-item-slot');
+            slot.innerText = '❓';
+            slot.classList.remove('glow-amber');
+        }
+
+        // ==========================================
+        // RENDERIZADO VISUAL DE LA PISTA Y KARTS
+        // ==========================================
+        function renderTrack() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Cámara centrada en el jugador
+            ctx.save();
+            ctx.translate(canvas.width / 2 - playerKart.x, canvas.height / 2 - playerKart.y);
+
+            // Asfalto del Circuito (Polígono trazado por waypoints con ancho)
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 140;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            TRACK_WAYPOINTS.forEach((pt, i) => {
+                if (i === 0) ctx.moveTo(pt.x, pt.y);
+                else ctx.lineTo(pt.x, pt.y);
+            });
+            ctx.closePath();
+            ctx.stroke();
+
+            // Bordillos de Carrera Rojos y Blancos (Peralte)
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 150;
+            ctx.beginPath();
+            TRACK_WAYPOINTS.forEach((pt, i) => {
+                if (i === 0) ctx.moveTo(pt.x, pt.y);
+                else ctx.lineTo(pt.x, pt.y);
+            });
+            ctx.closePath();
+            ctx.stroke();
+
+            // Repintar asfalto interior
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 130;
+            ctx.beginPath();
+            TRACK_WAYPOINTS.forEach((pt, i) => {
+                if (i === 0) ctx.moveTo(pt.x, pt.y);
+                else ctx.lineTo(pt.x, pt.y);
+            });
+            ctx.closePath();
+            ctx.stroke();
+
+            // Línea de Meta a cuadros
+            const startPt = TRACK_WAYPOINTS[0];
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(startPt.x - 10, startPt.y - 65, 20, 130);
+            ctx.fillStyle = '#000000';
+            for (let y = startPt.y - 65; y < startPt.y + 65; y += 20) {
+                ctx.fillRect(startPt.x - 10, y, 10, 10);
+                ctx.fillRect(startPt.x, y + 10, 10, 10);
+            }
+
+            // Marcas de Derrape de Neumáticos
+            tireSkids.forEach(sk => {
+                ctx.fillStyle = `rgba(0, 0, 0, ${sk.alpha})`;
+                ctx.beginPath();
+                ctx.arc(sk.x, sk.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Trampas en Pista (Gel Acústico)
+            trapsOnTrack.forEach(tr => {
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+                ctx.beginPath();
+                ctx.ellipse(tr.x, tr.y, 18, 12, 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#38bdf8';
+                ctx.stroke();
+            });
+
+            // Cajas de Ítems flotantes
+            ITEM_BOXES.forEach(b => {
+                if (b.active) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.shadowColor = '#f59e0b';
+                    ctx.shadowBlur = 12;
+                    ctx.fillRect(b.x - 12, b.y - 12, 24, 24);
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('❓', b.x, b.y);
+                }
+            });
+
+            // Dibujar Todos los Karts
+            karts.forEach(k => drawKart(k));
+
+            ctx.restore();
+        }
+
+        function drawKart(k) {
+            ctx.save();
+            ctx.translate(k.x, k.y);
+            ctx.rotate(k.angle);
+
+            // Sombra
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(0, 4, 22, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Chasis del Kart
+            ctx.fillStyle = k.veh.color;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-20, -12, 40, 24, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            // Neumáticos
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-18, -16, 10, 5);
+            ctx.fillRect(8, -16, 10, 5);
+            ctx.fillRect(-18, 11, 10, 5);
+            ctx.fillRect(8, 11, 10, 5);
+
+            // Icono / Conductor
+            ctx.font = '16px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(k.veh.icon, 0, 0);
+
+            // Escudo activo (Aura protectora)
+            if (k.shieldTimer > 0) {
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(0, 0, 28, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function renderMinimap() {
+            mCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+            const scale = 0.07;
+            const ox = 15;
+            const oy = 15;
+
+            // Pista en minimapa
+            mCtx.strokeStyle = '#334155';
+            mCtx.lineWidth = 10;
+            mCtx.beginPath();
+            TRACK_WAYPOINTS.forEach((pt, i) => {
+                if (i === 0) mCtx.moveTo(ox + pt.x * scale, oy + pt.y * scale);
+                else mCtx.lineTo(ox + pt.x * scale, oy + pt.y * scale);
+            });
+            mCtx.closePath();
+            mCtx.stroke();
+
+            // Puntos de karts
+            karts.forEach(k => {
+                mCtx.fillStyle = k.isPlayer ? '#38bdf8' : '#ef4444';
+                mCtx.beginPath();
+                mCtx.arc(ox + k.x * scale, oy + k.y * scale, k.isPlayer ? 4 : 3, 0, Math.PI * 2);
+                mCtx.fill();
+            });
+        }
+
+        function updateRaceTimerHUD() {
+            const min = String(Math.floor(raceTimer / 60)).padStart(2, '0');
+            const sec = String(Math.floor(raceTimer % 60)).padStart(2, '0');
+            const ms = String(Math.floor((raceTimer * 100) % 100)).padStart(2, '0');
+            document.getElementById('hud-race-timer').innerText = `${min}:${sec}.${ms}`;
+        }
+
+        function finishGrandPrix() {
+            raceState = 'finished';
+            sfxBoost();
+
+            const pIdx = document.getElementById('hud-position').innerText;
+            document.getElementById('podium-title').innerText = `¡${pIdx} LUGAR!`;
+            document.getElementById('finish-time').innerText = document.getElementById('hud-race-timer').innerText;
+            document.getElementById('finish-modal').classList.remove('hidden');
+        }
+
+        function restartRace() {
+            document.getElementById('finish-modal').classList.add('hidden');
+            startGrandPrix();
+        }
+    </script>
+</body>
+</html>

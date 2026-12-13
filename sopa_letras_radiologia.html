@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sopa de Letras Radiológica - RadSearch</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Estilos para selección fluida en cuadrícula */
+    .grid-cell {
+      transition: background-color 0.15s, transform 0.1s;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .grid-cell:hover {
+      transform: scale(1.06);
+    }
+    .grid-cell.selected {
+      background-color: rgba(6, 182, 212, 0.45) !important;
+      border-color: #06b6d4 !important;
+      color: #ffffff !important;
+    }
+    .grid-cell.found {
+      background-color: rgba(16, 185, 129, 0.35) !important;
+      border-color: #10b981 !important;
+      color: #34d399 !important;
+      font-weight: 800;
+    }
+    @keyframes popMatch {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+    .animate-match {
+      animation: popMatch 0.3s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+
+  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    
+    <!-- Cabecera -->
+    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-700 text-white flex items-center justify-center font-black text-xl shadow-md border border-cyan-400/30">
+          🔤
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
+            RadSearch <span class="text-xs font-mono text-cyan-400 border border-cyan-500/40 px-1.5 py-0.2 rounded bg-cyan-950/60">Sopa de Letras</span>
+          </h1>
+          <p class="text-[11px] text-[var(--muted-foreground)]">Encuentra términos de imagenología y anatomía</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar audio">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <div class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-cyan-400 font-bold flex items-center gap-1">
+          ⏱️ <span id="timerEl">00:00</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Selector de Categoría y Controles -->
+    <div class="p-2.5 bg-[var(--sidebar)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
+        <label for="categorySelect" class="text-xs text-[var(--muted-foreground)] font-semibold whitespace-nowrap">Tema:</label>
+        <select id="categorySelect" class="w-full bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs rounded-lg px-2 py-1 outline-none focus:border-cyan-500">
+          <option value="modalidades">🩻 Modalidades de Exámenes</option>
+          <option value="anatomia">🧠 Anatomía Radiológica</option>
+          <option value="signos">🔍 Signos Patognomónicos</option>
+          <option value="fisica">⚖️ Física, Densidades y Contrastes</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="hintBtn" class="text-xs py-1 px-2.5 rounded-lg border border-cyan-700/50 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/50 transition flex items-center gap-1">
+          💡 Pista (<span id="hintsLeft">3</span>)
+        </button>
+        <button id="newGameBtn" class="text-xs py-1 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] hover:bg-[var(--accent)] transition">
+          🔄 Nuevo
+        </button>
+      </div>
+    </div>
+
+    <!-- Área Principal de Juego -->
+    <main class="p-3 flex flex-col items-center">
+      
+      <!-- Contenedor de la Cuadrícula y Lista de Palabras -->
+      <div class="w-full flex flex-col sm:flex-row gap-3 items-center sm:items-start justify-center">
+        
+        <!-- Cuadrícula 10x10 -->
+        <div id="gridContainer" class="grid grid-cols-10 gap-1 p-2 rounded-2xl bg-slate-900/90 border-2 border-cyan-900/60 shadow-xl touch-none">
+          <!-- Celdas generadas dinámicamente -->
+        </div>
+
+        <!-- Panel Lateral de Palabras por Encontrar -->
+        <div class="w-full sm:w-44 flex flex-col gap-1.5 p-2.5 rounded-xl bg-slate-900/50 border border-[var(--border)]">
+          <div class="flex justify-between items-center text-xs font-bold text-cyan-300 border-b border-[var(--border)] pb-1 mb-1">
+            <span>PALABRAS</span>
+            <span id="foundCounter" class="font-mono text-cyan-400">0/5</span>
+          </div>
+
+          <div id="wordsList" class="flex flex-col gap-1 text-xs">
+            <!-- Palabras de la categoría -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Ficha Explicativa Educativa de la última palabra encontrada -->
+      <div id="wordExplainer" class="w-full max-w-[480px] mt-3 p-2.5 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-xs text-center min-h-[46px] flex items-center justify-center transition-all">
+        👆 Arrastra el ratón o desliza el dedo sobre las letras para formar las palabras de la lista.
+      </div>
+
+    </main>
+
+    <!-- Modal de Victoria -->
+    <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-emerald-500/50 rounded-2xl max-w-xs w-full p-4 flex flex-col items-center text-center shadow-2xl animate-pop">
+        <div class="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mb-2">
+          🏆
+        </div>
+        <h3 class="text-base font-bold text-white mb-1">¡Sopa Completada!</h3>
+        <p class="text-xs text-slate-300 mb-3">Has encontrado todos los términos médicos en <strong id="winTime" class="text-cyan-400 font-mono">00:00</strong>.</p>
+        <button id="modalPlayAgain" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg">
+          JUGAR OTRO TEMA
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+      <span>🏥 Vocabulario Radiológico & Anatómico</span>
+      <span class="flex items-center gap-1">RadSearch v1.0</span>
+    </footer>
+
+  </div>
+
+  <script>
+    // Theme Fallback
+    (function checkThemeFallback() {
+      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+      if (!cardVar) {
+        const root = document.documentElement;
+        root.style.setProperty('--background', '#0b1120');
+        root.style.setProperty('--card', '#0f172a');
+        root.style.setProperty('--sidebar', '#020617');
+        root.style.setProperty('--border', '#1e293b');
+        root.style.setProperty('--foreground', '#f1f5f9');
+        root.style.setProperty('--muted-foreground', '#94a3b8');
+        root.style.setProperty('--primary', '#06b6d4');
+        root.style.setProperty('--primary-foreground', '#ffffff');
+        root.style.setProperty('--secondary', '#1e293b');
+        root.style.setProperty('--secondary-foreground', '#f8fafc');
+        root.style.setProperty('--accent', '#334155');
+        root.style.setProperty('--accent-foreground', '#ffffff');
+        document.body.classList.add('bg-slate-950');
+      }
+    })();
+
+    // ==========================================
+    // AUDIO SYNTHESIZER
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sound = {
+      click: () => playTone(650, 'triangle', 0.03, 0.08),
+      found: () => {
+        playTone(523.25, 'sine', 0.08, 0.18);
+        setTimeout(() => playTone(659.25, 'sine', 0.08, 0.18), 70);
+        setTimeout(() => playTone(783.99, 'sine', 0.14, 0.2), 140);
+      },
+      win: () => {
+        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.15, 0.18), i * 90));
+      },
+      hint: () => playTone(880, 'sine', 0.1, 0.12)
+    };
+
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) sound.click();
+    });
+
+    // ==========================================
+    // BANCO DE CATEGORÍAS RADIOLÓGICAS
+    // ==========================================
+    const CATEGORIES = {
+      modalidades: {
+        title: "Modalidades de Exámenes",
+        words: [
+          { word: "TAC", def: "Tomografía Axial Computarizada: utiliza rayos X en abanico y detectores giratorios para reconstruir cortes axiales milimétricos." },
+          { word: "RESONANCIA", def: "Resonancia Magnética (RM): basa su imagen en la manipulación de los núcleos de hidrógeno mediante pulsos de radiofrecuencia en un campo magnético." },
+          { word: "ECOGRAFIA", def: "Ecografía: método diagnóstico que utiliza ondas de ultrasonido de alta frecuencia e impedancia acústica sin radiación ionizante." },
+          { word: "ANGIOGRAFIA", def: "Angiografía: estudio radiológico vascular con inyección de contraste iodado para evaluar estenosis, aneurismas y embolizaciones." },
+          { word: "RAYOSX", def: "Radiografía Convencional (RX): producción de sombras radiológicas en placa según los coeficientes de atenuación de los tejidos." }
+        ]
+      },
+      anatomia: {
+        title: "Anatomía Radiológica",
+        words: [
+          { word: "ESCAFOIDES", def: "Hueso del carpo más susceptible a fracturas por caída en hiperextensión; su polo proximal tiene riesgo de necrosis avascular." },
+          { word: "CARINA", def: "Bifurcación traqueal a nivel vertebral T4-T5 que divide los bronquios principales derecho e izquierdo en la Rx de tórax." },
+          { word: "VENTRICULOS", def: "Cavidades cerebrales por donde circula el LCR; en TAC se aprecian hipodensos y en RM T2 intensamente hiperintensos." },
+          { word: "COUINAUD", def: "Sistema de segmentación hepática en 8 segmentos independientes basado en la distribución de la tríada portal y venas suprahepáticas." },
+          { word: "AORTA", def: "Gran vaso central; en angio-TAC permite evaluar disecciones de tipo Stanford A o B y aneurismas fusiformes." }
+        ]
+      },
+      signos: {
+        title: "Signos Patognomónicos",
+        words: [
+          { word: "NEUMOTORAX", def: "Presencia de aire en el espacio pleural; se reconoce en Rx por hiperclaridad periférica y visualización de la línea pleural visceral." },
+          { word: "HEMATOMA", def: "Colección sanguínea; en fase aguda en TAC cerebral se presenta con alta atenuación (+60 a +80 UH) por la globina deshidratada." },
+          { word: "ATELECTASIA", def: "Colapso del parénquima pulmonar con pérdida de volumen, retracción mediastínica ipsilateral y desplazamiento cisural." },
+          { word: "VOLVULO", def: "Torsión de un asa intestinal sobre su eje mesentérico; en sigmoides genera el clásico 'signo del grano de café' en Rx." },
+          { word: "LITIASIS", def: "Cálculo o concreción mineral; en ecografía se identifica como un foco hiperecogénico que proyecta una densa sombra acústica posterior." }
+        ]
+      },
+      fisica: {
+        title: "Física, Densidades y Contrastes",
+        words: [
+          { word: "HOUNSFIELD", def: "Unidad cuantitativa (UH) de atenuación en TAC: Aire = -1000, Grasa = -100, Agua = 0, Tejido blando = +40, Hueso = +1000." },
+          { word: "GADOLINIO", def: "Agente de contraste paramagnético utilizado en RM; acorta el tiempo de relajación T1 generando brillantez en tejidos con realce." },
+          { word: "HIPERDENSO", def: "Término en TAC para estructuras que atenúan mucho el haz de rayos X y se ven blancas (ej. hueso, contraste, hemorragia aguda)." },
+          { word: "ANECOICO", def: "Término en Ecografía para medios sin interfases acústicas que no generan ecos y se ven negros (ej. agua, bilis, quistes simples)." },
+          { word: "ARTEFACTO", def: "Distorsión técnica o error artificial en la imagen (por movimiento, endurecimiento del haz, clips metálicos o pulsación cardíaca)." }
+        ]
+      }
+    };
+
+    // ==========================================
+    // LÓGICA DE LA CUADRÍCULA
+    // ==========================================
+    const GRID_SIZE = 10;
+    let grid = [];
+    let placedWords = [];
+    let foundWords = new Set();
+    let currentCategoryKey = "modalidades";
+    let hintsLeft = 3;
+
+    // Elementos DOM
+    const gridContainer = document.getElementById('gridContainer');
+    const wordsList = document.getElementById('wordsList');
+    const wordExplainer = document.getElementById('wordExplainer');
+    const foundCounter = document.getElementById('foundCounter');
+    const categorySelect = document.getElementById('categorySelect');
+    const hintBtn = document.getElementById('hintBtn');
+    const hintsLeftEl = document.getElementById('hintsLeft');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const timerEl = document.getElementById('timerEl');
+    const winModal = document.getElementById('winModal');
+    const winTime = document.getElementById('winTime');
+    const modalPlayAgain = document.getElementById('modalPlayAgain');
+
+    // Cronómetro
+    let timerSeconds = 0;
+    let timerInterval = null;
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerSeconds = 0;
+      timerEl.textContent = "00:00";
+      timerInterval = setInterval(() => {
+        timerSeconds++;
+        const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+        const secs = String(timerSeconds % 60).padStart(2, '0');
+        timerEl.textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    // Inicializar nueva partida
+    function generatePuzzle(categoryKey) {
+      currentCategoryKey = categoryKey;
+      foundWords.clear();
+      hintsLeft = 3;
+      hintsLeftEl.textContent = hintsLeft;
+      winModal.classList.add('hidden');
+      wordExplainer.innerHTML = "👆 Arrastra el ratón o desliza el dedo sobre las letras para formar las palabras de la lista.";
+
+      // Crear matriz vacía
+      grid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
+      placedWords = [];
+
+      const targetWords = CATEGORIES[categoryKey].words;
+
+      // Direcciones: [dRow, dCol] (Horizontal, Vertical, Diagonal)
+      const directions = [
+        [0, 1],   // Derecha
+        [1, 0],   // Abajo
+        [1, 1],   // Diagonal Abajo-Derecha
+        [-1, 1]   // Diagonal Arriba-Derecha
+      ];
+
+      targetWords.forEach(item => {
+        const word = item.word.toUpperCase();
+        let placed = false;
+        let attempts = 0;
+
+        while (!placed && attempts < 150) {
+          attempts++;
+          const dir = directions[Math.floor(Math.random() * directions.length)];
+          const r0 = Math.floor(Math.random() * GRID_SIZE);
+          const c0 = Math.floor(Math.random() * GRID_SIZE);
+
+          const rEnd = r0 + dir[0] * (word.length - 1);
+          const cEnd = c0 + dir[1] * (word.length - 1);
+
+          if (rEnd >= 0 && rEnd < GRID_SIZE && cEnd >= 0 && cEnd < GRID_SIZE) {
+            let canPlace = true;
+            for (let i = 0; i < word.length; i++) {
+              const r = r0 + dir[0] * i;
+              const c = c0 + dir[1] * i;
+              if (grid[r][c] !== null && grid[r][c] !== word[i]) {
+                canPlace = false;
+                break;
+              }
+            }
+
+            if (canPlace) {
+              const coords = [];
+              for (let i = 0; i < word.length; i++) {
+                const r = r0 + dir[0] * i;
+                const c = c0 + dir[1] * i;
+                grid[r][c] = word[i];
+                coords.push({ r, c });
+              }
+              placedWords.push({ word, def: item.def, coords });
+              placed = true;
+            }
+          }
+        }
+      });
+
+      // Rellenar espacios vacíos con letras aleatorias
+      const alphabet = "ABCDEFGHIJLMNOPRSTUVZ";
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          if (grid[r][c] === null) {
+            grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
+          }
+        }
+      }
+
+      renderGrid();
+      renderWordsList();
+      startTimer();
+    }
+
+    // Dibujar la cuadrícula en el DOM
+    function renderGrid() {
+      gridContainer.innerHTML = '';
+      for (let r = 0; r < GRID_SIZE; r++) {
+        for (let c = 0; c < GRID_SIZE; c++) {
+          const cell = document.createElement('div');
+          cell.className = "grid-cell w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-700 bg-slate-800 flex items-center justify-center font-bold text-xs sm:text-sm text-slate-200 cursor-pointer shadow-sm";
+          cell.textContent = grid[r][c];
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          gridContainer.appendChild(cell);
+        }
+      }
+    }
+
+    // Dibujar la lista de palabras
+    function renderWordsList() {
+      wordsList.innerHTML = '';
+      const targetWords = CATEGORIES[currentCategoryKey].words;
+      foundCounter.textContent = `${foundWords.size}/${targetWords.length}`;
+
+      targetWords.forEach(item => {
+        const isFound = foundWords.has(item.word);
+        const el = document.createElement('div');
+        el.className = `p-1 px-2 rounded-lg flex items-center justify-between border transition ${isFound ? 'border-emerald-500/50 bg-emerald-950/40 text-emerald-400 line-through' : 'border-slate-800 bg-slate-900 text-slate-300'}`;
+        el.innerHTML = `<span>${item.word}</span> <span>${isFound ? '✓' : '○'}</span>`;
+        wordsList.appendChild(el);
+      });
+    }
+
+    // ==========================================
+    // INTERACCIÓN: SELECCIÓN DE CELDAS (TOUCH & MOUSE)
+    // ==========================================
+    let isSelecting = false;
+    let startCell = null;
+    let selectedCells = [];
+
+    function getCellFromPoint(x, y) {
+      const el = document.elementFromPoint(x, y);
+      if (el && el.classList.contains('grid-cell')) {
+        return {
+          r: parseInt(el.dataset.r, 10),
+          c: parseInt(el.dataset.c, 10),
+          element: el
+        };
+      }
+      return null;
+    }
+
+    function calculateLine(r0, c0, r1, c1) {
+      const dr = r1 - r0;
+      const dc = c1 - c0;
+      const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
+      const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
+
+      // Solo líneas rectas: Horizontal, Vertical o Diagonal exacta
+      const isHorizontal = dr === 0 && dc !== 0;
+      const isVertical = dc === 0 && dr !== 0;
+      const isDiagonal = Math.abs(dr) === Math.abs(dc) && dr !== 0;
+
+      if (!isHorizontal && !isVertical && !isDiagonal) return null;
+
+      const line = [];
+      let currR = r0;
+      let currC = c0;
+      const length = Math.max(Math.abs(dr), Math.abs(dc)) + 1;
+
+      for (let i = 0; i < length; i++) {
+        line.push({ r: currR, c: currC });
+        currR += stepR;
+        currC += stepC;
+      }
+      return line;
+    }
+
+    function clearSelectionVisuals() {
+      document.querySelectorAll('.grid-cell.selected').forEach(el => el.classList.remove('selected'));
+      selectedCells = [];
+    }
+
+    function updateSelection(r0, c0, r1, c1) {
+      clearSelectionVisuals();
+      const line = calculateLine(r0, c0, r1, c1);
+      if (!line) return;
+
+      selectedCells = line;
+      line.forEach(pos => {
+        const cellEl = gridContainer.children[pos.r * GRID_SIZE + pos.c];
+        if (cellEl) cellEl.classList.add('selected');
+      });
+    }
+
+    function checkSelection() {
+      if (selectedCells.length < 2) {
+        clearSelectionVisuals();
+        return;
+      }
+
+      // Obtener la palabra formada hacia adelante y al revés
+      let wordForward = "";
+      let wordBackward = "";
+      selectedCells.forEach(pos => {
+        wordForward += grid[pos.r][pos.c];
+      });
+      wordBackward = wordForward.split('').reverse().join('');
+
+      let matchedWord = null;
+      let matchedData = null;
+
+      placedWords.forEach(pw => {
+        if (!foundWords.has(pw.word)) {
+          if (pw.word === wordForward || pw.word === wordBackward) {
+            matchedWord = pw.word;
+            matchedData = pw;
+          }
+        }
+      });
+
+      if (matchedWord) {
+        // ¡Palabra encontrada!
+        sound.found();
+        foundWords.add(matchedWord);
+
+        // Marcar visualmente celdas encontradas
+        selectedCells.forEach(pos => {
+          const cellEl = gridContainer.children[pos.r * GRID_SIZE + pos.c];
+          if (cellEl) {
+            cellEl.classList.add('found', 'animate-match');
+          }
+        });
+
+        // Mostrar perla educativa
+        wordExplainer.innerHTML = `💡 <strong>${matchedData.word}:</strong> ${matchedData.def}`;
+        wordExplainer.className = "w-full max-w-[480px] mt-3 p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-600/50 text-xs text-emerald-200 text-center min-h-[46px] flex items-center justify-center animate-pop";
+
+        renderWordsList();
+
+        // Verificar victoria
+        if (foundWords.size === placedWords.length) {
+          clearInterval(timerInterval);
+          setTimeout(() => {
+            sound.win();
+            winTime.textContent = timerEl.textContent;
+            winModal.classList.remove('hidden');
+          }, 400);
+        }
+      }
+
+      clearSelectionVisuals();
+    }
+
+    // Eventos Ratón
+    gridContainer.addEventListener('mousedown', (e) => {
+      const cell = getCellFromPoint(e.clientX, e.clientY);
+      if (!cell) return;
+      initAudio();
+      sound.click();
+      isSelecting = true;
+      startCell = cell;
+      updateSelection(startCell.r, startCell.c, cell.r, cell.c);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isSelecting || !startCell) return;
+      const cell = getCellFromPoint(e.clientX, e.clientY);
+      if (cell) {
+        updateSelection(startCell.r, startCell.c, cell.r, cell.c);
+      }
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isSelecting) {
+        isSelecting = false;
+        checkSelection();
+        startCell = null;
+      }
+    });
+
+    // Eventos Táctiles (Móvil/Tablet)
+    gridContainer.addEventListener('touchstart', (e) => {
+      const touch = e.touches[0];
+      const cell = getCellFromPoint(touch.clientX, touch.clientY);
+      if (!cell) return;
+      initAudio();
+      sound.click();
+      isSelecting = true;
+      startCell = cell;
+      updateSelection(startCell.r, startCell.c, cell.r, cell.c);
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!isSelecting || !startCell) return;
+      const touch = e.touches[0];
+      const cell = getCellFromPoint(touch.clientX, touch.clientY);
+      if (cell) {
+        updateSelection(startCell.r, startCell.c, cell.r, cell.c);
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchend', () => {
+      if (isSelecting) {
+        isSelecting = false;
+        checkSelection();
+        startCell = null;
+      }
+    });
+
+    // Botón de Pistas
+    hintBtn.addEventListener('click', () => {
+      if (hintsLeft <= 0) return;
+      initAudio();
+
+      const remaining = placedWords.filter(pw => !foundWords.has(pw.word));
+      if (remaining.length === 0) return;
+
+      const target = remaining[0];
+      const firstCell = target.coords[0];
+      const cellEl = gridContainer.children[firstCell.r * GRID_SIZE + firstCell.c];
+
+      if (cellEl) {
+        sound.hint();
+        hintsLeft--;
+        hintsLeftEl.textContent = hintsLeft;
+        cellEl.classList.add('selected', 'animate-match');
+        wordExplainer.innerHTML = `🔍 <strong>Pista:</strong> La palabra <em>${target.word}</em> comienza en la fila ${firstCell.r + 1}, columna ${firstCell.c + 1}.`;
+        
+        setTimeout(() => {
+          if (!cellEl.classList.contains('found')) cellEl.classList.remove('selected', 'animate-match');
+        }, 1500);
+      }
+    });
+
+    // Cambiar Categoría
+    categorySelect.addEventListener('change', (e) => {
+      sound.click();
+      generatePuzzle(e.target.value);
+    });
+
+    newGameBtn.addEventListener('click', () => {
+      sound.click();
+      generatePuzzle(currentCategoryKey);
+    });
+
+    modalPlayAgain.addEventListener('click', () => {
+      sound.click();
+      winModal.classList.add('hidden');
+      generatePuzzle(currentCategoryKey);
+    });
+
+    // Iniciar primer juego
+    generatePuzzle("modalidades");
+
+  </script>
+</body>
+</html>

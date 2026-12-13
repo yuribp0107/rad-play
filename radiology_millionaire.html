@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>¿Quién Quiere Ser Radiólogo Millonario? | Concurso Médico</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            background-color: #030614;
+            overflow: hidden;
+        }
+
+        .tv-font {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Fondo del Estudio de TV con foco central */
+        .tv-studio-bg {
+            background: radial-gradient(circle at 50% 40%, #0d1b3e 0%, #050a1a 70%, #02040b 100%);
+        }
+
+        /* Botón de opción estilo concurso (hexagonal / biselado) */
+        .option-btn {
+            background: linear-gradient(180deg, #0f1d40 0%, #070e24 100%);
+            border: 2px solid #2563eb;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 4px 10px rgba(0, 0, 0, 0.5);
+            transition: all 0.15s ease;
+        }
+        .option-btn:hover:not(:disabled) {
+            background: linear-gradient(180deg, #1d4ed8 0%, #0f1d40 100%);
+            border-color: #60a5fa;
+            transform: translateY(-2px);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        }
+        .option-btn.selected {
+            background: linear-gradient(180deg, #d97706 0%, #78350f 100%) !important;
+            border-color: #fbbf24 !important;
+            animation: pulseSelect 0.4s infinite alternate;
+        }
+        .option-btn.correct {
+            background: linear-gradient(180deg, #059669 0%, #064e3b 100%) !important;
+            border-color: #34d399 !important;
+            box-shadow: 0 0 25px rgba(16, 185, 129, 0.8) !important;
+        }
+        .option-btn.wrong {
+            background: linear-gradient(180deg, #dc2626 0%, #7f1d1d 100%) !important;
+            border-color: #f87171 !important;
+        }
+
+        @keyframes pulseSelect {
+            0% { transform: scale(0.99); }
+            100% { transform: scale(1.02); }
+        }
+
+        /* Escalera de Premios */
+        .ladder-step {
+            transition: all 0.2s ease;
+        }
+        .ladder-step.current {
+            background: linear-gradient(90deg, #f59e0b 0%, #d97706 100%);
+            color: #000000;
+            font-weight: 900;
+            border-radius: 6px;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.6);
+            transform: scale(1.05);
+        }
+        .ladder-step.milestone {
+            color: #ffffff;
+            font-weight: 800;
+        }
+
+        /* Comodines */
+        .lifeline-btn {
+            background: radial-gradient(circle, #1e3a8a 0%, #0f172a 100%);
+            border: 2px solid #38bdf8;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+            transition: all 0.2s ease;
+        }
+        .lifeline-btn:hover:not(:disabled) {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.6);
+        }
+        .lifeline-btn:disabled {
+            opacity: 0.3;
+            filter: grayscale(1);
+            cursor: not-allowed;
+            border-color: #475569;
+        }
+    </style>
+</head>
+<body class="tv-studio-bg text-slate-100 flex flex-col h-full w-full select-none">
+
+    <!-- HEADER / HUD SUPERIOR DEL ESTUDIO -->
+    <header class="h-14 border-b border-blue-900/60 bg-slate-950/90 px-4 flex items-center justify-between z-40 shrink-0">
+        <!-- Logo y Nombre del Show -->
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-blue-600 border-2 border-amber-300 flex items-center justify-center text-white font-black text-lg shadow-lg">
+                ☢️
+            </div>
+            <div>
+                <h1 class="font-black text-sm sm:text-base tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-blue-200 to-cyan-400">
+                    ¿QUIÉN QUIERE SER RADIÓLOGO MILLONARIO?
+                </h1>
+                <div class="text-[11px] text-blue-300 tv-font">
+                    Concurso de Conocimiento Radiológico & Diagnóstico
+                </div>
+            </div>
+        </div>
+
+        <!-- Comodines (Lifelines) -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Comodín 1: 50:50 -->
+            <button id="btn-lifeline-50" class="lifeline-btn px-3 py-1.5 rounded-full text-xs font-black text-cyan-300 flex items-center gap-1" title="Elimina 2 respuestas incorrectas">
+                <span>✂️</span> <span>50:50</span>
+            </button>
+
+            <!-- Comodín 2: Llamar al Especialista -->
+            <button id="btn-lifeline-call" class="lifeline-btn px-3 py-1.5 rounded-full text-xs font-black text-cyan-300 flex items-center gap-1" title="Llamar a un Radiólogo Especialista">
+                <span>📞</span> <span class="hidden sm:inline">Especialista</span>
+            </button>
+
+            <!-- Comodín 3: Ateneo de Residentes -->
+            <button id="btn-lifeline-audience" class="lifeline-btn px-3 py-1.5 rounded-full text-xs font-black text-cyan-300 flex items-center gap-1" title="Preguntar al Ateneo de Residentes">
+                <span>📊</span> <span class="hidden sm:inline">Ateneo</span>
+            </button>
+
+            <!-- Toggle Sonido -->
+            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs ml-2">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: ESCENARIO DE PREGUNTAS + ESCALERA DE PREMIOS -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative p-3 sm:p-6 gap-4 sm:gap-6 justify-center items-center">
+
+        <!-- LADO IZQUIERDO: EL PANEL DEL CONCURSANTE (PREGUNTA + 4 OPCIONES) -->
+        <div class="flex-1 w-full max-w-2xl flex flex-col justify-between h-full max-h-[640px] z-10">
+            
+            <!-- Barra de Nivel & Premio Actual -->
+            <div class="flex justify-between items-center bg-blue-950/60 border border-blue-800/80 px-4 py-2 rounded-2xl tv-font text-xs">
+                <div>
+                    <span class="text-blue-400">PREGUNTA:</span>
+                    <span id="display-q-number" class="text-white font-bold ml-1">1 / 15</span>
+                </div>
+                <div>
+                    <span class="text-amber-400">VALOR EN JUEGO:</span>
+                    <span id="display-current-value" class="text-amber-300 font-black text-sm ml-1">$100</span>
+                </div>
+                <div>
+                    <button id="btn-walk-away" class="text-[11px] bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 px-3 py-1 rounded-lg transition" title="Retirarse con el dinero seguro">
+                        🛑 Plantarse
+                    </button>
+                </div>
+            </div>
+
+            <!-- CUADRO DE LA PREGUNTA (CENTRAL) -->
+            <div class="my-auto py-4">
+                <div class="bg-gradient-to-r from-blue-950 via-slate-900 to-blue-950 border-2 border-blue-500/80 rounded-3xl p-5 sm:p-7 shadow-[0_0_35px_rgba(37,99,235,0.25)] text-center relative">
+                    <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[10px] uppercase font-mono font-bold px-3 py-0.5 rounded-full shadow">
+                        Nivel: <span id="q-category">Física y Fundamentos</span>
+                    </div>
+                    <h2 id="q-text" class="text-sm sm:text-lg font-bold text-slate-100 leading-relaxed font-sans mt-1">
+                        Cargando pregunta...
+                    </h2>
+                </div>
+            </div>
+
+            <!-- LAS 4 OPCIONES DE RESPUESTA (A, B, C, D) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2">
+                <!-- Opción A -->
+                <button id="btn-opt-A" class="option-btn p-3 sm:p-4 rounded-2xl text-left flex items-center gap-3 text-xs sm:text-sm font-semibold text-slate-200">
+                    <span class="text-amber-400 font-mono font-black text-base">A:</span>
+                    <span id="text-opt-A" class="flex-1">Opción A</span>
+                </button>
+
+                <!-- Opción B -->
+                <button id="btn-opt-B" class="option-btn p-3 sm:p-4 rounded-2xl text-left flex items-center gap-3 text-xs sm:text-sm font-semibold text-slate-200">
+                    <span class="text-amber-400 font-mono font-black text-base">B:</span>
+                    <span id="text-opt-B" class="flex-1">Opción B</span>
+                </button>
+
+                <!-- Opción C -->
+                <button id="btn-opt-C" class="option-btn p-3 sm:p-4 rounded-2xl text-left flex items-center gap-3 text-xs sm:text-sm font-semibold text-slate-200">
+                    <span class="text-amber-400 font-mono font-black text-base">C:</span>
+                    <span id="text-opt-C" class="flex-1">Opción C</span>
+                </button>
+
+                <!-- Opción D -->
+                <button id="btn-opt-D" class="option-btn p-3 sm:p-4 rounded-2xl text-left flex items-center gap-3 text-xs sm:text-sm font-semibold text-slate-200">
+                    <span class="text-amber-400 font-mono font-black text-base">D:</span>
+                    <span id="text-opt-D" class="flex-1">Opción D</span>
+                </button>
+            </div>
+
+        </div>
+
+        <!-- LADO DERECHO: LA ESCALERA DE PREMIOS (15 ESCALONES) -->
+        <aside class="w-full md:w-64 bg-slate-950/80 border border-blue-900/60 rounded-3xl p-3.5 flex flex-col justify-between shrink-0 shadow-2xl h-full max-h-[640px] z-10 hidden md:flex">
+            
+            <div class="text-[11px] tv-font font-bold text-center text-blue-400 uppercase border-b border-blue-900/60 pb-2 mb-2">
+                ESCALERA DE PREMIOS
+            </div>
+
+            <!-- Contenedor vertical de los 15 escalones invertidos (15 arriba, 1 abajo) -->
+            <div id="ladder-container" class="space-y-0.5 text-xs tv-font flex-1 flex flex-col justify-between">
+                <!-- Generado dinámicamente -->
+            </div>
+
+            <!-- Escalones Seguros (Zonas de confort) -->
+            <div class="border-t border-blue-900/60 pt-2 text-[10px] tv-font text-slate-400 text-center">
+                Seguros en $1.000 y $32.000
+            </div>
+
+        </aside>
+
+    </main>
+
+    <!-- MODAL DE LLAMADA AL ESPECIALISTA -->
+    <div id="modal-expert" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-5xl mb-2 animate-bounce">📞</div>
+            <h3 class="text-base font-black text-cyan-300 uppercase mb-1">
+                Llamando al Especialista...
+            </h3>
+            <p id="expert-doctor-name" class="text-xs text-amber-400 tv-font mb-4">
+                Dr. Hernán Silva (Jefe de Neurorradiología)
+            </p>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs font-sans text-slate-300 leading-relaxed mb-5">
+                <p id="expert-dialogue" class="italic">
+                    "Hola colega... Mira, esa pregunta es clásica de ateneo. Estoy en un 85% seguro de que la respuesta correcta es la B..."
+                </p>
+            </div>
+
+            <button id="btn-close-expert" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 rounded-xl text-xs transition">
+                Volver a la Pregunta
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE ATENEO DE RESIDENTES (GRÁFICO DE BARRAS) -->
+    <div id="modal-audience" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-blue-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-5xl mb-2">📊</div>
+            <h3 class="text-base font-black text-blue-300 uppercase mb-1">
+                Votación del Ateneo de Residentes
+            </h3>
+            <p class="text-xs text-slate-400 tv-font mb-5">
+                100 residentes de radiología han votado:
+            </p>
+
+            <!-- Gráfico de Barras -->
+            <div class="grid grid-cols-4 gap-3 h-40 items-end px-4 mb-4 bg-slate-950 p-3 rounded-2xl border border-slate-800">
+                <!-- Barra A -->
+                <div class="flex flex-col items-center h-full justify-end">
+                    <span id="poll-pct-A" class="text-[11px] tv-font text-amber-400 font-bold mb-1">12%</span>
+                    <div id="poll-bar-A" class="w-full bg-blue-600 rounded-t-md transition-all duration-700" style="height: 12%;"></div>
+                    <span class="text-xs font-mono font-bold mt-1 text-white">A</span>
+                </div>
+                <!-- Barra B -->
+                <div class="flex flex-col items-center h-full justify-end">
+                    <span id="poll-pct-B" class="text-[11px] tv-font text-amber-400 font-bold mb-1">68%</span>
+                    <div id="poll-bar-B" class="w-full bg-blue-600 rounded-t-md transition-all duration-700" style="height: 68%;"></div>
+                    <span class="text-xs font-mono font-bold mt-1 text-white">B</span>
+                </div>
+                <!-- Barra C -->
+                <div class="flex flex-col items-center h-full justify-end">
+                    <span id="poll-pct-C" class="text-[11px] tv-font text-amber-400 font-bold mb-1">14%</span>
+                    <div id="poll-bar-C" class="w-full bg-blue-600 rounded-t-md transition-all duration-700" style="height: 14%;"></div>
+                    <span class="text-xs font-mono font-bold mt-1 text-white">C</span>
+                </div>
+                <!-- Barra D -->
+                <div class="flex flex-col items-center h-full justify-end">
+                    <span id="poll-pct-D" class="text-[11px] tv-font text-amber-400 font-bold mb-1">6%</span>
+                    <div id="poll-bar-D" class="w-full bg-blue-600 rounded-t-md transition-all duration-700" style="height: 6%;"></div>
+                    <span class="text-xs font-mono font-bold mt-1 text-white">D</span>
+                </div>
+            </div>
+
+            <button id="btn-close-audience" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2.5 rounded-xl text-xs transition">
+                Aceptar y Continuar
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE FINAL DEL JUEGO (VICTORIA O DERROTA) -->
+    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-500/70 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl relative overflow-hidden">
+            <div id="gameover-icon" class="text-6xl mb-2">🏆</div>
+            <h2 id="gameover-title" class="text-2xl font-black text-amber-300 mb-1">
+                ¡ERES EL RADIÓLOGO MILLONARIO!
+            </h2>
+            <p id="gameover-subtitle" class="text-xs text-slate-300 font-sans mb-4">
+                Has alcanzado el rango máximo de Jefe de Servicio de Imagenología.
+            </p>
+
+            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-xs tv-font space-y-2 mb-5 text-left">
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400">Premio Ganado:</span>
+                    <span id="gameover-prize" class="text-xl font-black text-emerald-400">$1.000.000</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Preguntas Acertadas:</span>
+                    <span id="gameover-q-count" class="font-bold text-cyan-300">15 de 15</span>
+                </div>
+            </div>
+
+            <button id="btn-restart-game" class="w-full bg-gradient-to-r from-amber-500 to-blue-600 hover:from-amber-400 hover:to-blue-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
+                Jugar Nueva Partida 🔄
+            </button>
+        </div>
+    </div>
+
+    <!-- SCRIPT DE JUEGO & AUDIO -->
+    <script>
+        // --- MOTOR DE SONIDO (WEB AUDIO SINTETIZADO ESTILO CONCURSO DE TV) ---
+        class ShowSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            // Suspense drone / Tensión al responder
+            playTensionPing() {
+                if (!this.enabled) return;
+                this.init();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.exponentialRampToValueAtTime(140, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            // Respuesta Correcta (Fanfarria ascendente)
+            playCorrect() {
+                if (!this.enabled) return;
+                this.init();
+                const freqs = [392, 523.25, 659.25, 783.99]; // G4, C5, E5, G5
+                freqs.forEach((f, i) => {
+                    const now = this.ctx.currentTime + (i * 0.09);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                });
+            }
+
+            // Respuesta Incorrecta (Acorde dramático menor de derrota)
+            playWrong() {
+                if (!this.enabled) return;
+                this.init();
+                const freqs = [220, 207.65, 196]; // A3, G#3, G3
+                freqs.forEach((f, i) => {
+                    const now = this.ctx.currentTime + (i * 0.12);
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(f, now);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                });
+            }
+        }
+
+        const sound = new ShowSoundEngine();
+
+        // --- ESCALERA DE 15 PREMIOS MILLONARIOS ---
+        const PRIZE_LADDER = [
+            { level: 1, prize: "$100", safe: false },
+            { level: 2, prize: "$200", safe: false },
+            { level: 3, prize: "$300", safe: false },
+            { level: 4, prize: "$500", safe: false },
+            { level: 5, prize: "$1.000", safe: true },  // Escalón Seguro 1
+            { level: 6, prize: "$2.000", safe: false },
+            { level: 7, prize: "$4.000", safe: false },
+            { level: 8, prize: "$8.000", safe: false },
+            { level: 9, prize: "$16.000", safe: false },
+            { level: 10, prize: "$32.000", safe: true }, // Escalón Seguro 2
+            { level: 11, prize: "$64.000", safe: false },
+            { level: 12, prize: "$125.000", safe: false },
+            { level: 13, prize: "$250.000", safe: false },
+            { level: 14, prize: "$500.000", safe: false },
+            { level: 15, prize: "$1.000.000", safe: true } // El Millón
+        ];
+
+        // --- BANCO DE PREGUNTAS GRADUADAS (1 A 15) ---
+        const QUESTIONS_DB = [
+            {
+                q: "¿Cuál es el valor estándar en Unidades Hounsfield (HU) asignado al agua pura en Tomografía Computada?",
+                category: "Física Médica",
+                options: ["-1000 HU", "0 HU", "+100 HU", "+1000 HU"],
+                correct: "B",
+                expertTip: "El agua pura es la referencia cero absoluta de la escala Hounsfield; el aire es -1000 y el hueso denso supera +1000."
+            },
+            {
+                q: "¿Qué principio fundamental de radioprotección busca mantener las dosis 'tan bajas como sea razonablemente posible'?",
+                category: "Radioprotección",
+                options: ["Principio ALARA", "Regla de Roentgen", "Criterio de Felson", "Efecto Doppler"],
+                correct: "A",
+                expertTip: "ALARA significa 'As Low As Reasonably Achievable', pilar ético y normativo de la radioprotección."
+            },
+            {
+                q: "¿Qué signo radiológico clásico en radiografía de tórax borra el borde cardíaco derecho en una neumonía del lóbulo medio?",
+                category: "Tórax",
+                options: ["Signo del grano de café", "Signo de la silueta", "Signo del doble contorno", "Signo de Westermark"],
+                correct: "B",
+                expertTip: "El signo de la silueta de Felson ocurre cuando dos estructuras contiguas de la misma densidad borran su interfase anatómica."
+            },
+            {
+                q: "En una Resonancia Magnética potenciada en T1, ¿cómo se visualiza típicamente el Líquido Cefalorraquídeo (LCR)?",
+                category: "Física de Resonancia",
+                options: ["Hiperintenso (Blanco brillante)", "Hipointenso (Negro / Oscuro)", "Isodenso al hueso", "Con artefacto de floración"],
+                correct: "B",
+                expertTip: "El agua libre pura tiene tiempos T1 muy largos, por lo que en T1 el LCR se ve oscuro/hipointenso, y en T2 brilla blanco."
+            },
+            {
+                q: "¿Cuál es la modalidad diagnóstica de PRIMERA ELECCIÓN ante sospecha de litiasis biliar / colecistitis aguda?",
+                category: "Abdomen",
+                options: ["Tomografía Computada (TC)", "Ecografía Abdominal", "Resonancia Magnética", "Radiografía de abdomen"],
+                correct: "B",
+                expertTip: "La ecografía tiene sensibilidad >95% para litiasis vesicular, mientras que los cálculos de colesterol son radiotransparentes en TC."
+            },
+            {
+                q: "¿Qué valor de Tasa de Filtración Glomerular (TFG / eGFR) contraindica de forma relativa el uso de contraste yodado electivo?",
+                category: "Seguridad y Medios de Contraste",
+                options: ["TFG < 90 ml/min", "TFG < 60 ml/min", "TFG < 30 ml/min", "TFG < 120 ml/min"],
+                correct: "C",
+                expertTip: "Con TFG < 30 ml/min el riesgo de lesión renal aguda inducida por contraste se eleva drásticamente según las guías ACR/ESUR."
+            },
+            {
+                q: "¿Cuál es el hallazgo clásico en ecografía transversal de una invaginación intestinal (intususcepción)?",
+                category: "Radiopediatría",
+                options: ["Signo de la diana / dona", "Signo del árbol en brote", "Signo de Rigler", "Signo del menisco"],
+                correct: "A",
+                expertTip: "Las capas alternadas de pared intestinal y grasa mesentérica generan los anillos concéntricos del signo de la diana."
+            },
+            {
+                q: "¿En qué secuencia de Resonancia Magnética se detecta con mayor precocidad un ACV isquémico hiperagudo (<30 minutos)?",
+                category: "Neurorradiología",
+                options: ["T1 Spin Echo", "T2 FSE", "Difusión (DWI) / Mapa ADC", "FLAIR"],
+                correct: "C",
+                expertTip: "La Difusión (DWI) muestra el edema citotóxico celular en minutos por restricción de las moléculas de agua libre."
+            },
+            {
+                q: "¿Qué representa el 'Signo de Rigler' o de la doble pared en una radiografía de abdomen en decúbito supino?",
+                category: "Urgencias",
+                options: ["Apendicitis retrocecal", "Neumoperitoneo masivo", "Vólvulo de ciego", "Diverticulitis aguda"],
+                correct: "B",
+                expertTip: "Al haber gas tanto dentro del lumen como libre en el peritoneo, se dibuja nítidamente el espesor total de la pared del asa."
+            },
+            {
+                q: "En el sistema BI-RADS para mamografía, ¿qué categoría indica una lesión con 'Alta sospecha de malignidad (>95%)'?",
+                category: "Mama",
+                options: ["BI-RADS 2", "BI-RADS 3", "BI-RADS 4", "BI-RADS 5"],
+                correct: "D",
+                expertTip: "BI-RADS 5 tiene >95% de probabilidad de cáncer y exige biopsia diagnóstica inmediata."
+            },
+            {
+                q: "¿Qué artefacto en TC torácica emula ramas con capullos por impacto mucoide bronquiolar centrolobulillar?",
+                category: "Tórax Avanzado",
+                options: ["Signo del árbol en brote", "Signo del halo inverso", "Signo del peine", "Signo de la cimitarra"],
+                correct: "A",
+                expertTip: "Patognomónico de afectación de la pequeña vía aérea (tuberculosis activa, bronquiolitis infecciosa)."
+            },
+            {
+                q: "¿Cómo se denomina la entidad que causa fibrosis sistémica en pacientes con insuficiencia renal expuestos a gadolinio?",
+                category: "Seguridad en RM",
+                options: ["Necrosis tubular aguda", "Fibrosis Sistémica Nefrogénica (FSN)", "Enfermedad de Ormond", "Vasculitis por IgA"],
+                correct: "B",
+                expertTip: "La FSN se asoció históricamente a quelatos de gadolinio lineales en pacientes con insuficiencia renal terminal."
+            },
+            {
+                q: "¿Qué estructura anatómica delimita la frontera entre la porción M1 y M2 de la arteria cerebral media?",
+                category: "Neuroanatomía Vascular",
+                options: ["La bifurcación en la cisura de Silvio", "El ostium carotídeo", "El agujero magno", "La arteria basilar"],
+                correct: "A",
+                expertTip: "El segmento M1 (esfenoidal) termina y M2 (insular) comienza en la bifurcación / trifurcación en el opérculo silviano."
+            },
+            {
+                q: "En física de ultrasonido, ¿qué fenómeno produce las reverberaciones paralelas hiperreflectivas de las 'Líneas A' pulmonares?",
+                category: "Ultrasonido Pulmonar",
+                options: ["Reverberación entre la pleura y el transductor", "Sombra acústica costal", "Atenuación por líquido", "Artefacto de espejo hepático"],
+                correct: "A",
+                expertTip: "El aire alveolar es un reflector casi total; las ondas rebotan repetidamente entre la pleura visceral y la superficie de la sonda."
+            },
+            {
+                q: "¡PREGUNTA POR $1.000.000! ¿Quién obtuvo el Premio Nobel de Medicina en 1979 por el desarrollo de la Tomografía Computarizada?",
+                category: "Historia de la Medicina",
+                options: ["Allan Cormack y Godfrey Hounsfield", "Wilhelm Conrad Röntgen y Nikola Tesla", "Paul Lauterbur y Peter Mansfield", "Marie Curie y Antoine Becquerel"],
+                correct: "A",
+                expertTip: "Cormack desarrolló la matemática de reconstrucción por proyecciones y Hounsfield construyó el primer escáner EMI funcional."
+            }
+        ];
+
+        // --- ESTADO DEL JUEGO ---
+        const state = {
+            currentStep: 1, // 1 a 15
+            currentQuestion: null,
+            selectedOption: null,
+            lifelinesUsed: {
+                fifty: false,
+                expert: false,
+                audience: false
+            },
+            isLocked: false,
+            score: 0
+        };
+
+        // --- REFERENCIAS AL DOM ---
+        const dom = {
+            ladderContainer: document.getElementById('ladder-container'),
+            displayQNumber: document.getElementById('display-q-number'),
+            displayCurrentValue: document.getElementById('display-current-value'),
+            qCategory: document.getElementById('q-category'),
+            qText: document.getElementById('q-text'),
+            btnOptA: document.getElementById('btn-opt-A'),
+            btnOptB: document.getElementById('btn-opt-B'),
+            btnOptC: document.getElementById('btn-opt-C'),
+            btnOptD: document.getElementById('btn-opt-D'),
+            textOptA: document.getElementById('text-opt-A'),
+            textOptB: document.getElementById('text-opt-B'),
+            textOptC: document.getElementById('text-opt-C'),
+            textOptD: document.getElementById('text-opt-D'),
+            btnLifeline50: document.getElementById('btn-lifeline-50'),
+            btnLifelineCall: document.getElementById('btn-lifeline-call'),
+            btnLifelineAudience: document.getElementById('btn-lifeline-audience'),
+            btnWalkAway: document.getElementById('btn-walk-away'),
+            btnSound: document.getElementById('btn-sound'),
+            
+            // Modales
+            modalExpert: document.getElementById('modal-expert'),
+            expertDoctorName: document.getElementById('expert-doctor-name'),
+            expertDialogue: document.getElementById('expert-dialogue'),
+            btnCloseExpert: document.getElementById('btn-close-expert'),
+
+            modalAudience: document.getElementById('modal-audience'),
+            pollPctA: document.getElementById('poll-pct-A'),
+            pollPctB: document.getElementById('poll-pct-B'),
+            pollPctC: document.getElementById('poll-pct-C'),
+            pollPctD: document.getElementById('poll-pct-D'),
+            pollBarA: document.getElementById('poll-bar-A'),
+            pollBarB: document.getElementById('poll-bar-B'),
+            pollBarC: document.getElementById('poll-bar-C'),
+            pollBarD: document.getElementById('poll-bar-D'),
+            btnCloseAudience: document.getElementById('btn-close-audience'),
+
+            modalGameover: document.getElementById('modal-gameover'),
+            gameoverIcon: document.getElementById('gameover-icon'),
+            gameoverTitle: document.getElementById('gameover-title'),
+            gameoverSubtitle: document.getElementById('gameover-subtitle'),
+            gameoverPrize: document.getElementById('gameover-prize'),
+            gameoverQCount: document.getElementById('gameover-q-count'),
+            btnRestartGame: document.getElementById('btn-restart-game')
+        };
+
+        // Renderizar la Escalera de Premios (del 15 arriba al 1 abajo)
+        function renderLadder() {
+            dom.ladderContainer.innerHTML = '';
+            for (let i = PRIZE_LADDER.length - 1; i >= 0; i--) {
+                const item = PRIZE_LADDER[i];
+                const div = document.createElement('div');
+                const isCurrent = item.level === state.currentStep;
+                let classes = 'ladder-step flex justify-between px-3 py-1 rounded text-[11px] ';
+
+                if (isCurrent) {
+                    classes += 'current';
+                } else if (item.safe) {
+                    classes += 'milestone text-amber-400 font-bold';
+                } else {
+                    classes += 'text-slate-400';
+                }
+
+                div.className = classes;
+                div.innerHTML = `
+                    <span>${item.level}</span>
+                    <span>${item.prize}</span>
+                `;
+                dom.ladderContainer.appendChild(div);
+            }
+        }
+
+        // Cargar Pregunta Actual
+        function loadCurrentQuestion() {
+            state.isLocked = false;
+            state.selectedOption = null;
+
+            const idx = state.currentStep - 1;
+            const qData = QUESTIONS_DB[idx];
+            state.currentQuestion = qData;
+
+            dom.displayQNumber.innerText = `${state.currentStep} / 15`;
+            dom.displayCurrentValue.innerText = PRIZE_LADDER[idx].prize;
+            dom.qCategory.innerText = qData.category;
+            dom.qText.innerText = qData.q;
+
+            // Restablecer estilos de los 4 botones
+            ['A', 'B', 'C', 'D'].forEach((letter, i) => {
+                const btn = dom[`btnOpt${letter}`];
+                btn.className = 'option-btn p-3 sm:p-4 rounded-2xl text-left flex items-center gap-3 text-xs sm:text-sm font-semibold text-slate-200';
+                btn.disabled = false;
+                dom[`textOpt${letter}`].innerText = qData.options[i];
+            });
+
+            renderLadder();
+        }
+
+        // Manejar Selección de Opción
+        function selectOption(letter) {
+            if (state.isLocked) return;
+            state.isLocked = true;
+            state.selectedOption = letter;
+
+            sound.playTensionPing();
+
+            const selectedBtn = dom[`btnOpt${letter}`];
+            selectedBtn.classList.add('selected');
+
+            // Suspenso de 1.8 segundos antes de revelar si es correcto
+            setTimeout(() => {
+                const isCorrect = (letter === state.currentQuestion.correct);
+
+                if (isCorrect) {
+                    sound.playCorrect();
+                    selectedBtn.classList.remove('selected');
+                    selectedBtn.classList.add('correct');
+
+                    setTimeout(() => {
+                        if (state.currentStep >= 15) {
+                            // ¡Ganó el Millón!
+                            showGameOver(true, false);
+                        } else {
+                            state.currentStep++;
+                            loadCurrentQuestion();
+                        }
+                    }, 1200);
+
+                } else {
+                    sound.playWrong();
+                    selectedBtn.classList.remove('selected');
+                    selectedBtn.classList.add('wrong');
+
+                    // Mostrar la correcta en verde
+                    const correctBtn = dom[`btnOpt${state.currentQuestion.correct}`];
+                    correctBtn.classList.add('correct');
+
+                    setTimeout(() => {
+                        showGameOver(false, false);
+                    }, 1500);
+                }
+            }, 1800);
+        }
+
+        // Comodín: 50:50
+        dom.btnLifeline50.addEventListener('click', () => {
+            if (state.lifelinesUsed.fifty || state.isLocked) return;
+            state.lifelinesUsed.fifty = true;
+            dom.btnLifeline50.disabled = true;
+
+            const correctLetter = state.currentQuestion.correct;
+            const letters = ['A', 'B', 'C', 'D'].filter(l => l !== correctLetter);
+            
+            // Barajar y descartar 2
+            letters.sort(() => Math.random() - 0.5);
+            const toRemove = letters.slice(0, 2);
+
+            toRemove.forEach(letter => {
+                const btn = dom[`btnOpt${letter}`];
+                btn.disabled = true;
+                btn.style.opacity = '0.2';
+                dom[`textOpt${letter}`].innerText = '----------------';
+            });
+        });
+
+        // Comodín: Llamar al Especialista
+        dom.btnLifelineCall.addEventListener('click', () => {
+            if (state.lifelinesUsed.expert || state.isLocked) return;
+            state.lifelinesUsed.expert = true;
+            dom.btnLifelineCall.disabled = true;
+
+            const q = state.currentQuestion;
+            dom.expertDialogue.innerText = `"${q.expertTip} Te aseguro que la respuesta correcta es la ${q.correct}."`;
+            dom.modalExpert.classList.remove('hidden');
+        });
+        dom.btnCloseExpert.addEventListener('click', () => dom.modalExpert.classList.add('hidden'));
+
+        // Comodín: Ateneo de Residentes
+        dom.btnLifelineAudience.addEventListener('click', () => {
+            if (state.lifelinesUsed.audience || state.isLocked) return;
+            state.lifelinesUsed.audience = true;
+            dom.btnLifelineAudience.disabled = true;
+
+            const correct = state.currentQuestion.correct;
+            // Generar porcentajes donde la correcta tiene mayoría (60-75%)
+            const highPct = Math.floor(Math.random() * 16) + 60;
+            const remaining = 100 - highPct;
+            const p1 = Math.floor(Math.random() * (remaining * 0.6));
+            const p2 = Math.floor(Math.random() * (remaining - p1));
+            const p3 = remaining - p1 - p2;
+
+            const wrongLetters = ['A', 'B', 'C', 'D'].filter(l => l !== correct);
+            const pcts = {};
+            pcts[correct] = highPct;
+            pcts[wrongLetters[0]] = p1;
+            pcts[wrongLetters[1]] = p2;
+            pcts[wrongLetters[2]] = p3;
+
+            ['A', 'B', 'C', 'D'].forEach(letter => {
+                const val = pcts[letter];
+                dom[`pollPct${letter}`].innerText = `${val}%`;
+                dom[`pollBar${letter}`].style.height = `${val}%`;
+            });
+
+            dom.modalAudience.classList.remove('hidden');
+        });
+        dom.btnCloseAudience.addEventListener('click', () => dom.modalAudience.classList.add('hidden'));
+
+        // Plantarse / Retirarse con el Dinero
+        dom.btnWalkAway.addEventListener('click', () => {
+            if (state.isLocked) return;
+            showGameOver(false, true);
+        });
+
+        // Fin de Partida
+        function showGameOver(wonMillion, walkedAway) {
+            dom.modalGameover.classList.remove('hidden');
+
+            if (wonMillion) {
+                dom.gameoverIcon.innerText = '🏆';
+                dom.gameoverTitle.innerText = '¡ERES EL RADIÓLOGO MILLONARIO!';
+                dom.gameoverTitle.className = 'text-2xl font-black text-amber-300 mb-1';
+                dom.gameoverSubtitle.innerText = '¡Has contestado las 15 preguntas con excelencia diagnóstica absoluta!';
+                dom.gameoverPrize.innerText = '$1.000.000';
+                dom.gameoverQCount.innerText = '15 de 15 Acertadas';
+            } else if (walkedAway) {
+                const currentPrize = PRIZE_LADDER[Math.max(0, state.currentStep - 2)] ? PRIZE_LADDER[state.currentStep - 2].prize : "$0";
+                dom.gameoverIcon.innerText = '💰';
+                dom.gameoverTitle.innerText = 'Te has retirado de la partida';
+                dom.gameoverTitle.className = 'text-2xl font-black text-cyan-300 mb-1';
+                dom.gameoverSubtitle.innerText = 'Tomaste la decisión prudente de conservar tu premio acumulado.';
+                dom.gameoverPrize.innerText = currentPrize;
+                dom.gameoverQCount.innerText = `${state.currentStep - 1} de 15 Acertadas`;
+            } else {
+                // Caída al último escalón seguro
+                let safePrize = "$0";
+                if (state.currentStep > 10) safePrize = "$32.000";
+                else if (state.currentStep > 5) safePrize = "$1.000";
+
+                dom.gameoverIcon.innerText = '💀';
+                dom.gameoverTitle.innerText = 'Respuesta Incorrecta';
+                dom.gameoverTitle.className = 'text-2xl font-black text-rose-500 mb-1';
+                dom.gameoverSubtitle.innerText = `Has caído al escalón de seguridad garantizado.`;
+                dom.gameoverPrize.innerText = safePrize;
+                dom.gameoverQCount.innerText = `${state.currentStep - 1} de 15 Acertadas`;
+            }
+        }
+
+        // Reiniciar Partida
+        dom.btnRestartGame.addEventListener('click', () => {
+            dom.modalGameover.classList.add('hidden');
+            state.currentStep = 1;
+            state.lifelinesUsed = { fifty: false, expert: false, audience: false };
+            dom.btnLifeline50.disabled = false;
+            dom.btnLifelineCall.disabled = false;
+            dom.btnLifelineAudience.disabled = false;
+            loadCurrentQuestion();
+        });
+
+        // Asignar Clics a las Opciones
+        dom.btnOptA.addEventListener('click', () => selectOption('A'));
+        dom.btnOptB.addEventListener('click', () => selectOption('B'));
+        dom.btnOptC.addEventListener('click', () => selectOption('C'));
+        dom.btnOptD.addEventListener('click', () => selectOption('D'));
+
+        // Toggle Sonido
+        dom.btnSound.addEventListener('click', () => {
+            sound.enabled = !sound.enabled;
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
+        });
+
+        // Carga inicial
+        window.addEventListener('DOMContentLoaded', () => {
+            loadCurrentQuestion();
+        });
+    </script>
+</body>
+</html>

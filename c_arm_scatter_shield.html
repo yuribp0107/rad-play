@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C-Arm Scatter Shield | Radioprotección Quirúrgica & Simulación Dosimétrica</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <!-- Google Fonts Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        /* Radiation grid canvas styling */
+        .or-screen {
+            background: #020617;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.95), 0 0 25px rgba(234, 179, 8, 0.1);
+            border: 2px solid #1e293b;
+        }
+        input[type=range] {
+            accent-color: #eab308;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500 selection:text-black">
+
+    <!-- HEADER RADIOLÓGICO DE QUIRÓFANO -->
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
+                    <span>⬅️</span> <span class="hidden sm:inline">Hub</span>
+                </a>
+                <div class="w-9 h-9 rounded-xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-amber-400 font-bold text-lg shadow-lg shadow-amber-950/40">
+                    🛡️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-sm tracking-wide uppercase text-white">C-ARM SCATTER SHIELD</h1>
+                        <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700 px-1.5 py-0.5 rounded font-mono font-bold">ICRP 117 / OIEA</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">Simulador de Radioprotección en Pabellón, Dispersión Compton & Dosimetría en Vivo</p>
+                </div>
+            </div>
+
+            <!-- Panel de Paciente / Misión & Métricas -->
+            <div class="flex items-center gap-3 font-mono text-xs">
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg">
+                    <span class="text-slate-500 block text-[9px] uppercase">MISIÓN QUIRÚRGICA</span>
+                    <span id="mission-badge" class="text-amber-400 font-bold">MISIÓN 1 / 5</span>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg hidden sm:block">
+                    <span class="text-slate-500 block text-[9px] uppercase">DOSIS EQUIPO (MÁX)</span>
+                    <span id="max-team-dose" class="text-emerald-400 font-bold">0.4 µSv/h</span>
+                </div>
+                <button id="sound-toggle-btn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs border border-slate-700 transition">
+                    🔊 Sonido: ON
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL: SIMULACIÓN DE QUIRÓFANO Y DOSIMETRÍA -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- COLUMNA IZQUIERDA: PABELLÓN QUIRÚRGICO VIRTUAL (TOP-DOWN CANVAS) Y CONTROLES FÍSICOS (8 COLS) -->
+        <section class="lg:col-span-8 flex flex-col gap-3">
+            
+            <!-- MONITOR DE DISPERSIÓN DE RADIACIÓN (CANVAS 2D CON RAY TRACING Y MAPA ISODOSIS) -->
+            <div class="or-screen rounded-2xl p-2 relative flex flex-col items-center">
+                
+                <!-- HUD de Parámetros de Disparo del Arco en C -->
+                <div class="w-full flex flex-wrap justify-between items-center text-[10px] font-mono text-slate-300 px-3 py-1 border-b border-slate-800 bg-slate-950/80 z-10">
+                    <div class="flex items-center gap-3">
+                        <span class="text-amber-400 font-bold">FLUORO: </span>
+                        <span id="hud-fluoro-mode" class="text-emerald-300">PULSADA (7.5 fps)</span>
+                        <span id="hud-kvp-ma">78 kV • 2.4 mA</span>
+                        <span id="hud-pedal-status" class="text-slate-500">PEDAL: LIBERADO</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="hud-geometry" class="text-cyan-300 font-bold">TUBO: BAJO CAMILLA (PA RECOMENDADA)</span>
+                        <span id="hud-dap" class="text-amber-400 font-mono">KAP: 4.2 Gy·cm²</span>
+                    </div>
+                </div>
+
+                <!-- Canvas del Pabellón Quirúrgico -->
+                <div class="relative w-full aspect-[16/10] bg-slate-950 rounded-xl overflow-hidden flex items-center justify-center cursor-default select-none">
+                    <canvas id="orCanvas" width="800" height="500" class="w-full h-full object-contain"></canvas>
+                    
+                    <!-- Indicador Flotante de Radiación Activa -->
+                    <div id="xray-active-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 bg-red-950/90 border border-red-500 px-4 py-1 rounded-full text-xs font-mono text-red-200 font-bold flex items-center gap-2 shadow-2xl animate-pulse">
+                        <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                        <span>⚠️ EMISIÓN RAYOS X EN CURSO (DISPERSIÓN COMPTON ACTIVA)</span>
+                    </div>
+
+                    <!-- Botón Flotante para Disparo con Pedal -->
+                    <div class="absolute bottom-3 right-3 z-10">
+                        <button id="btn-pedal" class="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white rounded-xl text-xs font-bold font-mono shadow-xl shadow-red-950/60 border border-red-400 flex items-center gap-2 select-none active:scale-95 transition">
+                            <span>⚡</span> Mantener Pedal (Disparo Fluoroscopía)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Barra de Estado Inferior -->
+                <div class="w-full flex justify-between items-center text-[10px] font-mono text-slate-400 px-3 py-1 mt-1">
+                    <span>💡 Arrastra a los miembros del equipo médico para alejarlos ($1/d^2$) o ubícalos tras los biombos.</span>
+                    <span id="status-distance-tip" class="text-amber-300">Duplicar la distancia divide la dosis por 4</span>
+                </div>
+            </div>
+
+            <!-- CONSOLA DE HARDWARE: POSICIONAMIENTO DEL ARCO EN C & BLINDAJES -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+                
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h2 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <span>🎛️</span> Consola del Arco en C & Radioprotección Activa
+                    </h2>
+                    <span class="text-[11px] text-amber-400 font-mono">Reglas ALARA Quirúrgicas</span>
+                </div>
+
+                <!-- CONTROLES PRINCIPALES EN REJILLA -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    
+                    <!-- Control 1: Orientación del Arco en C (Tubo Arriba vs Tubo Abajo) -->
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+                        <div class="flex justify-between items-center text-xs">
+                            <span class="font-bold text-amber-300 flex items-center gap-1.5">
+                                📐 Posición del Tubo de Rayos X
+                            </span>
+                            <span id="tube-position-badge" class="font-mono text-xs text-emerald-400 bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-800">
+                                Tubo ABAJO (PA Óptima)
+                            </span>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-2 text-xs">
+                            <button id="btn-tube-under" class="pos-tube-btn py-1.5 px-2 bg-emerald-950/70 border border-emerald-600 text-emerald-200 rounded font-bold transition">
+                                ⬇️ Tubo Abajo (PA)
+                            </button>
+                            <button id="btn-tube-over" class="pos-tube-btn py-1.5 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded font-bold hover:bg-slate-800 transition">
+                                ⬆️ Tubo Arriba (AP)
+                            </button>
+                            <button id="btn-tube-lateral" class="pos-tube-btn py-1.5 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded font-bold hover:bg-slate-800 transition">
+                                🔄 Lateral (90°)
+                            </button>
+                        </div>
+
+                        <p class="text-[10px] text-slate-400 leading-tight">
+                            <strong>Principio físico:</strong> El paciente dispersa radiación hacia atrás (backscatter). Con el <em>tubo abajo</em>, la mayor dispersión va hacia el suelo/pies. Con el <em>tubo arriba</em>, impacta en ojos (cataratas) y tiroides del cirujano.
+                        </p>
+                    </div>
+
+                    <!-- Control 2: Dispositivos de Blindaje Quirúrgico -->
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+                        <div class="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                            🛡️ Blindajes Plomados Físicos
+                        </div>
+                        
+                        <div class="space-y-1.5 text-xs">
+                            <!-- Faldón plomado articulado -->
+                            <label class="flex items-center justify-between p-1.5 bg-slate-900/60 rounded border border-slate-800 cursor-pointer hover:bg-slate-800/60 transition">
+                                <span class="flex items-center gap-2">
+                                    <input id="chk-table-skirt" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0">
+                                    <span class="text-slate-300">Faldón Plomado de Mesa (0.5 mm Pb)</span>
+                                </span>
+                                <span class="text-[10px] text-emerald-400 font-mono">-90% Gonadal/Piernas</span>
+                            </label>
+
+                            <!-- Biombo acrílico colgante de techo -->
+                            <label class="flex items-center justify-between p-1.5 bg-slate-900/60 rounded border border-slate-800 cursor-pointer hover:bg-slate-800/60 transition">
+                                <span class="flex items-center gap-2">
+                                    <input id="chk-ceiling-shield" type="checkbox" checked class="rounded bg-slate-950 border-slate-700 text-amber-500 focus:ring-0">
+                                    <span class="text-slate-300">Biombo Colgante de Techo (Cristal Pb)</span>
+                                </span>
+                                <span class="text-[10px] text-cyan-400 font-mono">-95% Cristalino/Tiroides</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Parámetros de Dosis: Tasa de Pulsos & Colimación -->
+                <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-slate-300 font-bold">Frecuencia de Fluoroscopía:</span>
+                            <span id="fps-label" class="text-amber-400 font-mono">7.5 fps (Ahorro 50%)</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button id="btn-fps-4" class="fps-btn py-1 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded font-mono text-[11px] hover:bg-slate-800">4 fps</button>
+                            <button id="btn-fps-7" class="fps-btn py-1 px-2 bg-amber-950/80 border border-amber-600 text-amber-200 rounded font-mono text-[11px] font-bold">7.5 fps</button>
+                            <button id="btn-fps-15" class="fps-btn py-1 px-2 bg-slate-900 border border-slate-700 text-slate-300 rounded font-mono text-[11px] hover:bg-slate-800">15 fps</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-slate-300 font-bold">Colimación de Haz:</span>
+                            <span id="collim-label" class="text-amber-400 font-mono">Colimado 60%</span>
+                        </div>
+                        <input id="slider-collimation" type="range" min="30" max="100" value="60" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer">
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: DOSÍMETROS EN VIVO DEL PERSONAL & MISIÓN (4 COLS) -->
+        <section class="lg:col-span-4 flex flex-col gap-3">
+            
+            <!-- PANEL DOSIMÉTRICO EN TIEMPO REAL DEL EQUIPO QUIRÚRGICO -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                        <span>📟</span> Dosímetros OSL/TLD del Personal
+                    </h3>
+                    <span class="text-[10px] text-slate-400 font-mono">TASA INSTANTÁNEA</span>
+                </div>
+
+                <!-- Lista de los 5 profesionales en quirófano con sus tasas de dosis -->
+                <div class="space-y-2 font-mono text-xs" id="dosimeter-list">
+                    
+                    <!-- 1. Cirujano Principal -->
+                    <div id="dosi-card-surgeon" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-blue-500"></span>
+                            <div>
+                                <span class="text-white font-bold block text-[11px]">Cirujano Principal</span>
+                                <span class="text-[9px] text-slate-500" id="surgeon-epp">Mandil (0.5mm) + Cuello + Lentes</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="dose-val-surgeon" class="text-emerald-400 font-bold block text-xs">0.2 µSv/h</span>
+                            <span class="text-[9px] text-slate-500" id="dose-accum-surgeon">Acum: 0.0 µSv</span>
+                        </div>
+                    </div>
+
+                    <!-- 2. Primer Ayudante -->
+                    <div id="dosi-card-assistant" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-cyan-500"></span>
+                            <div>
+                                <span class="text-white font-bold block text-[11px]">Primer Ayudante</span>
+                                <span class="text-[9px] text-slate-500" id="assistant-epp">Mandil (0.5mm) + Cuello</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="dose-val-assistant" class="text-emerald-400 font-bold block text-xs">0.3 µSv/h</span>
+                            <span class="text-[9px] text-slate-500" id="dose-accum-assistant">Acum: 0.0 µSv</span>
+                        </div>
+                    </div>
+
+                    <!-- 3. Arsenalera / Instrumentista -->
+                    <div id="dosi-card-nurse" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-pink-500"></span>
+                            <div>
+                                <span class="text-white font-bold block text-[11px]">Instrumentista Quirúrgica</span>
+                                <span class="text-[9px] text-slate-500" id="nurse-epp">Mandil (0.5mm) + Cuello</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="dose-val-nurse" class="text-emerald-400 font-bold block text-xs">0.1 µSv/h</span>
+                            <span class="text-[9px] text-slate-500" id="dose-accum-nurse">Acum: 0.0 µSv</span>
+                        </div>
+                    </div>
+
+                    <!-- 4. Anestesiólogo -->
+                    <div id="dosi-card-anesthetist" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <div>
+                                <span class="text-white font-bold block text-[11px]">Anestesiólogo (Cabecera)</span>
+                                <span class="text-[9px] text-slate-500" id="anes-epp">Mandil + Distancia 2.5m</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="dose-val-anesthetist" class="text-emerald-400 font-bold block text-xs">0.05 µSv/h</span>
+                            <span class="text-[9px] text-slate-500" id="dose-accum-anes">Acum: 0.0 µSv</span>
+                        </div>
+                    </div>
+
+                    <!-- 5. Tecnólogo Médico (Operador del Arco) -->
+                    <div id="dosi-card-tech" class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                            <div>
+                                <span class="text-white font-bold block text-[11px]">Tecnólogo Médico (Consola)</span>
+                                <span class="text-[9px] text-slate-500" id="tech-epp">Biombo Rodante + 3m</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span id="dose-val-tech" class="text-emerald-400 font-bold block text-xs">0.02 µSv/h</span>
+                            <span class="text-[9px] text-slate-500" id="dose-accum-tech">Acum: 0.0 µSv</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Límite Anual de Dosis ICRP -->
+                <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 text-[10px] text-slate-400 font-mono flex justify-between items-center">
+                    <span>Límite ICRP Dosis Efectiva Ocupacional:</span>
+                    <strong class="text-amber-400">20 mSv / año</strong>
+                </div>
+            </div>
+
+            <!-- TARJETA DE LA MISIÓN / PROTOCOLO CLÍNICO Y EVALUACIÓN -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3 flex-1 flex flex-col justify-between">
+                
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                        <span class="text-[10px] font-mono text-amber-400 bg-amber-950/60 border border-amber-800 px-2 py-0.5 rounded uppercase font-bold" id="mission-type-tag">
+                            TRAUMATOLOGÍA • CIRUGÍA DE FÉMUR
+                        </span>
+                    </div>
+
+                    <h3 id="mission-title" class="font-bold text-sm text-white leading-snug">
+                        Misión 1: Optimización de Radioprotección en Osteosíntesis
+                    </h3>
+
+                    <p id="mission-desc" class="text-xs text-slate-300 leading-relaxed">
+                        El cirujano solicita visión continua porque dice que la imagen parpadea, e invirtió el arco colocando el tubo sobre la mesa. ¡Peligro de alta dosis a cristalino! Corrige la configuración para mantener la dosis de todo el equipo por debajo de <strong>1.5 µSv/h</strong> durante la escopía.
+                    </p>
+
+                    <!-- Checklist de Condiciones ALARA para Aprobar -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-1.5 text-xs font-mono">
+                        <div class="text-slate-400 text-[10px] uppercase font-bold mb-1">Criterios de Seguridad Requeridos:</div>
+                        <div class="flex items-center gap-2" id="req-tube-pos">
+                            <span class="text-rose-400">❌</span>
+                            <span class="text-slate-300">Tubo de Rayos X posicionado ABAJO de la camilla</span>
+                        </div>
+                        <div class="flex items-center gap-2" id="req-skirt">
+                            <span class="text-emerald-400">✔️</span>
+                            <span class="text-slate-300">Faldón plomado de mesa desplegado</span>
+                        </div>
+                        <div class="flex items-center gap-2" id="req-fluoro-rate">
+                            <span class="text-emerald-400">✔️</span>
+                            <span class="text-slate-300">Tasa de fluoroscopía pulsada ≤ 7.5 fps</span>
+                        </div>
+                        <div class="flex items-center gap-2" id="req-max-dose">
+                            <span class="text-emerald-400">✔️</span>
+                            <span class="text-slate-300">Dosis máxima del cirujano &lt; 1.5 µSv/h</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ACCIONES DE VALIDACIÓN Y AVANCE -->
+                <div class="pt-2 border-t border-slate-800 space-y-2">
+                    <button id="btn-validate-mission" class="w-full py-2.5 px-4 bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 text-slate-950 font-black rounded-xl text-xs shadow-lg shadow-amber-900/40 transition flex items-center justify-center gap-2">
+                        <span>🛡️</span> Certificar Protocolo de Radioprotección
+                    </button>
+                    
+                    <button id="btn-next-mission" class="hidden w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold text-xs shadow-lg shadow-emerald-900/40 transition flex items-center justify-center gap-2">
+                        <span>➡️</span> Siguiente Misión Quirúrgica
+                    </button>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- MODAL DE FEEDBACK Y AUDITORÍA RADIOLÓGICA -->
+    <div id="feedback-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            
+            <div class="flex items-center gap-3">
+                <div id="modal-icon-badge" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl font-bold"></div>
+                <div>
+                    <h3 id="modal-title" class="font-bold text-base text-white"></h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-400"></p>
+                </div>
+            </div>
+
+            <div id="modal-body" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-slate-300 leading-relaxed space-y-2 font-mono"></div>
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button id="modal-close-btn" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition">
+                    Cerrar y Ajustar
+                </button>
+                <button id="modal-proceed-btn" class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded-xl text-xs font-bold transition">
+                    Avanzar Misión
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LOGICA JAVASCRIPT DEL SIMULADOR DE QUIRÓFANO -->
+    <script>
+        // --- 1. SINTETIZADOR DE AUDIO (WEB AUDIO API) ---
+        class ORSoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.fluoroBeepTimer = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+            playBeep(freq = 1100, duration = 0.06, vol = 0.08) {
+                if (!this.enabled) return;
+                this.init();
+                try {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start();
+                    osc.stop(this.ctx.currentTime + duration);
+                } catch(e) {}
+            }
+            startFluoroSound(fps = 7.5) {
+                this.stopFluoroSound();
+                if (!this.enabled) return;
+                const interval = (1 / fps) * 1000;
+                this.fluoroBeepTimer = setInterval(() => {
+                    this.playBeep(1200, 0.04, 0.04);
+                }, interval);
+            }
+            stopFluoroSound() {
+                if (this.fluoroBeepTimer) {
+                    clearInterval(this.fluoroBeepTimer);
+                    this.fluoroBeepTimer = null;
+                }
+            }
+            playSuccess() {
+                this.playBeep(523.25, 0.15, 0.12);
+                setTimeout(() => this.playBeep(659.25, 0.15, 0.12), 120);
+                setTimeout(() => this.playBeep(783.99, 0.25, 0.15), 240);
+            }
+            playAlarm() {
+                this.playBeep(350, 0.2, 0.15);
+                setTimeout(() => this.playBeep(280, 0.3, 0.18), 160);
+            }
+        }
+
+        const sound = new ORSoundManager();
+
+        // --- 2. BASE DE DATOS DE MISIONES QUIRÚRGICAS ---
+        const OR_MISSIONS = [
+            {
+                id: 1,
+                title: "Misión 1: Osteosíntesis de Fémur con Enclavado Endomedular",
+                specialty: "TRAUMATOLOGÍA • ENCLAVADO ENDOMEDULAR",
+                desc: "El cirujano invirtió accidentalmente el arco en C colocando el tubo emisor sobre la mesa para tener más espacio abajo. La radiación dispersa viaja directo a su tiroides y cristalino. Corrige a Tubo Abajo (PA), activa el faldón plomado y mantén la dosis máxima por debajo de 1.5 µSv/h.",
+                initialTubePos: "over", // Tubo arriba (incorrecto)
+                initialTableSkirt: false,
+                initialCeilingShield: false,
+                initialFps: 15,
+                maxAllowedDose: 1.5,
+                requiredTubePos: "under",
+                requiredSkirt: true,
+                explanation: "¡Excelente! Al colocar el tubo de rayos X debajo de la mesa y activar el faldón plomado, redujiste en un 92% la radiación dispersa hacia el tórax y ojos del cirujano y de la instrumentista."
+            },
+            {
+                id: 2,
+                title: "Misión 2: Artrodesis de Columna Lumbar con Tornillos Transpediculares",
+                specialty: "NEUROCIRUGÍA / RAQUIS • COLUMNA LUMBAR",
+                desc: "Para verificar la profundidad de los tornillos pediculares se requiere proyección lateral continua de 90°. La dispersión lateral impacta de lleno al cirujano que está pegado a la camilla. Activa el biombo colgante de techo, desplázalo 1 paso atrás y reduce la fluoroscopía a 7.5 fps.",
+                initialTubePos: "lateral",
+                initialTableSkirt: true,
+                initialCeilingShield: false,
+                initialFps: 15,
+                maxAllowedDose: 1.8,
+                requiredTubePos: "lateral",
+                requiredCeilingShield: true,
+                explanation: "¡Impecable protección de columna! En proyecciones laterales a 90°, el lado del tubo emisor genera una densa nube de dispersión. El biombo plomado colgante y el paso atrás amortiguaron el 95% del impacto."
+            },
+            {
+                id: 3,
+                title: "Misión 3: Reparación Endovascular de Aneurisma de Aorta (EVAR)",
+                specialty: "CIRUGÍA VASCULAR • EVAR PERIFÉRICA",
+                desc: "Procedimiento de larga duración con riesgo de sobreexposición cutánea y dosis acumulada elevada. Colima el campo al 50% para reducir el área de dispersión Compton y disminuye la tasa a 4 fps sin comprometer la navegación del stent.",
+                initialTubePos: "under",
+                initialTableSkirt: true,
+                initialCeilingShield: true,
+                initialFps: 15,
+                maxAllowedDose: 0.8,
+                requiredTubePos: "under",
+                requiredMaxFps: 7.5,
+                explanation: "¡Radioprotección intervencionista de élite! La colimación estricta y el empleo de baja tasa de pulsos (4 / 7.5 fps) minimizan la tasa de dosis acumulada (DAP) y salvaguardan al equipo durante cateterismos prolongados."
+            },
+            {
+                id: 4,
+                title: "Misión 4: Nefrolitotomía Percutánea Urológica (NLP)",
+                specialty: "UROLOGÍA • LITIASIS RENAL COMPLEJA",
+                desc: "El cirujano urólogo se encuentra sentado muy cerca del cáliz renal inferior. Verifica que tanto el cirujano como el primer ayudante y la instrumentista tengan el faldón y el biombo desplegados y que la dosis sea inferior a 1.0 µSv/h.",
+                initialTubePos: "under",
+                initialTableSkirt: false,
+                initialCeilingShield: false,
+                initialFps: 7.5,
+                maxAllowedDose: 1.0,
+                requiredTubePos: "under",
+                requiredSkirt: true,
+                requiredCeilingShield: true,
+                explanation: "¡Protección urológica confirmada! En posición sentado, las gónadas y el abdomen quedan al nivel de la camilla, por lo que el faldón plomado articulado es absolutamente indispensable."
+            },
+            {
+                id: 5,
+                title: "Misión 5: Cirugía Traumatológica Pediátrica (Fractura Suprahumeral)",
+                specialty: "PEDIATRÍA • REDUCCIÓN BAJO ESCOPÍA",
+                desc: "En pacientes pediátricos la sensibilidad a la radiación es hasta 10 veces mayor. Aplica la máxima optimización: Tubo abajo, colimación cerrada (< 50%), fluoroscopía a 4 fps y todos los blindajes desplegados para una dosis < 0.5 µSv/h.",
+                initialTubePos: "over",
+                initialTableSkirt: false,
+                initialCeilingShield: false,
+                initialFps: 15,
+                maxAllowedDose: 0.5,
+                requiredTubePos: "under",
+                requiredSkirt: true,
+                requiredCeilingShield: true,
+                explanation: "¡Maestría en radioprotección pediátrica! Has alcanzado los estándares más rigurosos de Image Gently y el OIEA, cuidando tanto al pequeño paciente como a todo el personal del pabellón."
+            }
+        ];
+
+        // --- 3. ESTADO GLOBAL DE LA APLICACIÓN ---
+        let currentMissionIdx = 0;
+        let score = 1000;
+        let isPedalPressed = false;
+        let tubePosition = "under"; // "under", "over", "lateral"
+        let hasTableSkirt = true;
+        let hasCeilingShield = true;
+        let fluoroFps = 7.5;
+        let collimationPct = 60;
+        let draggingMember = null;
+        let animFrame = null;
+        let wavePhase = 0;
+
+        // Personal médico en quirófano (Coordenadas x, y dentro del canvas 800x500)
+        // La mesa del paciente está en el centro: x: 340 a 460, y: 160 a 340
+        let teamMembers = [
+            { id: "surgeon", name: "Cirujano Principal", color: "#3b82f6", x: 260, y: 220, doseRate: 0.2, doseAccum: 0.0, epp: "Mandil (0.5mm) + Cuello + Lentes" },
+            { id: "assistant", name: "Primer Ayudante", color: "#06b6d4", x: 260, y: 280, doseRate: 0.3, doseAccum: 0.0, epp: "Mandil (0.5mm) + Cuello" },
+            { id: "nurse", name: "Instrumentista", color: "#ec4899", x: 240, y: 350, doseRate: 0.1, doseAccum: 0.0, epp: "Mandil (0.5mm) + Cuello" },
+            { id: "anesthetist", name: "Anestesiólogo", color: "#10b981", x: 400, y: 90, doseRate: 0.05, doseAccum: 0.0, epp: "Mandil + Distancia 2.5m" },
+            { id: "tech", name: "Tecnólogo Médico", color: "#f59e0b", x: 550, y: 380, doseRate: 0.02, doseAccum: 0.0, epp: "Biombo Rodante + 3m" }
+        ];
+
+        // Referencias del DOM
+        const canvas = document.getElementById('orCanvas');
+        const ctx = canvas.getContext('2d');
+        const btnPedal = document.getElementById('btn-pedal');
+        const xrayBanner = document.getElementById('xray-active-banner');
+        const hudFluoroMode = document.getElementById('hud-fluoro-mode');
+        const hudPedalStatus = document.getElementById('hud-pedal-status');
+        const hudGeometry = document.getElementById('hud-geometry');
+        const maxTeamDoseBadge = document.getElementById('max-team-dose');
+
+        const chkTableSkirt = document.getElementById('chk-table-skirt');
+        const chkCeilingShield = document.getElementById('chk-ceiling-shield');
+        const sliderCollimation = document.getElementById('slider-collimation');
+        const collimLabel = document.getElementById('collim-label');
+        const fpsLabel = document.getElementById('fps-label');
+        const tubeBadge = document.getElementById('tube-position-badge');
+
+        const missionBadge = document.getElementById('mission-badge');
+        const missionTypeTag = document.getElementById('mission-type-tag');
+        const missionTitle = document.getElementById('mission-title');
+        const missionDesc = document.getElementById('mission-desc');
+        const btnValidateMission = document.getElementById('btn-validate-mission');
+        const btnNextMission = document.getElementById('btn-next-mission');
+
+        // Checklist DOM
+        const reqTubePos = document.getElementById('req-tube-pos');
+        const reqSkirt = document.getElementById('req-skirt');
+        const reqFluoroRate = document.getElementById('req-fluoro-rate');
+        const reqMaxDose = document.getElementById('req-max-dose');
+
+        // Modal DOM
+        const feedbackModal = document.getElementById('feedback-modal');
+        const modalIconBadge = document.getElementById('modal-icon-badge');
+        const modalTitle = document.getElementById('modal-title');
+        const modalSubtitle = document.getElementById('modal-subtitle');
+        const modalBody = document.getElementById('modal-body');
+        const modalCloseBtn = document.getElementById('modal-close-btn');
+        const modalProceedBtn = document.getElementById('modal-proceed-btn');
+
+        // --- 4. MOTOR FÍSICO DE CÁLCULO DE DISPERSIÓN COMPTON ($1/d^2$) ---
+        function calculateDoseRates() {
+            // Centro del paciente (fuente principal de dispersión Compton)
+            const patientX = 400;
+            const patientY = 250;
+
+            // Factor base según posición del tubo:
+            // "over" (tubo arriba) genera dispersión ascendente masiva hacia el personal (x3.5)
+            // "under" (tubo abajo) la envía hacia el suelo (x1.0)
+            // "lateral" envía un lóbulo directo hacia el lado del tubo (x2.8 hacia la izquierda si el tubo está a la izquierda)
+            let geometryFactor = 1.0;
+            if (tubePosition === "over") geometryFactor = 3.8;
+            if (tubePosition === "lateral") geometryFactor = 2.4;
+
+            // Factor por tasa de fps
+            let fpsFactor = fluoroFps / 15.0; // 15 fps = 1.0, 7.5 fps = 0.5, 4 fps = 0.27
+
+            // Factor por colimación (collimationPct de 30% a 100%)
+            let collimFactor = collimationPct / 100.0;
+
+            let maxDose = 0.0;
+
+            teamMembers.forEach(m => {
+                if (!isPedalPressed) {
+                    m.doseRate = 0.0;
+                    return;
+                }
+
+                // Distancia en píxeles convertida a metros (60px = 1 metro)
+                const distPx = Math.hypot(m.x - patientX, m.y - patientY);
+                const distM = Math.max(0.6, distPx / 60.0);
+
+                // Ley del inverso del cuadrado: Dosis = Base / (distM^2)
+                let baseScatter = (24.0 * geometryFactor * fpsFactor * collimFactor) / (distM * distM);
+
+                // Atenuación por faldón plomado si está en la mitad inferior
+                if (hasTableSkirt) {
+                    baseScatter *= 0.25; // 75% reducción
+                }
+
+                // Atenuación por biombo colgante (protege especialmente al cirujano y ayudante)
+                if (hasCeilingShield && (m.id === "surgeon" || m.id === "assistant")) {
+                    baseScatter *= 0.15; // 85% reducción
+                }
+
+                // EPP básico (Mandil plomado 0.5 mm Pb eq reduce el 92%)
+                baseScatter *= 0.08;
+
+                m.doseRate = parseFloat(baseScatter.toFixed(2));
+                m.doseAccum = parseFloat((m.doseAccum + (m.doseRate * 0.0003)).toFixed(2));
+
+                if (m.doseRate > maxDose) {
+                    maxDose = m.doseRate;
+                }
+            });
+
+            // Actualizar interfaz dosimétrica
+            updateDosimeterUI(maxDose);
+            updateChecklistUI(maxDose);
+        }
+
+        function updateDosimeterUI(maxDose) {
+            maxTeamDoseBadge.textContent = `${maxDose.toFixed(2)} µSv/h`;
+            maxTeamDoseBadge.className = maxDose > 1.5 ? "text-red-400 font-bold" : (maxDose > 0.8 ? "text-amber-400 font-bold" : "text-emerald-400 font-bold");
+
+            teamMembers.forEach(m => {
+                const valElem = document.getElementById(`dose-val-${m.id}`);
+                const accumElem = document.getElementById(m.id === 'anesthetist' ? 'dose-accum-anes' : (m.id === 'tech' ? 'dose-accum-tech' : `dose-accum-${m.id}`));
+                if (valElem) {
+                    valElem.textContent = `${m.doseRate.toFixed(2)} µSv/h`;
+                    valElem.className = m.doseRate > 1.5 ? "text-red-400 font-bold block text-xs" : (m.doseRate > 0.6 ? "text-amber-400 font-bold block text-xs" : "text-emerald-400 font-bold block text-xs");
+                }
+                if (accumElem) {
+                    accumElem.textContent = `Acum: ${m.doseAccum.toFixed(2)} µSv`;
+                }
+            });
+        }
+
+        function updateChecklistUI(maxDose) {
+            const m = OR_MISSIONS[currentMissionIdx];
+
+            // 1. Tubo Abajo
+            const okTube = (tubePosition === m.requiredTubePos);
+            reqTubePos.innerHTML = `${okTube ? '<span class="text-emerald-400">✔️</span>' : '<span class="text-rose-400">❌</span>'} <span class="text-slate-300">Posición de Tubo correcta (${m.requiredTubePos === 'under' ? 'Tubo Abajo PA' : 'Lateral 90°'})</span>`;
+
+            // 2. Faldón
+            const okSkirt = hasTableSkirt || !m.requiredSkirt;
+            reqSkirt.innerHTML = `${okSkirt ? '<span class="text-emerald-400">✔️</span>' : '<span class="text-rose-400">❌</span>'} <span class="text-slate-300">Faldón plomado de mesa desplegado</span>`;
+
+            // 3. Tasa de fluoroscopía
+            const okFps = (fluoroFps <= 7.5);
+            reqFluoroRate.innerHTML = `${okFps ? '<span class="text-emerald-400">✔️</span>' : '<span class="text-rose-400">❌</span>'} <span class="text-slate-300">Tasa de fluoroscopía pulsada ≤ 7.5 fps</span>`;
+
+            // 4. Dosis máxima
+            const okDose = (maxDose <= m.maxAllowedDose);
+            reqMaxDose.innerHTML = `${okDose ? '<span class="text-emerald-400">✔️</span>' : '<span class="text-rose-400">❌</span>'} <span class="text-slate-300">Dosis máxima del personal ≤ ${m.maxAllowedDose} µSv/h</span>`;
+        }
+
+        // --- 5. RENDERIZADO DEL QUIRÓFANO EN VIVO (HTML5 CANVAS) ---
+        function renderORFrame() {
+            wavePhase += 0.08;
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Suelo del quirófano (baldosas grises estériles)
+            ctx.fillStyle = "#030712";
+            ctx.fillRect(0, 0, w, h);
+
+            // Rejilla de baldosas de pabellón
+            ctx.strokeStyle = "rgba(30, 41, 59, 0.4)";
+            ctx.lineWidth = 1;
+            for (let x = 0; x < w; x += 50) {
+                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+            }
+            for (let y = 0; y < h; y += 50) {
+                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+            }
+
+            const patientX = 400;
+            const patientY = 250;
+
+            // 1. RADIACIÓN DISPERSA (MAPA DE CALOR ISODOSIS COMPTON) SI HAY DISPARO
+            if (isPedalPressed) {
+                renderScatterHeatmap(ctx, patientX, patientY);
+            }
+
+            // 2. MESA QUIRÚRGICA Y PACIENTE
+            // Mesa de operaciones (Rectángulo central con sábana quirúrgica azul)
+            ctx.fillStyle = "#1e293b";
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 2;
+            ctx.fillRect(340, 160, 120, 180);
+            ctx.strokeRect(340, 160, 120, 180);
+
+            // Sábana quirúrgica verde/azul estéril
+            ctx.fillStyle = "#0e7490";
+            ctx.fillRect(350, 175, 100, 150);
+
+            // Paciente (Silueta anatómica acostada)
+            ctx.fillStyle = "#cbd5e1";
+            // Cabeza
+            ctx.beginPath(); ctx.arc(patientX, 150, 16, 0, Math.PI * 2); ctx.fill();
+            // Tórax y extremidades cubiertas
+            ctx.fillStyle = "#0891b2";
+            ctx.fillRect(360, 175, 80, 140);
+
+            // 3. ARCO EN C (ESTRUCTURA MECÁNICA EN FORMA DE C)
+            renderCArmStructure(ctx, patientX, patientY);
+
+            // 4. FALDONES Y BIOMBOS PLOMADOS
+            if (hasTableSkirt) {
+                // Faldón de mesa plomado (Franja plomada grisácea a lo largo del costado)
+                ctx.fillStyle = "rgba(71, 85, 105, 0.95)";
+                ctx.strokeStyle = "#fbbf24";
+                ctx.lineWidth = 1.5;
+                ctx.fillRect(330, 170, 12, 160);
+                ctx.strokeRect(330, 170, 12, 160);
+                // Líneas de plomo
+                ctx.fillStyle = "#fbbf24";
+                ctx.font = "8px 'JetBrains Mono'";
+                ctx.fillText("0.5mm Pb", 310, 255);
+            }
+
+            if (hasCeilingShield) {
+                // Biombo acrílico plomado colgante de techo entre paciente y cirujano
+                ctx.fillStyle = "rgba(56, 189, 248, 0.35)";
+                ctx.strokeStyle = "#38bdf8";
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(310, 190, 8, 120, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = "#38bdf8";
+                ctx.font = "8px 'JetBrains Mono'";
+                ctx.fillText("BIOMBO", 305, 182);
+            }
+
+            // 5. PERSONAL QUIRÚRGICO (FIGURAS ARRASTRABLES)
+            teamMembers.forEach(m => {
+                renderTeamMember(ctx, m);
+            });
+
+            animFrame = requestAnimationFrame(renderORFrame);
+        }
+
+        // Renderizado del mapa de dispersión de radiación (isodosis Compton)
+        function renderScatterHeatmap(ctx, px, py) {
+            ctx.save();
+
+            // Ondas expansivas concéntricas de radiación
+            const pulse = (Math.sin(wavePhase) + 1) * 0.5;
+            let intensity = tubePosition === "over" ? 1.0 : (tubePosition === "lateral" ? 0.75 : 0.4);
+
+            // Gradiente radial de radiación dispersa
+            const rad = ctx.createRadialGradient(px, py, 20, px, py, 260);
+            rad.addColorStop(0, `rgba(239, 68, 68, ${0.75 * intensity})`);
+            rad.addColorStop(0.3, `rgba(249, 115, 22, ${0.45 * intensity})`);
+            rad.addColorStop(0.7, `rgba(234, 179, 8, ${0.2 * intensity})`);
+            rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = rad;
+            ctx.beginPath();
+            ctx.arc(px, py, 260 + pulse * 10, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sombra acústica/blindaje de plomo proyectada detrás de los biombos
+            if (hasCeilingShield) {
+                ctx.fillStyle = "rgba(2, 6, 23, 0.75)";
+                ctx.beginPath();
+                ctx.moveTo(310, 190);
+                ctx.lineTo(160, 140);
+                ctx.lineTo(160, 360);
+                ctx.lineTo(310, 310);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        // Estructura del Arco en C
+        function renderCArmStructure(ctx, px, py) {
+            ctx.save();
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 14;
+
+            // Arco circular alrededor del paciente
+            ctx.beginPath();
+            if (tubePosition === "under") {
+                // Tubo bajo camilla: El detector está arriba (visible)
+                ctx.arc(px, py, 95, -Math.PI * 0.8, -Math.PI * 0.2);
+                ctx.stroke();
+
+                // Detector Plano / Intensificador de imagen (cubo superior)
+                ctx.fillStyle = "#0284c7";
+                ctx.fillRect(px - 28, py - 120, 56, 32);
+                ctx.strokeRect(px - 28, py - 120, 56, 32);
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 9px 'JetBrains Mono'";
+                ctx.textAlign = "center";
+                ctx.fillText("DETECTOR", px, py - 100);
+
+                // Tubo de rayos X (abajo, simulado con icono)
+                ctx.fillStyle = "#dc2626";
+                ctx.beginPath();
+                ctx.arc(px, py + 105, 16, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#ffffff";
+                ctx.fillText("TUBO ⬇️", px, py + 108);
+
+            } else if (tubePosition === "over") {
+                // Tubo sobre camilla: El tubo emisor está ARRIBA (peligro para ojos)
+                ctx.arc(px, py, 95, Math.PI * 0.2, Math.PI * 0.8);
+                ctx.stroke();
+
+                // Tubo emisor arriba
+                ctx.fillStyle = "#dc2626";
+                ctx.fillRect(px - 28, py - 120, 56, 32);
+                ctx.strokeRect(px - 28, py - 120, 56, 32);
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 9px 'JetBrains Mono'";
+                ctx.textAlign = "center";
+                ctx.fillText("TUBO ⬆️", px, py - 100);
+
+                // Detector abajo
+                ctx.fillStyle = "#0284c7";
+                ctx.beginPath();
+                ctx.arc(px, py + 105, 16, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = "#ffffff";
+                ctx.fillText("DETECTOR", px, py + 108);
+
+            } else {
+                // Posición lateral (90°)
+                ctx.arc(px, py, 95, -Math.PI * 0.3, Math.PI * 0.3);
+                ctx.stroke();
+
+                // Tubo a la derecha emitiendo hacia la izquierda
+                ctx.fillStyle = "#dc2626";
+                ctx.fillRect(px + 80, py - 20, 35, 40);
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 8px 'JetBrains Mono'";
+                ctx.fillText("TUBO", px + 97, py + 4);
+
+                // Detector a la izquierda
+                ctx.fillStyle = "#0284c7";
+                ctx.fillRect(px - 115, py - 20, 35, 40);
+                ctx.fillStyle = "#ffffff";
+                ctx.fillText("DET", px - 97, py + 4);
+            }
+
+            ctx.restore();
+        }
+
+        // Renderizado del personal quirúrgico
+        function renderTeamMember(ctx, m) {
+            ctx.save();
+            const r = 18;
+
+            // Círculo del cuerpo
+            ctx.fillStyle = m.color;
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Borde dosimétrico (verde si baja dosis, rojo si alta dosis)
+            ctx.strokeStyle = m.doseRate > 1.5 ? "#ef4444" : (m.doseRate > 0.6 ? "#f59e0b" : "#10b981");
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Letra inicial del rol
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 11px 'JetBrains Mono'";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(m.name.charAt(0), m.x, m.y);
+
+            // Etiqueta flotante con nombre y dosis
+            ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+            ctx.fillRect(m.x - 45, m.y + 22, 90, 16);
+            ctx.strokeStyle = "#334155";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(m.x - 45, m.y + 22, 90, 16);
+
+            ctx.fillStyle = m.doseRate > 1.5 ? "#ef4444" : "#f8fafc";
+            ctx.font = "bold 9px 'JetBrains Mono'";
+            ctx.fillText(`${m.doseRate.toFixed(2)} µSv/h`, m.x, m.y + 30);
+
+            ctx.restore();
+        }
+
+        // --- 6. EVENTOS E INTERACCIÓN DE QUIRÓFANO ---
+        function setupEventListeners() {
+            // Pedal de disparo (Mouse & Touch)
+            const startShooting = () => {
+                isPedalPressed = true;
+                xrayBanner.classList.remove('hidden');
+                hudPedalStatus.textContent = "PEDAL: ACTIVO (RX ON)";
+                hudPedalStatus.className = "text-red-400 font-bold animate-pulse";
+                sound.startFluoroSound(fluoroFps);
+                calculateDoseRates();
+            };
+
+            const stopShooting = () => {
+                isPedalPressed = false;
+                xrayBanner.classList.add('hidden');
+                hudPedalStatus.textContent = "PEDAL: LIBERADO";
+                hudPedalStatus.className = "text-slate-500";
+                sound.stopFluoroSound();
+                calculateDoseRates();
+            };
+
+            btnPedal.addEventListener('mousedown', startShooting);
+            window.addEventListener('mouseup', () => { if (isPedalPressed) stopShooting(); });
+            btnPedal.addEventListener('touchstart', (e) => { e.preventDefault(); startShooting(); });
+            window.addEventListener('touchend', () => { if (isPedalPressed) stopShooting(); });
+
+            // Posición del tubo
+            document.getElementById('btn-tube-under').addEventListener('click', () => setTubePosition("under"));
+            document.getElementById('btn-tube-over').addEventListener('click', () => setTubePosition("over"));
+            document.getElementById('btn-tube-lateral').addEventListener('click', () => setTubePosition("lateral"));
+
+            // Blindajes plomados
+            chkTableSkirt.addEventListener('change', (e) => {
+                hasTableSkirt = e.target.checked;
+                calculateDoseRates();
+                sound.playBeep(900, 0.04);
+            });
+
+            chkCeilingShield.addEventListener('change', (e) => {
+                hasCeilingShield = e.target.checked;
+                calculateDoseRates();
+                sound.playBeep(900, 0.04);
+            });
+
+            // Tasa de fluoroscopía
+            document.getElementById('btn-fps-4').addEventListener('click', () => setFluoroFps(4));
+            document.getElementById('btn-fps-7').addEventListener('click', () => setFluoroFps(7.5));
+            document.getElementById('btn-fps-15').addEventListener('click', () => setFluoroFps(15));
+
+            // Colimación
+            sliderCollimation.addEventListener('input', (e) => {
+                collimationPct = parseInt(e.target.value);
+                collimLabel.textContent = `Colimado ${collimationPct}%`;
+                calculateDoseRates();
+            });
+
+            // Arrastrar personal médico en el canvas
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const mx = (e.clientX - rect.left) * scaleX;
+                const my = (e.clientY - rect.top) * scaleY;
+
+                teamMembers.forEach(m => {
+                    if (Math.hypot(m.x - mx, m.y - my) <= 22) {
+                        draggingMember = m;
+                    }
+                });
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!draggingMember) return;
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                const mx = (e.clientX - rect.left) * scaleX;
+                const my = (e.clientY - rect.top) * scaleY;
+
+                // Restricciones de bordes
+                draggingMember.x = Math.max(30, Math.min(canvas.width - 30, mx));
+                draggingMember.y = Math.max(30, Math.min(canvas.height - 30, my));
+
+                calculateDoseRates();
+            });
+
+            window.addEventListener('mouseup', () => {
+                draggingMember = null;
+            });
+
+            // Sonido
+            document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
+                sound.enabled = !sound.enabled;
+                e.target.textContent = sound.enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF";
+            });
+
+            // Validación de Misión
+            btnValidateMission.addEventListener('click', validateMission);
+            btnNextMission.addEventListener('click', nextMission);
+            modalProceedBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+                nextMission();
+            });
+            modalCloseBtn.addEventListener('click', () => {
+                feedbackModal.classList.add('hidden');
+            });
+        }
+
+        function setTubePosition(pos) {
+            tubePosition = pos;
+            document.querySelectorAll('.pos-tube-btn').forEach(b => {
+                b.classList.remove('bg-emerald-950/70', 'border-emerald-600', 'text-emerald-200');
+                b.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-300');
+            });
+
+            if (pos === "under") {
+                document.getElementById('btn-tube-under').classList.add('bg-emerald-950/70', 'border-emerald-600', 'text-emerald-200');
+                tubeBadge.textContent = "Tubo ABAJO (PA Óptima)";
+                tubeBadge.className = "font-mono text-xs text-emerald-400 bg-emerald-950/50 px-2 py-0.5 rounded border border-emerald-800";
+                hudGeometry.textContent = "TUBO: BAJO CAMILLA (PA RECOMENDADA)";
+            } else if (pos === "over") {
+                document.getElementById('btn-tube-over').classList.add('bg-rose-950/70', 'border-rose-600', 'text-rose-200');
+                tubeBadge.textContent = "Tubo ARRIBA (Peligro Ojos)";
+                tubeBadge.className = "font-mono text-xs text-red-400 bg-red-950/50 px-2 py-0.5 rounded border border-red-800";
+                hudGeometry.textContent = "TUBO: SOBRE CAMILLA (ALTA DISPERSIÓN OCULAR)";
+            } else {
+                document.getElementById('btn-tube-lateral').classList.add('bg-amber-950/70', 'border-amber-600', 'text-amber-200');
+                tubeBadge.textContent = "Lateral 90°";
+                tubeBadge.className = "font-mono text-xs text-amber-400 bg-amber-950/50 px-2 py-0.5 rounded border border-amber-800";
+                hudGeometry.textContent = "TUBO: LATERAL 90° (DISPERSIÓN ASIMÉTRICA)";
+            }
+
+            calculateDoseRates();
+            sound.playBeep(800, 0.05);
+        }
+
+        function setFluoroFps(fps) {
+            fluoroFps = fps;
+            document.querySelectorAll('.fps-btn').forEach(b => {
+                b.classList.remove('bg-amber-950/80', 'border-amber-600', 'text-amber-200', 'font-bold');
+                b.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-300');
+            });
+
+            if (fps === 4) {
+                document.getElementById('btn-fps-4').classList.add('bg-amber-950/80', 'border-amber-600', 'text-amber-200', 'font-bold');
+                fpsLabel.textContent = "4 fps (Ahorro 73%)";
+                hudFluoroMode.textContent = "PULSADA (4.0 fps)";
+            } else if (fps === 7.5) {
+                document.getElementById('btn-fps-7').classList.add('bg-amber-950/80', 'border-amber-600', 'text-amber-200', 'font-bold');
+                fpsLabel.textContent = "7.5 fps (Ahorro 50%)";
+                hudFluoroMode.textContent = "PULSADA (7.5 fps)";
+            } else {
+                document.getElementById('btn-fps-15').classList.add('bg-amber-950/80', 'border-amber-600', 'text-amber-200', 'font-bold');
+                fpsLabel.textContent = "15 fps (Estándar)";
+                hudFluoroMode.textContent = "CONTINUA / 15 fps";
+            }
+
+            calculateDoseRates();
+            sound.playBeep(950, 0.04);
+        }
+
+        // --- 7. CARGA Y VALIDACIÓN DE MISIONES ---
+        function loadMission(index) {
+            currentMissionIdx = index;
+            const m = OR_MISSIONS[currentMissionIdx];
+
+            missionBadge.textContent = `MISIÓN ${m.id} / ${OR_MISSIONS.length}`;
+            missionTypeTag.textContent = m.specialty;
+            missionTitle.textContent = m.title;
+            missionDesc.textContent = m.desc;
+
+            // Restablecer posición del tubo inicial de la misión
+            setTubePosition(m.initialTubePos);
+            chkTableSkirt.checked = m.initialTableSkirt;
+            hasTableSkirt = m.initialTableSkirt;
+            chkCeilingShield.checked = m.initialCeilingShield;
+            hasCeilingShield = m.initialCeilingShield;
+            setFluoroFps(m.initialFps);
+
+            btnNextMission.classList.add('hidden');
+            btnValidateMission.classList.remove('hidden');
+
+            calculateDoseRates();
+        }
+
+        function validateMission() {
+            const m = OR_MISSIONS[currentMissionIdx];
+            
+            // Simular cálculo de dosis durante disparo de prueba
+            isPedalPressed = true;
+            calculateDoseRates();
+            isPedalPressed = false;
+
+            const maxDose = Math.max(...teamMembers.map(t => t.doseRate));
+            const okTube = (tubePosition === m.requiredTubePos);
+            const okSkirt = hasTableSkirt || !m.requiredSkirt;
+            const okCeiling = hasCeilingShield || !m.requiredCeilingShield;
+            const okFps = (fluoroFps <= (m.requiredMaxFps || 7.5));
+            const okDose = (maxDose <= m.maxAllowedDose);
+
+            const isAllCorrect = okTube && okSkirt && okCeiling && okFps && okDose;
+
+            if (isAllCorrect) {
+                sound.playSuccess();
+                score += 350;
+                
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl";
+                modalIconBadge.textContent = "🛡️";
+                modalTitle.textContent = "¡PROTOCOLO RADIOLÓGICO CERTIFICADO!";
+                modalSubtitle.textContent = "Cumplimiento estricto de Guías ICRP 117";
+
+                modalBody.innerHTML = `
+                    <p class="text-emerald-300 font-bold mb-2">✔️ ${m.explanation}</p>
+                    <p class="text-slate-400"><strong>Dosis máxima alcanzada:</strong> ${maxDose.toFixed(2)} µSv/h (Excelente margen de seguridad).</p>
+                    <p class="text-slate-400"><strong>Puntaje ganado:</strong> +350 PTS en radioprotección quirúrgica.</p>
+                `;
+
+                btnValidateMission.classList.add('hidden');
+                btnNextMission.classList.remove('hidden');
+            } else {
+                sound.playAlarm();
+                score = Math.max(0, score - 80);
+
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-rose-950 border border-rose-500/50 flex items-center justify-center text-rose-400 text-2xl";
+                modalIconBadge.textContent = "⚠️";
+                modalTitle.textContent = "FALLO EN CRITERIOS ALARA";
+                modalSubtitle.textContent = "Niveles de dispersión inaceptables en quirófano";
+
+                let details = "<ul class='list-disc pl-4 space-y-1 text-slate-300'>";
+                if (!okTube) details += `<li><strong>Posición del Tubo:</strong> Debe estar ${m.requiredTubePos === 'under' ? 'ABAJO de la camilla' : 'en ángulo LATERAL estricto'}.</li>`;
+                if (!okSkirt) details += "<li><strong>Faldón Plomado:</strong> Es necesario desplegar el faldón de camilla para atenuar la radiación hacia las piernas.</li>";
+                if (!okCeiling) details += "<li><strong>Biombo Colgante:</strong> Debes interponer el biombo de cristal plomado para cubrir el campo del cirujano.</li>";
+                if (!okFps) details += "<li><strong>Tasa de Fluoroscopía:</strong> Reduce los pulsos a 7.5 fps o 4 fps para evitar dosis excesiva.</li>";
+                if (!okDose) details += `<li><strong>Dosis Máxima:</strong> La tasa instantánea (${maxDose.toFixed(2)} µSv/h) supera el umbral límite permitido (${m.maxAllowedDose} µSv/h). Aleja al personal ($1/d^2$).</li>`;
+                details += "</ul>";
+
+                modalBody.innerHTML = `
+                    <p class="text-rose-300 font-bold mb-2">Puntos críticos a corregir:</p>
+                    ${details}
+                    <p class="text-slate-400 mt-2">Ajusta los parámetros en la consola y mantén presionado el pedal para recalcular la dispersión.</p>
+                `;
+            }
+
+            feedbackModal.classList.remove('hidden');
+        }
+
+        function nextMission() {
+            if (currentMissionIdx < OR_MISSIONS.length - 1) {
+                loadMission(currentMissionIdx + 1);
+            } else {
+                alert(`¡Felicitaciones! Has completado todas las misiones de Radioprotección en Pabellón Quirúrgico. Puntaje final: ${score} PTS.`);
+                loadMission(0);
+            }
+        }
+
+        // Inicialización
+        window.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            loadMission(0);
+            renderORFrame();
+        });
+    </script>
+</body>
+</html>

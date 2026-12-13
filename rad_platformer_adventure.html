@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Super Rad-Boy: Gantry Platformer | Aventura de Plataformas 2D en Imagenología</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow: hidden;
+            background-color: #030712;
+        }
+
+        .arcade-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Scanlines Retro */
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 3px;
+            pointer-events: none;
+        }
+
+        /* Efecto de pantalla temblorosa */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            20%, 60% { transform: translate(-4px, 2px); }
+            40%, 80% { transform: translate(4px, -2px); }
+        }
+        .shake-screen {
+            animation: shake 0.25s ease-out;
+        }
+    </style>
+</head>
+<body id="game-body" class="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black text-slate-100">
+
+    <!-- OVERLAYS SCANLINES -->
+    <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
+
+    <!-- HUD SUPERIOR DEL PLATAFORMERO -->
+    <header class="absolute top-0 left-0 right-0 z-30 px-4 py-2.5 flex items-center justify-between gap-3 pointer-events-auto bg-gradient-to-b from-slate-950/90 via-slate-950/40 to-transparent">
+        
+        <!-- Puntuación y Vidas (Corazones) -->
+        <div class="flex items-center gap-4">
+            <div class="flex flex-col">
+                <span class="arcade-font text-[9px] text-amber-400">PUNTOS</span>
+                <span id="hud-score" class="arcade-font text-xs sm:text-sm text-white">00000</span>
+            </div>
+            <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl">
+                <span class="text-sm">❤️</span>
+                <span id="hud-lives" class="arcade-font text-xs text-rose-400 font-bold">x3</span>
+            </div>
+        </div>
+
+        <!-- Monedas de Plomo (Pb) y Mundo -->
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-3 py-1 rounded-xl">
+                <span class="text-amber-400 text-sm">🪙</span>
+                <span id="hud-coins" class="arcade-font text-xs text-amber-300">x00</span>
+            </div>
+            <div class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl text-xs mono-console font-bold">
+                <span class="text-slate-400">FASE:</span>
+                <span id="hud-stage" class="text-cyan-400">1-1 BÚNKER TC</span>
+            </div>
+        </div>
+
+        <!-- Tiempo y Controles -->
+        <div class="flex items-center gap-3">
+            <div class="flex flex-col items-end">
+                <span class="arcade-font text-[9px] text-slate-400">TIEMPO</span>
+                <span id="hud-time" class="arcade-font text-xs sm:text-sm text-amber-300">300</span>
+            </div>
+            <button onclick="toggleAudio()" id="btn-sound" class="p-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
+                🔊
+            </button>
+            <a href="index.html" class="p-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
+                🚪
+            </a>
+        </div>
+    </header>
+
+    <!-- LIENZO DE JUEGO (CANVAS 2D) -->
+    <canvas id="platform-canvas" class="w-full h-full block bg-[#050914] cursor-pointer"></canvas>
+
+    <!-- CONTROLES TÁCTILES / ON-SCREEN PARA DISPOSITIVOS TÁCTILES -->
+    <div class="absolute bottom-4 left-4 right-4 z-30 flex items-end justify-between pointer-events-none">
+        <!-- D-Pad Izquierda / Derecha -->
+        <div class="pointer-events-auto bg-slate-950/70 p-2 rounded-2xl border border-slate-800 flex gap-2">
+            <button onmousedown="setVirtualKey('ArrowLeft', true)" onmouseup="setVirtualKey('ArrowLeft', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">◀</button>
+            <button onmousedown="setVirtualKey('ArrowRight', true)" onmouseup="setVirtualKey('ArrowRight', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">▶</button>
+        </div>
+        <!-- Botones Salto y Disparo -->
+        <div class="pointer-events-auto bg-slate-950/70 p-2 rounded-2xl border border-slate-800 flex gap-2">
+            <button onclick="playerShoot()" class="w-12 h-12 rounded-xl bg-cyan-600 text-slate-950 font-black text-xs active:scale-95">DISPARO</button>
+            <button onmousedown="setVirtualKey('Space', true)" onmouseup="setVirtualKey('Space', false)" class="w-14 h-12 rounded-xl bg-amber-500 text-slate-950 font-black text-sm active:scale-95">SALTO ▲</button>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE INICIO (TITLE SCREEN) -->
+    <div id="start-screen" class="absolute inset-0 z-40 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-md w-full flex flex-col items-center gap-4 bg-slate-900/90 border-2 border-cyan-500/70 p-6 rounded-3xl shadow-2xl">
+            <span class="text-5xl">🧑‍🚀</span>
+            <div>
+                <span class="arcade-font text-[10px] text-cyan-400">AVENTURA DE PLATAFORMAS 2D</span>
+                <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">SUPER RAD-BOY</h1>
+                <p class="text-xs text-slate-400 mt-1">El Héroe del Plomo contra el Caos Cuántico</p>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed text-left bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+                Corre y salta por los niveles del hospital. Salta sobre los fotones dispersos, recolecta monedas de plomo (Pb), obtén el colimador láser y llega a la consola PACS al final de cada fase.
+            </p>
+
+            <div class="text-[11px] text-slate-400 mono-console bg-slate-950/70 p-3 rounded-xl border border-slate-800 w-full text-left grid grid-cols-2 gap-2">
+                <div><b>A / D / ◀ ▶:</b> Correr</div>
+                <div><b>W / ESPACIO:</b> Saltar (Doble salto)</div>
+                <div><b>J / Z:</b> Disparar Haz Láser</div>
+                <div><b>Salto sobre enemigos:</b> Aplastar</div>
+            </div>
+
+            <button onclick="startGame()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
+                ¡Iniciar Aventura! ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE GAME OVER -->
+    <div id="gameover-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-xs w-full bg-slate-900 border-2 border-rose-600 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
+            <span class="text-5xl">☠️</span>
+            <div>
+                <h2 class="arcade-font text-xl text-rose-500 uppercase">GAME OVER</h2>
+                <p class="text-xs text-slate-400 mt-1">Te has quedado sin vidas en el búnker.</p>
+            </div>
+
+            <button onclick="restartGame()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider transition shadow-lg">
+                Reintentar Nivel 🔄
+            </button>
+            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
+                Volver al Hub Rad-Play
+            </a>
+        </div>
+    </div>
+
+    <!-- MODAL DE NIVEL COMPLETADO (STAGE CLEAR) -->
+    <div id="stage-clear-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-sm w-full bg-slate-900 border-2 border-emerald-500 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
+            <span class="text-5xl">🚩</span>
+            <div>
+                <span class="arcade-font text-[10px] text-emerald-400">¡FASE SUPERADA!</span>
+                <h2 class="text-2xl font-black text-white mt-1">Consola PACS Conectada</h2>
+                <p class="text-xs text-slate-300 mt-1">Has restaurado la red diagnóstica de la sala.</p>
+            </div>
+
+            <div class="w-full bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs mono-console flex flex-col gap-1.5 text-left">
+                <div class="flex justify-between text-slate-400">Puntuación Total: <span id="clear-score" class="font-bold text-white">4,850</span></div>
+                <div class="flex justify-between text-slate-400">Monedas Pb: <span id="clear-coins" class="font-bold text-amber-400">18</span></div>
+            </div>
+
+            <button onclick="nextStage()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
+                Siguiente Nivel ➔
+            </button>
+            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
+                Volver al Menú Principal
+            </a>
+        </div>
+    </div>
+
+    <!-- MOTOR DEL JUEGO DE PLATAFORMAS (ES6) -->
+    <script>
+        // ==========================================
+        // SISTEMA DE AUDIO PROCEDIMENTAL
+        // ==========================================
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+        }
+
+        function playTone(freq, type = 'square', duration = 0.1, vol = 0.1) {
+            if (isAudioMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxJump() {
+            playTone(320, 'square', 0.12, 0.15);
+            setTimeout(() => playTone(640, 'square', 0.14, 0.15), 60);
+        }
+
+        function sfxCoin() {
+            playTone(987, 'sine', 0.08, 0.15);
+            setTimeout(() => playTone(1318, 'sine', 0.18, 0.18), 70);
+        }
+
+        function sfxStomp() {
+            playTone(160, 'sawtooth', 0.1, 0.2);
+            setTimeout(() => playTone(80, 'noise', 0.15, 0.2), 40);
+        }
+
+        function sfxShoot() {
+            playTone(720, 'triangle', 0.08, 0.1);
+        }
+
+        function sfxStageClear() {
+            playTone(523, 'triangle', 0.12, 0.2);
+            setTimeout(() => playTone(659, 'triangle', 0.12, 0.2), 100);
+            setTimeout(() => playTone(784, 'triangle', 0.12, 0.2), 200);
+            setTimeout(() => playTone(1046, 'triangle', 0.35, 0.25), 300);
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
+        }
+
+        // ==========================================
+        // MOTOR DE FÍSICA Y NIVEL (CANVAS 2D)
+        // ==========================================
+        const canvas = document.getElementById('platform-canvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let gameState = 'menu'; // menu, playing, clear, gameover
+        let score = 0;
+        let lives = 3;
+        let coins = 0;
+        let levelTime = 300;
+        let timeInterval = null;
+        let currentStageIdx = 1;
+
+        // Entidad del Jugador
+        const player = {
+            x: 80,
+            y: 300,
+            width: 32,
+            height: 44,
+            vx: 0,
+            vy: 0,
+            speed: 4.8,
+            jumpPower: -13.5,
+            isGrounded: false,
+            canDoubleJump: true,
+            facingRight: true,
+            hasLaserGun: true,
+            invincibleTimer: 0
+        };
+
+        const gravity = 0.65;
+        let cameraX = 0;
+
+        // Teclas activas
+        const keys = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, a: false, d: false, w: false, ' ': false };
+
+        window.addEventListener('keydown', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
+            if (e.key === ' ' || e.code === 'Space' || e.key === 'w' || e.key === 'ArrowUp') {
+                playerJump();
+            }
+            if (e.key === 'j' || e.key === 'J' || e.key === 'z' || e.key === 'Z') {
+                playerShoot();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+        });
+
+        function setVirtualKey(key, isDown) {
+            if (key === 'Space' && isDown) playerJump();
+            else keys[key] = isDown;
+        }
+
+        // Elementos del Nivel
+        let platforms = [];
+        let enemies = [];
+        let coinsList = [];
+        let projectiles = [];
+        let particles = [];
+        let flagpole = { x: 3800, y: 150, height: 350 };
+
+        // ==========================================
+        // CARGA Y GENERACIÓN DEL NIVEL
+        // ==========================================
+        function buildStage(stageNum) {
+            platforms = [];
+            enemies = [];
+            coinsList = [];
+            projectiles = [];
+            particles = [];
+
+            // Suelo base continuo con algunos huecos/precipicios
+            let cx = 0;
+            while (cx < 4200) {
+                // Precipicio cada ~900 px
+                if (cx > 600 && cx % 900 === 0) {
+                    cx += 180; // hueco
+                    continue;
+                }
+                const blockWidth = 120;
+                platforms.push({ x: cx, y: canvas.height - 70, width: blockWidth, height: 80, type: 'ground' });
+                cx += blockWidth;
+            }
+
+            // Plataformas flotantes y bloques con premios
+            const floatData = [
+                { x: 300, y: canvas.height - 180, w: 160 },
+                { x: 550, y: canvas.height - 240, w: 120 },
+                { x: 750, y: canvas.height - 180, w: 140 },
+                { x: 1050, y: canvas.height - 220, w: 180 },
+                { x: 1350, y: canvas.height - 280, w: 140 },
+                { x: 1650, y: canvas.height - 200, w: 200 },
+                { x: 2000, y: canvas.height - 260, w: 150 },
+                { x: 2300, y: canvas.height - 200, w: 160 },
+                { x: 2600, y: canvas.height - 240, w: 180 },
+                { x: 2950, y: canvas.height - 280, w: 140 },
+                { x: 3300, y: canvas.height - 200, w: 200 }
+            ];
+
+            floatData.forEach(p => {
+                platforms.push({ x: p.x, y: p.y, width: p.w, height: 24, type: 'pipe' });
+                // Monedas sobre la plataforma
+                for (let mx = p.x + 20; mx < p.x + p.w - 10; mx += 35) {
+                    coinsList.push({ x: mx, y: p.y - 30, collected: false });
+                }
+            });
+
+            // Enemigos patrulleros (Fotones rebeldes / Ánodos)
+            const enemySpawns = [450, 800, 1150, 1450, 1850, 2200, 2500, 2850, 3100, 3450];
+            enemySpawns.forEach(ex => {
+                enemies.push({
+                    x: ex,
+                    y: canvas.height - 110,
+                    width: 28,
+                    height: 28,
+                    vx: -1.6,
+                    alive: true,
+                    type: Math.random() > 0.5 ? 'photon' : 'scatter'
+                });
+            });
+
+            flagpole.x = 3850;
+            flagpole.y = canvas.height - 420;
+            flagpole.height = 350;
+
+            // Reiniciar jugador
+            player.x = 80;
+            player.y = canvas.height - 150;
+            player.vx = 0; player.vy = 0;
+            cameraX = 0;
+            levelTime = 300;
+        }
+
+        // ==========================================
+        // BUCLE PRINCIPAL DE JUEGO (60 FPS)
+        // ==========================================
+        function gameLoop() {
+            if (gameState === 'playing') {
+                updatePlayer();
+                updateEnemies();
+                updateProjectiles();
+                updateCamera();
+            }
+
+            renderGame();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // FÍSICA Y CONTROL DEL JUGADOR
+        // ==========================================
+        function updatePlayer() {
+            // Movimiento horizontal
+            player.vx = 0;
+            if (keys.a || keys.ArrowLeft) {
+                player.vx = -player.speed;
+                player.facingRight = false;
+            }
+            if (keys.d || keys.ArrowRight) {
+                player.vx = player.speed;
+                player.facingRight = true;
+            }
+
+            // Aplicar gravedad
+            player.vy += gravity;
+
+            // Mover en X y chequear colisiones
+            player.x += player.vx;
+            checkPlatformCollisionX();
+
+            // Mover en Y y chequear colisiones
+            player.y += player.vy;
+            player.isGrounded = false;
+            checkPlatformCollisionY();
+
+            // Invulnerabilidad
+            if (player.invincibleTimer > 0) player.invincibleTimer--;
+
+            // Caída al precipicio
+            if (player.y > canvas.height + 60) {
+                takePlayerDamage();
+            }
+
+            // Monedas
+            coinsList.forEach(c => {
+                if (!c.collected && Math.hypot(player.x - c.x, player.y - c.y) < 28) {
+                    c.collected = true;
+                    coins++;
+                    score += 100;
+                    sfxCoin();
+                    updateHUD();
+                }
+            });
+
+            // Llegada a la Meta (Flagpole PACS)
+            if (player.x > flagpole.x && Math.abs(player.y - flagpole.y) < flagpole.height) {
+                completeStage();
+            }
+        }
+
+        function playerJump() {
+            if (gameState !== 'playing') return;
+            if (player.isGrounded) {
+                player.vy = player.jumpPower;
+                player.isGrounded = false;
+                player.canDoubleJump = true;
+                sfxJump();
+            } else if (player.canDoubleJump) {
+                player.vy = player.jumpPower * 0.9;
+                player.canDoubleJump = false;
+                sfxJump();
+                createDust(player.x, player.y + player.height, '#38bdf8');
+            }
+        }
+
+        function playerShoot() {
+            if (gameState !== 'playing' || !player.hasLaserGun) return;
+            const dir = player.facingRight ? 1 : -1;
+            projectiles.push({
+                x: player.x + (player.facingRight ? 35 : -10),
+                y: player.y + 18,
+                vx: dir * 10,
+                radius: 5,
+                life: 60
+            });
+            sfxShoot();
+        }
+
+        function checkPlatformCollisionY() {
+            platforms.forEach(p => {
+                // Aterrizar sobre plataforma
+                if (player.x + player.width > p.x && player.x < p.x + p.width) {
+                    if (player.vy >= 0 && player.y + player.height >= p.y && player.y + player.height <= p.y + p.height + player.vy) {
+                        player.y = p.y - player.height;
+                        player.vy = 0;
+                        player.isGrounded = true;
+                        player.canDoubleJump = true;
+                    }
+                }
+            });
+        }
+
+        function checkPlatformCollisionX() {
+            platforms.forEach(p => {
+                if (player.y + player.height > p.y && player.y < p.y + p.height) {
+                    if (player.vx > 0 && player.x + player.width >= p.x && player.x < p.x) {
+                        player.x = p.x - player.width;
+                    } else if (player.vx < 0 && player.x <= p.x + p.width && player.x > p.x) {
+                        player.x = p.x + p.width;
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // ENEMIGOS Y COMBATE
+        // ==========================================
+        function updateEnemies() {
+            enemies.forEach(e => {
+                if (!e.alive) return;
+
+                e.x += e.vx;
+
+                // Rebotar en bordes de su plataforma imaginaria
+                if (e.x < cameraX - 100 || e.x > cameraX + canvas.width + 100) {
+                    e.vx = -e.vx;
+                }
+
+                // Colisión con Jugador
+                if (Math.abs(player.x - e.x) < 24 && Math.abs(player.y - e.y) < 32) {
+                    // Si el jugador cae desde arriba: Aplastamiento (Stomp)
+                    if (player.vy > 0 && player.y + player.height < e.y + 20) {
+                        e.alive = false;
+                        player.vy = player.jumpPower * 0.7; // Rebote
+                        score += 250;
+                        sfxStomp();
+                        createDust(e.x, e.y, '#f59e0b');
+                        updateHUD();
+                    } else if (player.invincibleTimer <= 0) {
+                        takePlayerDamage();
+                    }
+                }
+            });
+        }
+
+        function updateProjectiles() {
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const pr = projectiles[i];
+                pr.x += pr.vx;
+                pr.life--;
+
+                // Colisión con enemigos
+                enemies.forEach(e => {
+                    if (e.alive && Math.hypot(pr.x - e.x, pr.y - e.y) < 22) {
+                        e.alive = false;
+                        pr.life = 0;
+                        score += 200;
+                        sfxStomp();
+                        createDust(e.x, e.y, '#38bdf8');
+                        updateHUD();
+                    }
+                });
+
+                if (pr.life <= 0) projectiles.splice(i, 1);
+            }
+        }
+
+        function takePlayerDamage() {
+            lives--;
+            sfxStomp();
+            shakeScreen();
+            updateHUD();
+
+            if (lives <= 0) {
+                gameOver();
+            } else {
+                player.invincibleTimer = 90; // Parpadeo de invulnerabilidad
+                player.y = canvas.height - 200;
+                player.vy = -8;
+            }
+        }
+
+        function shakeScreen() {
+            const b = document.getElementById('game-body');
+            b.classList.add('shake-screen');
+            setTimeout(() => b.classList.remove('shake-screen'), 250);
+        }
+
+        function createDust(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6,
+                    color,
+                    alpha: 1.0
+                });
+            }
+        }
+
+        function updateCamera() {
+            // Seguir al jugador con suavidad
+            const targetCam = player.x - canvas.width * 0.35;
+            cameraX += (targetCam - cameraX) * 0.1;
+            cameraX = Math.max(0, Math.min(3200, cameraX));
+        }
+
+        // ==========================================
+        // RENDERIZADO VISUAL
+        // ==========================================
+        function renderGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Fondo con Efecto Parallax de Búnker Radiológico
+            renderParallaxBackground();
+
+            ctx.save();
+            ctx.translate(-cameraX, 0);
+
+            // Dibujar Partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.alpha -= 0.04;
+                ctx.fillStyle = pt.color;
+                ctx.globalAlpha = Math.max(0, pt.alpha);
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+                if (pt.alpha <= 0) particles.splice(i, 1);
+            }
+            ctx.globalAlpha = 1.0;
+
+            // Dibujar Plataformas
+            platforms.forEach(p => {
+                if (p.type === 'ground') {
+                    // Suelo de hormigón plomado
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(p.x, p.y, p.width, p.height);
+                    ctx.fillStyle = '#0284c7'; // Borde superior cyan
+                    ctx.fillRect(p.x, p.y, p.width, 6);
+                } else {
+                    // Plataforma flotante tecnológica
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(p.x, p.y, p.width, p.height);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(p.x, p.y, p.width, p.height);
+                }
+            });
+
+            // Dibujar Monedas de Plomo (Pb)
+            coinsList.forEach(c => {
+                if (!c.collected) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.beginPath();
+                    ctx.arc(c.x, c.y, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#fef08a';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#000000';
+                    ctx.font = '8px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('Pb', c.x, c.y);
+                }
+            });
+
+            // Dibujar Enemigos (Fotones de Radiación Dispersa)
+            enemies.forEach(e => {
+                if (!e.alive) return;
+                ctx.fillStyle = e.type === 'photon' ? '#ef4444' : '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(e.x + e.width / 2, e.y + e.height / 2, e.width / 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ojos enojados de fotón
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(e.x + 8, e.y + 10, 3, 0, Math.PI * 2);
+                ctx.arc(e.x + 20, e.y + 10, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Dibujar Proyectiles Láser
+            projectiles.forEach(pr => {
+                ctx.fillStyle = '#38bdf8';
+                ctx.shadowColor = '#0284c7';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            // Dibujar Poste de Meta PACS
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(flagpole.x, flagpole.y, 10, flagpole.height);
+            // Bandera superior
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.moveTo(flagpole.x + 10, flagpole.y);
+            ctx.lineTo(flagpole.x + 60, flagpole.y + 25);
+            ctx.lineTo(flagpole.x + 10, flagpole.y + 50);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillText('🖥️ PACS', flagpole.x + 20, flagpole.y + 80);
+
+            // Dibujar Jugador (Super Rad-Boy)
+            if (player.invincibleTimer % 4 < 2) {
+                drawPlayer();
+            }
+
+            ctx.restore();
+        }
+
+        function drawPlayer() {
+            ctx.save();
+            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
+            if (!player.facingRight) ctx.scale(-1, 1);
+
+            // Traje de astronauta / radioprotección
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(-14, -20, 28, 40, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Visor dorado del casco
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.roundRect(0, -16, 12, 12, 3);
+            ctx.fill();
+
+            // Colimador de mano (Arma de rayo)
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(10, -2, 10, 6);
+
+            ctx.restore();
+        }
+
+        function renderParallaxBackground() {
+            // Fondo degradado
+            const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bg.addColorStop(0, '#030712');
+            bg.addColorStop(1, '#0c1527');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Tuberías de helio y pantallas de fondo (Parallax suave)
+            ctx.strokeStyle = '#111c33';
+            ctx.lineWidth = 20;
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height - 250);
+            ctx.lineTo(canvas.width, canvas.height - 250);
+            ctx.stroke();
+        }
+
+        // ==========================================
+        // GESTIÓN DE ESTADOS Y HUD
+        // ==========================================
+        function updateHUD() {
+            document.getElementById('hud-score').innerText = String(score).padStart(5, '0');
+            document.getElementById('hud-lives').innerText = `x${lives}`;
+            document.getElementById('hud-coins').innerText = `x${String(coins).padStart(2, '0')}`;
+            document.getElementById('hud-time').innerText = levelTime;
+        }
+
+        function startGame() {
+            initAudio();
+            document.getElementById('start-screen').classList.add('hidden');
+            score = 0;
+            lives = 3;
+            coins = 0;
+            buildStage(1);
+            gameState = 'playing';
+
+            if (timeInterval) clearInterval(timeInterval);
+            timeInterval = setInterval(() => {
+                if (gameState === 'playing' && levelTime > 0) {
+                    levelTime--;
+                    document.getElementById('hud-time').innerText = levelTime;
+                    if (levelTime <= 0) takePlayerDamage();
+                }
+            }, 1000);
+
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function completeStage() {
+            gameState = 'clear';
+            sfxStageClear();
+            document.getElementById('clear-score').innerText = score;
+            document.getElementById('clear-coins').innerText = coins;
+            document.getElementById('stage-clear-modal').classList.remove('hidden');
+        }
+
+        function nextStage() {
+            document.getElementById('stage-clear-modal').classList.add('hidden');
+            currentStageIdx++;
+            document.getElementById('hud-stage').innerText = `${currentStageIdx}-1 BÚNKER ACELERADOR`;
+            buildStage(currentStageIdx);
+            gameState = 'playing';
+        }
+
+        function gameOver() {
+            gameState = 'gameover';
+            document.getElementById('gameover-modal').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            document.getElementById('gameover-modal').classList.add('hidden');
+            startGame();
+        }
+    </script>
+</body>
+</html>

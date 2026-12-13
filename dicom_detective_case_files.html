@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DICOM Detective: Caso Clínico | Aventura de Deducción & Auditoría Radiológica</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow-x: hidden;
+            background-color: #030712;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Screen shake animation on Objection */
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-8px, 6px); }
+            20%, 40%, 60%, 80% { transform: translate(8px, -6px); }
+        }
+        .screen-shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* Dramatic Objection Flash Overlay */
+        @keyframes flash-red {
+            0% { opacity: 0; }
+            30% { opacity: 0.8; }
+            100% { opacity: 0; }
+        }
+        .objection-flash {
+            animation: flash-red 0.6s ease-out forwards;
+        }
+
+        /* Glow effects */
+        .glow-amber {
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+        }
+        .glow-cyan {
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.4);
+        }
+        .glow-rose {
+            box-shadow: 0 0 25px rgba(244, 63, 94, 0.6);
+        }
+
+        /* Scanlines */
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body id="app-body" class="h-full flex flex-col bg-[#030712] text-slate-100 antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- OVERLAYS DE ANIMACIÓN: FLASH DE DISCREPANCIA / OBJECIÓN -->
+    <div id="objection-overlay" class="hidden fixed inset-0 z-50 pointer-events-none flex items-center justify-center bg-rose-600/30">
+        <div id="objection-banner" class="transform scale-150 rotate-[-5deg] bg-rose-600 border-4 border-white text-white font-black text-3xl sm:text-5xl px-8 py-4 tracking-widest shadow-2xl drop-shadow-[0_15px_15px_rgba(0,0,0,0.8)] uppercase">
+            ¡DISCREPANCIA CLÍNICA!
+        </div>
+    </div>
+
+    <!-- TOP HEADER / BARRA DE AUDITORÍA FORENSE -->
+    <header class="border-b border-slate-800/90 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-xl">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-rose-600 flex items-center justify-center text-xl shadow-lg shadow-amber-950/50 border border-amber-400/30">
+                ⚖️
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm md:text-base font-black tracking-tight text-white flex items-center gap-1.5">
+                        <span>DICOM Detective: Caso Clínico</span>
+                        <span class="text-[10px] bg-amber-950 text-amber-300 border border-amber-700/60 px-2 py-0.5 rounded font-black mono-console">PERITAJE PACS</span>
+                    </h1>
+                </div>
+                <div class="flex items-center gap-2 text-xs text-slate-400">
+                    <span id="header-case-title" class="text-amber-400 font-semibold truncate max-w-[280px]">Caso #01: La Cefalea del Turno Noche</span>
+                    <span class="text-slate-700">|</span>
+                    <span class="text-slate-400">Comité de Auditoría Médica</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores de Credibilidad / Vidas y Controles -->
+        <div class="flex items-center gap-4">
+            <!-- Barra de Credibilidad Forense -->
+            <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+                <span class="text-rose-400 text-sm">❤️</span>
+                <div>
+                    <div class="text-[9px] text-slate-400 font-semibold uppercase tracking-wider">Credibilidad Pericial</div>
+                    <div id="credibility-gauge" class="flex gap-1 text-sm">
+                        <span class="text-rose-500">❤️</span>
+                        <span class="text-rose-500">❤️</span>
+                        <span class="text-rose-500">❤️</span>
+                        <span class="text-rose-500">❤️</span>
+                        <span class="text-rose-500">❤️</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de Audio y Salida -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-sound-toggle" onclick="toggleAudio()" title="Silenciar / Activar Sonido" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">
+                    🔊
+                </button>
+                <button onclick="restartCurrentCase()" title="Reiniciar Caso" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">
+                    🔄
+                </button>
+                <a href="index.html" title="Regresar al Hub Rad-Play" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-400 text-sm border border-slate-700 transition">
+                    🚪
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DEL JUEGO: TRIBUNAL AUDITOR Y ESTACIÓN DICOM -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        
+        <!-- COLUMNA IZQUIERDA: SALA DE AUDITORÍA Y TESTIMONIOS (7 de 12 columnas) -->
+        <section class="lg:col-span-7 flex flex-col gap-3">
+            
+            <!-- ESCENA DE DECLARACIÓN / PERSONAJE EN ESTRADO -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl relative">
+                <!-- Fondo de Auditoría -->
+                <div class="h-48 sm:h-56 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-900 relative flex items-end justify-center px-4 overflow-hidden border-b border-slate-800">
+                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-amber-950/20 via-transparent to-transparent"></div>
+                    
+                    <!-- Retrato Expresivo del Médico / Testigo -->
+                    <div class="relative z-10 flex flex-col items-center">
+                        <div id="character-avatar" class="text-7xl sm:text-8xl drop-shadow-[0_15px_15px_rgba(0,0,0,0.8)] transform transition-transform duration-300">
+                            👨‍⚕️
+                        </div>
+                        <div class="bg-slate-950/90 border border-slate-700/80 px-3 py-1 rounded-t-xl text-center shadow-lg">
+                            <span id="character-name" class="font-black text-xs text-amber-300 block">Dr. Juan Morales</span>
+                            <span id="character-role" class="text-[10px] text-slate-400">Médico Residente de Urgencias</span>
+                        </div>
+                    </div>
+
+                    <!-- Indicador de Fase / Testimonio -->
+                    <div class="absolute top-3 left-3 bg-slate-950/80 border border-slate-800 px-2.5 py-1 rounded-lg text-[10px] mono-console text-cyan-400 font-bold">
+                        INTERROGATORIO • DECLARACIÓN <span id="statement-step-badge">1 / 4</span>
+                    </div>
+                </div>
+
+                <!-- CAJA DE TEXTO DEL TESTIMONIO / DIÁLOGO -->
+                <div class="p-4 bg-slate-900/95 flex flex-col gap-3">
+                    <div class="min-h-[72px] flex items-start">
+                        <p id="dialogue-text" class="text-sm sm:text-base text-slate-100 font-medium leading-relaxed">
+                            "El paciente masculino de 34 años llegó con cefalea intensa holocraneana. Realizamos una tomografía de encéfalo sin contraste que informamos como completamente normal."
+                        </p>
+                    </div>
+
+                    <!-- BARRA DE ACCIONES DE INTERROGATORIO -->
+                    <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                        <!-- Navegación entre declaraciones -->
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="prevStatement()" id="btn-prev-statement" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition disabled:opacity-40">
+                                ◀ Anterior
+                            </button>
+                            <button onclick="nextStatement()" id="btn-next-statement" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 transition disabled:opacity-40">
+                                Siguiente ▶
+                            </button>
+                        </div>
+
+                        <!-- Botones Clave: Presionar o ¡Objeción! -->
+                        <div class="flex items-center gap-2">
+                            <button onclick="pressCurrentStatement()" class="px-3.5 py-1.5 rounded-xl bg-blue-950/80 hover:bg-blue-900 text-blue-300 border border-blue-700/60 text-xs font-bold transition flex items-center gap-1.5 shadow">
+                                <span>💬 Presionar Declaración</span>
+                            </button>
+                            <button onclick="openEvidenceSelector()" class="px-4 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg shadow-rose-950/60 flex items-center gap-1.5">
+                                <span>⚖️ ¡Discrepancia!</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REGISTRO DEL CASO CLÍNICO & ANAMNESIS -->
+            <div class="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-4 flex flex-col gap-2 text-xs backdrop-blur">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                    <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                        <span>📋 Ficha de Ingreso Hospitalario</span>
+                    </span>
+                    <span id="case-hospital-code" class="mono-console text-[10px] text-amber-400">FICHA-2026-X89</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                    <div>
+                        <span class="text-slate-500 text-[10px] block">Paciente:</span>
+                        <span id="case-patient-name" class="font-bold text-slate-200">Martín Benítez (34a)</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 text-[10px] block">Motivo Consulta:</span>
+                        <span id="case-patient-reason" class="font-bold text-rose-300">Cefalea estallido & Vómitos</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 text-[10px] block">Presión Arterial:</span>
+                        <span id="case-patient-vitals" class="font-bold text-slate-200">145/90 mmHg</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 text-[10px] block">Dímero D:</span>
+                        <span id="case-patient-lab" class="font-bold text-amber-300">Elevado (1,850 ng/mL)</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: ESTACIÓN DE TRABAJO PACS Y EVIDENCIAS (5 de 12 columnas) -->
+        <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+            <!-- HEADER DE LA ESTACIÓN DICOM -->
+            <div class="bg-slate-950 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="text-cyan-400">🖥️</span>
+                    <span class="font-black text-slate-200 uppercase tracking-wider mono-console">Workstation DICOM PACS</span>
+                </div>
+                <!-- Selector de Ventanas -->
+                <div class="flex items-center gap-1">
+                    <button onclick="setWindowPreset('brain')" id="btn-win-brain" class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-600 text-slate-950 font-bold">Cerebro</button>
+                    <button onclick="setWindowPreset('bone')" id="btn-win-bone" class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 hover:text-white">Hueso</button>
+                    <button onclick="setWindowPreset('angio')" id="btn-win-angio" class="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 hover:text-white">Vascular</button>
+                </div>
+            </div>
+
+            <!-- VISOR DE IMAGEN MÉDICA INTERACTIVO -->
+            <div class="relative bg-black h-72 sm:h-80 flex items-center justify-center overflow-hidden border-b border-slate-800 group">
+                <canvas id="dicom-canvas" width="380" height="320" class="cursor-crosshair max-w-full h-full object-contain"></canvas>
+                
+                <!-- HUD de Información en Pantalla PACS -->
+                <div class="absolute top-2 left-2 text-[10px] font-mono text-cyan-400/90 pointer-events-none bg-black/60 px-2 py-1 rounded">
+                    <div>MOD: <span id="dicom-modality">TC CEREBRO</span></div>
+                    <div>W: <span id="dicom-window">80</span> L: <span id="dicom-level">40</span></div>
+                    <div>CORTE: <span id="dicom-slice">18 / 32</span></div>
+                </div>
+
+                <div class="absolute top-2 right-2 text-[10px] font-mono text-amber-400/90 pointer-events-none bg-black/60 px-2 py-1 rounded">
+                    <span id="dicom-status-label">ESTUDIO SIN HALLAZGOS SEGÚN INFORME</span>
+                </div>
+
+                <!-- Lupa / Target de Hallazgo oculto -->
+                <div id="dicom-target-reticle" class="hidden absolute pointer-events-none w-14 h-14 rounded-full border-2 border-dashed border-rose-500 animate-spin"></div>
+            </div>
+
+            <!-- EVIDENCIAS CLÍNICAS DISPONIBLES EN EL CASO -->
+            <div class="p-3.5 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <span>🗄️ Depósito de Evidencias Clínicas</span>
+                        <span id="evidence-count-badge" class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded font-mono">3 Pruebas</span>
+                    </span>
+                    <span class="text-[10px] text-slate-500">Selecciona para inspeccionar</span>
+                </div>
+
+                <!-- LISTA DE EVIDENCIAS -->
+                <div id="evidence-list" class="flex flex-col gap-2 max-h-[190px] overflow-y-auto">
+                    <!-- Inyectado dinámicamente -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE SELECCIÓN DE EVIDENCIA PARA PLANTEAR OBJECIÓN -->
+    <div id="evidence-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-amber-500/80 rounded-2xl max-w-lg w-full p-5 shadow-2xl flex flex-col gap-4 text-slate-100">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">⚖️</span>
+                    <h3 class="text-base font-black text-amber-300">Presentar Discrepancia Radiológica</h3>
+                </div>
+                <button onclick="closeEvidenceSelector()" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+            </div>
+
+            <p class="text-xs text-slate-300">
+                Selecciona la prueba clínica o radiológica que contradice directamente la declaración actual del testigo:
+            </p>
+
+            <div id="modal-evidence-choices" class="flex flex-col gap-2 max-h-[260px] overflow-y-auto">
+                <!-- Opciones inyectadas dinámicamente -->
+            </div>
+
+            <div class="pt-2 border-t border-slate-800 flex justify-end">
+                <button onclick="closeEvidenceSelector()" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE VICTORIA / RESOLUCIÓN DEL CASO -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-emerald-500/80 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center flex flex-col items-center gap-4">
+            <div class="w-16 h-16 rounded-2xl bg-emerald-950 border border-emerald-500 flex items-center justify-center text-3xl shadow-lg shadow-emerald-950/60">
+                🏆
+            </div>
+            
+            <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-400 mono-console">CASO RESUELTO CON ÉXITO</span>
+                <h3 id="victory-title" class="text-lg font-black text-white mt-1">¡Diagnóstico Certero Emitido!</h3>
+            </div>
+
+            <p id="victory-desc" class="text-xs text-slate-300 leading-relaxed text-left bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl">
+                Has demostrado de forma concluyente la presencia del signo del delta vacío en el seno longitudinal superior, confirmando una Trombosis Venosa Cerebral a tiempo. El paciente ha sido anticoagulado inmediatamente, salvando su vida.
+            </p>
+
+            <div class="w-full flex gap-2">
+                <button onclick="loadNextCase()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg shadow-emerald-950/50">
+                    Siguiente Caso Clínico ➔
+                </button>
+                <a href="index.html" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">
+                    Hub Rad-Play
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 border border-amber-500/80 text-amber-200 px-4 py-2 rounded-xl shadow-2xl text-xs flex items-center gap-2">
+        <span id="toast-icon">ℹ️</span>
+        <span id="toast-text">Mensaje</span>
+    </div>
+
+    <!-- MOTOR DEL JUEGO: SCRIPT COMPLETO ES6 -->
+    <script>
+        // ==========================================
+        // SISTEMA DE AUDIO PROCEDIMENTAL (Web Audio API)
+        // ==========================================
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+        }
+
+        function playTone(freq, type = 'sine', duration = 0.15, vol = 0.1) {
+            if (isAudioMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxGavel() {
+            playTone(120, 'square', 0.25, 0.3);
+            setTimeout(() => playTone(80, 'sine', 0.4, 0.4), 60);
+        }
+
+        function sfxObjection() {
+            sfxGavel();
+            setTimeout(() => playTone(620, 'sawtooth', 0.18, 0.15), 100);
+            setTimeout(() => playTone(880, 'sawtooth', 0.3, 0.2), 240);
+        }
+
+        function sfxError() {
+            playTone(180, 'sawtooth', 0.2, 0.2);
+            setTimeout(() => playTone(140, 'sawtooth', 0.25, 0.2), 150);
+        }
+
+        function sfxVictory() {
+            playTone(523.25, 'triangle', 0.15, 0.15); // C5
+            setTimeout(() => playTone(659.25, 'triangle', 0.15, 0.15), 140); // E5
+            setTimeout(() => playTone(783.99, 'triangle', 0.15, 0.15), 280); // G5
+            setTimeout(() => playTone(1046.50, 'triangle', 0.4, 0.2), 420); // C6
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            document.getElementById('btn-sound-toggle').innerText = isAudioMuted ? '🔇' : '🔊';
+            showToast(isAudioMuted ? 'Audio silenciado' : 'Audio activado', isAudioMuted ? '🔇' : '🔊');
+        }
+
+        // ==========================================
+        // CASOS CLÍNICOS PERICIALES
+        // ==========================================
+        const CLINICAL_CASES = [
+            {
+                id: 1,
+                title: 'Caso #01: La Cefalea del Turno Noche',
+                hospitalCode: 'FICHA-2026-X89',
+                patientName: 'Martín Benítez (34a)',
+                reason: 'Cefalea estallido & Vómitos',
+                vitals: '145/90 mmHg • Sat 98%',
+                lab: 'Dímero D: 1,850 ng/mL',
+                modality: 'TC CEREBRO',
+                character: {
+                    name: 'Dr. Juan Morales',
+                    role: 'Médico Residente de Urgencias',
+                    avatar: '👨‍⚕️'
+                },
+                statements: [
+                    {
+                        text: 'El paciente llegó con cefalea severa. Ordenamos una tomografía de encéfalo sin contraste de urgencia.',
+                        pressNote: '¿Por qué no consideraron administrar contraste endovenoso desde el inicio?'
+                    },
+                    {
+                        text: 'En el corte axial a nivel de la convexidad, el parénquima cerebral y los ventrículos son completamente simétricos y libres de patología.',
+                        pressNote: '¿Verificó cuidadosamente la densidad espontánea de las estructuras venosas?'
+                    },
+                    {
+                        text: 'No existe ningún signo de sangrado subaracnoideo ni colecciones extraaxiales, por lo que descartamos cualquier urgencia vascular intracraneal.',
+                        contradictionEvidenceId: 'ev_empty_delta',
+                        pressNote: '¿Una TC sin contraste normal descarta por completo una emergencia vascular?'
+                    },
+                    {
+                        text: 'Por tal motivo, se procedió a catalogar el cuadro como cefalea tensional primaria y se indicó el alta médica.',
+                        pressNote: '¡Dar el alta con un Dímero D tan elevado es sumamente riesgoso!'
+                    }
+                ],
+                evidences: [
+                    {
+                        id: 'ev_empty_delta',
+                        name: 'AngioTC Venosa: Signo del Delta Vacío',
+                        type: 'Radiológica',
+                        icon: '🧠',
+                        desc: 'Defecto de llene triangular en el seno longitudinal superior compatible con Trombosis Venosa Dural.',
+                        isKey: true
+                    },
+                    {
+                        id: 'ev_dimer_d',
+                        name: 'Informe de Laboratorio: Dímero D 1,850 ng/mL',
+                        type: 'Laboratorio',
+                        icon: '🧪',
+                        desc: 'Nivel severamente elevado que orienta fuertemente a tromboembolismo o trombosis en curso.',
+                        isKey: false
+                    },
+                    {
+                        id: 'ev_fundus',
+                        name: 'Fondo de Ojo: Papiledema Bilateral',
+                        type: 'Clínica',
+                        icon: '👁️',
+                        desc: 'Evidencia inequívoca de hipertensión intracraneal que contraindica el alta ambulatoria.',
+                        isKey: false
+                    }
+                ],
+                solution: {
+                    title: '¡Trombosis del Seno Venoso Dural Confirmada!',
+                    desc: 'La identificación oportuna del signo del delta vacío y la correlación con el Dímero D evitaron el alta negligente. El paciente recibió heparina sódica inmediatamente y se recuperó sin déficits neurológicos.'
+                }
+            },
+            {
+                id: 2,
+                title: 'Caso #02: El Dolor Torácico Atípico',
+                hospitalCode: 'FICHA-2026-T42',
+                patientName: 'Gonzalo Vergara (58a)',
+                reason: 'Dolor interescapular desgarrante',
+                vitals: '185/110 mmHg • Asimetría de pulsos',
+                lab: 'Troponina I: Negativa',
+                modality: 'ANGIOTC AÓRTICA',
+                character: {
+                    name: 'Dra. Patricia Silva',
+                    role: 'Cardióloga de Guardia',
+                    avatar: '👩‍⚕️'
+                },
+                statements: [
+                    {
+                        text: 'El paciente ingresó quejándose de dolor torácico retroesternal irradiado a la espalda con marcada hipertensión arterial.',
+                        pressNote: '¿Notó que la presión arterial en el brazo derecho difería en 25 mmHg del brazo izquierdo?'
+                    },
+                    {
+                        text: 'El electrocardiograma de 12 derivaciones no mostró elevación del segmento ST y las troponinas seriadas resultaron negativas.',
+                        pressNote: 'Un dolor desgarrador sin alteración isquémica miocárdica debe hacer pensar en grandes vasos.'
+                    },
+                    {
+                        text: 'Por ende, al tener enzimas cardíacas normales, podemos asegurar que la aorta ascendente está intacta y no hay emergencia quirúrgica.',
+                        contradictionEvidenceId: 'ev_flap_dissection',
+                        pressNote: '¿Las troponinas descartan una disección aórtica aguda?'
+                    },
+                    {
+                        text: 'Se planificó trasladar al paciente a sala común para monitorización de crisis hipertensiva esencial.',
+                        pressNote: '¡Una disección tipo Stanford A requiere pabellón de cirugía cardíaca de inmediato!'
+                    }
+                ],
+                evidences: [
+                    {
+                        id: 'ev_flap_dissection',
+                        name: 'AngioTC: Flap Intimal en Aorta Ascendente',
+                        type: 'Radiológica',
+                        icon: '🫀',
+                        desc: 'Disección aórtica aguda Stanford A / DeBakey I que compromete la raíz aórtica con riesgo de taponamiento cardíaco.',
+                        isKey: true
+                    },
+                    {
+                        id: 'ev_pulse_diff',
+                        name: 'Examen Físico: Gradiente de Pulso Radial',
+                        type: 'Clínica',
+                        icon: '🩺',
+                        desc: 'Diferencia de más de 20 mmHg entre miembros superiores, signo cardinal de compromiso del tronco braquiocefálico.',
+                        isKey: false
+                    },
+                    {
+                        id: 'ev_widened_mediastinum',
+                        name: 'Radiografía Tórax: Mediastino Ensanchado',
+                        type: 'Radiológica',
+                        icon: '🦴',
+                        desc: 'Ensanchamiento mediastínico superior mayor a 8 cm en proyección anteroposterior.',
+                        isKey: false
+                    }
+                ],
+                solution: {
+                    title: '¡Disección Aórtica Stanford A Descubierta!',
+                    desc: 'Confrontaste la falacia de las troponinas negativas exhibiendo el flap intimal en la AngioTC. El paciente fue llevado de urgencia a cirugía cardiovascular para reemplazo de aorta ascendente con éxito total.'
+                }
+            },
+            {
+                id: 3,
+                title: 'Caso #03: El Abdomen en Tabla Enigmático',
+                hospitalCode: 'FICHA-2026-P15',
+                patientName: 'Carlos Sepúlveda (64a)',
+                reason: 'Dolor epigástrico súbito & Vientre en tabla',
+                vitals: '100/60 mmHg • FC 115 lpm • T° 38.2°C',
+                lab: 'Leucocitos: 19,400/uL • PCR: 180 mg/L',
+                modality: 'RX TÓRAX DE PIE',
+                character: {
+                    name: 'Dr. Fernando Castro',
+                    role: 'Cirujano General de Guardia',
+                    avatar: '👨‍⚕️'
+                },
+                statements: [
+                    {
+                        text: 'El paciente llegó con dolor epigástrico lacerante tras haber consumido AINEs por lumbago crónico durante meses.',
+                        pressNote: '¡El consumo crónico de AINEs sin gastroprotección es la causa número uno de úlcera péptica!'
+                    },
+                    {
+                        text: 'Pedimos una radiografía de tórax en bipedestación para descartar patología toracoabdominal aguda.',
+                        pressNote: 'La radiografía de tórax de pie es idónea para evidenciar aire libre subdiafragmático.'
+                    },
+                    {
+                        text: 'Al examinar la base del hemidiafragma derecho, afirmo categóricamente que no existe gas extraluminal ni perforación de víscera hueca.',
+                        contradictionEvidenceId: 'ev_pneumoperitoneum',
+                        pressNote: '¿Observó con atención la medialuna radiolúcida de 3 mm justo debajo de la cúpula diafragmática derecha?'
+                    },
+                    {
+                        text: 'Por lo tanto, considero que es una úlcera no complicada y proponemos tratamiento conservador en sala de observación.',
+                        pressNote: '¡Retrasar una laparotomía exploradora cuando hay vientre en tabla causará una peritonitis fecal o purulenta letal!'
+                    }
+                ],
+                evidences: [
+                    {
+                        id: 'ev_pneumoperitoneum',
+                        name: 'Rx Tórax Bipedestación: Neumoperitoneo Subdiafragmático',
+                        type: 'Radiológica',
+                        icon: '🩻',
+                        desc: 'Fina semiluna radiolúcida (aire libre) bajo la cúpula diafragmática derecha que separa el diafragma del contorno hepático.',
+                        isKey: true
+                    },
+                    {
+                        id: 'ev_board_abdomen',
+                        name: 'Examen Físico: Vientre en Tabla & Blumberg (+)',
+                        type: 'Clínica',
+                        icon: '🩺',
+                        desc: 'Rigidez involuntaria de la musculatura abdominal y dolor al rebote, signos cardinales de peritonitis aguda.',
+                        isKey: false
+                    },
+                    {
+                        id: 'ev_nsaid_abuse',
+                        name: 'Anamnesis Farmacológica: Ketorolaco 10mg c/8h',
+                        type: 'Farmacología',
+                        icon: '💊',
+                        desc: 'Uso prolongado de analgésicos inhibidores de prostaglandinas gástricas sin omeprazol.',
+                        isKey: false
+                    }
+                ],
+                solution: {
+                    title: '¡Neumoperitoneo por Úlcera Perforada Confirmado!',
+                    desc: 'Desmontaste la afirmación exhibiendo la semiluna de gas subdiafragmático en la radiografía de tórax de pie. El paciente fue intervenido de urgencia mediante laparotomía y parche de Graham, resolviendo la perforación duodenal y salvándole la vida.'
+                }
+            },
+            {
+                id: 4,
+                title: 'Caso #04: El Enigma del Surco Profundo',
+                hospitalCode: 'FICHA-2026-U88',
+                patientName: 'Valentina Miranda (27a)',
+                reason: 'Politrauma • Asistencia Ventilatoria Mecánica',
+                vitals: '85/50 mmHg • FC 138 lpm • Presión Pico: 48 cmH2O',
+                lab: 'Gases Arteriales: pH 7.21, PaO2 54 mmHg',
+                modality: 'RX TÓRAX PORTÁTIL SUPINO',
+                character: {
+                    name: 'Dr. Matías Alarcón',
+                    role: 'Intensivista de UCI',
+                    avatar: '👨‍⚕️'
+                },
+                statements: [
+                    {
+                        text: 'La paciente politraumatizada en ventilación mecánica sufrió una caída brusca de oxigenación e hipotensión refractaria.',
+                        pressNote: '¡Una descompensación brusca con alza de presiones pico en ventilador es un neumotórax a tensión hasta demostrar lo contrario!'
+                    },
+                    {
+                        text: 'Realizamos una radiografía de tórax portátil en decúbito supino en la cama de UCI para evaluar la vía aérea.',
+                        pressNote: 'En posición supina el aire no se ubica en el ápex pulmonar, sino anterior y basalmente.'
+                    },
+                    {
+                        text: 'Como no observamos la clásica línea pleural radiopaca apical en la cúpula torácica, asumimos que se trata de atelectasia basal izquierda y subimos la PEEP a 16 cmH2O.',
+                        contradictionEvidenceId: 'ev_deep_sulcus',
+                        pressNote: '¡Aumentar la PEEP con un neumotórax a tensión colapsará el retorno venoso y provocará un paro cardíaco!'
+                    },
+                    {
+                        text: 'Esperaremos la gasometría arterial de control en una hora para reevaluar la respuesta ventilatoria.',
+                        pressNote: '¡Esperar una hora en estas condiciones causará la muerte por shock obstructivo!'
+                    }
+                ],
+                evidences: [
+                    {
+                        id: 'ev_deep_sulcus',
+                        name: 'Rx Supina: Signo del Surco Profundo Izquierdo',
+                        type: 'Radiológica',
+                        icon: '🩻',
+                        desc: 'Ángulo costofrénico izquierdo anormalmente profundo, radiolúcido y angulado hacia el hipocondrio, signo patognomónico de neumotórax en decúbito dorsal.',
+                        isKey: true
+                    },
+                    {
+                        id: 'ev_peak_pressure',
+                        name: 'Monitor Ventilatorio: Presión Pico 48 cmH2O',
+                        type: 'Monitoreo',
+                        icon: '📈',
+                        desc: 'Aumento abrupto de la resistencia pulmonar y caída de la compliance por colapso torácico hipertensivo.',
+                        isKey: false
+                    },
+                    {
+                        id: 'ev_tracheal_deviation',
+                        name: 'Examen Físico: Tráquea Desviada a la Derecha',
+                        type: 'Clínica',
+                        icon: '🩺',
+                        desc: 'Desviación contralateral de estructuras mediastínicas que confirma tensión intratorácica crítica.',
+                        isKey: false
+                    }
+                ],
+                solution: {
+                    title: '¡Neumotórax a Tensión en Decúbito Detectado!',
+                    desc: 'Demostraste de manera irrefutable el Signo del Surco Profundo (Deep Sulcus Sign) en la radiografía supina. El intensivista suspendió el aumento de PEEP y se realizó una toracocentesis con aguja inmediata seguida de tubo de pleurostoma, normalizando la presión arterial y salvando a la paciente.'
+                }
+            }
+        ];
+
+        // ==========================================
+        // ESTADO GLOBAL DEL DETECTIVE
+        // ==========================================
+        let currentCaseIndex = 0;
+        let currentStatementIndex = 0;
+        let credibility = 5; // Vidas
+        let activeWindowPreset = 'brain';
+
+        // ==========================================
+        // INICIALIZACIÓN Y RENDERIZADO
+        // ==========================================
+        function initCurrentCase() {
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            currentStatementIndex = 0;
+            credibility = 5;
+
+            document.getElementById('header-case-title').innerText = currentCase.title;
+            document.getElementById('case-hospital-code').innerText = currentCase.hospitalCode;
+            document.getElementById('case-patient-name').innerText = currentCase.patientName;
+            document.getElementById('case-patient-reason').innerText = currentCase.reason;
+            document.getElementById('case-patient-vitals').innerText = currentCase.vitals;
+            document.getElementById('case-patient-lab').innerText = currentCase.lab;
+            document.getElementById('dicom-modality').innerText = currentCase.modality;
+
+            // Personaje
+            document.getElementById('character-name').innerText = currentCase.character.name;
+            document.getElementById('character-role').innerText = currentCase.character.role;
+            document.getElementById('character-avatar').innerText = currentCase.character.avatar;
+
+            renderCredibility();
+            renderStatement();
+            renderEvidences();
+            drawDicomCanvas();
+        }
+
+        function renderCredibility() {
+            const container = document.getElementById('credibility-gauge');
+            container.innerHTML = '';
+            for (let i = 0; i < 5; i++) {
+                const heart = document.createElement('span');
+                heart.innerText = i < credibility ? '❤️' : '🖤';
+                heart.className = i < credibility ? 'text-rose-500 scale-100 transition' : 'text-slate-600 scale-90';
+                container.appendChild(heart);
+            }
+        }
+
+        function renderStatement() {
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            const statement = currentCase.statements[currentStatementIndex];
+
+            document.getElementById('statement-step-badge').innerText = `${currentStatementIndex + 1} / ${currentCase.statements.length}`;
+            
+            // Animación suave de texto
+            const dialogueEl = document.getElementById('dialogue-text');
+            dialogueEl.innerText = `"${statement.text}"`;
+
+            // Estado de botones anterior / siguiente
+            document.getElementById('btn-prev-statement').disabled = (currentStatementIndex === 0);
+            document.getElementById('btn-next-statement').disabled = (currentStatementIndex === currentCase.statements.length - 1);
+        }
+
+        function nextStatement() {
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            if (currentStatementIndex < currentCase.statements.length - 1) {
+                currentStatementIndex++;
+                playTone(480, 'sine', 0.05, 0.05);
+                renderStatement();
+            }
+        }
+
+        function prevStatement() {
+            if (currentStatementIndex > 0) {
+                currentStatementIndex--;
+                playTone(440, 'sine', 0.05, 0.05);
+                renderStatement();
+            }
+        }
+
+        function pressCurrentStatement() {
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            const statement = currentCase.statements[currentStatementIndex];
+
+            playTone(350, 'triangle', 0.1, 0.1);
+            showToast(`Interrogatorio: ${statement.pressNote}`, '💬');
+        }
+
+        function renderEvidences() {
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            const list = document.getElementById('evidence-list');
+            list.innerHTML = '';
+
+            document.getElementById('evidence-count-badge').innerText = `${currentCase.evidences.length} Pruebas`;
+
+            currentCase.evidences.forEach(ev => {
+                const card = document.createElement('div');
+                card.className = 'p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/60 transition cursor-pointer flex items-center justify-between text-xs';
+                card.onclick = () => inspectEvidence(ev);
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xl p-1.5 rounded-lg bg-slate-900 border border-slate-800">${ev.icon}</span>
+                        <div>
+                            <div class="font-bold text-white">${ev.name}</div>
+                            <div class="text-[10px] text-slate-400">${ev.type}</div>
+                        </div>
+                    </div>
+                    <span class="text-amber-400 text-xs font-mono">🔍 Ver</span>
+                `;
+
+                list.appendChild(card);
+            });
+        }
+
+        function inspectEvidence(ev) {
+            playTone(520, 'sine', 0.08, 0.08);
+            showToast(`${ev.name}: ${ev.desc}`, '🗄️');
+        }
+
+        // ==========================================
+        // PRESENTAR EVIDENCIA / OBJECIÓN (MOMENTO CLÍMAX)
+        // ==========================================
+        function openEvidenceSelector() {
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            const modalChoices = document.getElementById('modal-evidence-choices');
+            modalChoices.innerHTML = '';
+
+            currentCase.evidences.forEach(ev => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-amber-400 transition flex items-center justify-between text-xs';
+                btn.onclick = () => submitEvidence(ev.id);
+
+                btn.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <span class="text-2xl">${ev.icon}</span>
+                        <div>
+                            <div class="font-bold text-white">${ev.name}</div>
+                            <div class="text-[10px] text-slate-400 leading-tight">${ev.desc}</div>
+                        </div>
+                    </div>
+                    <span class="text-amber-400 font-bold text-xs uppercase mono-console">Presentar ➔</span>
+                `;
+
+                modalChoices.appendChild(btn);
+            });
+
+            document.getElementById('evidence-modal').classList.remove('hidden');
+        }
+
+        function closeEvidenceSelector() {
+            document.getElementById('evidence-modal').classList.add('hidden');
+        }
+
+        function submitEvidence(evidenceId) {
+            closeEvidenceSelector();
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            const statement = currentCase.statements[currentStatementIndex];
+
+            // Animación de DISCREPANCIA / OBJECIÓN
+            triggerObjectionAnimation();
+
+            setTimeout(() => {
+                if (statement.contradictionEvidenceId === evidenceId) {
+                    // ¡Acierto! Contradicción encontrada
+                    handleCorrectObjection(currentCase);
+                } else {
+                    // Error: Penalización de credibilidad
+                    handleFailedObjection();
+                }
+            }, 600);
+        }
+
+        function triggerObjectionAnimation() {
+            const overlay = document.getElementById('objection-overlay');
+            const body = document.getElementById('app-body');
+            
+            overlay.classList.remove('hidden');
+            body.classList.add('screen-shake');
+            sfxObjection();
+
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                body.classList.remove('screen-shake');
+            }, 700);
+        }
+
+        function handleCorrectObjection(currentCase) {
+            sfxVictory();
+
+            document.getElementById('victory-title').innerText = currentCase.solution.title;
+            document.getElementById('victory-desc').innerText = currentCase.solution.desc;
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        function handleFailedObjection() {
+            sfxError();
+            credibility = Math.max(0, credibility - 1);
+            renderCredibility();
+
+            if (credibility <= 0) {
+                showToast('¡Has perdido toda tu credibilidad pericial! Caso sobreseído.', '❌');
+                setTimeout(() => {
+                    alert('Dictamen fallido: No se pudo refutar el testimonio negligente. El caso se reiniciará.');
+                    restartCurrentCase();
+                }, 1000);
+            } else {
+                showToast('Esa prueba no contradice esta declaración específica. Credibilidad -1', '⚠️');
+            }
+        }
+
+        function loadNextCase() {
+            document.getElementById('victory-modal').classList.add('hidden');
+            if (currentCaseIndex < CLINICAL_CASES.length - 1) {
+                currentCaseIndex++;
+                initCurrentCase();
+                showToast(`Iniciando ${CLINICAL_CASES[currentCaseIndex].title}`, '⚖️');
+            } else {
+                alert('¡Enhorabuena! Has completado con honores todos los casos periciales de DICOM Detective.');
+                window.location.href = 'index.html';
+            }
+        }
+
+        function restartCurrentCase() {
+            credibility = 5;
+            currentStatementIndex = 0;
+            document.getElementById('victory-modal').classList.add('hidden');
+            initCurrentCase();
+        }
+
+        // ==========================================
+        // VISOR DICOM CANVAS (Simulación de Escaneo)
+        // ==========================================
+        function drawDicomCanvas() {
+            const canvas = document.getElementById('dicom-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width;
+            const h = canvas.height;
+
+            // Fondo negro PACS
+            ctx.fillStyle = '#05070c';
+            ctx.fillRect(0, 0, w, h);
+
+            if (currentCaseIndex === 0) {
+                // Simulación de Corte Axial TC Cerebro
+                drawBrainCtScan(ctx, w, h);
+            } else if (currentCaseIndex === 1) {
+                // Simulación de AngioTC de Aorta Torácica
+                drawAortaCtScan(ctx, w, h);
+            } else if (currentCaseIndex === 2) {
+                // Simulación de Rx Tórax de Pie (Neumoperitoneo Subdiafragmático)
+                drawPneumoperitoneumXray(ctx, w, h);
+            } else {
+                // Simulación de Rx Tórax Supino UCI (Signo del Surco Profundo)
+                drawDeepSulcusXray(ctx, w, h);
+            }
+        }
+
+        function drawBrainCtScan(ctx, w, h) {
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Calota craneal (Hueso brillante)
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 110, 130, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = activeWindowPreset === 'bone' ? '#f8fafc' : '#94a3b8';
+            ctx.lineWidth = 14;
+            ctx.stroke();
+
+            // Parénquima cerebral (Gris atenuado)
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 100, 120, 0, 0, Math.PI * 2);
+            ctx.fillStyle = activeWindowPreset === 'bone' ? '#0f172a' : '#334155';
+            ctx.fill();
+
+            // Ventrículos laterales
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath();
+            ctx.ellipse(cx - 22, cy - 10, 12, 28, -0.2, 0, Math.PI * 2);
+            ctx.ellipse(cx + 22, cy - 10, 12, 28, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Seno Longitudinal Superior (Signo del Delta Vacío)
+            // Triángulo de duramadre contrastada con centro trombosado hipodenso
+            ctx.beginPath();
+            ctx.moveTo(cx - 15, cy + 115);
+            ctx.lineTo(cx + 15, cy + 115);
+            ctx.lineTo(cx, cy + 90);
+            ctx.closePath();
+            ctx.fillStyle = '#38bdf8'; // Realce periférico
+            ctx.fill();
+
+            // Centro no contrastado (el trombo)
+            ctx.beginPath();
+            ctx.arc(cx, cy + 107, 4, 0, Math.PI * 2);
+            ctx.fillStyle = '#020617';
+            ctx.fill();
+        }
+
+        function drawAortaCtScan(ctx, w, h) {
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Silueta de tórax / costillas
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 130, 110, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 8;
+            ctx.stroke();
+
+            // Campos pulmonares
+            ctx.fillStyle = '#020617';
+            ctx.beginPath();
+            ctx.ellipse(cx - 65, cy, 45, 65, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx + 65, cy, 45, 65, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Aorta Ascendente dilatada
+            ctx.beginPath();
+            ctx.arc(cx - 15, cy - 20, 32, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8'; // Contraste yodado
+            ctx.fill();
+
+            // Flap Intimal de Disección (Línea curva divisoria)
+            ctx.beginPath();
+            ctx.moveTo(cx - 35, cy - 35);
+            ctx.quadraticCurveTo(cx - 10, cy - 20, cx - 15, cy + 10);
+            ctx.strokeStyle = '#020617'; // Flap negro
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+        }
+
+        function drawPneumoperitoneumXray(ctx, w, h) {
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Caja torácica y parrilla costal
+            ctx.strokeStyle = activeWindowPreset === 'bone' ? '#f8fafc' : '#475569';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - 30, 135, 115, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Costillas radiopacas tenues
+            for (let r = -50; r <= 30; r += 20) {
+                ctx.beginPath();
+                ctx.moveTo(cx - 110, cy + r);
+                ctx.quadraticCurveTo(cx, cy + r - 15, cx + 110, cy + r);
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+
+            // Campos pulmonares (radiotransparentes / negros con trama vascular)
+            ctx.fillStyle = '#05070c';
+            ctx.beginPath();
+            ctx.ellipse(cx - 60, cy - 35, 48, 65, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx + 60, cy - 35, 48, 65, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Silueta cardíaca
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.ellipse(cx - 15, cy - 10, 38, 48, 0.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hemidiafragma Izquierdo con cámara gástrica
+            ctx.beginPath();
+            ctx.arc(cx + 60, cy + 40, 48, Math.PI, 0, false);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Hemidiafragma Derecho (Cúpula)
+            ctx.beginPath();
+            ctx.arc(cx - 60, cy + 32, 50, Math.PI, 0, false);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+
+            // Densidad Hepática debajo del diafragma derecho
+            ctx.fillStyle = '#334155';
+            ctx.beginPath();
+            ctx.arc(cx - 60, cy + 39, 48, 0, Math.PI, false);
+            ctx.fill();
+
+            // *** SIGNO DEL NEUMOPERITONEO: Semiluna de aire libre subdiafragmático derecho ***
+            ctx.beginPath();
+            ctx.arc(cx - 60, cy + 32, 48, Math.PI * 1.15, Math.PI * 1.85, false);
+            ctx.arc(cx - 60, cy + 37, 47, Math.PI * 1.85, Math.PI * 1.15, true);
+            ctx.closePath();
+            ctx.fillStyle = '#020617'; // Aire radiolúcido libre
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8'; // Halo sutil cian para llamar la atención del perito
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        function drawDeepSulcusXray(ctx, w, h) {
+            const cx = w / 2;
+            const cy = h / 2;
+
+            // Caja torácica de paciente en cama de UCI
+            ctx.strokeStyle = activeWindowPreset === 'bone' ? '#f8fafc' : '#475569';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy - 25, 138, 115, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Tubo endotraqueal radiopaco centrado en tráquea
+            ctx.beginPath();
+            ctx.moveTo(cx - 3, cy - 120);
+            ctx.lineTo(cx - 3, cy - 40);
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Campo pulmonar derecho (normal, con trama vascular tenue)
+            ctx.fillStyle = '#0b1120';
+            ctx.beginPath();
+            ctx.ellipse(cx - 62, cy - 30, 46, 60, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Silueta cardíaca y mediastino DESPLAZADOS hacia la derecha del paciente (izquierda del canvas) por tensión
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.ellipse(cx - 30, cy - 10, 36, 46, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Diafragma derecho normal (cúpula estándar)
+            ctx.beginPath();
+            ctx.arc(cx - 60, cy + 30, 46, Math.PI, 0, false);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Campo pulmonar izquierdo con NEUMOTÓRAX A TENSIÓN (hiperclaro, completamente radiolúcido/negro)
+            ctx.fillStyle = '#020617';
+            ctx.beginPath();
+            ctx.ellipse(cx + 62, cy - 30, 48, 62, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // *** SIGNO DEL SURCO PROFUNDO (Deep Sulcus Sign) ***
+            // El ángulo costofrénico izquierdo desciende de forma anómala y puntiaguda hacia el hipocondrio izquierdo
+            ctx.beginPath();
+            ctx.moveTo(cx + 25, cy + 28);
+            ctx.quadraticCurveTo(cx + 60, cy + 32, cx + 110, cy + 95); // Surco profundo elongado
+            ctx.quadraticCurveTo(cx + 105, cy + 50, cx + 110, cy - 10);
+            ctx.strokeStyle = '#38bdf8'; // Contorno cian que delata el surco patognomónico
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Zona hiperlúcida del surco
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.moveTo(cx + 40, cy + 30);
+            ctx.lineTo(cx + 110, cy + 95);
+            ctx.lineTo(cx + 110, cy + 30);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        function setWindowPreset(preset) {
+            activeWindowPreset = preset;
+            ['brain', 'bone', 'angio'].forEach(p => {
+                const btn = document.getElementById(`btn-win-${p}`);
+                if (btn) {
+                    btn.className = p === preset 
+                        ? 'px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-600 text-slate-950 font-bold'
+                        : 'px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 hover:text-white';
+                }
+            });
+
+            if (preset === 'brain') {
+                document.getElementById('dicom-window').innerText = '80';
+                document.getElementById('dicom-level').innerText = '40';
+            } else if (preset === 'bone') {
+                document.getElementById('dicom-window').innerText = '2000';
+                document.getElementById('dicom-level').innerText = '500';
+            } else if (preset === 'angio') {
+                document.getElementById('dicom-window').innerText = '350';
+                document.getElementById('dicom-level').innerText = '120';
+            }
+
+            drawDicomCanvas();
+            sfxClick();
+        }
+
+        function sfxClick() {
+            playTone(420, 'sine', 0.04, 0.04);
+        }
+
+        function showToast(text, icon = 'ℹ️') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').innerText = icon;
+            document.getElementById('toast-text').innerText = text;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        // ==========================================
+        // ARRANQUE AUTOMÁTICO
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initCurrentCase();
+        });
+    </script>
+</body>
+</html>

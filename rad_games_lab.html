@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RadGames Lab - Juegos de Educación Radiológica</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .game-tab {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .game-tab:hover {
+      transform: translateY(-1px);
+    }
+    .game-tab:active {
+      transform: translateY(1px);
+    }
+    @keyframes pulseHeart {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.15); }
+      40% { transform: scale(1); }
+      60% { transform: scale(1.12); }
+    }
+    .pulse-heart {
+      animation: pulseHeart 1.2s infinite;
+    }
+    .tile-pipe {
+      transition: transform 0.2s ease-out;
+    }
+    /* Wordle Flip Animation */
+    .wordle-box {
+      transition: transform 0.3s, background-color 0.3s, border-color 0.3s;
+    }
+    .wordle-flip {
+      transform: rotateX(90deg);
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+
+  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    
+    <!-- Cabecera Principal -->
+    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-rose-600 text-white flex items-center justify-center font-black text-xl shadow-md border border-cyan-400/30">
+          🎮
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
+            RadGames <span class="text-rose-400 font-mono text-xs px-1.5 py-0.2 rounded bg-rose-950/60 border border-rose-500/30">Lab</span>
+          </h1>
+          <p class="text-[11px] text-[var(--muted-foreground)]">4 nuevos formatos lúdicos de aprendizaje clínico</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar audio">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <div class="text-[11px] font-mono px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-cyan-400 font-bold flex items-center gap-1">
+          <span>🏆</span> <span id="globalScore">0</span> <span class="text-[9px] text-[var(--muted-foreground)]">PTS</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Barra de Navegación de Juegos -->
+    <nav class="flex items-center justify-between gap-1 p-2 bg-[var(--sidebar)] border-b border-[var(--border)] overflow-x-auto text-xs">
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-transparent bg-rose-600 text-white shadow-sm" data-game="swipe">
+        <span class="text-sm">🃏</span>
+        <span class="text-[10px] leading-tight">Rad-Swipe</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="hangman">
+        <span class="text-sm">🫀</span>
+        <span class="text-[10px] leading-tight">Salva al Paciente</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="wordle">
+        <span class="text-sm">🟩</span>
+        <span class="text-[10px] leading-tight">Rad-Wordle</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[76px] py-1.5 px-1 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="vascular">
+        <span class="text-sm">🩸</span>
+        <span class="text-[10px] leading-tight">Árbol Vascular</span>
+      </button>
+    </nav>
+
+    <!-- Área Principal de Juegos -->
+    <main class="relative p-3 min-h-[410px] flex flex-col justify-center items-center">
+
+      <!-- ==================== JUEGO 1: RAD-SWIPE (TINDER CLÍNICO) ==================== -->
+      <section id="view-swipe" class="game-view w-full flex flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[340px]">
+          <span class="text-[var(--muted-foreground)]">Caso <span id="swCaseNum" class="font-bold text-cyan-400 font-mono">1</span>/5</span>
+          <span class="text-[var(--muted-foreground)]">Racha: <strong id="swStreak" class="text-amber-400 font-mono">0</strong> 🔥</span>
+        </div>
+
+        <!-- Tarjeta Central Deslizable -->
+        <div id="swipeCard" class="w-full max-w-[340px] rounded-2xl border-2 border-slate-700 bg-slate-900 p-4 flex flex-col items-center justify-between text-center shadow-2xl relative transition-all min-h-[220px]">
+          <div class="w-full flex justify-between items-center text-[10px] font-mono text-slate-400 border-b border-slate-800 pb-1.5">
+            <span id="swModalityBadge" class="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800/60 font-bold">ECOGRAFÍA</span>
+            <span id="swTypeBadge" class="text-rose-400 font-semibold">¿QUIRÚRGICO O MÉDICO?</span>
+          </div>
+
+          <div class="my-3">
+            <div id="swIcon" class="text-4xl mb-2">🩺</div>
+            <h3 id="swTitle" class="text-xs sm:text-sm font-bold text-slate-100 leading-snug"></h3>
+            <p id="swDetails" class="text-[11px] text-slate-300 mt-1 leading-normal"></p>
+          </div>
+
+          <div class="w-full text-[10px] text-slate-400 flex justify-between items-center pt-2 border-t border-slate-800">
+            <span>⬅️ Izquierda: <strong id="swLeftLabel" class="text-cyan-400">TRATAMIENTO MÉDICO</strong></span>
+            <span>Derecha: <strong id="swRightLabel" class="text-rose-400">CIRUGÍA URGENTE</strong> ➡️</span>
+          </div>
+        </div>
+
+        <!-- Botones de Acción Rápida -->
+        <div class="grid grid-cols-2 gap-3 w-full max-w-[340px] mt-3">
+          <button id="swBtnLeft" class="py-2.5 px-3 rounded-xl border border-cyan-600/50 bg-cyan-950/40 hover:bg-cyan-900/60 text-cyan-200 text-xs font-bold transition flex items-center justify-center gap-1 active:scale-95 shadow-md">
+            <span>⬅️</span> <span id="btnLeftText">MÉDICO / CONSERVADOR</span>
+          </button>
+          <button id="swBtnRight" class="py-2.5 px-3 rounded-xl border border-rose-600/50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-200 text-xs font-bold transition flex items-center justify-center gap-1 active:scale-95 shadow-md">
+            <span id="btnRightText">CIRUGÍA / URGENCIA</span> <span>➡️</span>
+          </button>
+        </div>
+
+        <div id="swFeedback" class="mt-2.5 text-[11px] p-2 rounded-lg bg-slate-900/60 border border-slate-800 text-slate-200 text-center max-w-[340px] min-h-[36px] flex items-center justify-center">
+          Analiza los hallazgos radiológicos y toma la conducta adecuada.
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 2: SALVA AL PACIENTE (MONITOR ECG & AHORCADO) ==================== -->
+      <section id="view-hangman" class="game-view w-full hidden flex-col items-center">
+        <!-- Monitor de Signos Vitales de Paciente -->
+        <div class="w-full max-w-[350px] p-2 rounded-xl bg-black border border-slate-800 text-green-400 font-mono text-xs flex items-center justify-between mb-3 shadow-inner">
+          <div class="flex items-center gap-2">
+            <span class="text-rose-500 pulse-heart">❤️</span>
+            <div>
+              <div class="text-[9px] text-slate-400">FC (LPM)</div>
+              <div id="monHR" class="text-sm font-black text-rose-400">75</div>
+            </div>
+          </div>
+
+          <div class="flex-1 mx-3 h-7 border-l border-r border-slate-800/80 flex items-center justify-center">
+            <canvas id="ecgCanvas" width="120" height="26" class="block"></canvas>
+          </div>
+
+          <div class="text-right">
+            <div class="text-[9px] text-slate-400">SpO2 (%)</div>
+            <div id="monSpO2" class="text-sm font-black text-cyan-400">98%</div>
+          </div>
+        </div>
+
+        <!-- Categoría y Pista -->
+        <div class="text-center mb-2">
+          <span id="hmCategory" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">SIGNO RADIOLÓGICO</span>
+          <p id="hmHint" class="text-xs text-slate-300 font-medium mt-1 max-w-xs leading-tight"></p>
+        </div>
+
+        <!-- Palabra Secreta (Espacios con guiones) -->
+        <div id="hmWordDisplay" class="flex flex-wrap gap-1.5 justify-center max-w-[340px] my-3">
+          <!-- Letras generadas -->
+        </div>
+
+        <!-- Teclado Virtual para Ahorcado -->
+        <div id="hmKeyboard" class="flex flex-wrap gap-1 justify-center max-w-[340px]">
+          <!-- Botones A-Z -->
+        </div>
+
+        <div id="hmStatus" class="mt-2 text-xs font-semibold h-5 text-center text-cyan-300">
+          Selecciona una letra para descubrir el signo patognomónico
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 3: RAD-WORDLE (WORDLE ANATÓMICO DE 5 LETRAS) ==================== -->
+      <section id="view-wordle" class="game-view w-full hidden flex-col items-center">
+        <div class="text-center mb-2">
+          <h3 class="font-bold text-xs sm:text-sm text-slate-100">Adivina la estructura anatómica de 5 letras</h3>
+          <p class="text-[10px] text-[var(--muted-foreground)]">Tienes 6 intentos. 🟩 Verde = Posición correcta | 🟨 Amarillo = Otra posición</p>
+        </div>
+
+        <!-- Matriz Wordle 6x5 -->
+        <div id="wdGrid" class="grid grid-rows-6 gap-1.5 p-2 rounded-xl bg-slate-900/60 border border-slate-800 mb-3">
+          <!-- 6 filas de 5 celdas -->
+        </div>
+
+        <!-- Teclado Wordle QWERTY -->
+        <div id="wdKeyboard" class="flex flex-col gap-1 items-center max-w-[350px] w-full">
+          <!-- Filas de teclas generadas dinámicamente -->
+        </div>
+
+        <div id="wdFeedback" class="mt-2 text-xs font-semibold h-5 text-center text-cyan-300">
+          Usa tu teclado o las teclas en pantalla
+        </div>
+      </section>
+
+      <!-- ==================== JUEGO 4: CONECTA EL ÁRBOL VASCULAR (PIPELINE PUZZLE) ==================== -->
+      <section id="view-vascular" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[310px]">
+          <span class="text-[var(--muted-foreground)]">Objetivo: <strong class="text-cyan-400">Aorta ➔ Hígado</strong></span>
+          <button id="pipeResetBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar Tubos</button>
+        </div>
+
+        <div class="text-[11px] text-slate-300 text-center max-w-[310px] mb-2">
+          🔄 Haz clic en cada segmento arterial para rotarlo y conectar el flujo sanguíneo continuo.
+        </div>
+
+        <!-- Cuadrícula Vascular 4x4 -->
+        <div class="relative p-2 rounded-2xl bg-slate-950 border-2 border-red-900/60 shadow-2xl">
+          <!-- Marcador Aorta (Entrada) -->
+          <div class="absolute -top-3 left-4 px-2 py-0.5 rounded bg-red-600 text-white text-[9px] font-bold font-mono shadow">
+            🩸 AORTA (IN)
+          </div>
+          <!-- Marcador Hígado (Salida) -->
+          <div class="absolute -bottom-3 right-4 px-2 py-0.5 rounded bg-amber-600 text-white text-[9px] font-bold font-mono shadow">
+            🫀 HÍGADO (OUT)
+          </div>
+
+          <div id="pipeGrid" class="grid grid-cols-4 gap-1.5 w-64 h-64">
+            <!-- 16 celdas de tuberías -->
+          </div>
+        </div>
+
+        <div id="pipeStatus" class="mt-3.5 text-xs font-semibold h-5 text-center text-rose-400">
+          Vaso estenosado. Reorganiza las bifurcaciones arteriales.
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+      <span>🏥 Laboratorio de Gamificación Médica</span>
+      <span class="flex items-center gap-1">RadGames Suite v1.0</span>
+    </footer>
+
+  </div>
+
+  <script>
+    // Theme Fallback
+    (function checkThemeFallback() {
+      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+      if (!cardVar) {
+        const root = document.documentElement;
+        root.style.setProperty('--background', '#0b1120');
+        root.style.setProperty('--card', '#0f172a');
+        root.style.setProperty('--sidebar', '#020617');
+        root.style.setProperty('--border', '#1e293b');
+        root.style.setProperty('--foreground', '#f1f5f9');
+        root.style.setProperty('--muted-foreground', '#94a3b8');
+        root.style.setProperty('--primary', '#06b6d4');
+        root.style.setProperty('--primary-foreground', '#ffffff');
+        root.style.setProperty('--secondary', '#1e293b');
+        root.style.setProperty('--secondary-foreground', '#f8fafc');
+        root.style.setProperty('--accent', '#334155');
+        root.style.setProperty('--accent-foreground', '#ffffff');
+        document.body.classList.add('bg-slate-950');
+      }
+    })();
+
+    // ==========================================
+    // AUDIO SYNTHESIZER
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {}
+    }
+
+    const sound = {
+      click: () => playTone(600, 'triangle', 0.03, 0.08),
+      ecg: () => playTone(880, 'sine', 0.06, 0.12),
+      correct: () => {
+        playTone(523, 'sine', 0.08, 0.15);
+        setTimeout(() => playTone(659, 'sine', 0.08, 0.15), 80);
+        setTimeout(() => playTone(784, 'sine', 0.15, 0.2), 160);
+      },
+      incorrect: () => {
+        playTone(220, 'sawtooth', 0.15, 0.2);
+        setTimeout(() => playTone(150, 'sawtooth', 0.25, 0.25), 110);
+      },
+      rotate: () => playTone(450, 'sine', 0.04, 0.1),
+      perfusion: () => {
+        [440, 554, 659, 880].forEach((f, i) => setTimeout(() => playTone(f, 'triangle', 0.15, 0.18), i*90));
+      }
+    };
+
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) sound.click();
+    });
+
+    let globalPoints = parseInt(localStorage.getItem('radgames_global_pts') || '0', 10);
+    const globalScoreEl = document.getElementById('globalScore');
+    function addGlobalScore(pts) {
+      globalPoints = Math.max(0, globalPoints + pts);
+      globalScoreEl.textContent = globalPoints;
+      localStorage.setItem('radgames_global_pts', globalPoints);
+    }
+    globalScoreEl.textContent = globalPoints;
+
+    // ==========================================
+    // SISTEMA DE PESTAÑAS
+    // ==========================================
+    const tabs = document.querySelectorAll('.game-tab');
+    const views = {
+      swipe: document.getElementById('view-swipe'),
+      hangman: document.getElementById('view-hangman'),
+      wordle: document.getElementById('view-wordle'),
+      vascular: document.getElementById('view-vascular')
+    };
+
+    let activeGame = 'swipe';
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        sound.click();
+        const target = tab.dataset.game;
+        if (target === activeGame) return;
+
+        tabs.forEach(t => {
+          t.classList.remove('bg-rose-600', 'text-white', 'shadow-sm');
+          t.classList.add('bg-[var(--card)]', 'text-[var(--muted-foreground)]', 'border-[var(--border)]');
+        });
+        tab.classList.remove('bg-[var(--card)]', 'text-[var(--muted-foreground)]');
+        tab.classList.add('bg-rose-600', 'text-white', 'shadow-sm');
+
+        Object.keys(views).forEach(key => {
+          if (key === target) {
+            views[key].classList.remove('hidden');
+            views[key].classList.add('flex');
+          } else {
+            views[key].classList.add('hidden');
+            views[key].classList.remove('flex');
+          }
+        });
+
+        activeGame = target;
+
+        if (target === 'swipe') loadSwipeCase();
+        if (target === 'hangman') initHangman();
+        if (target === 'wordle') initWordle();
+        if (target === 'vascular') initVascularPuzzle();
+      });
+    });
+
+    // =========================================================================
+    // MÓDULO 1: RAD-SWIPE (TINDER CLÍNICO RADIOLÓGICO)
+    // =========================================================================
+    const swCaseNum = document.getElementById('swCaseNum');
+    const swStreak = document.getElementById('swStreak');
+    const swModalityBadge = document.getElementById('swModalityBadge');
+    const swTypeBadge = document.getElementById('swTypeBadge');
+    const swIcon = document.getElementById('swIcon');
+    const swTitle = document.getElementById('swTitle');
+    const swDetails = document.getElementById('swDetails');
+    const swLeftLabel = document.getElementById('swLeftLabel');
+    const swRightLabel = document.getElementById('swRightLabel');
+    const swBtnLeft = document.getElementById('swBtnLeft');
+    const swBtnRight = document.getElementById('swBtnRight');
+    const btnLeftText = document.getElementById('btnLeftText');
+    const btnRightText = document.getElementById('btnRightText');
+    const swFeedback = document.getElementById('swFeedback');
+    const swipeCard = document.getElementById('swipeCard');
+
+    const SWIPE_CASES = [
+      {
+        modal: "ECOGRAFÍA",
+        type: "¿QUIRÚRGICO O MÉDICO?",
+        icon: "🚨",
+        title: "Apendicitis Aguda en Mujer Joven",
+        details: "Dolor en fosa ilíaca derecha. Diámetro apendicular de 9 mm, paredes engrosadas, no compresible y con apendicolito impactado.",
+        left: "MÉDICO",
+        right: "QUIRÚRGICO",
+        correct: "right",
+        expl: "Requiere apendicectomía urgente por alto riesgo de perforación y peritonitis."
+      },
+      {
+        modal: "TAC ABDOMEN",
+        type: "¿BENIGNO O MALIGNO?",
+        icon: "💧",
+        title: "Quiste Renal Cortical Incidental",
+        details: "Lesión de 2.5 cm en polo superior renal: atenuación de 0 UH (hídrica), pared imperceptible, sin realce tras contraste (Bosniak I).",
+        left: "BENIGNO",
+        right: "MALIGNO",
+        correct: "left",
+        expl: "Criterios clásicos de Quiste Simple (Bosniak I): 100% benigno, no requiere seguimiento."
+      },
+      {
+        modal: "ANGIO-TAC TÓRAX",
+        type: "¿QUIRÚRGICO O MÉDICO?",
+        icon: "🩸",
+        title: "Disección Aórtica Aguda Stanford A",
+        details: "Dolor torácico lacerante súbito. Flap intimal visible en Aorta Ascendente comprometiendo la raíz aórtica.",
+        left: "MÉDICO",
+        right: "QUIRÚRGICO",
+        correct: "right",
+        expl: "Las disecciones de aorta ascendente (Tipo A) son emergencias quirúrgicas inmediatas."
+      },
+      {
+        modal: "RX TÓRAX",
+        type: "¿QUIRÚRGICO O MÉDICO?",
+        icon: "🫁",
+        title: "Consolidación Neumónica Lobar",
+        details: "Fiebre y tos productiva. Opacidad alveolar triangular en lóbulo medio con broncograma aéreo nítido.",
+        left: "MÉDICO",
+        right: "QUIRÚRGICO",
+        correct: "left",
+        expl: "Tratamiento antibiótico médico; no requiere ninguna intervención quirúrgica."
+      },
+      {
+        modal: "RX ABDOMEN",
+        type: "¿QUIRÚRGICO O MÉDICO?",
+        icon: "⚠️",
+        title: "Neumoperitoneo por Perforación",
+        details: "Dolor en tabla en epigastrio. Semiluna de aire libre subdiafragmático bajo hemidiafragma derecho.",
+        left: "MÉDICO",
+        right: "QUIRÚRGICO",
+        correct: "right",
+        expl: "Signo inequívoco de perforación de víscera hueca que exige laparotomía de urgencia."
+      }
+    ];
+
+    let currentSwipeIdx = 0;
+    let swipeStreak = 0;
+    let swipeActive = true;
+
+    function loadSwipeCase() {
+      swipeActive = true;
+      swipeCard.style.transform = 'none';
+      swipeCard.style.opacity = '1';
+
+      const c = SWIPE_CASES[currentSwipeIdx % SWIPE_CASES.length];
+      swCaseNum.textContent = (currentSwipeIdx % SWIPE_CASES.length) + 1;
+      swStreak.textContent = swipeStreak;
+      swModalityBadge.textContent = c.modal;
+      swTypeBadge.textContent = c.type;
+      swIcon.textContent = c.icon;
+      swTitle.textContent = c.title;
+      swDetails.textContent = c.details;
+
+      swLeftLabel.textContent = c.left;
+      swRightLabel.textContent = c.right;
+      btnLeftText.textContent = c.left;
+      btnRightText.textContent = c.right;
+      swFeedback.innerHTML = "Analiza los hallazgos radiológicos y toma la conducta adecuada.";
+    }
+
+    function handleSwipe(choice) {
+      if (!swipeActive) return;
+      swipeActive = false;
+
+      const c = SWIPE_CASES[currentSwipeIdx % SWIPE_CASES.length];
+      const isCorrect = choice === c.correct;
+
+      // Animación de deslizamiento
+      const translateX = choice === 'right' ? 120 : -120;
+      swipeCard.style.transform = `translateX(${translateX}px) rotate(${translateX / 15}deg)`;
+      swipeCard.style.opacity = '0.3';
+
+      if (isCorrect) {
+        sound.correct();
+        swipeStreak++;
+        swStreak.textContent = swipeStreak;
+        swFeedback.innerHTML = `✅ <strong>¡Conducta Correcta!</strong> ${c.expl}`;
+        addGlobalScore(25);
+      } else {
+        sound.incorrect();
+        swipeStreak = 0;
+        swStreak.textContent = swipeStreak;
+        swFeedback.innerHTML = `❌ <strong>Error de Triage:</strong> ${c.expl}`;
+      }
+
+      setTimeout(() => {
+        currentSwipeIdx++;
+        loadSwipeCase();
+      }, 2200);
+    }
+
+    swBtnLeft.addEventListener('click', () => handleSwipe('left'));
+    swBtnRight.addEventListener('click', () => handleSwipe('right'));
+
+    // =========================================================================
+    // MÓDULO 2: SALVA AL PACIENTE (MONITOR ECG & AHORCADO RADIOLÓGICO)
+    // =========================================================================
+    const monHR = document.getElementById('monHR');
+    const monSpO2 = document.getElementById('monSpO2');
+    const ecgCanvas = document.getElementById('ecgCanvas');
+    const ecgCtx = ecgCanvas.getContext('2d');
+    const hmCategory = document.getElementById('hmCategory');
+    const hmHint = document.getElementById('hmHint');
+    const hmWordDisplay = document.getElementById('hmWordDisplay');
+    const hmKeyboard = document.getElementById('hmKeyboard');
+    const hmStatus = document.getElementById('hmStatus');
+
+    const HANGMAN_WORDS = [
+      { word: "BRONCOGRAMA", cat: "SIGNO DE TÓRAX", hint: "Bronquios llenos de aire visibles dentro de una consolidación alveolar." },
+      { word: "NEUMOPERITONEO", cat: "SIGNO DE ABDOMEN", hint: "Aire libre bajo la cúpula diafragmática por perforación visceral." },
+      { word: "ESCAFOIDES", cat: "ANATOMÍA ÓSEA", hint: "Hueso del carpo con mayor frecuencia de fractura y necrosis vascular." },
+      { word: "VOLVULO", cat: "PATOLOGÍA GASTRO", hint: "Torsión del sigmoides que produce el signo radiológico del grano de café." },
+      { word: "HOUNSFIELD", cat: "FÍSICA DE TAC", hint: "Escala que mide la atenuación radiológica cuantitativa en unidades UH." }
+    ];
+
+    let hmCurrentIdx = 0;
+    let targetWord = "";
+    let guessedLetters = new Set();
+    let wrongAttempts = 0;
+    const maxWrong = 5;
+    let hmActive = true;
+    let ecgInterval = null;
+
+    function initHangman() {
+      hmActive = true;
+      guessedLetters.clear();
+      wrongAttempts = 0;
+
+      const data = HANGMAN_WORDS[hmCurrentIdx % HANGMAN_WORDS.length];
+      targetWord = data.word.toUpperCase();
+      hmCategory.textContent = data.cat;
+      hmHint.textContent = `💡 ${data.hint}`;
+      hmStatus.textContent = "Selecciona una letra para estabilizar al paciente";
+      hmStatus.className = "mt-2 text-xs font-semibold h-5 text-center text-cyan-300";
+
+      updateVitals();
+      renderWordDisplay();
+      renderKeyboard();
+      startECGAnimation();
+    }
+
+    function updateVitals() {
+      // De 98% bajando con cada error
+      const spO2Values = [98, 93, 85, 77, 68, 50];
+      const hrValues = [75, 88, 105, 120, 52, 30]; // Taquicardia y luego bradicardia crítica
+
+      const currentSp = spO2Values[wrongAttempts] || 50;
+      const currentHR = hrValues[wrongAttempts] || 30;
+
+      monSpO2.textContent = `${currentSp}%`;
+      monHR.textContent = currentHR;
+
+      if (currentSp < 80) {
+        monSpO2.className = "text-sm font-black text-rose-500";
+        monHR.className = "text-sm font-black text-rose-500";
+      } else {
+        monSpO2.className = "text-sm font-black text-cyan-400";
+        monHR.className = "text-sm font-black text-rose-400";
+      }
+    }
+
+    function startECGAnimation() {
+      clearInterval(ecgInterval);
+      let step = 0;
+      ecgInterval = setInterval(() => {
+        if (activeGame !== 'hangman') return;
+        ecgCtx.fillStyle = '#000000';
+        ecgCtx.fillRect(0, 0, ecgCanvas.width, ecgCanvas.height);
+
+        ecgCtx.strokeStyle = wrongAttempts >= 4 ? '#ef4444' : '#10b981';
+        ecgCtx.lineWidth = 1.5;
+        ecgCtx.beginPath();
+        ecgCtx.moveTo(0, 13);
+
+        for (let x = 0; x < ecgCanvas.width; x++) {
+          let offset = (x + step) % 60;
+          let y = 13;
+          if (offset === 20) y = 11; // P
+          if (offset === 24) y = 15; // Q
+          if (offset === 26) y = 3;  // R (pico alto)
+          if (offset === 28) y = 18; // S
+          if (offset === 36) y = 9;  // T
+          ecgCtx.lineTo(x, y);
+        }
+        ecgCtx.stroke();
+        step += 2;
+      }, 50);
+    }
+
+    function renderWordDisplay() {
+      hmWordDisplay.innerHTML = '';
+      for (let char of targetWord) {
+        const box = document.createElement('div');
+        box.className = "w-7 h-8 rounded-lg border-2 border-slate-700 bg-slate-900 flex items-center justify-center font-bold text-sm text-cyan-300 font-mono shadow-inner";
+        if (guessedLetters.has(char)) {
+          box.textContent = char;
+          box.classList.add('border-cyan-500');
+        } else {
+          box.textContent = '_';
+        }
+        hmWordDisplay.appendChild(box);
+      }
+    }
+
+    function renderKeyboard() {
+      hmKeyboard.innerHTML = '';
+      const letters = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split('');
+      letters.forEach(l => {
+        const btn = document.createElement('button');
+        const isGuessed = guessedLetters.has(l);
+        btn.className = `w-7 h-7 rounded text-[11px] font-bold transition ${isGuessed ? 'bg-slate-800 text-slate-500 opacity-40 cursor-not-allowed' : 'bg-slate-700 text-white hover:bg-cyan-600 active:scale-95'}`;
+        btn.textContent = l;
+        btn.disabled = isGuessed || !hmActive;
+        btn.addEventListener('click', () => handleLetterGuess(l));
+        hmKeyboard.appendChild(btn);
+      });
+    }
+
+    function handleLetterGuess(l) {
+      if (!hmActive || guessedLetters.has(l)) return;
+      sound.click();
+      guessedLetters.add(l);
+
+      if (targetWord.includes(l)) {
+        sound.correct();
+        renderWordDisplay();
+        renderKeyboard();
+
+        // Comprobar si ha ganado
+        const won = [...targetWord].every(c => guessedLetters.has(c));
+        if (won) {
+          hmActive = false;
+          sound.correct();
+          hmStatus.textContent = "🎉 ¡Paciente estabilizado con éxito! (+30 PTS)";
+          hmStatus.className = "mt-2 text-xs font-bold h-5 text-center text-emerald-400";
+          addGlobalScore(30);
+          setTimeout(() => {
+            hmCurrentIdx++;
+            initHangman();
+          }, 2500);
+        }
+      } else {
+        sound.incorrect();
+        wrongAttempts++;
+        updateVitals();
+        renderKeyboard();
+
+        if (wrongAttempts >= maxWrong) {
+          hmActive = false;
+          hmStatus.textContent = `⚠️ Paro Cardíaco. La palabra era: ${targetWord}`;
+          hmStatus.className = "mt-2 text-xs font-bold h-5 text-center text-rose-500";
+          // Revelar palabra completa
+          [...targetWord].forEach(c => guessedLetters.add(c));
+          renderWordDisplay();
+          setTimeout(() => {
+            hmCurrentIdx++;
+            initHangman();
+          }, 3000);
+        }
+      }
+    }
+
+    // =========================================================================
+    // MÓDULO 3: RAD-WORDLE (WORDLE ANATÓMICO DE 5 LETRAS)
+    // =========================================================================
+    const wdGrid = document.getElementById('wdGrid');
+    const wdKeyboard = document.getElementById('wdKeyboard');
+    const wdFeedback = document.getElementById('wdFeedback');
+
+    const WORDLE_TARGETS = [
+      { word: "AORTA", def: "Arteria principal del cuerpo que nace del ventrículo izquierdo." },
+      { word: "FEMUR", def: "Hueso más largo del cuerpo humano, clave en radiografía de cadera." },
+      { word: "RADIO", def: "Hueso lateral del antebrazo cuya metáfisis distal sufre fractura de Colles." },
+      { word: "COLON", def: "Intestino grueso, evaluable mediante TAC (colonografía virtual)." },
+      { word: "CALIZ", def: "Estructura del sistema colector renal visible en urografía o Uro-TAC." }
+    ];
+
+    let wdCurrentTargetIdx = 0;
+    let wdSecret = "AORTA";
+    let wdRow = 0;
+    let wdCol = 0;
+    let wdBoard = Array(6).fill("").map(() => Array(5).fill(""));
+    let wdActive = true;
+
+    function initWordle() {
+      wdActive = true;
+      wdRow = 0;
+      wdCol = 0;
+      wdBoard = Array(6).fill("").map(() => Array(5).fill(""));
+      wdSecret = WORDLE_TARGETS[wdCurrentTargetIdx % WORDLE_TARGETS.length].word;
+      wdFeedback.textContent = "Introduce una palabra de 5 letras y presiona ENTER";
+      wdFeedback.className = "mt-2 text-xs font-semibold h-5 text-center text-cyan-300";
+
+      renderWordleGrid();
+      renderWordleKeyboard();
+    }
+
+    function renderWordleGrid() {
+      wdGrid.innerHTML = '';
+      for (let r = 0; r < 6; r++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = "grid grid-cols-5 gap-1.5";
+        for (let c = 0; c < 5; c++) {
+          const box = document.createElement('div');
+          box.id = `wdBox_${r}_${c}`;
+          box.className = "wordle-box w-9 h-9 rounded-lg border-2 border-slate-700 bg-slate-900/90 flex items-center justify-center font-bold text-sm font-mono text-white";
+          box.textContent = wdBoard[r][c];
+          rowDiv.appendChild(box);
+        }
+        wdGrid.appendChild(rowDiv);
+      }
+    }
+
+    function renderWordleKeyboard() {
+      wdKeyboard.innerHTML = '';
+      const rows = [
+        "QWERTYUIOP".split(''),
+        "ASDFGHJKLÑ".split(''),
+        ["ENTER", ..."ZXCVBNM".split(''), "⌫"]
+      ];
+
+      rows.forEach(rLetters => {
+        const rDiv = document.createElement('div');
+        rDiv.className = "flex gap-1 justify-center w-full";
+        rLetters.forEach(k => {
+          const btn = document.createElement('button');
+          const isSpecial = k === "ENTER" || k === "⌫";
+          btn.className = `h-8 rounded font-bold text-[10px] sm:text-xs transition active:scale-95 flex items-center justify-center ${isSpecial ? 'px-2 bg-slate-700 text-cyan-300' : 'w-7 bg-slate-800 text-white hover:bg-slate-700'}`;
+          btn.textContent = k;
+          btn.id = `wdKey_${k}`;
+          btn.addEventListener('click', () => handleWordleInput(k));
+          rDiv.appendChild(btn);
+        });
+        wdKeyboard.appendChild(rDiv);
+      });
+    }
+
+    function handleWordleInput(k) {
+      if (!wdActive) return;
+
+      if (k === "⌫" || k === "BACKSPACE") {
+        sound.click();
+        if (wdCol > 0) {
+          wdCol--;
+          wdBoard[wdRow][wdCol] = "";
+          document.getElementById(`wdBox_${wdRow}_${wdCol}`).textContent = "";
+        }
+      } else if (k === "ENTER") {
+        if (wdCol === 5) {
+          submitWordleRow();
+        } else {
+          wdFeedback.textContent = "⚠️ La palabra debe tener 5 letras";
+        }
+      } else if (/^[A-ZÑ]$/.test(k)) {
+        if (wdCol < 5) {
+          sound.click();
+          wdBoard[wdRow][wdCol] = k;
+          document.getElementById(`wdBox_${wdRow}_${wdCol}`).textContent = k;
+          wdCol++;
+        }
+      }
+    }
+
+    function submitWordleRow() {
+      const guess = wdBoard[wdRow].join('');
+      const secret = wdSecret;
+
+      // Evaluar colores
+      for (let i = 0; i < 5; i++) {
+        const box = document.getElementById(`wdBox_${wdRow}_${i}`);
+        const letter = guess[i];
+        const keyBtn = document.getElementById(`wdKey_${letter}`);
+
+        if (letter === secret[i]) {
+          box.classList.add('bg-emerald-600', 'border-emerald-500');
+          if (keyBtn) keyBtn.className = "w-7 h-8 rounded font-bold text-xs bg-emerald-600 text-white flex items-center justify-center";
+        } else if (secret.includes(letter)) {
+          box.classList.add('bg-amber-600', 'border-amber-500');
+          if (keyBtn && !keyBtn.classList.contains('bg-emerald-600')) {
+            keyBtn.className = "w-7 h-8 rounded font-bold text-xs bg-amber-600 text-white flex items-center justify-center";
+          }
+        } else {
+          box.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-400');
+          if (keyBtn) keyBtn.className = "w-7 h-8 rounded font-bold text-xs bg-slate-900 text-slate-600 flex items-center justify-center";
+        }
+      }
+
+      if (guess === secret) {
+        wdActive = false;
+        sound.correct();
+        addGlobalScore(30);
+        const item = WORDLE_TARGETS[wdCurrentTargetIdx % WORDLE_TARGETS.length];
+        wdFeedback.innerHTML = `🎉 <strong>${item.word}:</strong> ${item.def}`;
+        wdFeedback.className = "mt-2 text-xs font-bold h-5 text-center text-emerald-400";
+        setTimeout(() => {
+          wdCurrentTargetIdx++;
+          initWordle();
+        }, 3200);
+      } else {
+        wdRow++;
+        wdCol = 0;
+        if (wdRow >= 6) {
+          wdActive = false;
+          sound.incorrect();
+          wdFeedback.textContent = `❌ Fin de intentos. La palabra era: ${secret}`;
+          wdFeedback.className = "mt-2 text-xs font-bold h-5 text-center text-rose-500";
+          setTimeout(() => {
+            wdCurrentTargetIdx++;
+            initWordle();
+          }, 3000);
+        }
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (activeGame !== 'wordle') return;
+      const k = e.key.toUpperCase();
+      if (k === "ENTER" || k === "BACKSPACE" || /^[A-ZÑ]$/.test(k)) {
+        handleWordleInput(k);
+      }
+    });
+
+    // =========================================================================
+    // MÓDULO 4: CONECTA EL ÁRBOL VASCULAR (PIPELINE PUZZLE)
+    // =========================================================================
+    const pipeGrid = document.getElementById('pipeGrid');
+    const pipeStatus = document.getElementById('pipeStatus');
+    const pipeResetBtn = document.getElementById('pipeResetBtn');
+
+    // Tipos de pieza: 'straight', 'curve', 'tee'
+    // Conexiones en orden: [Arriba, Derecha, Abajo, Izquierda] (booleanos para 0 grados)
+    const PIPE_TYPES = {
+      straight: [true, false, true, false], // vertical por defecto
+      curve:    [true, true, false, false], // arriba + derecha (└)
+      tee:      [true, true, false, true]   // arriba + derecha + izquierda (┴)
+    };
+
+    // Tablero 4x4 (16 celdas)
+    // Camino solución predeterminado de (0,0) a (3,3)
+    const PUZZLE_TILES = [
+      { type: 'curve',    rot: 1 }, { type: 'straight', rot: 1 }, { type: 'curve',    rot: 2 }, { type: 'straight', rot: 0 },
+      { type: 'straight', rot: 0 }, { type: 'curve',    rot: 0 }, { type: 'curve',    rot: 3 }, { type: 'curve',    rot: 1 },
+      { type: 'curve',    rot: 3 }, { type: 'straight', rot: 1 }, { type: 'straight', rot: 1 }, { type: 'curve',    rot: 2 },
+      { type: 'straight', rot: 1 }, { type: 'curve',    rot: 0 }, { type: 'straight', rot: 1 }, { type: 'curve',    rot: 0 }
+    ];
+
+    let currentBoard = [];
+
+    function initVascularPuzzle() {
+      // Barajar rotaciones aleatorias
+      currentBoard = PUZZLE_TILES.map(t => ({
+        type: t.type,
+        rot: Math.floor(Math.random() * 4) // 0, 1, 2, 3 (cada uno son 90 grados)
+      }));
+
+      pipeStatus.textContent = "Gira los segmentos arteriales para perfundir el hígado";
+      pipeStatus.className = "mt-3.5 text-xs font-semibold h-5 text-center text-rose-400";
+      renderPipeGrid();
+    }
+
+    function getConnections(type, rot) {
+      const base = PIPE_TYPES[type];
+      // Rotar array a la derecha 'rot' veces
+      const res = [false, false, false, false];
+      for (let i = 0; i < 4; i++) {
+        res[(i + rot) % 4] = base[i];
+      }
+      return res; // [N, E, S, W]
+    }
+
+    function renderPipeGrid() {
+      pipeGrid.innerHTML = '';
+      currentBoard.forEach((tile, idx) => {
+        const btn = document.createElement('button');
+        btn.className = "tile-pipe w-full h-full rounded-xl bg-slate-900 border border-red-900/60 flex items-center justify-center text-2xl hover:border-red-500 transition active:scale-95 shadow-inner";
+        btn.style.transform = `rotate(${tile.rot * 90}deg)`;
+
+        // Icono visual de la tubería
+        let icon = "│";
+        if (tile.type === 'straight') icon = "║";
+        if (tile.type === 'curve') icon = "╚";
+        if (tile.type === 'tee') icon = "╩";
+
+        btn.innerHTML = `<span class="text-red-500 font-black">${icon}</span>`;
+        btn.addEventListener('click', () => rotatePipe(idx));
+        pipeGrid.appendChild(btn);
+      });
+
+      checkVascularPerfusion();
+    }
+
+    function rotatePipe(idx) {
+      sound.rotate();
+      currentBoard[idx].rot = (currentBoard[idx].rot + 1) % 4;
+      const btn = pipeGrid.children[idx];
+      btn.style.transform = `rotate(${currentBoard[idx].rot * 90}deg)`;
+      checkVascularPerfusion();
+    }
+
+    function checkVascularPerfusion() {
+      // BFS desde (0,0) hasta (3,3)
+      // Entrada en (0,0) desde arriba (N)
+      // Salida en (3,3) hacia abajo (S)
+      const startConns = getConnections(currentBoard[0].type, currentBoard[0].rot);
+      if (!startConns[0]) return; // Debe recibir flujo de arriba
+
+      const queue = [{ r: 0, c: 0 }];
+      const visited = new Set(['0,0']);
+      let reachedGoal = false;
+
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        const currIdx = curr.r * 4 + curr.c;
+        const currConns = getConnections(currentBoard[currIdx].type, currentBoard[currIdx].rot);
+
+        // Si llega a (3,3) y tiene salida hacia abajo o derecha
+        if (curr.r === 3 && curr.c === 3 && (currConns[2] || currConns[1])) {
+          reachedGoal = true;
+          break;
+        }
+
+        // Vecinos: [N, E, S, W]
+        const dirs = [
+          { dr: -1, dc: 0, fromDir: 0, toDir: 2 }, // Ir al Norte (el vecino recibe desde el Sur)
+          { dr: 0, dc: 1, fromDir: 1, toDir: 3 },  // Ir al Este (el vecino recibe desde el Oeste)
+          { dr: 1, dc: 0, fromDir: 2, toDir: 0 },  // Ir al Sur (el vecino recibe desde el Norte)
+          { dr: 0, dc: -1, fromDir: 3, toDir: 1 }  // Ir al Oeste (el vecino recibe desde el Este)
+        ];
+
+        dirs.forEach(d => {
+          if (currConns[d.fromDir]) {
+            const nr = curr.r + d.dr;
+            const nc = curr.c + d.dc;
+            if (nr >= 0 && nr < 4 && nc >= 0 && nc < 4) {
+              const key = `${nr},${nc}`;
+              if (!visited.has(key)) {
+                const nIdx = nr * 4 + nc;
+                const nConns = getConnections(currentBoard[nIdx].type, currentBoard[nIdx].rot);
+                // Si el vecino conecta de vuelta
+                if (nConns[d.toDir]) {
+                  visited.add(key);
+                  queue.push({ r: nr, c: nc });
+                }
+              }
+            }
+          }
+        });
+      }
+
+      if (reachedGoal) {
+        sound.perfusion();
+        addGlobalScore(40);
+        pipeStatus.innerHTML = "🎉 <strong>¡Perfusión Hepática Restaurada!</strong> Flujo continuo (+40 PTS)";
+        pipeStatus.className = "mt-3.5 text-xs font-bold h-5 text-center text-emerald-400";
+        // Destacar celdas activas
+        Array.from(pipeGrid.children).forEach(b => {
+          b.classList.add('border-emerald-500', 'bg-emerald-950/40');
+        });
+      }
+    }
+
+    pipeResetBtn.addEventListener('click', () => {
+      sound.click();
+      initVascularPuzzle();
+    });
+
+    // Iniciar primer juego
+    loadSwipeCase();
+
+  </script>
+</body>
+</html>

@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PACS-Man: Laberinto DICOM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-arcade {
+            font-family: 'Press Start 2P', monospace, cursive;
+        }
+        .arcade-glow {
+            box-shadow: 0 0 25px rgba(6, 182, 212, 0.4), inset 0 0 15px rgba(6, 182, 212, 0.2);
+        }
+        .pixel-border {
+            border: 4px solid #1e293b;
+            box-shadow: 0 0 0 2px #06b6d4;
+        }
+    </style>
+</head>
+<body class="bg-black text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between">
+
+    <!-- BARRA SUPERIOR ARCADE -->
+    <header class="bg-slate-950 border-b border-cyan-800/60 px-4 py-2 flex items-center justify-between z-20">
+        <div class="flex items-center space-x-3">
+            <a href="index.html" class="bg-slate-900 hover:bg-cyan-950 text-cyan-400 hover:text-white px-3 py-1.5 rounded border border-cyan-700/60 text-xs font-arcade flex items-center transition">
+                <span>◀ HUB</span>
+            </a>
+            <div class="border-l border-slate-800 h-6"></div>
+            <div>
+                <h1 class="text-sm md:text-base font-arcade text-yellow-400 tracking-wider flex items-center gap-2">
+                    <span>ᗧ</span> PACS-MAN: <span class="text-cyan-400 text-xs md:text-sm">DICOM MAZE</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- PUNTUACIÓN Y RÉCORD -->
+        <div class="flex items-center space-x-6">
+            <div class="text-center font-arcade">
+                <span class="text-[9px] text-slate-400 block uppercase">1UP SCORE</span>
+                <span id="score-display" class="text-xs md:text-sm text-white font-bold">00</span>
+            </div>
+            <div class="text-center font-arcade">
+                <span class="text-[9px] text-slate-400 block uppercase">HIGH SCORE</span>
+                <span id="high-score-display" class="text-xs md:text-sm text-yellow-400 font-bold">10000</span>
+            </div>
+        </div>
+
+        <!-- CONTROLES SUPERIORES -->
+        <div class="flex items-center space-x-2">
+            <button id="btn-sound" class="bg-slate-900 hover:bg-slate-800 text-cyan-300 p-2 rounded border border-slate-700 text-xs font-arcade">
+                <span id="sound-icon">🔊</span>
+            </button>
+            <button id="btn-reset" class="bg-rose-950 hover:bg-rose-900 text-rose-300 px-2.5 py-1.5 rounded border border-rose-700 text-[10px] font-arcade">
+                REINICIAR
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA DE JUEGO PRINCIPAL -->
+    <main class="relative flex-1 w-full h-full flex flex-col items-center justify-center bg-black overflow-hidden p-2">
+        
+        <!-- CONTENEDOR DEL CANVAS CON ESTILO DE MÁQUINA ARCADE -->
+        <div class="relative flex items-center justify-center max-w-full max-h-full">
+            <canvas id="pacmanCanvas" class="block rounded border-2 border-blue-600 arcade-glow"></canvas>
+
+            <!-- OVERLAY DE INICIO / PAUSA / GAME OVER -->
+            <div id="game-overlay" class="absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center z-30 p-4 text-center">
+                <div class="text-yellow-400 text-5xl mb-3 font-arcade">ᗧ ••• 👻</div>
+                <h2 id="overlay-title" class="font-arcade text-xl md:text-2xl text-yellow-300 mb-2">PACS-MAN</h2>
+                <p id="overlay-desc" class="text-xs text-slate-300 max-w-sm mb-4 font-arcade leading-relaxed">
+                    Come todos los vóxeles de contraste y esquiva los artefactos parásitos de imagen.
+                </p>
+
+                <!-- LEYENDA DE FANTASMAS (ARTEFACTOS) -->
+                <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 mb-5 max-w-sm w-full text-left font-arcade text-[9px] space-y-2">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-red-500 text-base">👻</span>
+                        <span class="text-red-400 font-bold">BLINKY:</span>
+                        <span class="text-slate-300">Dispersión (Persecución directa)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-pink-400 text-base">👻</span>
+                        <span class="text-pink-400 font-bold">PINKY:</span>
+                        <span class="text-slate-300">Movimiento (Emboscada frontal)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-cyan-400 text-base">👻</span>
+                        <span class="text-cyan-400 font-bold">INKY:</span>
+                        <span class="text-slate-300">Aliasing (Envolvente en pinza)</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-orange-400 text-base">👻</span>
+                        <span class="text-orange-400 font-bold">CLYDE:</span>
+                        <span class="text-slate-300">Susceptibilidad (Errático / Tímido)</span>
+                    </div>
+                </div>
+
+                <button id="btn-play" class="bg-yellow-400 hover:bg-yellow-300 text-black font-arcade text-sm px-6 py-3 rounded-lg shadow-lg border-2 border-yellow-200 transition transform hover:scale-105 active:scale-95">
+                    INSERT COIN / JUGAR 🕹️
+                </button>
+            </div>
+        </div>
+
+        <!-- CONTROLES VIRTUALES D-PAD (PARA DISPOSITIVOS MÓVILES / TÁCTILES) -->
+        <div class="md:hidden flex items-center justify-center mt-2 z-20">
+            <div class="grid grid-cols-3 gap-1.5 w-36 h-36">
+                <div></div>
+                <button id="dpad-up" class="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center text-xl font-bold border border-slate-700 shadow">⬆️</button>
+                <div></div>
+                <button id="dpad-left" class="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center text-xl font-bold border border-slate-700 shadow">⬅️</button>
+                <div class="flex items-center justify-center text-yellow-400 font-arcade text-xs">ᗧ</div>
+                <button id="dpad-right" class="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center text-xl font-bold border border-slate-700 shadow">➡️</button>
+                <div></div>
+                <button id="dpad-down" class="bg-slate-800 active:bg-cyan-600 text-white rounded-lg flex items-center justify-center text-xl font-bold border border-slate-700 shadow">⬇️</button>
+                <div></div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- BARRA INFERIOR DE ESTADO (VIDAS Y FRUTAS CLÍNICAS) -->
+    <footer class="bg-slate-950 border-t border-cyan-900/60 px-4 py-2 flex items-center justify-between font-arcade text-xs z-20">
+        <!-- VIDAS RESTANTES -->
+        <div class="flex items-center space-x-2">
+            <span class="text-[9px] text-slate-400 uppercase">VIDAS:</span>
+            <div id="lives-container" class="flex items-center space-x-1.5 text-yellow-400 text-sm">
+                <span>ᗧ</span>
+                <span>ᗧ</span>
+                <span>ᗧ</span>
+            </div>
+        </div>
+
+        <!-- ESTADO DE CONTRASTE -->
+        <div id="frightened-bar-container" class="hidden flex items-center space-x-2">
+            <span class="text-[9px] text-cyan-300 font-bold animate-pulse">SUSTRACCIÓN DIGITAL:</span>
+            <div class="w-24 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-cyan-500">
+                <div id="frightened-timer" class="h-full bg-cyan-400 transition-all duration-100" style="width: 100%;"></div>
+            </div>
+        </div>
+
+        <!-- BONUS / NIVEL -->
+        <div class="flex items-center space-x-2">
+            <span class="text-[9px] text-slate-400 uppercase">NIVEL:</span>
+            <span id="level-display" class="text-cyan-400 font-bold">1</span>
+            <span id="fruit-icon" class="text-base ml-1">💉</span>
+        </div>
+    </footer>
+
+    <!-- MOTOR DEL JUEGO COMPLETO -->
+    <script>
+    /* ==========================================================================
+       PACS-MAN: DICOM LABYRINTH
+       Motor de laberinto en cuadrícula, IA de cuatro fantasmas y Web Audio API.
+       ========================================================================== */
+
+    // --- SÍNTESIS DE AUDIO PROCEDURAL RETRO 8-BIT ---
+    class PacAudioEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.wakaAlt = false;
+            this.sirenOsc = null;
+            this.sirenGain = null;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        playWaka() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+
+            this.wakaAlt = !this.wakaAlt;
+            const startFreq = this.wakaAlt ? 440 : 330;
+            const endFreq = this.wakaAlt ? 330 : 440;
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(startFreq, t);
+            osc.frequency.exponentialRampToValueAtTime(endFreq, t + 0.08);
+
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.08);
+        }
+
+        playPowerPellet() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, t);
+            osc.frequency.linearRampToValueAtTime(880, t + 0.25);
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.25);
+        }
+
+        playEatGhost() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, t + i * 0.06);
+                gain.gain.setValueAtTime(0.25, t + i * 0.06);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.06 + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t + i * 0.06);
+                osc.stop(t + i * 0.06 + 0.12);
+            });
+        }
+
+        playDeath() {
+            if (this.muted) return;
+            this.init();
+            const t = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(800, t);
+            osc.frequency.linearRampToValueAtTime(80, t + 0.6);
+            gain.gain.setValueAtTime(0.3, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.6);
+        }
+
+        playStartJingle() {
+            if (this.muted) return;
+            this.init();
+            const notes = [
+                { f: 493.88, d: 0.12 }, { f: 987.77, d: 0.12 }, { f: 739.99, d: 0.12 }, { f: 622.25, d: 0.12 },
+                { f: 987.77, d: 0.12 }, { f: 739.99, d: 0.12 }, { f: 622.25, d: 0.24 },
+                { f: 523.25, d: 0.12 }, { f: 1046.50, d: 0.12 }, { f: 783.99, d: 0.12 }, { f: 659.25, d: 0.12 },
+                { f: 1046.50, d: 0.12 }, { f: 783.99, d: 0.12 }, { f: 659.25, d: 0.24 }
+            ];
+            let time = this.ctx.currentTime;
+            notes.forEach(n => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(n.f, time);
+                gain.gain.setValueAtTime(0.18, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + n.d);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(time);
+                osc.stop(time + n.d);
+                time += n.d;
+            });
+        }
+    }
+
+    const audio = new PacAudioEngine();
+
+    // --- MAPA DEL LABERINTO (21 columnas x 21 filas) ---
+    // 0: Vacío sin punto
+    // 1: Muro
+    // 2: Vóxel de Contraste (Punto normal)
+    // 3: Bolo de Contraste Yodado (Energizer / Power Pellet)
+    // 4: Puerta de la guarida de fantasmas
+    // 5: Túnel de teletransporte lateral
+    const BASE_MAP = [
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+        [1,3,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,3,1],
+        [1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1],
+        [1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1],
+        [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+        [1,2,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,2,1],
+        [1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1],
+        [1,1,1,1,1,2,1,1,1,0,1,0,1,1,1,2,1,1,1,1,1],
+        [0,0,0,0,1,2,1,0,0,0,0,0,0,0,1,2,1,0,0,0,0],
+        [1,1,1,1,1,2,1,0,1,1,4,1,1,0,1,2,1,1,1,1,1],
+        [5,0,0,0,0,2,0,0,1,0,0,0,1,0,0,2,0,0,0,0,5],
+        [1,1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1,1],
+        [0,0,0,0,1,2,1,0,0,0,0,0,0,0,1,2,1,0,0,0,0],
+        [1,1,1,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,1,1,1],
+        [1,2,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,2,1],
+        [1,2,1,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,1,2,1],
+        [1,3,2,2,1,2,2,2,2,2,0,2,2,2,2,2,1,2,2,3,1],
+        [1,1,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,1,1],
+        [1,2,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,2,1],
+        [1,2,1,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,1,2,1],
+        [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    ];
+
+    const COLS = BASE_MAP[0].length;
+    const ROWS = BASE_MAP.length;
+
+    // --- DIRECCIONES CARDINALES ---
+    const DIRS = {
+        NONE:  { x:  0, y:  0, name: 'NONE' },
+        UP:    { x:  0, y: -1, name: 'UP',    angle: -Math.PI / 2 },
+        DOWN:  { x:  0, y:  1, name: 'DOWN',  angle:  Math.PI / 2 },
+        LEFT:  { x: -1, y:  0, name: 'LEFT',  angle:  Math.PI },
+        RIGHT: { x:  1, y:  0, name: 'RIGHT', angle:  0 }
+    };
+
+    // --- CLASE: PACS-MAN ---
+    class Pacman {
+        constructor(tileX, tileY) {
+            this.spawnX = tileX;
+            this.spawnY = tileY;
+            this.reset();
+        }
+
+        reset() {
+            this.x = this.spawnX;
+            this.y = this.spawnY;
+            this.dir = DIRS.NONE;
+            this.nextDir = DIRS.NONE;
+            this.speed = 4.2; // celdas por segundo
+            this.mouthAngle = 0.2;
+            this.mouthSpeed = 8.0;
+            this.alive = true;
+        }
+
+        update(dt, grid) {
+            if (!this.alive) return;
+
+            // Intentar girar a la dirección solicitada si no hay muro
+            if (this.nextDir !== DIRS.NONE && this.canMove(this.nextDir, grid)) {
+                // Verificar si estamos razonablemente alineados con el centro de la celda
+                const alignThreshold = 0.25;
+                const fractX = Math.abs(this.x - Math.round(this.x));
+                const fractY = Math.abs(this.y - Math.round(this.y));
+
+                // Si nos movemos en el eje perpendicular, alinear al centro
+                if (this.dir.x !== 0 && this.nextDir.y !== 0 && fractX < alignThreshold) {
+                    this.x = Math.round(this.x);
+                    this.dir = this.nextDir;
+                } else if (this.dir.y !== 0 && this.nextDir.x !== 0 && fractY < alignThreshold) {
+                    this.y = Math.round(this.y);
+                    this.dir = this.nextDir;
+                } else if (this.dir.x === -this.nextDir.x && this.dir.y === -this.nextDir.y) {
+                    // Giro de 180° inmediato
+                    this.dir = this.nextDir;
+                } else if (this.dir === DIRS.NONE) {
+                    this.dir = this.nextDir;
+                }
+            }
+
+            // Mover en la dirección actual si no hay bloqueo
+            if (this.canMove(this.dir, grid)) {
+                this.x += this.dir.x * this.speed * dt;
+                this.y += this.dir.y * this.speed * dt;
+
+                // Animación de masticar
+                this.mouthAngle += this.mouthSpeed * dt;
+                if (this.mouthAngle > 0.45 || this.mouthAngle < 0.05) {
+                    this.mouthSpeed = -this.mouthSpeed;
+                }
+            } else {
+                // Frenar en seco contra la pared y ajustar al centro de celda
+                this.x = Math.round(this.x);
+                this.y = Math.round(this.y);
+            }
+
+            // Wrap-around de túneles laterales
+            if (this.x < -0.5) this.x = COLS - 0.5;
+            if (this.x > COLS - 0.5) this.x = -0.5;
+        }
+
+        canMove(dir, grid) {
+            if (dir === DIRS.NONE) return false;
+            // Verificar celda adyacente
+            const curTileX = Math.round(this.x);
+            const curTileY = Math.round(this.y);
+            const targetX = curTileX + dir.x;
+            const targetY = curTileY + dir.y;
+
+            // Túneles laterales
+            if (targetX < 0 || targetX >= COLS) return true;
+            if (targetY < 0 || targetY >= ROWS) return false;
+
+            const tile = grid[targetY][targetX];
+            return tile !== 1 && tile !== 4; // 1 = Muro, 4 = Puerta fantasma
+        }
+
+        draw(ctx, tileSize) {
+            ctx.save();
+            const px = (this.x + 0.5) * tileSize;
+            const py = (this.y + 0.5) * tileSize;
+            const r = tileSize * 0.44;
+
+            ctx.translate(px, py);
+            const angle = this.dir.angle || 0;
+            ctx.rotate(angle);
+
+            // Cuerpo circular amarillo con corte de boca
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            const open = Math.abs(Math.sin(this.mouthAngle)) * 0.35 + 0.05;
+            ctx.arc(0, 0, r, open * Math.PI, (2 - open) * Math.PI);
+            ctx.lineTo(0, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // Sombra y reflejo
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.beginPath();
+            ctx.arc(-r * 0.2, -r * 0.2, r * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+    }
+
+    // --- CLASE: FANTASMAS (ARTEFACTOS DE IMAGEN) ---
+    const GHOST_PERSONALITIES = {
+        BLINKY: { name: 'Blinky', role: 'Scatter Radiation', color: '#ef4444', homeX: 19, homeY: 1 },
+        PINKY:  { name: 'Pinky',  role: 'Motion Blur',       color: '#f472b6', homeX: 1,  homeY: 1 },
+        INKY:   { name: 'Inky',   role: 'Phase Aliasing',    color: '#06b6d4', homeX: 19, homeY: 19 },
+        CLYDE:  { name: 'Clyde',  role: 'Susceptibility',    color: '#f97316', homeX: 1,  homeY: 19 }
+    };
+
+    class Ghost {
+        constructor(id, tileX, tileY) {
+            this.id = id;
+            this.data = GHOST_PERSONALITIES[id];
+            this.spawnX = tileX;
+            this.spawnY = tileY;
+            this.reset();
+        }
+
+        reset() {
+            this.x = this.spawnX;
+            this.y = this.spawnY;
+            this.dir = DIRS.UP;
+            this.speed = 3.6;
+            this.state = 'CHASE'; // 'CHASE', 'FRIGHTENED', 'EATEN'
+            this.frightenedFlash = false;
+        }
+
+        update(dt, grid, pacman, blinky) {
+            // Velocidad según estado
+            let curSpeed = this.speed;
+            if (this.state === 'FRIGHTENED') curSpeed = this.speed * 0.55;
+            else if (this.state === 'EATEN') curSpeed = this.speed * 2.2;
+
+            // Movimiento
+            this.x += this.dir.x * curSpeed * dt;
+            this.y += this.dir.y * curSpeed * dt;
+
+            // Túneles laterales
+            if (this.x < -0.5) this.x = COLS - 0.5;
+            if (this.x > COLS - 0.5) this.x = -0.5;
+
+            // En cada intersección (cerca del centro exacto de la celda), decidir el siguiente giro
+            const curTileX = Math.round(this.x);
+            const curTileY = Math.round(this.y);
+            const distToCenter = Math.hypot(this.x - curTileX, this.y - curTileY);
+
+            if (distToCenter < 0.1 && (curTileX !== this.lastTurnX || curTileY !== this.lastTurnY)) {
+                this.lastTurnX = curTileX;
+                this.lastTurnY = curTileY;
+                this.chooseDirection(curTileX, curTileY, grid, pacman, blinky);
+            }
+
+            // Si fue comido y llegó a la guarida, regenerar
+            if (this.state === 'EATEN' && curTileX === 10 && curTileY === 10) {
+                this.state = 'CHASE';
+            }
+        }
+
+        chooseDirection(tileX, tileY, grid, pacman, blinky) {
+            // Si estamos en la guarida, salir hacia arriba
+            if (tileX >= 9 && tileX <= 11 && tileY >= 9 && tileY <= 11) {
+                this.dir = DIRS.UP;
+                return;
+            }
+
+            // Objetivo (Target Tile) según personalidad y estado
+            let target = { x: this.data.homeX, y: this.data.homeY };
+
+            if (this.state === 'EATEN') {
+                target = { x: 10, y: 10 }; // Regresar a la guarida central
+            } else if (this.state === 'FRIGHTENED') {
+                // Movimiento aleatorio
+                target = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+            } else if (this.state === 'CHASE') {
+                if (this.id === 'BLINKY') {
+                    // Persecución directa a PACS-Man
+                    target = { x: pacman.x, y: pacman.y };
+                } else if (this.id === 'PINKY') {
+                    // Emboscada: 4 casillas adelante del vector de PACS-Man
+                    target = {
+                        x: pacman.x + pacman.dir.x * 4,
+                        y: pacman.y + pacman.dir.y * 4
+                    };
+                } else if (this.id === 'INKY') {
+                    // Pinza conjunta: vector reflejado respecto a Blinky
+                    const pivotX = pacman.x + pacman.dir.x * 2;
+                    const pivotY = pacman.y + pacman.dir.y * 2;
+                    target = {
+                        x: pivotX + (pivotX - (blinky ? blinky.x : pivotX)),
+                        y: pivotY + (pivotY - (blinky ? blinky.y : pivotY))
+                    };
+                } else if (this.id === 'CLYDE') {
+                    // Tímido: si está a más de 8 casillas, persigue; si se acerca, huye a su esquina
+                    const distToPac = Math.hypot(tileX - pacman.x, tileY - pacman.y);
+                    if (distToPac > 6) {
+                        target = { x: pacman.x, y: pacman.y };
+                    } else {
+                        target = { x: this.data.homeX, y: this.data.homeY };
+                    }
+                }
+            }
+
+            // Evaluar las 4 direcciones posibles (sin retroceso de 180°)
+            const candidates = [DIRS.UP, DIRS.LEFT, DIRS.DOWN, DIRS.RIGHT];
+            let bestDir = this.dir;
+            let minDistance = Infinity;
+
+            candidates.forEach(cand => {
+                // No dar marcha atrás de 180°
+                if (cand.x === -this.dir.x && cand.y === -this.dir.y) return;
+
+                const nextX = tileX + cand.x;
+                const nextY = tileY + cand.y;
+
+                if (nextX < 0 || nextX >= COLS || nextY < 0 || nextY >= ROWS) return;
+
+                const tile = grid[nextY][nextX];
+                if (tile !== 1 && tile !== 4) { // Libre
+                    const dist = Math.hypot(nextX - target.x, nextY - target.y);
+                    if (dist < minDistance) {
+                        minDistance = dist;
+                        bestDir = cand;
+                    }
+                }
+            });
+
+            this.dir = bestDir;
+        }
+
+        draw(ctx, tileSize) {
+            ctx.save();
+            const px = (this.x + 0.5) * tileSize;
+            const py = (this.y + 0.5) * tileSize;
+            const r = tileSize * 0.44;
+
+            ctx.translate(px, py);
+
+            if (this.state === 'EATEN') {
+                // Solo ojos flotantes volviendo a la base
+                this.drawEyes(ctx, r, this.dir);
+                ctx.restore();
+                return;
+            }
+
+            // Color del cuerpo (azul asustado o color normal)
+            let bodyColor = this.data.color;
+            if (this.state === 'FRIGHTENED') {
+                bodyColor = this.frightenedFlash ? '#ffffff' : '#1d4ed8';
+            }
+
+            // Silueta clásica de fantasma con faldón ondulado
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.arc(0, -r * 0.15, r, Math.PI, 0, false);
+            ctx.lineTo(r, r * 0.85);
+
+            // Falda con 3 olas
+            const waveCount = 3;
+            const step = (r * 2) / waveCount;
+            for (let i = 0; i < waveCount; i++) {
+                const startX = r - i * step;
+                const endX = startX - step;
+                ctx.quadraticCurveTo(startX - step / 2, r * 1.25, endX, r * 0.85);
+            }
+            ctx.lineTo(-r, -r * 0.15);
+            ctx.closePath();
+            ctx.fill();
+
+            // Dibujar ojos
+            if (this.state === 'FRIGHTENED') {
+                // Ojos pequeños asustados
+                ctx.fillStyle = '#f87171';
+                ctx.beginPath();
+                ctx.arc(-r * 0.35, -r * 0.2, r * 0.18, 0, Math.PI * 2);
+                ctx.arc(r * 0.35, -r * 0.2, r * 0.18, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                this.drawEyes(ctx, r, this.dir);
+            }
+
+            ctx.restore();
+        }
+
+        drawEyes(ctx, r, dir) {
+            const lookX = dir.x * (r * 0.2);
+            const lookY = dir.y * (r * 0.2);
+
+            [-r * 0.35, r * 0.35].forEach(ox => {
+                // Esclerótica blanca
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.ellipse(ox, -r * 0.2, r * 0.28, r * 0.38, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Iris / pupila azul
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(ox + lookX, -r * 0.2 + lookY, r * 0.18, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+    }
+
+    // --- CONTROLADOR PRINCIPAL DEL JUEGO PACS-MAN ---
+    class PacmanGame {
+        constructor() {
+            this.canvas = document.getElementById('pacmanCanvas');
+            this.ctx = this.canvas.getContext('2d');
+
+            this.grid = [];
+            this.totalPellets = 0;
+            this.pelletsRemaining = 0;
+
+            this.score = 0;
+            this.highScore = parseInt(localStorage.getItem('pacsman_highscore') || '10000');
+            this.lives = 3;
+            this.level = 1;
+
+            this.frightenedTimer = 0;
+            this.ghostsEatenStreak = 0;
+
+            this.pacman = new Pacman(10, 16);
+            this.ghosts = [
+                new Ghost('BLINKY', 10, 7),
+                new Ghost('PINKY',  9, 10),
+                new Ghost('INKY',   10, 10),
+                new Ghost('CLYDE',  11, 10)
+            ];
+
+            this.gameState = 'IDLE'; // 'IDLE', 'PLAYING', 'DYING', 'LEVEL_CLEARED'
+            this.lastTime = performance.now();
+
+            this.resize();
+            this.bindEvents();
+            this.updateHud();
+            this.loop();
+        }
+
+        resize() {
+            // Ajustar el tamaño del canvas al contenedor manteniendo proporción de celdas
+            const container = this.canvas.parentElement;
+            const maxW = Math.min(window.innerWidth - 32, 540);
+            const maxH = window.innerHeight - 170;
+
+            this.tileSize = Math.floor(Math.min(maxW / COLS, maxH / ROWS));
+            this.canvas.width = this.tileSize * COLS;
+            this.canvas.height = this.tileSize * ROWS;
+        }
+
+        initLevel() {
+            // Clonar el mapa original
+            this.grid = BASE_MAP.map(row => [...row]);
+            this.totalPellets = 0;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (this.grid[r][c] === 2 || this.grid[r][c] === 3) {
+                        this.totalPellets++;
+                    }
+                }
+            }
+            this.pelletsRemaining = this.totalPellets;
+
+            this.pacman.reset();
+            this.ghosts.forEach(g => g.reset());
+            this.frightenedTimer = 0;
+            document.getElementById('frightened-bar-container').classList.add('hidden');
+        }
+
+        startNewGame() {
+            audio.init();
+            this.score = 0;
+            this.lives = 3;
+            this.level = 1;
+            this.initLevel();
+            this.gameState = 'PLAYING';
+
+            document.getElementById('game-overlay').classList.add('hidden');
+            audio.playStartJingle();
+            this.updateHud();
+        }
+
+        triggerFrightened() {
+            audio.playPowerPellet();
+            this.frightenedTimer = 7.5; // 7.5 segundos
+            this.ghostsEatenStreak = 0;
+            this.ghosts.forEach(g => {
+                if (g.state !== 'EATEN') {
+                    g.state = 'FRIGHTENED';
+                    // Invertir dirección de escape
+                    g.dir = { x: -g.dir.x, y: -g.dir.y };
+                }
+            });
+            document.getElementById('frightened-bar-container').classList.remove('hidden');
+        }
+
+        bindEvents() {
+            window.addEventListener('resize', () => this.resize());
+
+            // Teclado (Flechas y WASD)
+            window.addEventListener('keydown', (e) => {
+                if (this.gameState !== 'PLAYING') return;
+
+                switch (e.code) {
+                    case 'ArrowUp':
+                    case 'KeyW':
+                        e.preventDefault();
+                        this.pacman.nextDir = DIRS.UP;
+                        break;
+                    case 'ArrowDown':
+                    case 'KeyS':
+                        e.preventDefault();
+                        this.pacman.nextDir = DIRS.DOWN;
+                        break;
+                    case 'ArrowLeft':
+                    case 'KeyA':
+                        e.preventDefault();
+                        this.pacman.nextDir = DIRS.LEFT;
+                        break;
+                    case 'ArrowRight':
+                    case 'KeyD':
+                        e.preventDefault();
+                        this.pacman.nextDir = DIRS.RIGHT;
+                        break;
+                }
+            });
+
+            // Botones D-Pad táctiles
+            document.getElementById('dpad-up').addEventListener('pointerdown', (e) => { e.preventDefault(); this.pacman.nextDir = DIRS.UP; });
+            document.getElementById('dpad-down').addEventListener('pointerdown', (e) => { e.preventDefault(); this.pacman.nextDir = DIRS.DOWN; });
+            document.getElementById('dpad-left').addEventListener('pointerdown', (e) => { e.preventDefault(); this.pacman.nextDir = DIRS.LEFT; });
+            document.getElementById('dpad-right').addEventListener('pointerdown', (e) => { e.preventDefault(); this.pacman.nextDir = DIRS.RIGHT; });
+
+            // UI
+            document.getElementById('btn-play').addEventListener('click', () => this.startNewGame());
+            document.getElementById('btn-reset').addEventListener('click', () => this.startNewGame());
+
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                audio.muted = !audio.muted;
+                document.getElementById('sound-icon').textContent = audio.muted ? '🔇' : '🔊';
+            });
+        }
+
+        updateHud() {
+            document.getElementById('score-display').textContent = this.score.toString().padStart(2, '0');
+            document.getElementById('high-score-display').textContent = this.highScore.toString().padStart(2, '0');
+            document.getElementById('level-display').textContent = this.level;
+
+            // Renderizar vidas restantes
+            const livesDiv = document.getElementById('lives-container');
+            livesDiv.innerHTML = '';
+            for (let i = 0; i < this.lives; i++) {
+                livesDiv.innerHTML += '<span>ᗧ</span>';
+            }
+        }
+
+        handleDeath() {
+            this.gameState = 'DYING';
+            audio.playDeath();
+
+            setTimeout(() => {
+                this.lives--;
+                this.updateHud();
+
+                if (this.lives <= 0) {
+                    this.gameOver();
+                } else {
+                    this.pacman.reset();
+                    this.ghosts.forEach(g => g.reset());
+                    this.gameState = 'PLAYING';
+                }
+            }, 1200);
+        }
+
+        gameOver() {
+            this.gameState = 'IDLE';
+            if (this.score > this.highScore) {
+                this.highScore = this.score;
+                localStorage.setItem('pacsman_highscore', this.highScore);
+            }
+            this.updateHud();
+
+            const overlay = document.getElementById('game-overlay');
+            overlay.classList.remove('hidden');
+            document.getElementById('overlay-title').textContent = 'GAME OVER';
+            document.getElementById('overlay-desc').textContent = `Puntuación final: ${this.score} pts. ¡Los artefactos superaron el filtro!`;
+            document.getElementById('btn-play').textContent = 'REINTENTAR 🔄';
+        }
+
+        levelCleared() {
+            this.gameState = 'LEVEL_CLEARED';
+            audio.playStartJingle();
+
+            setTimeout(() => {
+                this.level++;
+                this.initLevel();
+                // Aumentar levemente velocidad en niveles superiores
+                this.ghosts.forEach(g => g.speed += 0.25);
+                this.gameState = 'PLAYING';
+                this.updateHud();
+            }, 1800);
+        }
+
+        update(dt) {
+            if (this.gameState !== 'PLAYING') return;
+
+            // Actualizar Pacman
+            this.pacman.update(dt, this.grid);
+
+            // Consumo de puntos y energizers
+            const tileX = Math.round(this.pacman.x);
+            const tileY = Math.round(this.pacman.y);
+
+            if (tileX >= 0 && tileX < COLS && tileY >= 0 && tileY < ROWS) {
+                const cell = this.grid[tileY][tileX];
+                if (cell === 2) {
+                    // Vóxel de contraste normal
+                    this.grid[tileY][tileX] = 0;
+                    this.score += 10;
+                    this.pelletsRemaining--;
+                    audio.playWaka();
+                    this.updateHud();
+                } else if (cell === 3) {
+                    // Bolo de contraste (Power Pellet)
+                    this.grid[tileY][tileX] = 0;
+                    this.score += 50;
+                    this.pelletsRemaining--;
+                    this.triggerFrightened();
+                    this.updateHud();
+                }
+
+                if (this.pelletsRemaining <= 0) {
+                    this.levelCleared();
+                    return;
+                }
+            }
+
+            // Manejo del temporizador de modo Asustado (Sustracción Digital)
+            if (this.frightenedTimer > 0) {
+                this.frightenedTimer -= dt;
+                const ratio = Math.max(0, this.frightenedTimer / 7.5);
+                document.getElementById('frightened-timer').style.width = `${ratio * 100}%`;
+
+                // Parpadeo los últimos 2 segundos
+                const isFlashing = this.frightenedTimer < 2.0 && Math.floor(this.frightenedTimer * 6) % 2 === 0;
+                this.ghosts.forEach(g => {
+                    if (g.state === 'FRIGHTENED') g.frightenedFlash = isFlashing;
+                });
+
+                if (this.frightenedTimer <= 0) {
+                    this.ghosts.forEach(g => {
+                        if (g.state === 'FRIGHTENED') g.state = 'CHASE';
+                    });
+                    document.getElementById('frightened-bar-container').classList.add('hidden');
+                }
+            }
+
+            // Actualizar Fantasmas y Colisiones con PACS-Man
+            const blinky = this.ghosts[0];
+            this.ghosts.forEach(g => {
+                g.update(dt, this.grid, this.pacman, blinky);
+
+                // Detección de colisión por distancia
+                const dist = Math.hypot(this.pacman.x - g.x, this.pacman.y - g.y);
+                if (dist < 0.65) {
+                    if (g.state === 'FRIGHTENED') {
+                        // Comer fantasma
+                        g.state = 'EATEN';
+                        this.ghostsEatenStreak++;
+                        const bonus = 200 * Math.pow(2, this.ghostsEatenStreak - 1);
+                        this.score += bonus;
+                        audio.playEatGhost();
+                        this.updateHud();
+                    } else if (g.state === 'CHASE') {
+                        // Daño / Muerte
+                        this.handleDeath();
+                    }
+                }
+            });
+        }
+
+        draw() {
+            const ctx = this.ctx;
+            const ts = this.tileSize;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+            // 1. DIBUJAR MUROS Y CORREDORES
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const tile = this.grid[r][c];
+                    const px = c * ts;
+                    const py = r * ts;
+
+                    if (tile === 1) {
+                        // Muro de red PACS azul neón
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(px, py, ts, ts);
+
+                        ctx.strokeStyle = '#2563eb';
+                        ctx.lineWidth = 2.5;
+                        ctx.strokeRect(px + 1.5, py + 1.5, ts - 3, ts - 3);
+
+                        // Borde interior de resplandor
+                        ctx.strokeStyle = 'rgba(6, 182, 212, 0.4)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(px + 3, py + 3, ts - 6, ts - 6);
+                    } else if (tile === 4) {
+                        // Puerta de la guarida (Rosa translúcido)
+                        ctx.fillStyle = '#f472b6';
+                        ctx.fillRect(px, py + ts * 0.35, ts, ts * 0.3);
+                    } else if (tile === 2) {
+                        // Vóxel de contraste normal (Punto amarillo / blanco)
+                        ctx.fillStyle = '#fed7aa';
+                        ctx.beginPath();
+                        ctx.arc(px + ts / 2, py + ts / 2, ts * 0.14, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else if (tile === 3) {
+                        // Bolo de Contraste Yodado (Power Pellet pulsante)
+                        const pulse = (Math.sin(performance.now() * 0.008) + 1) * 0.5;
+                        const radius = ts * (0.28 + pulse * 0.08);
+
+                        ctx.save();
+                        ctx.shadowColor = '#06b6d4';
+                        ctx.shadowBlur = 12;
+                        ctx.fillStyle = '#67e8f9';
+                        ctx.beginPath();
+                        ctx.arc(px + ts / 2, py + ts / 2, radius, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+            }
+
+            // 2. DIBUJAR FANTASMAS
+            this.ghosts.forEach(g => g.draw(ctx, ts));
+
+            // 3. DIBUJAR PACS-MAN
+            this.pacman.draw(ctx, ts);
+        }
+
+        loop() {
+            const now = performance.now();
+            const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+            this.lastTime = now;
+
+            this.update(dt);
+            this.draw();
+
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // --- INICIALIZACIÓN ---
+    let game;
+    window.addEventListener('DOMContentLoaded', () => {
+        game = new PacmanGame();
+    });
+    </script>
+</body>
+</html>

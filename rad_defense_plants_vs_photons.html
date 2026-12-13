@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shields vs. Scatters | Defensa por Carriles estilo Plants vs. Zombies</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow: hidden;
+            background-color: #030712;
+        }
+
+        .arcade-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Scanlines */
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+            background-size: 100% 3px;
+            pointer-events: none;
+        }
+
+        /* Animación de Sol / Energía cayendo */
+        @keyframes float-energy {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-4px) scale(1.06); }
+        }
+        .anim-sun {
+            animation: float-energy 1.5s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body id="game-body" class="h-full w-full flex flex-col items-center justify-between relative overflow-hidden bg-black text-slate-100">
+
+    <!-- OVERLAYS SCANLINES -->
+    <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
+
+    <!-- HUD SUPERIOR CON BANCO DE SEMILLAS / CARTAS Y ENERGÍA (mAs) -->
+    <header class="w-full z-30 px-3 py-2 bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950/80 border-b-2 border-slate-800 flex items-center justify-between gap-2 shadow-xl">
+        
+        <!-- Contador de Energía mAs (Sol de PvZ) -->
+        <div class="flex items-center gap-3">
+            <div class="bg-slate-950 border-2 border-amber-500 rounded-2xl px-3 py-1.5 flex items-center gap-2 shadow-inner">
+                <span class="text-2xl anim-sun">⚡</span>
+                <div class="flex flex-col">
+                    <span class="text-[9px] mono-console font-bold text-slate-400">ENERGÍA mAs</span>
+                    <span id="hud-mas" class="arcade-font text-sm sm:text-base text-amber-300 font-bold">150</span>
+                </div>
+            </div>
+
+            <!-- RANURAS DE CARTAS / DEFENSAS ("SEMILLAS") -->
+            <div id="seed-bank" class="flex items-center gap-1.5 overflow-x-auto p-1 bg-slate-950/70 border border-slate-800 rounded-2xl">
+                <!-- Inyectado dinámicamente -->
+            </div>
+        </div>
+
+        <!-- Barra de Progreso de la Oleada & Opciones -->
+        <div class="flex items-center gap-4">
+            <!-- Barra de Oleada Zombie -->
+            <div class="hidden sm:flex flex-col items-end w-36 sm:w-48">
+                <div class="flex justify-between w-full text-[9px] mono-console text-slate-400 font-bold mb-0.5">
+                    <span>OLEADA DE FOTONES</span>
+                    <span id="hud-wave-text">1 / 3</span>
+                </div>
+                <div class="w-full bg-slate-950 border border-slate-800 rounded-full h-2.5 overflow-hidden p-0.5 shadow-inner">
+                    <div id="hud-wave-bar" class="bg-gradient-to-r from-cyan-500 to-rose-500 h-full rounded-full transition-all duration-300" style="width: 10%"></div>
+                </div>
+            </div>
+
+            <button onclick="toggleAudio()" id="btn-sound" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
+                🔊
+            </button>
+            <a href="index.html" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
+                🚪
+            </a>
+        </div>
+    </header>
+
+    <!-- BANNER DE ALERTA DE OLEADA MASIVA -->
+    <div id="huge-wave-banner" class="hidden absolute top-1/3 z-30 pointer-events-none text-center bg-rose-600/90 border-y-4 border-white py-3 w-full animate-bounce">
+        <h2 class="arcade-font text-xl sm:text-3xl text-white font-black tracking-widest uppercase drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)]">
+            ¡UNA OLEADA MASIVA DE FOTONES SE APROXIMA!
+        </h2>
+    </div>
+
+    <!-- ÁREA DE JUEGO PRINCIPAL: EL JARDÍN / BÚNKER DE 5 CARRILES -->
+    <main class="flex-1 w-full max-w-6xl relative flex items-center justify-center p-2">
+        <canvas id="lawn-canvas" class="w-full h-full block rounded-2xl border-2 border-slate-800 bg-[#070b16] shadow-2xl cursor-pointer"></canvas>
+    </main>
+
+    <!-- PANTALLA DE INICIO (MENU PRINCIPAL) -->
+    <div id="start-screen" class="absolute inset-0 z-40 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-md w-full flex flex-col items-center gap-4 bg-slate-900/90 border-2 border-amber-500/70 p-6 rounded-3xl shadow-2xl">
+            <span class="text-5xl">🛡️⚡🧟</span>
+            <div>
+                <span class="arcade-font text-[10px] text-amber-400">DEFENSA TÁCTICA POR CARRILES</span>
+                <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">SHIELDS VS. SCATTERS</h1>
+                <p class="text-xs text-slate-400 mt-1">Defiende el Búnker Radiológico estilo Plants vs. Zombies</p>
+            </div>
+
+            <p class="text-xs text-slate-300 leading-relaxed text-left bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+                Una fuga de radiación dispersa intenta invadir el pasillo principal. Planta dosímetros para generar energía mAs, colimadores que disparan fotones, delantales plomados para bloquear a los invasores y criógenos de helio para congelarlos.
+            </p>
+
+            <div class="text-[11px] text-slate-400 mono-console bg-slate-950/70 p-3 rounded-xl border border-slate-800 w-full text-left grid grid-cols-2 gap-2">
+                <div>⚡ <b>Dosímetro (50):</b> Genera mAs</div>
+                <div>🔫 <b>Colimador (100):</b> Disparo láser</div>
+                <div>🛡️ <b>Muro Plomo (50):</b> Gran resistencia</div>
+                <div>❄️ <b>Criogénico (175):</b> Ralentiza</div>
+            </div>
+
+            <button onclick="startGame()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
+                ¡Plantar Defensas! ➔
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE GAME OVER / ZOMBIES ENTRARON AL HOSPITAL -->
+    <div id="gameover-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-xs w-full bg-slate-900 border-2 border-rose-600 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
+            <span class="text-5xl">💀</span>
+            <div>
+                <h2 class="arcade-font text-lg text-rose-500 uppercase">¡FOTONES EN EL HOSPITAL!</h2>
+                <p class="text-xs text-slate-400 mt-1">La radiación dispersa ha alcanzado la sala común.</p>
+            </div>
+
+            <button onclick="restartGame()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider transition shadow-lg">
+                Reintentar Turno 🔄
+            </button>
+            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
+                Volver al Hub Rad-Play
+            </a>
+        </div>
+    </div>
+
+    <!-- MODAL DE VICTORIA -->
+    <div id="victory-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+        <div class="max-w-sm w-full bg-slate-900 border-2 border-emerald-500 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
+            <span class="text-5xl">🏆</span>
+            <div>
+                <span class="arcade-font text-[10px] text-emerald-400">¡BÚNKER DEFENDIDO!</span>
+                <h2 class="text-2xl font-black text-white mt-1">Zona Asegurada</h2>
+                <p class="text-xs text-slate-300 mt-1">Has contenido todas las oleadas de radiación con éxito.</p>
+            </div>
+
+            <button onclick="restartGame()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
+                Jugar Otra Partida 🌟
+            </button>
+            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
+                Volver al Menú Principal
+            </a>
+        </div>
+    </div>
+
+    <!-- MOTOR DEL JUEGO ESTILO PLANTS VS ZOMBIES (ES6) -->
+    <script>
+        // ==========================================
+        // SISTEMA DE AUDIO PROCEDIMENTAL
+        // ==========================================
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+        }
+
+        function playSound(freq, type = 'square', duration = 0.1, vol = 0.1) {
+            if (isAudioMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxPlant() { playSound(280, 'triangle', 0.1, 0.15); }
+        function sfxPeaShoot() { playTone(680, 'triangle', 0.06, 0.08); }
+        function sfxHit() { playTone(200, 'sawtooth', 0.08, 0.1); }
+        function sfxSunCollect() {
+            playTone(880, 'sine', 0.06, 0.15);
+            setTimeout(() => playTone(1320, 'sine', 0.12, 0.18), 50);
+        }
+        function sfxZombieBite() { playTone(120, 'square', 0.12, 0.12); }
+        function sfxMower() {
+            playTone(90, 'sawtooth', 0.4, 0.3);
+            setTimeout(() => playTone(110, 'sawtooth', 0.5, 0.3), 150);
+        }
+        function sfxHugeWave() {
+            playSound(150, 'sawtooth', 0.4, 0.25);
+            setTimeout(() => playSound(300, 'square', 0.5, 0.25), 180);
+        }
+
+        function playTone(freq, type, dur, vol) { playSound(freq, type, dur, vol); }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
+        }
+
+        // ==========================================
+        // CATÁLOGO DE DEFENSAS ("PLANTAS")
+        // ==========================================
+        const PLANTS_CATALOG = [
+            {
+                id: 'dosimeter',
+                name: 'Dosímetro TLD',
+                cost: 50,
+                icon: '⚡',
+                hp: 120,
+                cooldown: 5,
+                desc: 'Genera 25 mAs periódicamente',
+                actionType: 'producer'
+            },
+            {
+                id: 'peashooter',
+                name: 'Colimador Láser',
+                cost: 100,
+                icon: '🔫',
+                hp: 150,
+                cooldown: 6,
+                desc: 'Dispara fotones en su carril',
+                actionType: 'shooter',
+                damage: 20,
+                fireRate: 1.4 // seg
+            },
+            {
+                id: 'wallnut',
+                name: 'Muro Plomado 2mm',
+                cost: 50,
+                icon: '🛡️',
+                hp: 800,
+                cooldown: 18,
+                desc: 'Gran barrera defensiva de plomo',
+                actionType: 'wall'
+            },
+            {
+                id: 'snowpea',
+                name: 'Inyector Criogénico',
+                cost: 175,
+                icon: '❄️',
+                hp: 150,
+                cooldown: 8,
+                desc: 'Dispara helio que ralentiza 50%',
+                actionType: 'shooter_ice',
+                damage: 20,
+                fireRate: 1.5
+            },
+            {
+                id: 'repeater',
+                name: 'Bobina Doble RF',
+                cost: 200,
+                icon: '⚡🔫',
+                hp: 160,
+                cooldown: 10,
+                desc: 'Dispara doble ráfaga rápida',
+                actionType: 'shooter_double',
+                damage: 20,
+                fireRate: 1.3
+            }
+        ];
+
+        // ==========================================
+        // ESTADO DEL TABLERO (5 CARRILES X 9 CASILLAS)
+        // ==========================================
+        const canvas = document.getElementById('lawn-canvas');
+        const ctx = canvas.getContext('2d');
+
+        const ROWS = 5;
+        const COLS = 9;
+        let cellWidth = 0;
+        let cellHeight = 0;
+
+        let grid = []; // Matriz ROWS x COLS de plantas
+        let zombies = [];
+        let projectiles = [];
+        let fallingSuns = [];
+        let lawnmowers = []; // 5 cortadores de emergencia
+
+        let masEnergy = 150;
+        let selectedPlantIdx = -1;
+        let gameState = 'menu'; // menu, playing, gameover, victory
+        let currentWave = 1;
+        let totalWaves = 3;
+        let waveZombieCount = 0;
+        let waveSpawnTimer = 0;
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+            cellWidth = canvas.width / COLS;
+            cellHeight = canvas.height / ROWS;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // ==========================================
+        // BANCO DE SEMILLAS / CARTAS EN EL HUD
+        // ==========================================
+        function initSeedBank() {
+            const container = document.getElementById('seed-bank');
+            container.innerHTML = '';
+
+            PLANTS_CATALOG.forEach((p, idx) => {
+                const card = document.createElement('div');
+                card.id = `card-plant-${idx}`;
+                card.onclick = () => selectPlant(idx);
+                card.className = 'w-14 sm:w-16 h-14 sm:h-16 rounded-xl bg-slate-900 border-2 border-slate-700 hover:border-amber-400 cursor-pointer flex flex-col items-center justify-between p-1 transition shadow';
+
+                card.innerHTML = `
+                    <span class="text-xl sm:text-2xl">${p.icon}</span>
+                    <div class="flex items-center justify-between w-full text-[9px] mono-console font-bold">
+                        <span class="text-amber-400">⚡${p.cost}</span>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function selectPlant(idx) {
+            const p = PLANTS_CATALOG[idx];
+            if (masEnergy < p.cost) {
+                playTone(150, 'sawtooth', 0.1, 0.1);
+                return;
+            }
+
+            if (selectedPlantIdx === idx) {
+                selectedPlantIdx = -1;
+            } else {
+                selectedPlantIdx = idx;
+                playSound(550, 'sine', 0.06, 0.1);
+            }
+
+            updateSeedBankUI();
+        }
+
+        function updateSeedBankUI() {
+            PLANTS_CATALOG.forEach((p, idx) => {
+                const card = document.getElementById(`card-plant-${idx}`);
+                if (!card) return;
+
+                const canAfford = (masEnergy >= p.cost);
+                card.style.opacity = canAfford ? '1' : '0.45';
+
+                if (selectedPlantIdx === idx) {
+                    card.classList.add('border-amber-400', 'bg-amber-950/40', 'scale-105');
+                } else {
+                    card.classList.remove('border-amber-400', 'bg-amber-950/40', 'scale-105');
+                }
+            });
+        }
+
+        // ==========================================
+        // INTERACCIÓN CON EL RATÓN / PANTALLA
+        // ==========================================
+        canvas.addEventListener('click', (e) => {
+            if (gameState !== 'playing') return;
+
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            // 1. Verificar si hizo clic en un sol cayendo
+            for (let i = fallingSuns.length - 1; i >= 0; i--) {
+                const s = fallingSuns[i];
+                if (Math.hypot(clickX - s.x, clickY - s.y) < 32) {
+                    masEnergy += 25;
+                    sfxSunCollect();
+                    updateHUD();
+                    fallingSuns.splice(i, 1);
+                    return;
+                }
+            }
+
+            // 2. Colocar planta en la celda
+            const col = Math.floor(clickX / cellWidth);
+            const row = Math.floor(clickY / cellHeight);
+
+            if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+                if (selectedPlantIdx >= 0 && !grid[row][col]) {
+                    const plantData = PLANTS_CATALOG[selectedPlantIdx];
+                    if (masEnergy >= plantData.cost) {
+                        masEnergy -= plantData.cost;
+                        grid[row][col] = {
+                            ...plantData,
+                            hp: plantData.hp,
+                            row, col,
+                            x: col * cellWidth + cellWidth / 2,
+                            y: row * cellHeight + cellHeight / 2,
+                            lastActionTime: 0
+                        };
+
+                        sfxPlant();
+                        selectedPlantIdx = -1;
+                        updateHUD();
+                    }
+                }
+            }
+        });
+
+        // ==========================================
+        // INICIO Y CONFIGURACIÓN DEL JUEGO
+        // ==========================================
+        function startGame() {
+            initAudio();
+            resizeCanvas();
+            initSeedBank();
+            document.getElementById('start-screen').classList.add('hidden');
+
+            masEnergy = 150;
+            currentWave = 1;
+            waveZombieCount = 0;
+            waveSpawnTimer = 0;
+
+            // Inicializar grilla vacía
+            grid = [];
+            for (let r = 0; r < ROWS; r++) {
+                grid[r] = [];
+                for (let c = 0; c < COLS; c++) {
+                    grid[r][c] = null;
+                }
+            }
+
+            // Inicializar cortadoras de césped / cortinas plomadas (1 por carril)
+            lawnmowers = [];
+            for (let r = 0; r < ROWS; r++) {
+                lawnmowers.push({
+                    row: r,
+                    x: 15,
+                    y: r * cellHeight + cellHeight / 2,
+                    active: true,
+                    rolling: false
+                });
+            }
+
+            zombies = [];
+            projectiles = [];
+            fallingSuns = [];
+            gameState = 'playing';
+
+            updateHUD();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // BUCLE PRINCIPAL (60 FPS)
+        // ==========================================
+        let lastTimestamp = 0;
+        let sunTimer = 0;
+
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+            lastTimestamp = timestamp;
+
+            if (gameState === 'playing') {
+                updateGame(dt, timestamp);
+            }
+
+            renderGame();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // LÓGICA DE JUEGO (PLANTAS, ZOMBIES, PROYECTILES)
+        // ==========================================
+        function updateGame(dt, timestamp) {
+            // 1. Generación de energía mAs natural que cae del cielo
+            sunTimer += dt;
+            if (sunTimer >= 8.5) {
+                sunTimer = 0;
+                spawnFallingSun();
+            }
+
+            // 2. Actualizar soles cayendo
+            fallingSuns.forEach(s => {
+                if (s.y < s.targetY) s.y += 45 * dt;
+            });
+
+            // 3. Acciones de las Plantas
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const p = grid[r][c];
+                    if (!p) continue;
+
+                    if (p.actionType === 'producer') {
+                        // Generar 25 mAs periódicamente
+                        if (timestamp - p.lastActionTime >= 10000) {
+                            p.lastActionTime = timestamp;
+                            fallingSuns.push({
+                                x: p.x + (Math.random() - 0.5) * 20,
+                                y: p.y - 15,
+                                targetY: p.y + 10
+                            });
+                            sfxSunCollect();
+                        }
+                    } else if (p.actionType.startsWith('shooter')) {
+                        // Verificar si hay zombies en este carril delante de la planta
+                        const zombieInLane = zombies.some(z => z.row === r && z.x > p.x);
+                        if (zombieInLane) {
+                            const interval = p.fireRate * 1000;
+                            if (timestamp - p.lastActionTime >= interval) {
+                                p.lastActionTime = timestamp;
+                                spawnPea(p);
+                                if (p.actionType === 'shooter_double') {
+                                    setTimeout(() => spawnPea(p), 180);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Actualizar Proyectiles
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const pr = projectiles[i];
+                pr.x += pr.vx * 60 * dt;
+
+                // Colisión con zombies en el mismo carril
+                let hit = false;
+                for (let j = 0; j < zombies.length; j++) {
+                    const z = zombies[j];
+                    if (z.row === pr.row && Math.abs(pr.x - z.x) < 22) {
+                        z.hp -= pr.damage;
+                        if (pr.isIce) z.slowTimer = 3.5; // Ralentizar
+                        sfxHit();
+                        hit = true;
+
+                        if (z.hp <= 0) {
+                            killZombie(j);
+                        }
+                        break;
+                    }
+                }
+
+                if (hit || pr.x > canvas.width + 30) {
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            // 5. Spawning de Zombies por oleadas
+            waveSpawnTimer += dt;
+            const spawnInterval = Math.max(1.8, 4.5 - (currentWave * 0.8));
+            if (waveSpawnTimer >= spawnInterval && waveZombieCount < 12 * currentWave) {
+                waveSpawnTimer = 0;
+                waveZombieCount++;
+                spawnZombie();
+
+                // Aviso de gran oleada al llegar a la mitad de la cuenta
+                if (waveZombieCount === 6 * currentWave) {
+                    triggerHugeWaveAlert();
+                }
+            }
+
+            // Verificar si la oleada actual terminó
+            if (waveZombieCount >= 12 * currentWave && zombies.length === 0) {
+                currentWave++;
+                waveZombieCount = 0;
+                if (currentWave > totalWaves) {
+                    triggerVictory();
+                    return;
+                } else {
+                    document.getElementById('hud-wave-text').innerText = `${currentWave} / ${totalWaves}`;
+                }
+            }
+
+            // 6. Actualizar Zombies
+            for (let i = zombies.length - 1; i >= 0; i--) {
+                const z = zombies[i];
+                if (z.slowTimer > 0) z.slowTimer -= dt;
+
+                const currentSpeed = (z.slowTimer > 0 ? z.speed * 0.5 : z.speed);
+
+                // Verificar si está comiendo una planta en su casilla
+                const col = Math.floor((z.x - 10) / cellWidth);
+                const plant = (col >= 0 && col < COLS) ? grid[z.row][col] : null;
+
+                if (plant) {
+                    // Morder planta
+                    plant.hp -= 22 * dt;
+                    if (Math.random() < 0.05) sfxZombieBite();
+
+                    if (plant.hp <= 0) {
+                        grid[z.row][col] = null;
+                        updateSeedBankUI();
+                    }
+                } else {
+                    // Caminar hacia la izquierda
+                    z.x -= currentSpeed * 60 * dt;
+                }
+
+                // Colisión con cortadora de césped de su carril
+                const mower = lawnmowers[z.row];
+                if (mower && mower.active && z.x < 55) {
+                    if (!mower.rolling) {
+                        mower.rolling = true;
+                        sfxMower();
+                    }
+                }
+
+                // Derrota: Si el zombie pasa el borde izquierdo y no hay cortadora activa
+                if (z.x < 10) {
+                    triggerGameOver();
+                    return;
+                }
+            }
+
+            // 7. Actualizar cortadoras de césped rodantes
+            lawnmowers.forEach(m => {
+                if (m.rolling) {
+                    m.x += 380 * dt;
+                    // Arrollar a todos los zombies en su fila
+                    for (let j = zombies.length - 1; j >= 0; j--) {
+                        const z = zombies[j];
+                        if (z.row === m.row && Math.abs(m.x - z.x) < 35) {
+                            killZombie(j);
+                        }
+                    }
+
+                    if (m.x > canvas.width + 60) {
+                        m.active = false;
+                        m.rolling = false;
+                    }
+                }
+            });
+
+            // Barra de progreso de oleada
+            const pct = Math.min(100, (waveZombieCount / (12 * currentWave)) * 100);
+            document.getElementById('hud-wave-bar').style.width = `${pct}%`;
+        }
+
+        function spawnFallingSun() {
+            fallingSuns.push({
+                x: Math.random() * (canvas.width - 120) + 60,
+                y: -20,
+                targetY: Math.random() * (canvas.height * 0.65) + 60
+            });
+        }
+
+        function spawnPea(p) {
+            projectiles.push({
+                row: p.row,
+                x: p.x + 20,
+                y: p.y,
+                vx: 6.5,
+                damage: p.damage || 20,
+                isIce: p.actionType === 'shooter_ice'
+            });
+            sfxPeaShoot();
+        }
+
+        function spawnZombie() {
+            const row = Math.floor(Math.random() * ROWS);
+            const randType = Math.random();
+
+            let zType = {
+                type: 'basic',
+                name: 'Fotón Disperso',
+                icon: '🧟',
+                hp: 100,
+                speed: 0.38
+            };
+
+            if (randType > 0.65 && currentWave >= 2) {
+                zType = {
+                    type: 'cone',
+                    name: 'Fotón Blindado con Cono',
+                    icon: '🧟‍♂️',
+                    hp: 220,
+                    speed: 0.35
+                };
+            } else if (randType > 0.85 && currentWave >= 3) {
+                zType = {
+                    type: 'bucket',
+                    name: 'Mega-Ánodo Metálico',
+                    icon: '🤖',
+                    hp: 380,
+                    speed: 0.30
+                };
+            }
+
+            zombies.push({
+                ...zType,
+                row,
+                x: canvas.width + 30,
+                y: row * cellHeight + cellHeight / 2,
+                slowTimer: 0
+            });
+        }
+
+        function killZombie(idx) {
+            zombies.splice(idx, 1);
+            sfxHit();
+        }
+
+        function triggerHugeWaveAlert() {
+            sfxHugeWave();
+            const b = document.getElementById('huge-wave-banner');
+            b.classList.remove('hidden');
+            setTimeout(() => b.classList.add('hidden'), 2400);
+        }
+
+        // ==========================================
+        // RENDERIZADO VISUAL (CANVAS 2D)
+        // ==========================================
+        function renderGame() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Dibujar Filas y Cuadrícula del Búnker
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const x = c * cellWidth;
+                    const y = r * cellHeight;
+
+                    // Patrón de losas alternas
+                    ctx.fillStyle = (r + c) % 2 === 0 ? '#0b1329' : '#080d1d';
+                    ctx.fillRect(x, y, cellWidth, cellHeight);
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, y, cellWidth, cellHeight);
+                }
+            }
+
+            // 2. Dibujar Cortadoras / Cortinas Plomadas de Emergencia
+            lawnmowers.forEach(m => {
+                if (m.active) {
+                    ctx.fillStyle = '#0284c7';
+                    ctx.beginPath();
+                    ctx.arc(m.x, m.y, 18, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2.5;
+                    ctx.stroke();
+
+                    ctx.font = '16px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🛡️', m.x, m.y);
+                }
+            });
+
+            // 3. Dibujar Plantas en la Grilla
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const p = grid[r][c];
+                    if (p) {
+                        ctx.font = `${Math.min(cellWidth, cellHeight) * 0.52}px sans-serif`;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(p.icon, p.x, p.y);
+
+                        // Barra de vida sutil si está dañada
+                        if (p.hp < (PLANTS_CATALOG.find(x => x.id === p.id)?.hp || 100)) {
+                            const maxH = PLANTS_CATALOG.find(x => x.id === p.id)?.hp || 100;
+                            const pct = Math.max(0, p.hp / maxH);
+                            ctx.fillStyle = '#ef4444';
+                            ctx.fillRect(p.x - 20, p.y + cellHeight * 0.35, 40 * pct, 3);
+                        }
+                    }
+                }
+            }
+
+            // 4. Dibujar Proyectiles
+            projectiles.forEach(pr => {
+                ctx.fillStyle = pr.isIce ? '#38bdf8' : '#eab308';
+                ctx.shadowColor = ctx.fillStyle;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(pr.x, pr.y, 7, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+
+            // 5. Dibujar Zombies
+            zombies.forEach(z => {
+                ctx.save();
+                ctx.translate(z.x, z.y);
+
+                // Tinte azul si está ralentizado
+                if (z.slowTimer > 0) {
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.4)';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.font = `${Math.min(cellWidth, cellHeight) * 0.58}px sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(z.icon, 0, 0);
+
+                ctx.restore();
+            });
+
+            // 6. Dibujar Soles / Energía mAs cayendo
+            fallingSuns.forEach(s => {
+                ctx.fillStyle = '#f59e0b';
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 14;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⚡', s.x, s.y);
+            });
+        }
+
+        // ==========================================
+        // GESTIÓN DE ESTADOS Y HUD
+        // ==========================================
+        function updateHUD() {
+            document.getElementById('hud-mas').innerText = masEnergy;
+            updateSeedBankUI();
+        }
+
+        function triggerGameOver() {
+            gameState = 'gameover';
+            playTone(80, 'sawtooth', 0.6, 0.4);
+            document.getElementById('gameover-modal').classList.remove('hidden');
+        }
+
+        function triggerVictory() {
+            gameState = 'victory';
+            playSound(523, 'triangle', 0.2, 0.2);
+            setTimeout(() => playSound(659, 'triangle', 0.2, 0.2), 150);
+            setTimeout(() => playSound(1046, 'triangle', 0.4, 0.25), 300);
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        function restartGame() {
+            document.getElementById('gameover-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.add('hidden');
+            startGame();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initSeedBank();
+        });
+    </script>
+</body>
+</html>

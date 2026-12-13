@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Radiology Tycoon | Simulador de Gestión Hospitalaria & Imaging Center</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        .mono-console {
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Scanline retro medical subtle effect */
+        .scanlines {
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+        }
+
+        /* Glow effects */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.35);
+        }
+        .glow-amber {
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);
+        }
+        .glow-rose {
+            box-shadow: 0 0 18px rgba(244, 63, 94, 0.5);
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #0284c7;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 0.3; }
+            100% { transform: scale(0.95); opacity: 0.8; }
+        }
+        .animate-ring {
+            animation: pulse-ring 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col bg-[#030712] text-slate-100 antialiased selection:bg-cyan-500 selection:text-slate-950">
+
+    <!-- TOP HEADER / HUD PRINCIPAL -->
+    <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-xl">
+        <!-- Logo y Nombre del Hospital -->
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg shadow-cyan-950/50 border border-cyan-400/30">
+                🏥
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm md:text-base font-black tracking-tight text-white flex items-center gap-1.5">
+                        <span id="hospital-name-display">Centro Radiológico Metropolitano</span>
+                        <button onclick="editHospitalName()" title="Renombrar Hospital" class="text-slate-400 hover:text-cyan-400 text-xs">✏️</button>
+                    </h1>
+                    <span id="badge-level" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-700/60 px-2 py-0.5 rounded font-black mono-console">NIVEL 1</span>
+                </div>
+                <div class="flex items-center gap-3 text-xs text-slate-400">
+                    <span class="flex items-center gap-1">
+                        <span>Reputación:</span>
+                        <span id="hud-stars" class="text-amber-400 font-bold">⭐⭐⭐☆☆</span>
+                        <span id="hud-rep-val" class="mono-console text-slate-300 font-semibold">(60%)</span>
+                    </span>
+                    <span class="text-slate-700">|</span>
+                    <span class="flex items-center gap-1">
+                        <span>Pacientes Atendidos:</span>
+                        <span id="hud-patients-served" class="mono-console font-bold text-cyan-300">0</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicadores Financieros y Tiempo -->
+        <div class="flex items-center gap-4 flex-wrap">
+            <!-- Balance Financiero -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-1.5 flex items-center gap-2.5 shadow-inner">
+                <span class="text-emerald-400 text-lg">💰</span>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Fondos Disponibles</div>
+                    <div id="hud-funds" class="mono-console text-base font-black text-emerald-400 tracking-tight">$85,000</div>
+                </div>
+            </div>
+
+            <!-- Ticker de Ingresos/Gastos diarios -->
+            <div class="hidden sm:flex bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-1.5 flex-col justify-center text-[11px] mono-console">
+                <span class="text-slate-400 flex justify-between gap-3">Ingresos Hoy: <span id="hud-daily-income" class="text-emerald-400 font-bold">+$0</span></span>
+                <span class="text-slate-400 flex justify-between gap-3">Nómina Diaria: <span id="hud-daily-expense" class="text-rose-400 font-bold">-$450</span></span>
+            </div>
+
+            <!-- Calendario y Reloj -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-1.5 flex items-center gap-3 shadow-inner">
+                <span class="text-cyan-400 text-lg">🕒</span>
+                <div>
+                    <div class="text-[10px] text-slate-400 font-medium flex items-center gap-1.5">
+                        <span id="hud-calendar">Día 1 - Mes 1</span>
+                        <span id="hud-shift-badge" class="text-[9px] px-1.5 py-0.2 rounded bg-blue-950 text-blue-300 border border-blue-800">TURNO DÍA</span>
+                    </div>
+                    <div id="hud-clock" class="mono-console text-base font-black text-cyan-300">08:00 hrs</div>
+                </div>
+            </div>
+
+            <!-- Controles de Velocidad de Simulación -->
+            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1 gap-1">
+                <button id="btn-speed-pause" onclick="setGameSpeed(0)" class="px-2.5 py-1 text-xs rounded-lg font-bold transition hover:bg-slate-800 text-slate-400">⏸️</button>
+                <button id="btn-speed-1" onclick="setGameSpeed(1)" class="px-2.5 py-1 text-xs rounded-lg font-bold transition bg-cyan-600 text-slate-950 shadow">1x</button>
+                <button id="btn-speed-2" onclick="setGameSpeed(2)" class="px-2.5 py-1 text-xs rounded-lg font-bold transition hover:bg-slate-800 text-slate-400">2x</button>
+                <button id="btn-speed-5" onclick="setGameSpeed(5)" class="px-2.5 py-1 text-xs rounded-lg font-bold transition hover:bg-slate-800 text-slate-400">5x</button>
+            </div>
+
+            <!-- Menú de Sonido y Opciones -->
+            <div class="flex items-center gap-1.5">
+                <button id="btn-sound-toggle" onclick="toggleAudio()" title="Activar/Silenciar Audio" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">
+                    🔊
+                </button>
+                <button onclick="saveGamePrompt()" title="Guardar Progreso" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">
+                    💾
+                </button>
+                <a href="index.html" title="Regresar al Hub Rad-Play" class="p-2 rounded-xl bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-400 text-sm border border-slate-700 transition">
+                    🚪
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- BANNER DE ALERTAS CRÍTICAS / CÓDIGOS DE EMERGENCIA -->
+    <div id="emergency-banner" class="hidden bg-gradient-to-r from-rose-950 via-rose-900 to-rose-950 border-b border-rose-600 px-4 py-2 flex items-center justify-between text-xs text-rose-100 font-bold animate-pulse z-30">
+        <div class="flex items-center gap-2">
+            <span class="text-base">🚨</span>
+            <span id="emergency-banner-text">¡CÓDIGO ACV EN CURSO! Paciente candidato a trombólisis en camino al escáner TC.</span>
+        </div>
+        <button onclick="dismissEmergencyBanner()" class="bg-rose-700 hover:bg-rose-600 text-white px-2.5 py-0.5 rounded text-[11px]">Entendido</button>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL: SALAS (IZQUIERDA) & PANELES DE CONTROL (DERECHA) -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        
+        <!-- COLUMNA IZQUIERDA: PABELLÓN DE SALAS CLÍNICAS (7 de 12 columnas) -->
+        <section class="lg:col-span-7 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-black uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <span>🧪 Salas de Adquisición & Diagnóstico</span>
+                        <span id="rooms-count-badge" class="text-xs bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full mono-console">2 / 6 Salas</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-500">Monitorea el estado de cada gantry, desgaste mecánico y equipo asignado.</p>
+                </div>
+                <button onclick="switchTab('tab-shop')" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600 text-cyan-300 hover:text-slate-950 border border-cyan-500/40 transition flex items-center gap-1.5">
+                    <span>➕ Adquirir Equipo</span>
+                </button>
+            </div>
+
+            <!-- GRID DE SALAS RADIOLÓGICAS -->
+            <div id="rooms-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Se inyecta dinámicamente mediante JS -->
+            </div>
+
+            <!-- RESUMEN OPERACIONAL DE CAPACIDAD PACS -->
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl">📊</span>
+                    <div>
+                        <div class="font-bold text-slate-300">Rendimiento del Servicio (Throughput)</div>
+                        <div class="text-[11px] text-slate-500">Capacidad estimada: <span id="pacs-throughput-val" class="text-cyan-400 font-semibold mono-console">14 exámenes / día</span></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-1 text-[11px] text-slate-400">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Operativo
+                    </div>
+                    <div class="flex items-center gap-1 text-[11px] text-slate-400">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> En Examen
+                    </div>
+                    <div class="flex items-center gap-1 text-[11px] text-slate-400">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Avería
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: PESTAÑAS DE CONTROL ADMINISTRATIVO (5 de 12 columnas) -->
+        <section class="lg:col-span-5 bg-slate-900/70 border border-slate-800/90 rounded-2xl flex flex-col overflow-hidden shadow-2xl backdrop-blur">
+            <!-- NAVEGADOR DE PESTAÑAS -->
+            <nav class="flex items-center border-b border-slate-800 bg-slate-950/70 px-2 pt-2 gap-1 overflow-x-auto text-xs">
+                <button onclick="switchTab('tab-queue')" id="nav-tab-queue" class="tab-btn px-3 py-2 rounded-t-xl font-bold flex items-center gap-1.5 transition text-cyan-400 bg-slate-900 border-t border-x border-slate-700/80 shadow-sm">
+                    <span>👥 Cola Pacientes</span>
+                    <span id="queue-badge" class="bg-cyan-950 text-cyan-300 text-[10px] px-1.5 py-0.2 rounded-full font-mono">0</span>
+                </button>
+                <button onclick="switchTab('tab-staff')" id="nav-tab-staff" class="tab-btn px-3 py-2 rounded-t-xl font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                    <span>👨‍⚕️ Personal</span>
+                    <span id="staff-badge" class="bg-slate-800 text-slate-400 text-[10px] px-1.5 py-0.2 rounded-full font-mono">2</span>
+                </button>
+                <button onclick="switchTab('tab-shop')" id="nav-tab-shop" class="tab-btn px-3 py-2 rounded-t-xl font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                    <span>🛒 Tienda</span>
+                </button>
+                <button onclick="switchTab('tab-finances')" id="nav-tab-finances" class="tab-btn px-3 py-2 rounded-t-xl font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                    <span>📈 Finanzas</span>
+                </button>
+                <button onclick="switchTab('tab-log')" id="nav-tab-log" class="tab-btn px-3 py-2 rounded-t-xl font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-slate-200">
+                    <span>📜 Bitácora</span>
+                </button>
+            </nav>
+
+            <!-- CONTENIDO DE PESTAÑAS -->
+            <div class="p-3.5 flex-1 min-h-[460px] max-h-[620px] overflow-y-auto">
+                
+                <!-- PESTAÑA 1: COLA DE PACIENTES & TRIAGE -->
+                <div id="tab-queue" class="tab-content flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-black text-sm text-white">Sala de Espera & Triage PACS</h3>
+                            <p class="text-[11px] text-slate-400">Asigna pacientes a salas disponibles o activa Auto-Triage.</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-[11px] text-slate-400 flex items-center gap-1 cursor-pointer">
+                                <input type="checkbox" id="auto-triage-toggle" onchange="toggleAutoTriage(this.checked)" checked class="rounded bg-slate-800 border-slate-700 text-cyan-500 focus:ring-0">
+                                <span>Auto-Triage</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Pacientes en Espera -->
+                    <div id="patients-queue-list" class="flex flex-col gap-2">
+                        <!-- Inyectado dinámicamente -->
+                    </div>
+
+                    <div id="queue-empty-msg" class="hidden text-center py-10 text-slate-500 text-xs">
+                        <span class="text-3xl block mb-2">☕</span>
+                        No hay pacientes en sala de espera en este momento.
+                    </div>
+                </div>
+
+                <!-- PESTAÑA 2: PERSONAL MÉDICO Y TÉCNICO -->
+                <div id="tab-staff" class="tab-content hidden flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-black text-sm text-white">Equipo Multidisciplinario</h3>
+                            <p class="text-[11px] text-slate-400">Contrata y administra tecnólogos, radiólogos y físicos médicos.</p>
+                        </div>
+                        <span id="staff-daily-payroll" class="text-xs mono-console text-rose-400 font-bold">Nómina: -$450 / día</span>
+                    </div>
+
+                    <!-- Personal Contratado Actual -->
+                    <div class="border-b border-slate-800 pb-2">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Plantilla Actual (<span id="staff-hired-count">2</span>)</h4>
+                        <div id="hired-staff-list" class="flex flex-col gap-2">
+                            <!-- Inyectado dinámicamente -->
+                        </div>
+                    </div>
+
+                    <!-- Bolsa de Contratación -->
+                    <div>
+                        <h4 class="text-xs font-bold text-cyan-400 uppercase tracking-wider mb-2">Candidatos Disponibles</h4>
+                        <div id="available-staff-list" class="flex flex-col gap-2">
+                            <!-- Inyectado dinámicamente -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PESTAÑA 3: TIENDA DE EQUIPOS & UPGRADES -->
+                <div id="tab-shop" class="tab-content hidden flex flex-col gap-3">
+                    <div>
+                        <h3 class="font-black text-sm text-white">Adquisición de Tecnología Médica</h3>
+                        <p class="text-[11px] text-slate-400">Expande tu oferta diagnóstica adquiriendo nuevas modalidades y accesorios.</p>
+                    </div>
+
+                    <div id="catalog-equipment-list" class="flex flex-col gap-2.5">
+                        <!-- Inyectado dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- PESTAÑA 4: FINANZAS Y AUDITORÍA -->
+                <div id="tab-finances" class="tab-content hidden flex flex-col gap-3 text-xs">
+                    <div>
+                        <h3 class="font-black text-sm text-white">Estado de Resultados & Auditoría</h3>
+                        <p class="text-[11px] text-slate-400">Desglose de liquidez, rentabilidad y certificaciones sanitarias.</p>
+                    </div>
+
+                    <!-- Métricas clave -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                            <span class="text-slate-500 text-[10px] block">Ingresos Totales Acumulados</span>
+                            <span id="fin-total-income" class="mono-console text-sm font-bold text-emerald-400">$0</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                            <span class="text-slate-500 text-[10px] block">Costos Operativos & Nómina</span>
+                            <span id="fin-total-expenses" class="mono-console text-sm font-bold text-rose-400">$0</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                            <span class="text-slate-500 text-[10px] block">Beneficio Neto Histórico</span>
+                            <span id="fin-net-profit" class="mono-console text-sm font-bold text-cyan-400">$0</span>
+                        </div>
+                        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800">
+                            <span class="text-slate-500 text-[10px] block">Valoración de Activos</span>
+                            <span id="fin-assets-value" class="mono-console text-sm font-bold text-amber-400">$35,000</span>
+                        </div>
+                    </div>
+
+                    <!-- Desglose por Modalidad -->
+                    <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80">
+                        <h4 class="font-bold text-slate-300 mb-2">Exámenes Realizados por Modalidad</h4>
+                        <div id="fin-modality-breakdown" class="flex flex-col gap-1.5 mono-console text-[11px]">
+                            <!-- Inyectado dinámicamente -->
+                        </div>
+                    </div>
+
+                    <!-- Acreditaciones Sanitarias -->
+                    <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/80 flex flex-col gap-2">
+                        <h4 class="font-bold text-slate-300 flex items-center justify-between">
+                            <span>Sellos de Calidad Médica</span>
+                            <span class="text-[10px] text-cyan-400">SEREMI / Joint Commission</span>
+                        </h4>
+                        <div id="accreditation-badges" class="grid grid-cols-2 gap-2 text-[10px]">
+                            <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-2">
+                                <span class="text-base">🛡️</span>
+                                <div>
+                                    <div class="font-bold text-slate-200">Protección Radiológica</div>
+                                    <div class="text-emerald-400 font-semibold">Certificado ALARA</div>
+                                </div>
+                            </div>
+                            <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center gap-2">
+                                <span class="text-base">🧲</span>
+                                <div>
+                                    <div class="font-bold text-slate-200">Seguridad RM</div>
+                                    <div class="text-cyan-400 font-semibold">Zona IV Asegurada</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PESTAÑA 5: BITÁCORA Y SUCESOS CLÍNICOS -->
+                <div id="tab-log" class="tab-content hidden flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-black text-sm text-white">Registro de Eventos Clínicos</h3>
+                        <button onclick="clearActivityLog()" class="text-[10px] text-slate-500 hover:text-slate-300">Limpiar</button>
+                    </div>
+                    <div id="activity-log-list" class="flex flex-col gap-1.5 text-xs font-mono max-h-[480px] overflow-y-auto">
+                        <!-- Inyectado dinámicamente -->
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODAL DE EVENTO CRÍTICO / INCIDENTE INTERACTIVO -->
+    <div id="incident-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-rose-500/80 rounded-2xl max-w-md w-full p-5 shadow-2xl flex flex-col gap-4 text-slate-100">
+            <div class="flex items-center gap-3">
+                <span id="modal-incident-icon" class="text-3xl p-2 rounded-xl bg-rose-950 border border-rose-800">🚨</span>
+                <div>
+                    <span class="text-[10px] font-black uppercase tracking-wider text-rose-400 mono-console">INCIDENTE HOSPITALARIO</span>
+                    <h3 id="modal-incident-title" class="text-base font-black text-white">¡Riesgo de Efecto Misil en Zona IV!</h3>
+                </div>
+            </div>
+
+            <p id="modal-incident-desc" class="text-xs text-slate-300 leading-relaxed">
+                Un personal de traslado intenta ingresar a la sala del resonador magnético con una silla de ruedas convencional no amagnética.
+            </p>
+
+            <div id="modal-incident-options" class="flex flex-col gap-2 pt-2 border-t border-slate-800">
+                <!-- Botones inyectados dinámicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIÓN FLOTANTE TOAST -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 border border-cyan-500/80 text-cyan-200 px-4 py-2.5 rounded-xl shadow-2xl text-xs flex items-center gap-2">
+        <span id="toast-icon">ℹ️</span>
+        <span id="toast-text">Notificación</span>
+    </div>
+
+    <!-- MOTOR DEL JUEGO: SCRIPT COMPLETO ES6 -->
+    <script>
+        // ==========================================
+        // SISTEMA DE AUDIO PROCEDIMENTAL (Web Audio API)
+        // ==========================================
+        let audioCtx = null;
+        let isAudioMuted = false;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                }
+            }
+        }
+
+        function playTone(freq, type = 'sine', duration = 0.15, vol = 0.1) {
+            if (isAudioMuted) return;
+            initAudio();
+            if (!audioCtx) return;
+
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function sfxCoin() {
+            playTone(880, 'triangle', 0.08, 0.12);
+            setTimeout(() => playTone(1320, 'triangle', 0.14, 0.15), 60);
+        }
+
+        function sfxScannerHum() {
+            playTone(180, 'sawtooth', 0.35, 0.08);
+            setTimeout(() => playTone(240, 'sine', 0.3, 0.06), 100);
+        }
+
+        function sfxAlarm() {
+            playTone(520, 'square', 0.15, 0.12);
+            setTimeout(() => playTone(440, 'square', 0.2, 0.12), 150);
+        }
+
+        function sfxClick() {
+            playTone(400, 'sine', 0.04, 0.04);
+        }
+
+        function toggleAudio() {
+            isAudioMuted = !isAudioMuted;
+            document.getElementById('btn-sound-toggle').innerText = isAudioMuted ? '🔇' : '🔊';
+            showToast(isAudioMuted ? 'Audio silenciado' : 'Audio activado', isAudioMuted ? '🔇' : '🔊');
+        }
+
+        // ==========================================
+        // BASE DE DATOS DE EQUIPOS Y CANDIDATOS
+        // ==========================================
+        const EQUIPMENT_CATALOG = [
+            {
+                id: 'rx_digital',
+                name: 'Rayos X Digital Flat-Panel',
+                modality: 'RX',
+                icon: '🦴',
+                price: 18000,
+                dailyMaintenance: 60,
+                examDurationSec: 4,
+                baseRevenue: 120,
+                description: 'Equipo básico de alta rotación para tórax, óseo y abdomen urgente.',
+                tier: 1
+            },
+            {
+                id: 'us_doppler',
+                name: 'Ecógrafo Doppler HD Color',
+                modality: 'ECO',
+                icon: '📡',
+                price: 28000,
+                dailyMaintenance: 80,
+                examDurationSec: 6,
+                baseRevenue: 190,
+                description: 'Cero radiación, diagnóstico abdominal, ginecológico y vascular en tiempo real.',
+                tier: 1
+            },
+            {
+                id: 'mammo_3d',
+                name: 'Mamógrafo Tomosíntesis 3D',
+                modality: 'MAMMO',
+                icon: '🎀',
+                price: 45000,
+                dailyMaintenance: 140,
+                examDurationSec: 7,
+                baseRevenue: 310,
+                description: 'Screening y diagnóstico de alta resolución. Atrae convenios oncológicos.',
+                tier: 2
+            },
+            {
+                id: 'ct_64',
+                name: 'Tomógrafo Computado 64 Cortes',
+                modality: 'TC',
+                icon: '🔄',
+                price: 90000,
+                dailyMaintenance: 260,
+                examDurationSec: 5,
+                baseRevenue: 480,
+                description: 'El pilar de Urgencias: protocolo politrauma, angioTC y tórax de alta resolución.',
+                tier: 2
+            },
+            {
+                id: 'mri_15t',
+                name: 'Resonador Magnético 1.5 Tesla',
+                modality: 'RM',
+                icon: '🧲',
+                price: 160000,
+                dailyMaintenance: 420,
+                examDurationSec: 10,
+                baseRevenue: 750,
+                description: 'Campo cerrado de alto contraste tisular: neuro, columna y articulaciones.',
+                tier: 3
+            },
+            {
+                id: 'ct_spectral',
+                name: 'TC Espectral Dual-Energy 256',
+                modality: 'TC',
+                icon: '⚡',
+                price: 240000,
+                dailyMaintenance: 550,
+                examDurationSec: 4,
+                baseRevenue: 980,
+                description: 'Doble energía para caracterización de cálculos, perfusión y gota.',
+                tier: 3
+            },
+            {
+                id: 'mri_30t',
+                name: 'Resonador Magnético 3.0 Tesla',
+                modality: 'RM',
+                icon: '🌌',
+                price: 350000,
+                dailyMaintenance: 780,
+                examDurationSec: 8,
+                baseRevenue: 1350,
+                description: 'Ultra-alto campo. Espectroscopía, tractografía y resonancia funcional.',
+                tier: 4
+            },
+            {
+                id: 'angio_biplane',
+                name: 'Angiógrafo Biplanar de Hemodinamia',
+                modality: 'ANGIO',
+                icon: '💉',
+                price: 420000,
+                dailyMaintenance: 920,
+                examDurationSec: 12,
+                baseRevenue: 2200,
+                description: 'Máxima complejidad en neurointervencionismo y tratamiento de trombos en agudo.',
+                tier: 4
+            }
+        ];
+
+        const CANDIDATE_POOL = [
+            { id: 'st_1', name: 'TM. Camila Soto', role: 'Tecnólogo Médico', skill: 85, salary: 150, icon: '👩‍🔬', desc: 'Rápida adquisición y estrictos protocolos ALARA.' },
+            { id: 'st_2', name: 'Dr. Rodrigo Vega', role: 'Médico Radiólogo', skill: 92, salary: 280, icon: '👨‍⚕️', desc: 'Excelente ojo diagnóstico en neuro y abdomen agudo.' },
+            { id: 'st_3', name: 'TM. Javier Bravo', role: 'Tecnólogo Médico', skill: 78, salary: 130, icon: '👨‍🔬', desc: 'Especialista en resonancia y optimización de bobinas.' },
+            { id: 'st_4', name: 'Dra. Elena Morales', role: 'Médico Radióloga', skill: 95, salary: 320, icon: '👩‍⚕️', desc: 'Informe rápido en Código ACV y tomosíntesis mamaria.' },
+            { id: 'st_5', name: 'Enf. Matías Peña', role: 'Enfermero de Contraste', skill: 88, salary: 110, icon: '🩺', desc: 'Previene extravasaciones y maneja shock anafiláctico.' },
+            { id: 'st_6', name: 'Fís. Carla Durán', role: 'Física Médica', skill: 96, salary: 220, icon: '🔬', desc: 'Reduce el desgaste mecánico y calibra gantrys un 25% mejor.' }
+        ];
+
+        const PATIENT_DIAGNOSES = [
+            { name: 'Sospecha de Neumonía Lobar', modality: 'RX', urgency: 'Normal', payMult: 1.0 },
+            { name: 'Fractura de Tobillo por Caída', modality: 'RX', urgency: 'Normal', payMult: 1.0 },
+            { name: 'Cólico Biliar Agudo', modality: 'ECO', urgency: 'Preferente', payMult: 1.2 },
+            { name: 'Trombosis Venosa Profunda (TVP)', modality: 'ECO', urgency: 'Preferente', payMult: 1.3 },
+            { name: 'Screening Mamario BI-RADS', modality: 'MAMMO', urgency: 'Normal', payMult: 1.1 },
+            { name: 'CÓDIGO ACV: Isquemia Cerebral', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.2 },
+            { name: 'Politrauma por Accidente Vehicular', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.0 },
+            { name: 'AngioTC: Sospecha de TEP Masivo', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.4 },
+            { name: 'Rotura de Menisco en Atleta', modality: 'RM', urgency: 'Normal', payMult: 1.1 },
+            { name: 'Hernia Discal Lumbar L5-S1', modality: 'RM', urgency: 'Normal', payMult: 1.1 },
+            { name: 'Trombectomía Mecánica Cerebral', modality: 'ANGIO', urgency: 'CRÍTICO', payMult: 2.8 }
+        ];
+
+        // ==========================================
+        // ESTADO GLOBAL DEL JUEGO
+        // ==========================================
+        let gameState = {
+            hospitalName: 'Centro Radiológico Metropolitano',
+            level: 1,
+            reputation: 65, // de 0 a 100
+            funds: 85000,
+            patientsServed: 0,
+            
+            // Tiempo
+            day: 1,
+            month: 1,
+            year: 2026,
+            hour: 8,
+            minute: 0,
+            gameSpeed: 1, // 0 = pause, 1 = normal, 2 = fast, 5 = ultra
+
+            autoTriage: true,
+
+            // Salas Clínicas Activas
+            rooms: [
+                {
+                    id: 1,
+                    equipmentId: 'rx_digital',
+                    wearPercent: 96,
+                    status: 'IDLE', // IDLE, SCANNING, REPORTING, MAINTENANCE
+                    currentPatient: null,
+                    progress: 0,
+                    assignedTech: 'st_1',
+                    assignedRad: 'st_2'
+                },
+                {
+                    id: 2,
+                    equipmentId: 'us_doppler',
+                    wearPercent: 98,
+                    status: 'IDLE',
+                    currentPatient: null,
+                    progress: 0,
+                    assignedTech: 'st_1',
+                    assignedRad: 'st_2'
+                }
+            ],
+
+            // Personal contratado
+            hiredStaff: [
+                { id: 'st_1', name: 'TM. Camila Soto', role: 'Tecnólogo Médico', skill: 85, salary: 150, icon: '👩‍🔬' },
+                { id: 'st_2', name: 'Dr. Rodrigo Vega', role: 'Médico Radiólogo', skill: 92, salary: 280, icon: '👨‍⚕️' }
+            ],
+
+            // Cola de Pacientes
+            queue: [],
+
+            // Finanzas históricas y diarias
+            stats: {
+                totalIncome: 0,
+                totalExpenses: 0,
+                dailyIncome: 0,
+                dailyExpense: 430,
+                examsByModality: { RX: 0, ECO: 0, MAMMO: 0, TC: 0, RM: 0, ANGIO: 0 }
+            },
+
+            // Registro de actividad
+            activityLog: [
+                { time: '08:00', text: 'Inauguración del Servicio Radiológico. Equipos operativos.', type: 'info' }
+            ]
+        };
+
+        // ==========================================
+        // MOTOR DE SIMULACIÓN (Tick de 1 segundo)
+        // ==========================================
+        let simInterval = null;
+
+        function startSimulation() {
+            if (simInterval) clearInterval(simInterval);
+            simInterval = setInterval(() => {
+                if (gameState.gameSpeed > 0) {
+                    for (let i = 0; i < gameState.gameSpeed; i++) {
+                        tick();
+                    }
+                }
+            }, 1000);
+        }
+
+        function tick() {
+            // Avanzar reloj (5 minutos simulados por tick)
+            gameState.minute += 5;
+            if (gameState.minute >= 60) {
+                gameState.minute = 0;
+                gameState.hour += 1;
+                
+                // Llegada de pacientes por hora
+                triggerHourlyPatientArrival();
+            }
+
+            if (gameState.hour >= 20) {
+                // Fin del turno diurno -> Pasamos al turno siguiente / nuevo día
+                endDayCycle();
+            }
+
+            // Procesar trabajo en cada sala
+            processRooms();
+
+            // Auto-Triage si está activo
+            if (gameState.autoTriage && gameState.queue.length > 0) {
+                executeAutoTriage();
+            }
+
+            // Eventos aleatorios (1% probabilidad por tick)
+            if (Math.random() < 0.012) {
+                triggerRandomHospitalEvent();
+            }
+
+            // Renderizar interfaz
+            renderHUD();
+            renderRooms();
+            renderQueue();
+        }
+
+        function endDayCycle() {
+            gameState.hour = 8;
+            gameState.minute = 0;
+            gameState.day += 1;
+
+            // Pago de nómina diaria
+            const dailyPayroll = gameState.hiredStaff.reduce((sum, s) => sum + s.salary, 0);
+            const dailyMaint = gameState.rooms.reduce((sum, r) => {
+                const eq = EQUIPMENT_CATALOG.find(e => e.id === r.equipmentId);
+                return sum + (eq ? eq.dailyMaintenance : 0);
+            }, 0);
+
+            const totalDailyExpense = dailyPayroll + dailyMaint;
+            gameState.funds -= totalDailyExpense;
+            gameState.stats.totalExpenses += totalDailyExpense;
+
+            addLog(`Fin del día ${gameState.day - 1}. Pago de salarios (-$${dailyPayroll}) y mantenimiento (-$${dailyMaint}).`, 'expense');
+
+            // Reset estadísticas diarias
+            gameState.stats.dailyIncome = 0;
+            gameState.stats.dailyExpense = totalDailyExpense;
+
+            // Nivel del hospital basado en pacientes y reputación
+            checkHospitalLevelUp();
+
+            sfxCoin();
+            showToast(`¡Comienza el Día ${gameState.day}!`, '☀️');
+        }
+
+        function checkHospitalLevelUp() {
+            const oldLevel = gameState.level;
+            if (gameState.patientsServed >= 100 && gameState.reputation >= 85) {
+                gameState.level = 4;
+            } else if (gameState.patientsServed >= 50 && gameState.reputation >= 75) {
+                gameState.level = 3;
+            } else if (gameState.patientsServed >= 20 && gameState.reputation >= 65) {
+                gameState.level = 2;
+            }
+
+            if (gameState.level > oldLevel) {
+                sfxAlarm();
+                showToast(`¡HOSPITAL SUBIÓ A NIVEL ${gameState.level}!`, '🏆');
+                addLog(`¡El hospital alcanzó el NIVEL ${gameState.level}! Mayor prestigio y afluencia de pacientes.`, 'success');
+            }
+        }
+
+        // ==========================================
+        // PROCESAMIENTO DE SALAS Y EXÁMENES
+        // ==========================================
+        function processRooms() {
+            gameState.rooms.forEach(room => {
+                if (room.status === 'SCANNING' && room.currentPatient) {
+                    const eq = EQUIPMENT_CATALOG.find(e => e.id === room.equipmentId);
+                    if (!eq) return;
+
+                    room.progress += 25; // avance
+
+                    // Desgaste
+                    if (room.wearPercent > 0) {
+                        room.wearPercent = Math.max(0, room.wearPercent - 0.2);
+                    }
+
+                    if (room.progress >= 100) {
+                        // Examen terminado -> Pasa a informe o cobro
+                        room.status = 'IDLE';
+                        completePatientExam(room, eq, room.currentPatient);
+                        room.currentPatient = null;
+                        room.progress = 0;
+                    }
+                }
+            });
+        }
+
+        function completePatientExam(room, equipment, patient) {
+            const baseRev = equipment.baseRevenue;
+            const finalRevenue = Math.round(baseRev * patient.payMult);
+
+            gameState.funds += finalRevenue;
+            gameState.stats.totalIncome += finalRevenue;
+            gameState.stats.dailyIncome += finalRevenue;
+            gameState.patientsServed += 1;
+
+            if (gameState.stats.examsByModality[equipment.modality] !== undefined) {
+                gameState.stats.examsByModality[equipment.modality] += 1;
+            }
+
+            // Ganancia de reputación
+            const repGain = patient.urgency === 'CRÍTICO' ? 2 : 1;
+            gameState.reputation = Math.min(100, gameState.reputation + repGain);
+
+            sfxScannerHum();
+            addLog(`Examen de ${equipment.modality} (${patient.diagnosis}) completado. Ingreso: +$${finalRevenue}`, 'success');
+        }
+
+        function triggerHourlyPatientArrival() {
+            // Entre 1 y 3 pacientes nuevos por hora
+            const count = Math.floor(Math.random() * 2) + 1;
+            for (let i = 0; i < count; i++) {
+                if (gameState.queue.length < 12) {
+                    const diag = PATIENT_DIAGNOSES[Math.floor(Math.random() * PATIENT_DIAGNOSES.length)];
+                    const isVip = Math.random() < 0.15;
+                    const isCodeRed = diag.urgency === 'CRÍTICO';
+
+                    const newPatient = {
+                        id: 'pt_' + Date.now() + '_' + Math.random().toString(36).substring(2, 5),
+                        name: getRandomPatientName(),
+                        age: Math.floor(Math.random() * 65) + 18,
+                        diagnosis: diag.name,
+                        modality: diag.modality,
+                        urgency: diag.urgency,
+                        payMult: isVip ? diag.payMult * 1.5 : diag.payMult,
+                        waitTimeMin: 0
+                    };
+
+                    gameState.queue.push(newPatient);
+
+                    if (isCodeRed) {
+                        sfxAlarm();
+                        triggerEmergencyBanner(`¡URGENCIA! ${newPatient.name} requiere ${newPatient.modality} de inmediato: ${newPatient.diagnosis}`);
+                    }
+                }
+            }
+        }
+
+        function executeAutoTriage() {
+            // Ordenar cola por prioridad (CRÍTICO primero)
+            gameState.queue.sort((a, b) => {
+                if (a.urgency === 'CRÍTICO' && b.urgency !== 'CRÍTICO') return -1;
+                if (b.urgency === 'CRÍTICO' && a.urgency !== 'CRÍTICO') return 1;
+                return 0;
+            });
+
+            // Asignar pacientes a salas compatibles libres
+            for (let i = gameState.queue.length - 1; i >= 0; i--) {
+                const pt = gameState.queue[i];
+                const availableRoom = gameState.rooms.find(r => {
+                    const eq = EQUIPMENT_CATALOG.find(e => e.id === r.equipmentId);
+                    return eq && eq.modality === pt.modality && r.status === 'IDLE' && r.wearPercent > 5;
+                });
+
+                if (availableRoom) {
+                    availableRoom.status = 'SCANNING';
+                    availableRoom.currentPatient = pt;
+                    availableRoom.progress = 0;
+                    gameState.queue.splice(i, 1);
+                    break;
+                }
+            }
+        }
+
+        // ==========================================
+        // GESTIÓN DE ACCIONES DE SALAS
+        // ==========================================
+        function repairRoomEquipment(roomId) {
+            const room = gameState.rooms.find(r => r.id === roomId);
+            if (!room) return;
+
+            const cost = 2500;
+            if (gameState.funds < cost) {
+                showToast('Fondos insuficientes para mantenimiento ($2,500)', '⚠️');
+                return;
+            }
+
+            gameState.funds -= cost;
+            gameState.stats.totalExpenses += cost;
+            room.wearPercent = 100;
+            room.status = 'IDLE';
+
+            sfxCoin();
+            showToast('Calibración y mantenimiento preventivo completados', '🔧');
+            addLog(`Sala ${roomId}: Servicio técnico completado (-$${cost}). Equipo al 100%.`, 'info');
+            renderHUD();
+            renderRooms();
+        }
+
+        function buyNewEquipment(eqId) {
+            const eq = EQUIPMENT_CATALOG.find(e => e.id === eqId);
+            if (!eq) return;
+
+            if (gameState.funds < eq.price) {
+                showToast(`Fondos insuficientes. Se requieren $${eq.price.toLocaleString()}`, '⚠️');
+                return;
+            }
+
+            if (gameState.rooms.length >= 8) {
+                showToast('Límite de 8 salas alcanzado en este piso', '⚠️');
+                return;
+            }
+
+            gameState.funds -= eq.price;
+            gameState.stats.totalExpenses += eq.price;
+
+            const newRoom = {
+                id: gameState.rooms.length + 1,
+                equipmentId: eq.id,
+                wearPercent: 100,
+                status: 'IDLE',
+                currentPatient: null,
+                progress: 0,
+                assignedTech: gameState.hiredStaff[0]?.id || null,
+                assignedRad: gameState.hiredStaff[1]?.id || null
+            };
+
+            gameState.rooms.push(newRoom);
+            sfxCoin();
+            showToast(`¡Nuevo equipo instalado: ${eq.name}!`, '🎉');
+            addLog(`Adquisición de ${eq.name} completada por $${eq.price.toLocaleString()}.`, 'success');
+
+            renderHUD();
+            renderRooms();
+            renderShop();
+            switchTab('tab-queue');
+        }
+
+        // ==========================================
+        // GESTIÓN DE PERSONAL (STAFF)
+        // ==========================================
+        function hireStaffMember(staffId) {
+            const candidate = CANDIDATE_POOL.find(c => c.id === staffId);
+            if (!candidate) return;
+
+            if (gameState.hiredStaff.some(s => s.id === staffId)) {
+                showToast('Este profesional ya forma parte de la plantilla', 'ℹ️');
+                return;
+            }
+
+            gameState.hiredStaff.push({ ...candidate });
+            sfxClick();
+            showToast(`Contratado: ${candidate.name}`, '🤝');
+            addLog(`Nuevo contrato: ${candidate.name} (${candidate.role}) se suma al equipo.`, 'info');
+
+            renderStaff();
+            renderHUD();
+        }
+
+        function fireStaffMember(staffId) {
+            if (gameState.hiredStaff.length <= 1) {
+                showToast('Debes mantener al menos un especialista en servicio', '⚠️');
+                return;
+            }
+
+            gameState.hiredStaff = gameState.hiredStaff.filter(s => s.id !== staffId);
+            showToast('Contrato finalizado', '📋');
+            addLog(`Se rescindió el contrato del funcionario ID ${staffId}.`, 'info');
+            renderStaff();
+            renderHUD();
+        }
+
+        // ==========================================
+        // EVENTOS HOSPITALARIOS Y MODALES
+        // ==========================================
+        function triggerRandomHospitalEvent() {
+            const events = [
+                {
+                    title: '¡Alerta de Objeto Metálico en Zona IV!',
+                    icon: '🧲',
+                    desc: 'Un auxiliar de traslado se aproxima al Resonador 1.5T portando un cilindro de oxígeno con base ferromagnética. ¿Cómo actúas?',
+                    options: [
+                        {
+                            text: 'Bloquear puerta y realizar escaneo con detector Ferroguard',
+                            action: () => {
+                                showToast('Protocolo de seguridad impecable. Se evitó el efecto misil.', '🛡️');
+                                gameState.reputation = Math.min(100, gameState.reputation + 4);
+                                addLog('Seguridad RM: Se interceptó cilindro ferromagnético antes de entrar a Zona IV.', 'success');
+                            }
+                        },
+                        {
+                            text: 'Permitir paso rápido confiando en que no se acercará al gantry',
+                            action: () => {
+                                sfxAlarm();
+                                const damage = 14000;
+                                gameState.funds = Math.max(0, gameState.funds - damage);
+                                gameState.reputation = Math.max(10, gameState.reputation - 15);
+                                showToast(`¡Efecto misil! El cilindro impactó el magneto (-$${damage}).`, '💥');
+                                addLog('INCIDENTE GRAVE: Cilindro atraído por el magneto. Reparación costosa.', 'expense');
+                            }
+                        }
+                    ]
+                },
+                {
+                    title: 'Inspección de la Autoridad Sanitaria (SEREMI)',
+                    icon: '📋',
+                    desc: 'Inspectores de protección radiológica auditan dosímetros personales, delantales plomados y bitácoras de dosis de los tomógrafos.',
+                    options: [
+                        {
+                            text: 'Presentar registros de calibración física y dosis ALARA',
+                            action: () => {
+                                showToast('¡Auditoría aprobada con felicitaciones!', '🌟');
+                                gameState.funds += 5000;
+                                gameState.reputation = Math.min(100, gameState.reputation + 5);
+                                addLog('Auditoría Sanitaria: Informe impecable. Bonificación de $5,000 otorgada.', 'success');
+                            }
+                        }
+                    ]
+                },
+                {
+                    title: 'Sospecha de Reacción Adversa al Contraste Yodado',
+                    icon: '⚠️',
+                    desc: 'Un paciente en sala de TC presenta eritema y prurito tras inyección de contraste intravenoso.',
+                    options: [
+                        {
+                            text: 'Pausar inyección, administrar antihistamínicos y oxigenoterapia',
+                            action: () => {
+                                showToast('Reacción leve controlada eficazmente por enfermería.', '🩺');
+                                addLog('Urgencias: Reacción alérgica tratada a tiempo sin secuelas.', 'info');
+                            }
+                        }
+                    ]
+                }
+            ];
+
+            const ev = events[Math.floor(Math.random() * events.length)];
+            openIncidentModal(ev);
+        }
+
+        function openIncidentModal(ev) {
+            setGameSpeed(0); // Pausar durante el evento
+            sfxAlarm();
+
+            document.getElementById('modal-incident-icon').innerText = ev.icon;
+            document.getElementById('modal-incident-title').innerText = ev.title;
+            document.getElementById('modal-incident-desc').innerText = ev.desc;
+
+            const optsContainer = document.getElementById('modal-incident-options');
+            optsContainer.innerHTML = '';
+
+            ev.options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-cyan-500 font-semibold text-xs text-slate-200 transition flex items-center justify-between';
+                btn.innerHTML = `<span>${opt.text}</span> <span class="text-cyan-400">➔</span>`;
+                btn.onclick = () => {
+                    closeIncidentModal();
+                    opt.action();
+                    setGameSpeed(1);
+                    renderHUD();
+                };
+                optsContainer.appendChild(btn);
+            });
+
+            document.getElementById('incident-modal').classList.remove('hidden');
+        }
+
+        function closeIncidentModal() {
+            document.getElementById('incident-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // RENDERIZADO VISUAL
+        // ==========================================
+        function renderHUD() {
+            document.getElementById('hospital-name-display').innerText = gameState.hospitalName;
+            document.getElementById('badge-level').innerText = `NIVEL ${gameState.level}`;
+            document.getElementById('hud-funds').innerText = `$${gameState.funds.toLocaleString()}`;
+            document.getElementById('hud-patients-served').innerText = gameState.patientsServed;
+            document.getElementById('hud-rep-val').innerText = `(${gameState.reputation}%)`;
+
+            // Estrellas
+            const starsCount = Math.round(gameState.reputation / 20);
+            document.getElementById('hud-stars').innerText = '⭐'.repeat(starsCount) + '☆'.repeat(5 - starsCount);
+
+            // Reloj y fecha
+            const fHour = String(gameState.hour).padStart(2, '0');
+            const fMin = String(gameState.minute).padStart(2, '0');
+            document.getElementById('hud-clock').innerText = `${fHour}:${fMin} hrs`;
+            document.getElementById('hud-calendar').innerText = `Día ${gameState.day} - Mes ${gameState.month}`;
+
+            // Ingresos y nómina
+            document.getElementById('hud-daily-income').innerText = `+$${gameState.stats.dailyIncome.toLocaleString()}`;
+            const totalPayroll = gameState.hiredStaff.reduce((sum, s) => sum + s.salary, 0);
+            document.getElementById('hud-daily-expense').innerText = `-$${totalPayroll.toLocaleString()}`;
+
+            // Badges en navegación
+            document.getElementById('queue-badge').innerText = gameState.queue.length;
+            document.getElementById('staff-badge').innerText = gameState.hiredStaff.length;
+            document.getElementById('rooms-count-badge').innerText = `${gameState.rooms.length} / 8 Salas`;
+
+            // Finanzas Tab
+            document.getElementById('fin-total-income').innerText = `$${gameState.stats.totalIncome.toLocaleString()}`;
+            document.getElementById('fin-total-expenses').innerText = `$${gameState.stats.totalExpenses.toLocaleString()}`;
+            const net = gameState.stats.totalIncome - gameState.stats.totalExpenses;
+            const netEl = document.getElementById('fin-net-profit');
+            netEl.innerText = `$${net.toLocaleString()}`;
+            netEl.className = net >= 0 ? 'mono-console text-sm font-bold text-emerald-400' : 'mono-console text-sm font-bold text-rose-400';
+
+            // Desglose de modalidades en finanzas
+            const modalBreakdownEl = document.getElementById('fin-modality-breakdown');
+            modalBreakdownEl.innerHTML = '';
+            for (const [mod, count] of Object.entries(gameState.stats.examsByModality)) {
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center py-0.5 border-b border-slate-900';
+                row.innerHTML = `<span class="text-slate-400">${mod}:</span> <span class="font-bold text-cyan-300">${count} estudios</span>`;
+                modalBreakdownEl.appendChild(row);
+            }
+        }
+
+        function renderRooms() {
+            const container = document.getElementById('rooms-grid');
+            container.innerHTML = '';
+
+            gameState.rooms.forEach(room => {
+                const eq = EQUIPMENT_CATALOG.find(e => e.id === room.equipmentId);
+                if (!eq) return;
+
+                const isScanning = room.status === 'SCANNING';
+                const isWarning = room.wearPercent < 20;
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 rounded-2xl bg-slate-900/90 border ${isScanning ? 'border-cyan-500/70 shadow-lg shadow-cyan-950/40' : 'border-slate-800'} flex flex-col justify-between gap-3 transition relative overflow-hidden`;
+
+                let statusBadge = `<span class="text-[10px] bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">OPERATIVO</span>`;
+                if (isScanning) {
+                    statusBadge = `<span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-2 py-0.5 rounded font-mono font-bold animate-pulse">ESCANEANDO</span>`;
+                } else if (isWarning) {
+                    statusBadge = `<span class="text-[10px] bg-rose-950 text-rose-300 border border-rose-700 px-2 py-0.5 rounded font-mono font-bold animate-pulse">DESGASTE CRÍTICO</span>`;
+                }
+
+                card.innerHTML = `
+                    <div>
+                        <!-- Header de Sala -->
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider mono-console">SALA 0${room.id}</span>
+                            ${statusBadge}
+                        </div>
+
+                        <!-- Título e Icono del Equipo -->
+                        <div class="flex items-start gap-3">
+                            <span class="text-3xl p-2.5 rounded-xl bg-slate-950 border border-slate-800 shrink-0">${eq.icon}</span>
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-black text-sm text-white truncate">${eq.name}</h4>
+                                <div class="text-[11px] text-cyan-400 font-semibold">${eq.modality} • Nivel ${eq.tier}</div>
+                            </div>
+                        </div>
+
+                        <!-- Paciente Actual / Barra de Progreso -->
+                        <div class="mt-3 bg-slate-950/90 border border-slate-800/80 rounded-xl p-2.5 text-xs">
+                            ${isScanning && room.currentPatient ? `
+                                <div class="flex items-center justify-between text-[11px] mb-1">
+                                    <span class="font-bold text-slate-200 truncate">👤 ${room.currentPatient.name}</span>
+                                    <span class="mono-console text-cyan-400 font-bold">${room.progress}%</span>
+                                </div>
+                                <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                                    <div class="bg-cyan-500 h-1.5 rounded-full transition-all duration-300" style="width: ${room.progress}%"></div>
+                                </div>
+                                <div class="text-[10px] text-slate-500 mt-1 truncate">${room.currentPatient.diagnosis}</div>
+                            ` : `
+                                <div class="text-slate-500 text-[11px] italic flex items-center gap-1.5">
+                                    <span>💤</span> Sala en espera de paciente...
+                                </div>
+                            `}
+                        </div>
+                    </div>
+
+                    <!-- Footer de Sala: Estado de Mantenimiento y Botón -->
+                    <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-1.5 text-[11px] mono-console">
+                            <span class="text-slate-500">Mantenimiento:</span>
+                            <span class="font-bold ${room.wearPercent < 25 ? 'text-rose-400' : 'text-emerald-400'}">${Math.round(room.wearPercent)}%</span>
+                        </div>
+                        <button onclick="repairRoomEquipment(${room.id})" title="Mantenimiento preventivo ($2,500)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] border border-slate-700 transition flex items-center gap-1">
+                            <span>🔧 Calibrar</span>
+                        </button>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function renderQueue() {
+            const list = document.getElementById('patients-queue-list');
+            const emptyMsg = document.getElementById('queue-empty-msg');
+            list.innerHTML = '';
+
+            if (gameState.queue.length === 0) {
+                emptyMsg.classList.remove('hidden');
+                return;
+            }
+            emptyMsg.classList.add('hidden');
+
+            gameState.queue.forEach((pt, index) => {
+                const isCritical = pt.urgency === 'CRÍTICO';
+                const item = document.createElement('div');
+                item.className = `p-2.5 rounded-xl border ${isCritical ? 'bg-rose-950/40 border-rose-600/60 glow-rose' : 'bg-slate-950/70 border-slate-800'} flex items-center justify-between gap-2 text-xs`;
+
+                item.innerHTML = `
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2 mb-0.5">
+                            <span class="font-bold text-white truncate">${pt.name} (${pt.age}a)</span>
+                            <span class="text-[9px] px-1.5 py-0.2 rounded font-black mono-console ${isCritical ? 'bg-rose-700 text-white animate-pulse' : 'bg-blue-950 text-blue-300 border border-blue-800'}">
+                                ${pt.urgency}
+                            </span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 truncate">${pt.diagnosis}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="mono-console font-bold text-cyan-400 text-xs px-2 py-0.5 rounded bg-slate-900 border border-slate-800">${pt.modality}</span>
+                    </div>
+                `;
+
+                list.appendChild(item);
+            });
+        }
+
+        function renderStaff() {
+            const hiredList = document.getElementById('hired-staff-list');
+            const availableList = document.getElementById('available-staff-list');
+            hiredList.innerHTML = '';
+            availableList.innerHTML = '';
+
+            document.getElementById('staff-hired-count').innerText = gameState.hiredStaff.length;
+
+            gameState.hiredStaff.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'p-2 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between text-xs';
+                item.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xl">${s.icon}</span>
+                        <div>
+                            <div class="font-bold text-white">${s.name}</div>
+                            <div class="text-[11px] text-slate-400">${s.role} • Eficiencia: ${s.skill}%</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-rose-400 mono-console font-semibold">-$${s.salary}/d</span>
+                        <button onclick="fireStaffMember('${s.id}')" title="Despedir" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
+                    </div>
+                `;
+                hiredList.appendChild(item);
+            });
+
+            CANDIDATE_POOL.forEach(c => {
+                const isHired = gameState.hiredStaff.some(s => s.id === c.id);
+                if (isHired) return;
+
+                const item = document.createElement('div');
+                item.className = 'p-2 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs';
+                item.innerHTML = `
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xl">${c.icon}</span>
+                        <div>
+                            <div class="font-bold text-white">${c.name}</div>
+                            <div class="text-[10px] text-slate-400">${c.desc}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-400 mono-console font-semibold">$${c.salary}/d</span>
+                        <button onclick="hireStaffMember('${c.id}')" class="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs transition">
+                            Contratar
+                        </button>
+                    </div>
+                `;
+                availableList.appendChild(item);
+            });
+        }
+
+        function renderShop() {
+            const list = document.getElementById('catalog-equipment-list');
+            list.innerHTML = '';
+
+            EQUIPMENT_CATALOG.forEach(eq => {
+                const canAfford = gameState.funds >= eq.price;
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-xl bg-slate-950 border ${canAfford ? 'border-slate-800 hover:border-cyan-500/60' : 'border-slate-900 opacity-60'} flex items-center justify-between gap-3 text-xs transition`;
+
+                card.innerHTML = `
+                    <div class="flex items-center gap-3 flex-1 min-w-0">
+                        <span class="text-2xl p-2 rounded-lg bg-slate-900 border border-slate-800 shrink-0">${eq.icon}</span>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h4 class="font-bold text-white truncate">${eq.name}</h4>
+                                <span class="text-[9px] px-1.5 py-0.2 rounded font-mono bg-cyan-950 text-cyan-300 border border-cyan-800">${eq.modality}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 truncate">${eq.description}</p>
+                            <div class="text-[10px] text-slate-500 mono-console mt-0.5">Ingreso base: ~$${eq.baseRevenue} • Mantención: -$${eq.dailyMaintenance}/d</div>
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <div class="mono-console font-black text-emerald-400 text-sm mb-1">$${eq.price.toLocaleString()}</div>
+                        <button onclick="buyNewEquipment('${eq.id}')" ${canAfford ? '' : 'disabled'} class="px-3 py-1 rounded-lg ${canAfford ? 'bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold' : 'bg-slate-800 text-slate-500 cursor-not-allowed'} text-xs tracking-wider uppercase transition shadow">
+                            Comprar
+                        </button>
+                    </div>
+                `;
+
+                list.appendChild(card);
+            });
+        }
+
+        // ==========================================
+        // HELPERS, PESTAÑAS Y LOGS
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.remove('text-cyan-400', 'bg-slate-900', 'border-t', 'border-x', 'border-slate-700/80');
+                b.classList.add('text-slate-400');
+            });
+
+            const activeContent = document.getElementById(tabId);
+            const activeBtn = document.getElementById('nav-' + tabId);
+
+            if (activeContent) activeContent.classList.remove('hidden');
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-400');
+                activeBtn.classList.add('text-cyan-400', 'bg-slate-900', 'border-t', 'border-x', 'border-slate-700/80');
+            }
+
+            if (tabId === 'tab-shop') renderShop();
+            if (tabId === 'tab-staff') renderStaff();
+            sfxClick();
+        }
+
+        function setGameSpeed(speed) {
+            gameState.gameSpeed = speed;
+            ['pause', '1', '2', '5'].forEach(s => {
+                const btn = document.getElementById(`btn-speed-${s}`);
+                if (btn) {
+                    btn.classList.remove('bg-cyan-600', 'text-slate-950');
+                    btn.classList.add('text-slate-400');
+                }
+            });
+
+            const currentKey = speed === 0 ? 'pause' : String(speed);
+            const activeBtn = document.getElementById(`btn-speed-${currentKey}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-400');
+                activeBtn.classList.add('bg-cyan-600', 'text-slate-950');
+            }
+        }
+
+        function addLog(text, type = 'info') {
+            const time = `${String(gameState.hour).padStart(2, '0')}:${String(gameState.minute).padStart(2, '0')}`;
+            gameState.activityLog.unshift({ time, text, type });
+            if (gameState.activityLog.length > 30) gameState.activityLog.pop();
+
+            const container = document.getElementById('activity-log-list');
+            if (!container) return;
+
+            const entry = document.createElement('div');
+            let color = 'text-slate-400';
+            if (type === 'success') color = 'text-emerald-400';
+            if (type === 'expense') color = 'text-rose-400';
+            if (type === 'warn') color = 'text-amber-400';
+
+            entry.className = `py-1 border-b border-slate-900 flex gap-2 ${color}`;
+            entry.innerHTML = `<span class="text-slate-600 shrink-0">[${time}]</span> <span>${text}</span>`;
+            container.prepend(entry);
+        }
+
+        function clearActivityLog() {
+            gameState.activityLog = [];
+            document.getElementById('activity-log-list').innerHTML = '';
+        }
+
+        function toggleAutoTriage(enabled) {
+            gameState.autoTriage = enabled;
+            showToast(enabled ? 'Auto-Triage activado' : 'Auto-Triage manual', '⚙️');
+        }
+
+        function triggerEmergencyBanner(msg) {
+            const banner = document.getElementById('emergency-banner');
+            document.getElementById('emergency-banner-text').innerText = msg;
+            banner.classList.remove('hidden');
+        }
+
+        function dismissEmergencyBanner() {
+            document.getElementById('emergency-banner').classList.add('hidden');
+        }
+
+        function showToast(text, icon = 'ℹ️') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').innerText = icon;
+            document.getElementById('toast-text').innerText = text;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2600);
+        }
+
+        function editHospitalName() {
+            const current = gameState.hospitalName;
+            const newName = prompt('Ingresa el nuevo nombre para tu Centro Radiológico:', current);
+            if (newName && newName.trim().length > 0) {
+                gameState.hospitalName = newName.trim();
+                renderHUD();
+                showToast('Nombre actualizado', '✏️');
+            }
+        }
+
+        function getRandomPatientName() {
+            const names = ['Andrés Gómez', 'Valeria Silva', 'Carlos Muñoz', 'Constanza Rivas', 'Ignacio Vera', 'Paulina Soto', 'Felipe Rojas', 'Mariana Paz', 'Sebastián Lara', 'Daniela Castro'];
+            return names[Math.floor(Math.random() * names.length)];
+        }
+
+        // ==========================================
+        // PERSISTENCIA (LOCALSTORAGE)
+        // ==========================================
+        function saveGamePrompt() {
+            try {
+                localStorage.setItem('rad_tycoon_save', JSON.stringify(gameState));
+                sfxCoin();
+                showToast('Partida guardada exitosamente en el navegador', '💾');
+                addLog('Progreso guardado en almacenamiento local.', 'info');
+            } catch (e) {
+                showToast('Error al guardar partida', '❌');
+            }
+        }
+
+        function loadGame() {
+            try {
+                const saved = localStorage.getItem('rad_tycoon_save');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    gameState = { ...gameState, ...parsed };
+                    addLog('Partida previa cargada con éxito.', 'info');
+                }
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // INICIALIZACIÓN
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadGame();
+            renderHUD();
+            renderRooms();
+            renderQueue();
+            renderStaff();
+            renderShop();
+            startSimulation();
+        });
+    </script>
+</body>
+</html>

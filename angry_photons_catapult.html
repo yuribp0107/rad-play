@@ -1,0 +1,1790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Angry Photons: Catapulta Radiológica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-fredoka {
+            font-family: 'Fredoka One', cursive, sans-serif;
+        }
+        .custom-shadow {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }
+        .wood-pattern {
+            background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between select-none">
+
+    <!-- BARRA SUPERIOR DE CONTROL Y ESTADÍSTICAS -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-cyan-800/50 px-4 py-2 flex items-center justify-between z-20 shadow-md">
+        <div class="flex items-center space-x-3">
+            <a href="index.html" class="bg-slate-800 hover:bg-cyan-900/60 text-cyan-400 hover:text-white px-3 py-1.5 rounded-lg border border-cyan-700/50 text-sm font-bold flex items-center transition">
+                <span class="mr-1.5">🏠</span> Salir al Hub
+            </a>
+            <div class="border-l border-slate-700 h-6"></div>
+            <div>
+                <h1 class="text-lg md:text-xl font-fredoka text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 tracking-wide flex items-center gap-2">
+                    <span>☢️</span> ANGRY PHOTONS: <span class="text-cyan-400 font-sans text-sm md:text-base font-extrabold uppercase">Collimator Sling</span>
+                </h1>
+            </div>
+        </div>
+
+        <!-- NIVEL & PUNTUACIÓN -->
+        <div class="flex items-center space-x-4 md:space-x-8">
+            <div class="text-center">
+                <span class="text-xs text-slate-400 font-bold block uppercase tracking-wider">Nivel</span>
+                <span id="level-indicator" class="font-fredoka text-lg md:text-xl text-amber-300">1 / 3</span>
+            </div>
+            <div class="text-center">
+                <span class="text-xs text-slate-400 font-bold block uppercase tracking-wider">Puntuación</span>
+                <span id="score-display" class="font-fredoka text-xl md:text-2xl text-emerald-400">0</span>
+            </div>
+            <div class="text-center">
+                <span class="text-xs text-slate-400 font-bold block uppercase tracking-wider">Objetivos</span>
+                <div id="targets-remaining" class="flex items-center justify-center space-x-1 font-fredoka text-rose-400 text-lg">
+                    <span>👾</span> <span id="targets-count">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTROLES -->
+        <div class="flex items-center space-x-2">
+            <button id="btn-sound" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 p-2 rounded-lg border border-slate-700 transition" title="Activar/Silenciar Audio">
+                <span id="sound-icon">🔊</span>
+            </button>
+            <button id="btn-restart" class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-3 py-1.5 rounded-lg border border-amber-400 shadow flex items-center text-sm transition">
+                <span class="mr-1">🔄</span> Reiniciar
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA DE JUEGO (CANVAS) -->
+    <main class="relative flex-1 w-full h-full overflow-hidden bg-slate-900">
+        <canvas id="gameCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+
+        <!-- BANNER DE INSTRUCCIONES / CONSEJO TÁCTICO -->
+        <div id="tip-banner" class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-slate-900/90 border border-cyan-500/60 rounded-full px-5 py-1.5 text-xs md:text-sm font-semibold text-cyan-200 pointer-events-none custom-shadow flex items-center gap-2">
+            <span>💡</span> Arrastra la catapulta colimadora y suelta para disparar el fotón. ¡Toca en vuelo para activar habilidades!
+        </div>
+
+        <!-- COLA DE PROYECTILES RESTANTES -->
+        <div id="projectiles-queue" class="absolute bottom-4 left-4 bg-slate-900/80 backdrop-blur-sm border border-slate-700/80 rounded-2xl px-4 py-2 flex items-center space-x-3 pointer-events-none">
+            <span class="text-xs text-slate-400 font-extrabold uppercase">Fotones:</span>
+            <div id="queue-icons" class="flex space-x-2"></div>
+        </div>
+
+        <!-- MODAL OVERLAY: VICTORIA / DERROTA -->
+        <div id="modal-screen" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center z-30 p-4">
+            <div class="bg-slate-900 border-2 border-cyan-500 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl relative overflow-hidden">
+                <div id="modal-decor" class="absolute -top-12 -left-12 w-32 h-32 bg-cyan-500/20 rounded-full blur-2xl"></div>
+                <div class="relative z-10">
+                    <div id="modal-icon" class="text-5xl mb-2">🏆</div>
+                    <h2 id="modal-title" class="font-fredoka text-3xl text-amber-300 mb-1">¡ÁREA DESCONTAMINADA!</h2>
+                    <p id="modal-subtitle" class="text-slate-300 text-sm mb-4">Artefactos parásitos neutralizados.</p>
+
+                    <!-- ESTRELLAS -->
+                    <div id="modal-stars" class="flex justify-center space-x-2 text-3xl mb-4">
+                        <span class="star opacity-30">⭐</span>
+                        <span class="star opacity-30">⭐</span>
+                        <span class="star opacity-30">⭐</span>
+                    </div>
+
+                    <!-- DESGLOSE DE PUNTOS -->
+                    <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3 mb-6 space-y-1.5 text-xs text-slate-300">
+                        <div class="flex justify-between">
+                            <span>Destrucción de Estructuras:</span>
+                            <span id="score-blocks" class="font-bold text-white">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Artefactos Neutralizados:</span>
+                            <span id="score-targets" class="font-bold text-white">0</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>Bono Fotones no usados:</span>
+                            <span id="score-bonus" class="font-bold text-amber-300">0</span>
+                        </div>
+                        <div class="border-t border-slate-700 pt-1.5 flex justify-between text-sm font-extrabold">
+                            <span class="text-cyan-400">Puntaje Total:</span>
+                            <span id="score-final" class="text-emerald-400 text-base">0</span>
+                        </div>
+                    </div>
+
+                    <!-- BOTONES MODAL -->
+                    <div class="flex space-x-3 justify-center">
+                        <button id="modal-btn-retry" class="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 font-bold py-2.5 rounded-xl transition flex items-center justify-center gap-1">
+                            <span>🔄</span> Reintentar
+                        </button>
+                        <button id="modal-btn-next" class="flex-1 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold py-2.5 rounded-xl shadow-lg transition flex items-center justify-center gap-1">
+                            <span>Siguiente Nivel</span> <span>➡️</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MOTOR DEL JUEGO COMPLETO -->
+    <script>
+    /* ==========================================================================
+       ANGRY PHOTONS: RADIOLOGICAL CATAPULT
+       Motor de física 2D, cinemática de proyectiles, partículas y Web Audio API.
+       ========================================================================== */
+
+    // --- SÍNTESIS DE AUDIO PROCEDURAL ---
+    class SoundEngine {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+        }
+
+        init() {
+            if (!this.ctx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+            }
+            if (this.ctx.state === 'suspended') {
+                this.ctx.resume();
+            }
+        }
+
+        playRubberStretch(val) {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(90 + val * 120, this.ctx.currentTime);
+            gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.08);
+        }
+
+        playShoot() {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.22);
+            gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.22);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.22);
+        }
+
+        playSplit() {
+            if (this.muted) return;
+            this.init();
+            [520, 780, 1040].forEach((freq, idx) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.04);
+                gain.gain.setValueAtTime(0.18, this.ctx.currentTime + idx * 0.04);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + idx * 0.04 + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + idx * 0.04);
+                osc.stop(this.ctx.currentTime + idx * 0.04 + 0.15);
+            });
+        }
+
+        playHitWood() {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(160, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(60, this.ctx.currentTime + 0.09);
+            gain.gain.setValueAtTime(0.25, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.09);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.09);
+        }
+
+        playHitMetal() {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(480, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.14);
+            gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.14);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.14);
+        }
+
+        playExplosion() {
+            if (this.muted) return;
+            this.init();
+            // Ruido blanco filtrado para explosión
+            const bufferSize = this.ctx.sampleRate * 0.5;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(400, this.ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(40, this.ctx.currentTime + 0.5);
+
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(0.6, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.5);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start();
+            noise.stop(this.ctx.currentTime + 0.5);
+        }
+
+        playTargetPoof() {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(650, this.ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(220, this.ctx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0.28, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start();
+            osc.stop(this.ctx.currentTime + 0.2);
+        }
+
+        playVictory() {
+            if (this.muted) return;
+            this.init();
+            const notes = [440, 554, 659, 880];
+            notes.forEach((freq, i) => {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime + i * 0.12);
+                gain.gain.setValueAtTime(0.22, this.ctx.currentTime + i * 0.12);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + i * 0.12 + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(this.ctx.currentTime + i * 0.12);
+                osc.stop(this.ctx.currentTime + i * 0.12 + 0.25);
+            });
+        }
+    }
+
+    const sound = new SoundEngine();
+
+    // --- TIPOS DE FOTONES Y PROYECTILES ---
+    const PHOTON_TYPES = {
+        ALPHA: {
+            id: 'ALPHA',
+            name: 'Fotón Básico (Alfa)',
+            color: '#f59e0b',
+            glow: 'rgba(245, 158, 11, 0.7)',
+            radius: 16,
+            mass: 2.2,
+            icon: '🟡',
+            abilityDesc: 'Proyectil equilibrado de impacto cinético directo.',
+            hasAbility: false
+        },
+        SPLIT: {
+            id: 'SPLIT',
+            name: 'Haz Espectral Triple (Gama)',
+            color: '#06b6d4',
+            glow: 'rgba(6, 182, 212, 0.8)',
+            radius: 14,
+            mass: 1.6,
+            icon: '💠',
+            abilityDesc: '¡Toca la pantalla en vuelo para triplicar el haz!',
+            hasAbility: true
+        },
+        BOMB: {
+            id: 'BOMB',
+            name: 'Bomba de Contraste Yodado',
+            color: '#a855f7',
+            glow: 'rgba(168, 85, 247, 0.8)',
+            radius: 18,
+            mass: 2.8,
+            icon: '🟣',
+            abilityDesc: 'Detona una devastadora onda expansiva al impacto o al tocar.',
+            hasAbility: true
+        },
+        LEAD_SLUG: {
+            id: 'LEAD_SLUG',
+            name: 'Bala de Plomo Densa',
+            color: '#64748b',
+            glow: 'rgba(148, 163, 184, 0.6)',
+            radius: 20,
+            mass: 5.5,
+            icon: '🔘',
+            abilityDesc: 'Masa pesada que demuele muros macizos sin desviarse.',
+            hasAbility: false
+        }
+    };
+
+    // --- TIPOS DE BLOQUES ---
+    const BLOCK_TYPES = {
+        WOOD: {
+            name: 'Acrílico / Madera',
+            color: '#b45309',
+            borderColor: '#78350f',
+            maxHp: 45,
+            density: 1.0,
+            friction: 0.8,
+            score: 100
+        },
+        BONE: {
+            name: 'Matriz Ósea / Fantoma',
+            color: '#e2e8f0',
+            borderColor: '#94a3b8',
+            maxHp: 110,
+            density: 1.8,
+            friction: 0.7,
+            score: 250
+        },
+        LEAD: {
+            name: 'Blindaje de Plomo',
+            color: '#334155',
+            borderColor: '#1e293b',
+            maxHp: 260,
+            density: 3.5,
+            friction: 0.9,
+            score: 500
+        },
+        TNT: {
+            name: 'Contraste Explosivo',
+            color: '#dc2626',
+            borderColor: '#991b1b',
+            maxHp: 15,
+            density: 0.9,
+            friction: 0.7,
+            isExplosive: true,
+            score: 400
+        }
+    };
+
+    // --- DEFINICIÓN DE NIVELES ---
+    const LEVELS = [
+        {
+            id: 1,
+            title: 'Nivel 1: Fantoma de Calibración',
+            tip: '¡Apunta a la base de la torre! La gravedad hará el resto.',
+            photons: [PHOTON_TYPES.ALPHA, PHOTON_TYPES.SPLIT, PHOTON_TYPES.ALPHA],
+            structures: (w, h, groundY) => {
+                const blocks = [];
+                const targets = [];
+                const startX = w * 0.72;
+
+                // Torre 1
+                blocks.push(new Block(startX, groundY - 40, 24, 80, BLOCK_TYPES.WOOD));
+                blocks.push(new Block(startX + 80, groundY - 40, 24, 80, BLOCK_TYPES.WOOD));
+                blocks.push(new Block(startX + 40, groundY - 85, 110, 18, BLOCK_TYPES.WOOD));
+
+                targets.push(new Target(startX + 40, groundY - 20, 20, 'Artefacto de Anillo'));
+
+                // Segundo piso
+                blocks.push(new Block(startX + 10, groundY - 130, 20, 70, BLOCK_TYPES.BONE));
+                blocks.push(new Block(startX + 70, groundY - 130, 20, 70, BLOCK_TYPES.BONE));
+                blocks.push(new Block(startX + 40, groundY - 170, 90, 16, BLOCK_TYPES.WOOD));
+
+                targets.push(new Target(startX + 40, groundY - 110, 18, 'Ruido Gaussiano'));
+
+                // Coronación
+                targets.push(new Target(startX + 40, groundY - 195, 22, 'Artefacto de Rayas'));
+
+                return { blocks, targets };
+            }
+        },
+        {
+            id: 2,
+            title: 'Nivel 2: Depósito de Blindaje & TNT',
+            tip: '¡Usa la bomba de contraste y golpea el barril TNT para una reacción en cadena!',
+            photons: [PHOTON_TYPES.BOMB, PHOTON_TYPES.SPLIT, PHOTON_TYPES.LEAD_SLUG],
+            structures: (w, h, groundY) => {
+                const blocks = [];
+                const targets = [];
+                const startX = w * 0.65;
+
+                // Bunker izquierdo con TNT
+                blocks.push(new Block(startX, groundY - 35, 25, 70, BLOCK_TYPES.LEAD));
+                blocks.push(new Block(startX + 70, groundY - 35, 25, 70, BLOCK_TYPES.LEAD));
+                blocks.push(new Block(startX + 35, groundY - 25, 36, 36, BLOCK_TYPES.TNT)); // Explosivo
+                blocks.push(new Block(startX + 35, groundY - 75, 100, 18, BLOCK_TYPES.BONE));
+                targets.push(new Target(startX + 35, groundY - 100, 22, 'Artefacto Aliasing'));
+
+                // Castillo derecho más alto
+                const rightX = startX + 130;
+                blocks.push(new Block(rightX, groundY - 45, 25, 90, BLOCK_TYPES.WOOD));
+                blocks.push(new Block(rightX + 80, groundY - 45, 25, 90, BLOCK_TYPES.WOOD));
+                blocks.push(new Block(rightX + 40, groundY - 95, 110, 18, BLOCK_TYPES.BONE));
+
+                targets.push(new Target(rightX + 40, groundY - 25, 20, 'Artefacto Susceptibilidad'));
+
+                // Techo 2
+                blocks.push(new Block(rightX + 10, groundY - 135, 20, 60, BLOCK_TYPES.WOOD));
+                blocks.push(new Block(rightX + 70, groundY - 135, 20, 60, BLOCK_TYPES.WOOD));
+                blocks.push(new Block(rightX + 40, groundY - 170, 90, 16, BLOCK_TYPES.LEAD));
+                blocks.push(new Block(rightX + 40, groundY - 195, 32, 32, BLOCK_TYPES.TNT));
+
+                targets.push(new Target(rightX + 40, groundY - 120, 24, 'Artefacto Movimiento'));
+
+                return { blocks, targets };
+            }
+        },
+        {
+            id: 3,
+            title: 'Nivel 3: El Mega-Búnker Plomado',
+            tip: 'El Gran Jefe Artefacto está oculto en el centro del plomo.',
+            photons: [PHOTON_TYPES.SPLIT, PHOTON_TYPES.LEAD_SLUG, PHOTON_TYPES.BOMB, PHOTON_TYPES.ALPHA],
+            structures: (w, h, groundY) => {
+                const blocks = [];
+                const targets = [];
+                const startX = w * 0.62;
+
+                // Pilares blindados masivos
+                blocks.push(new Block(startX, groundY - 50, 30, 100, BLOCK_TYPES.LEAD));
+                blocks.push(new Block(startX + 90, groundY - 50, 30, 100, BLOCK_TYPES.LEAD));
+                blocks.push(new Block(startX + 180, groundY - 50, 30, 100, BLOCK_TYPES.LEAD));
+
+                // TNT central de apoyo
+                blocks.push(new Block(startX + 45, groundY - 25, 36, 36, BLOCK_TYPES.TNT));
+                blocks.push(new Block(startX + 135, groundY - 25, 36, 36, BLOCK_TYPES.TNT));
+
+                // Losa principal
+                blocks.push(new Block(startX + 90, groundY - 105, 220, 20, BLOCK_TYPES.LEAD));
+
+                // Jefe Artefacto gigante en el centro protegido
+                const boss = new Target(startX + 90, groundY - 140, 32, 'Jefe Mega-Artefacto');
+                boss.hp = 180;
+                boss.isBoss = true;
+                targets.push(boss);
+
+                // Minions secundarios
+                targets.push(new Target(startX + 45, groundY - 65, 18, 'Sub-Artefacto A'));
+                targets.push(new Target(startX + 135, groundY - 65, 18, 'Sub-Artefacto B'));
+
+                // Piso superior
+                blocks.push(new Block(startX + 40, groundY - 150, 22, 70, BLOCK_TYPES.BONE));
+                blocks.push(new Block(startX + 140, groundY - 150, 22, 70, BLOCK_TYPES.BONE));
+                blocks.push(new Block(startX + 90, groundY - 190, 130, 18, BLOCK_TYPES.WOOD));
+
+                targets.push(new Target(startX + 90, groundY - 215, 22, 'Vigilante Cenital'));
+
+                return { blocks, targets };
+            }
+        }
+    ];
+
+    // --- CLASE: PROYECTIL (FOTÓN) ---
+    class Projectile {
+        constructor(x, y, type) {
+            this.x = x;
+            this.y = y;
+            this.vx = 0;
+            this.vy = 0;
+            this.type = type;
+            this.radius = type.radius;
+            this.mass = type.mass;
+            this.inFlight = false;
+            this.abilityUsed = false;
+            this.trail = [];
+            this.alive = true;
+            this.settledTimer = 0;
+            this.spin = 0;
+            this.spinSpeed = 0;
+        }
+
+        launch(vx, vy) {
+            this.vx = vx;
+            this.vy = vy;
+            this.inFlight = true;
+            this.spinSpeed = (Math.random() - 0.5) * 0.2;
+            sound.playShoot();
+        }
+
+        activateSpecial(allProjectiles) {
+            if (!this.inFlight || this.abilityUsed || !this.alive) return;
+            this.abilityUsed = true;
+
+            if (this.type.id === 'SPLIT') {
+                sound.playSplit();
+                // Crea 2 fotones adicionales con desviación de ángulo
+                const speed = Math.hypot(this.vx, this.vy);
+                const angle = Math.atan2(this.vy, this.vx);
+
+                const angles = [angle - 0.25, angle + 0.25];
+                angles.forEach(a => {
+                    const clone = new Projectile(this.x, this.y, this.type);
+                    clone.inFlight = true;
+                    clone.abilityUsed = true;
+                    clone.vx = Math.cos(a) * speed;
+                    clone.vy = Math.sin(a) * speed;
+                    clone.spinSpeed = this.spinSpeed * 1.5;
+                    allProjectiles.push(clone);
+                });
+
+                // Efecto visual de destello
+                createShockwave(this.x, this.y, 40, '#06b6d4');
+            } else if (this.type.id === 'BOMB') {
+                this.explode();
+            }
+        }
+
+        explode() {
+            if (!this.alive) return;
+            this.alive = false;
+            sound.playExplosion();
+            createExplosion(this.x, this.y, 160, 220);
+        }
+
+        update(dt, groundY, gravity) {
+            if (!this.inFlight || !this.alive) return;
+
+            // Fricción y gravedad
+            this.vy += gravity * dt;
+            this.vx *= 0.998;
+            this.vy *= 0.998;
+
+            this.x += this.vx * dt * 60;
+            this.y += this.vy * dt * 60;
+            this.spin += this.spinSpeed;
+
+            // Rastro estelar
+            this.trail.push({ x: this.x, y: this.y, alpha: 1.0 });
+            if (this.trail.length > 25) this.trail.shift();
+
+            // Colisión con el suelo
+            if (this.y + this.radius >= groundY) {
+                this.y = groundY - this.radius;
+                this.vy = -this.vy * 0.45;
+                this.vx *= 0.75;
+                this.spinSpeed *= 0.6;
+
+                if (Math.abs(this.vy) < 0.5) this.vy = 0;
+                if (Math.abs(this.vx) < 0.2) this.vx = 0;
+
+                if (this.type.id === 'BOMB' && !this.abilityUsed) {
+                    this.explode();
+                }
+            }
+
+            // Detección de reposo
+            if (Math.hypot(this.vx, this.vy) < 0.5) {
+                this.settledTimer += dt;
+            } else {
+                this.settledTimer = 0;
+            }
+        }
+
+        draw(ctx) {
+            if (!this.alive) return;
+
+            // Dibujar rastro
+            ctx.save();
+            for (let i = 0; i < this.trail.length; i++) {
+                const pt = this.trail[i];
+                const alpha = (i / this.trail.length) * 0.5;
+                const r = this.radius * (0.3 + 0.7 * (i / this.trail.length));
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = this.type.glow.replace(/[\d\.]+\)$/, `${alpha})`);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Cuerpo del fotón
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.spin);
+
+            // Aura de energía
+            const grad = ctx.createRadialGradient(0, 0, this.radius * 0.2, 0, 0, this.radius * 1.5);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.5, this.type.color);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius * 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Esfera sólida
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fillStyle = this.type.color;
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            // Símbolo o reflejo interno
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(-this.radius * 0.35, -this.radius * 0.35, this.radius * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ícono distintivo central
+            if (this.type.id === 'BOMB') {
+                ctx.fillStyle = '#f87171';
+                ctx.fillRect(-3, -this.radius - 6, 6, 8); // Mecha
+            }
+
+            ctx.restore();
+        }
+    }
+
+    // --- CLASE: BLOQUE ESTRUCTURAL ---
+    class Block {
+        constructor(x, y, w, h, type) {
+            this.x = x; // Centro X
+            this.y = y; // Centro Y
+            this.w = w;
+            this.h = h;
+            this.type = type;
+            this.hp = type.maxHp;
+            this.maxHp = type.maxHp;
+            this.vx = 0;
+            this.vy = 0;
+            this.angle = 0;
+            this.vAngle = 0;
+            this.mass = (w * h * 0.05) * type.density;
+            this.alive = true;
+            this.isStatic = false;
+        }
+
+        takeDamage(dmg) {
+            if (!this.alive) return;
+            this.hp -= dmg;
+            if (this.hp <= 0) {
+                this.destroy();
+            }
+        }
+
+        destroy() {
+            if (!this.alive) return;
+            this.alive = false;
+            game.score += this.type.score;
+            game.scoreBlocks += this.type.score;
+            game.updateHud();
+
+            if (this.type.isExplosive) {
+                sound.playExplosion();
+                createExplosion(this.x, this.y, 140, 200);
+            } else if (this.type === BLOCK_TYPES.WOOD) {
+                sound.playHitWood();
+                spawnBlockDebris(this.x, this.y, this.w, this.h, this.type.color);
+            } else if (this.type === BLOCK_TYPES.BONE) {
+                sound.playHitWood();
+                spawnBlockDebris(this.x, this.y, this.w, this.h, this.type.color);
+            } else {
+                sound.playHitMetal();
+                spawnBlockDebris(this.x, this.y, this.w, this.h, this.type.color);
+            }
+        }
+
+        update(dt, groundY, gravity) {
+            if (!this.alive || this.isStatic) return;
+
+            this.vy += gravity * dt;
+            this.vx *= 0.985;
+            this.vy *= 0.985;
+            this.vAngle *= 0.96;
+
+            this.x += this.vx * dt * 60;
+            this.y += this.vy * dt * 60;
+            this.angle += this.vAngle * dt * 60;
+
+            // Restricción con el suelo
+            const halfH = this.h / 2;
+            if (this.y + halfH >= groundY) {
+                const impactVel = Math.abs(this.vy);
+                this.y = groundY - halfH;
+                this.vy = -this.vy * 0.2;
+                this.vx *= this.type.friction;
+
+                if (Math.abs(this.vy) < 0.4) this.vy = 0;
+                if (Math.abs(this.vx) < 0.1) this.vx = 0;
+
+                // Daño por caída violenta
+                if (impactVel > 7) {
+                    this.takeDamage(impactVel * 8);
+                }
+            }
+        }
+
+        draw(ctx) {
+            if (!this.alive) return;
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+            ctx.rotate(this.angle);
+
+            // Cuerpo del bloque
+            ctx.fillStyle = this.type.color;
+            ctx.fillRect(-this.w / 2, -this.h / 2, this.w, this.h);
+
+            // Borde
+            ctx.strokeStyle = this.type.borderColor;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-this.w / 2, -this.h / 2, this.w, this.h);
+
+            // Indicador visual de daño / grietas
+            const damageRatio = 1 - (this.hp / this.maxHp);
+            if (damageRatio > 0.35) {
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(-this.w * 0.3, -this.h * 0.3);
+                ctx.lineTo(this.w * 0.1, this.h * 0.1);
+                ctx.lineTo(-this.w * 0.2, this.h * 0.4);
+                if (damageRatio > 0.7) {
+                    ctx.moveTo(this.w * 0.3, -this.h * 0.2);
+                    ctx.lineTo(0, 0);
+                    ctx.lineTo(this.w * 0.35, this.h * 0.3);
+                }
+                ctx.stroke();
+            }
+
+            // Etiquetas especiales (TNT o Plomo)
+            if (this.type.isExplosive) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('TNT', 0, 0);
+            } else if (this.type === BLOCK_TYPES.LEAD) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Pb', 0, 0);
+            }
+
+            ctx.restore();
+        }
+    }
+
+    // --- CLASE: OBJETIVO (ARTEFACTO PARÁSITO) ---
+    class Target {
+        constructor(x, y, radius, name) {
+            this.x = x;
+            this.y = y;
+            this.radius = radius;
+            this.name = name;
+            this.hp = 50;
+            this.maxHp = 50;
+            this.vx = 0;
+            this.vy = 0;
+            this.alive = true;
+            this.isBoss = false;
+            this.eyeLookX = 0;
+            this.eyeLookY = 0;
+            this.blinkTimer = 0;
+            this.isBlinking = false;
+            this.scared = false;
+        }
+
+        takeDamage(dmg) {
+            if (!this.alive) return;
+            this.hp -= dmg;
+            if (this.hp <= 0) {
+                this.destroy();
+            }
+        }
+
+        destroy() {
+            if (!this.alive) return;
+            this.alive = false;
+            const reward = this.isBoss ? 15000 : 5000;
+            game.score += reward;
+            game.scoreTargets += reward;
+            sound.playTargetPoof();
+
+            // Efecto de partículas de poof
+            spawnPoofParticles(this.x, this.y, this.radius, this.isBoss ? '#f43f5e' : '#10b981');
+            game.checkTargetsRemaining();
+            game.updateHud();
+        }
+
+        update(dt, groundY, gravity, activePhoton) {
+            if (!this.alive) return;
+
+            // Física básica
+            this.vy += gravity * dt;
+            this.vx *= 0.98;
+            this.vy *= 0.98;
+
+            this.x += this.vx * dt * 60;
+            this.y += this.vy * dt * 60;
+
+            if (this.y + this.radius >= groundY) {
+                const impact = Math.abs(this.vy);
+                this.y = groundY - this.radius;
+                this.vy = -this.vy * 0.2;
+                this.vx *= 0.8;
+
+                if (Math.abs(this.vy) < 0.4) this.vy = 0;
+                if (Math.abs(this.vx) < 0.1) this.vx = 0;
+
+                // Daño por caída brusca
+                if (impact > 5.5) {
+                    this.takeDamage(impact * 12);
+                }
+            }
+
+            // Animación de ojos y asombro si un fotón se acerca
+            if (activePhoton && activePhoton.inFlight) {
+                const dx = activePhoton.x - this.x;
+                const dy = activePhoton.y - this.y;
+                const dist = Math.hypot(dx, dy);
+
+                this.eyeLookX = (dx / dist) * 4;
+                this.eyeLookY = (dy / dist) * 4;
+                this.scared = dist < 220;
+            } else {
+                this.scared = false;
+                this.eyeLookX = -3;
+                this.eyeLookY = 0;
+            }
+
+            // Parpadeo
+            this.blinkTimer += dt;
+            if (this.blinkTimer > 3.0) {
+                this.isBlinking = true;
+                if (this.blinkTimer > 3.15) {
+                    this.isBlinking = false;
+                    this.blinkTimer = 0;
+                }
+            }
+        }
+
+        draw(ctx) {
+            if (!this.alive) return;
+
+            ctx.save();
+            ctx.translate(this.x, this.y);
+
+            // Sombra en el suelo si está cerca
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.beginPath();
+            ctx.ellipse(0, this.radius + 3, this.radius * 0.8, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cuerpo gelatinoso del artefacto
+            const bodyColor = this.isBoss ? '#f43f5e' : (this.scared ? '#fbbf24' : '#10b981');
+            const strokeColor = this.isBoss ? '#9f1239' : '#047857';
+
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = strokeColor;
+            ctx.stroke();
+
+            // Cuernos / Antenas de interferencia
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-this.radius * 0.4, -this.radius * 0.8);
+            ctx.lineTo(-this.radius * 0.6, -this.radius * 1.3);
+            ctx.moveTo(this.radius * 0.4, -this.radius * 0.8);
+            ctx.lineTo(this.radius * 0.6, -this.radius * 1.3);
+            ctx.stroke();
+
+            // Ojos
+            const eyeOffset = this.radius * 0.35;
+            const eyeSize = this.radius * 0.28;
+
+            [-eyeOffset, eyeOffset].forEach(ox => {
+                if (this.isBlinking) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(ox - eyeSize, -3);
+                    ctx.lineTo(ox + eyeSize, -3);
+                    ctx.stroke();
+                } else {
+                    // Blanco del ojo
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ox, -2, eyeSize, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+
+                    // Pupila
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(ox + this.eyeLookX, -2 + this.eyeLookY, eyeSize * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Boca (sonrisa o miedo)
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            if (this.scared) {
+                // Boca abierta de asombro
+                ctx.fillStyle = '#0f172a';
+                ctx.ellipse(0, this.radius * 0.4, 4, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.arc(0, this.radius * 0.25, 6, 0.2, Math.PI - 0.2);
+                ctx.stroke();
+            }
+
+            // Corona si es Jefe
+            if (this.isBoss) {
+                ctx.fillStyle = '#fbbf24';
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-16, -this.radius - 2);
+                ctx.lineTo(-12, -this.radius - 16);
+                ctx.lineTo(0, -this.radius - 6);
+                ctx.lineTo(12, -this.radius - 16);
+                ctx.lineTo(16, -this.radius - 2);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+    }
+
+    // --- PARTÍCULAS Y EFECTOS VISUALES ---
+    let particles = [];
+    let shockwaves = [];
+
+    function createExplosion(x, y, radius, damage) {
+        createShockwave(x, y, radius, '#f97316');
+
+        // Partículas de fuego y humo
+        for (let i = 0; i < 35; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2 + Math.random() * 8;
+            particles.push({
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                radius: 4 + Math.random() * 8,
+                color: Math.random() > 0.4 ? '#f59e0b' : '#ef4444',
+                alpha: 1.0,
+                decay: 0.025 + Math.random() * 0.02
+            });
+        }
+
+        // Onda expansiva sobre bloques y objetivos
+        applyBlastImpulse(x, y, radius, damage);
+    }
+
+    function createShockwave(x, y, maxRadius, color) {
+        shockwaves.push({
+            x, y,
+            radius: 5,
+            maxRadius,
+            color,
+            alpha: 1.0
+        });
+    }
+
+    function spawnBlockDebris(x, y, w, h, color) {
+        for (let i = 0; i < 12; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 1.5 + Math.random() * 6;
+            particles.push({
+                x: x + (Math.random() - 0.5) * w,
+                y: y + (Math.random() - 0.5) * h,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 2,
+                radius: 2.5 + Math.random() * 4,
+                color: color,
+                alpha: 1.0,
+                decay: 0.03
+            });
+        }
+    }
+
+    function spawnPoofParticles(x, y, radius, color) {
+        for (let i = 0; i < 18; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2 + Math.random() * 5;
+            particles.push({
+                x, y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 1,
+                radius: 3 + Math.random() * 6,
+                color: color,
+                alpha: 1.0,
+                decay: 0.035
+            });
+        }
+    }
+
+    function applyBlastImpulse(blastX, blastY, blastRadius, maxDamage) {
+        // Impacto a bloques
+        game.blocks.forEach(b => {
+            if (!b.alive) return;
+            const dx = b.x - blastX;
+            const dy = b.y - blastY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < blastRadius) {
+                const force = (1 - dist / blastRadius);
+                const nx = dx / (dist || 1);
+                const ny = dy / (dist || 1);
+                b.vx += nx * force * 18;
+                b.vy += (ny * force * 18) - 5;
+                b.vAngle += (Math.random() - 0.5) * 0.3;
+                b.takeDamage(maxDamage * force);
+            }
+        });
+
+        // Impacto a objetivos
+        game.targets.forEach(t => {
+            if (!t.alive) return;
+            const dx = t.x - blastX;
+            const dy = t.y - blastY;
+            const dist = Math.hypot(dx, dy);
+            if (dist < blastRadius) {
+                const force = (1 - dist / blastRadius);
+                const nx = dx / (dist || 1);
+                const ny = dy / (dist || 1);
+                t.vx += nx * force * 15;
+                t.vy += (ny * force * 15) - 6;
+                t.takeDamage(maxDamage * force * 1.5);
+            }
+        });
+    }
+
+    // --- DETECTOR DE COLISIONES CÍRCULO-RECTÁNGULO & CÍRCULO-CÍRCULO ---
+    function checkCircleBoxCollision(c, b) {
+        if (!c.alive || !b.alive) return false;
+
+        // Vector centro bloque -> centro proyectil
+        const dx = c.x - b.x;
+        const dy = c.y - b.y;
+
+        // Desrotar para alinear con el AABB del bloque
+        const cos = Math.cos(-b.angle);
+        const sin = Math.sin(-b.angle);
+        const unrotX = cos * dx - sin * dy;
+        const unrotY = sin * dx + cos * dy;
+
+        // Punto más cercano dentro del rectángulo
+        const halfW = b.w / 2;
+        const halfH = b.h / 2;
+        const closestX = Math.max(-halfW, Math.min(halfW, unrotX));
+        const closestY = Math.max(-halfH, Math.min(halfH, unrotY));
+
+        // Distancia
+        const distX = unrotX - closestX;
+        const distY = unrotY - closestY;
+        const distSq = distX * distX + distY * distY;
+
+        if (distSq < c.radius * c.radius) {
+            const dist = Math.sqrt(distSq) || 1;
+            const overlap = c.radius - dist;
+
+            // Normal en coordenadas no rotadas
+            const nxUnrot = distX / dist;
+            const nyUnrot = distY / dist;
+
+            // Re-rotar normal al espacio global
+            const normX = Math.cos(b.angle) * nxUnrot - Math.sin(b.angle) * nyUnrot;
+            const normY = Math.sin(b.angle) * nxUnrot + Math.cos(b.angle) * nyUnrot;
+
+            // Resolver penetración
+            c.x += normX * overlap;
+            c.y += normY * overlap;
+
+            // Respuesta de impulso
+            const relVx = c.vx - b.vx;
+            const relVy = c.vy - b.vy;
+            const velAlongNorm = relVx * normX + relVy * normY;
+
+            if (velAlongNorm < 0) {
+                const restitution = 0.55;
+                const impulse = -(1 + restitution) * velAlongNorm / (1 / c.mass + 1 / b.mass);
+
+                c.vx += (impulse / c.mass) * normX;
+                c.vy += (impulse / c.mass) * normY;
+
+                b.vx -= (impulse / b.mass) * normX;
+                b.vy -= (impulse / b.mass) * normY;
+                b.vAngle += (Math.random() - 0.5) * 0.15;
+
+                // Daño por impacto
+                const damage = Math.abs(impulse) * 2.2;
+                b.takeDamage(damage);
+
+                if (b.type === BLOCK_TYPES.WOOD) sound.playHitWood();
+                else if (b.type === BLOCK_TYPES.LEAD) sound.playHitMetal();
+
+                // Si es bomba y no se ha usado
+                if (c.type.id === 'BOMB' && !c.abilityUsed) {
+                    c.explode();
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    function checkCircleCircleCollision(c1, c2) {
+        if (!c1.alive || !c2.alive) return false;
+        const dx = c2.x - c1.x;
+        const dy = c2.y - c1.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = c1.radius + c2.radius;
+
+        if (dist < minDist) {
+            const overlap = minDist - dist;
+            const nx = dx / (dist || 1);
+            const ny = dy / (dist || 1);
+
+            c1.x -= nx * overlap * 0.5;
+            c1.y -= ny * overlap * 0.5;
+            c2.x += nx * overlap * 0.5;
+            c2.y += ny * overlap * 0.5;
+
+            const relVx = c1.vx - c2.vx;
+            const relVy = c1.vy - c2.vy;
+            const velAlongNorm = relVx * nx + relVy * ny;
+
+            if (velAlongNorm > 0) {
+                const restitution = 0.6;
+                const impulse = (1 + restitution) * velAlongNorm;
+
+                c1.vx -= nx * impulse * 0.5;
+                c1.vy -= ny * impulse * 0.5;
+                c2.vx += nx * impulse * 0.5;
+                c2.vy += ny * impulse * 0.5;
+
+                // Daño al objetivo
+                c2.takeDamage(Math.abs(impulse) * 4);
+
+                if (c1.type && c1.type.id === 'BOMB' && !c1.abilityUsed) {
+                    c1.explode();
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // --- CLASE CONTROLADORA PRINCIPAL DEL JUEGO ---
+    class AngryPhotonsGame {
+        constructor() {
+            this.canvas = document.getElementById('gameCanvas');
+            this.ctx = this.canvas.getContext('2d');
+            this.currentLevelIdx = 0;
+
+            this.gravity = 24; // Aceleración gravedad
+            this.groundY = 0;
+
+            // Catapulta / Slingshot
+            this.slingX = 180;
+            this.slingY = 0;
+            this.slingRadius = 100; // Distancia máxima de estiramiento
+
+            // Control de arrastre
+            this.isDragging = false;
+            this.dragX = 0;
+            this.dragY = 0;
+
+            // Estado del juego
+            this.projectilesQueue = [];
+            this.activeProjectiles = [];
+            this.currentProjectile = null;
+            this.blocks = [];
+            this.targets = [];
+
+            this.score = 0;
+            this.scoreBlocks = 0;
+            this.scoreTargets = 0;
+            this.levelFinished = false;
+
+            this.camera = { x: 0, y: 0, targetX: 0, zoom: 1.0 };
+
+            this.lastTime = performance.now();
+
+            this.initEvents();
+            this.resize();
+            this.loadLevel(0);
+            this.loop();
+        }
+
+        resize() {
+            this.canvas.width = this.canvas.clientWidth;
+            this.canvas.height = this.canvas.clientHeight;
+            this.groundY = this.canvas.height - 70;
+            this.slingY = this.groundY - 110;
+            this.slingX = Math.min(220, this.canvas.width * 0.22);
+        }
+
+        loadLevel(idx) {
+            this.currentLevelIdx = idx;
+            const lvl = LEVELS[this.currentLevelIdx];
+
+            this.score = 0;
+            this.scoreBlocks = 0;
+            this.scoreTargets = 0;
+            this.levelFinished = false;
+            particles = [];
+            shockwaves = [];
+
+            // UI
+            document.getElementById('level-indicator').textContent = `${lvl.id} / ${LEVELS.length}`;
+            document.getElementById('tip-banner').innerHTML = `<span>💡</span> ${lvl.tip}`;
+            document.getElementById('modal-screen').classList.add('hidden');
+
+            // Cargar proyectiles
+            this.projectilesQueue = [...lvl.photons];
+            this.activeProjectiles = [];
+            this.currentProjectile = null;
+
+            // Cargar estructuras y objetivos
+            const data = lvl.structures(this.canvas.width, this.canvas.height, this.groundY);
+            this.blocks = data.blocks;
+            this.targets = data.targets;
+
+            this.camera.x = 0;
+            this.camera.targetX = 0;
+
+            this.prepareNextPhoton();
+            this.updateHud();
+        }
+
+        prepareNextPhoton() {
+            if (this.projectilesQueue.length > 0) {
+                const type = this.projectilesQueue.shift();
+                this.currentProjectile = new Projectile(this.slingX, this.slingY, type);
+                this.dragX = this.slingX;
+                this.dragY = this.slingY;
+            } else {
+                this.currentProjectile = null;
+            }
+            this.renderQueueUI();
+        }
+
+        renderQueueUI() {
+            const container = document.getElementById('queue-icons');
+            container.innerHTML = '';
+
+            // Próximos proyectiles en cola
+            this.projectilesQueue.forEach(p => {
+                const span = document.createElement('span');
+                span.className = 'text-xl p-1 bg-slate-800 rounded-lg border border-slate-700';
+                span.title = p.name;
+                span.textContent = p.icon;
+                container.appendChild(span);
+            });
+
+            if (this.currentProjectile) {
+                const active = document.createElement('span');
+                active.className = 'text-xl p-1 bg-cyan-900/60 rounded-lg border-2 border-cyan-400 animate-pulse';
+                active.title = `Listo: ${this.currentProjectile.type.name}`;
+                active.textContent = this.currentProjectile.type.icon;
+                container.prepend(active);
+            }
+        }
+
+        updateHud() {
+            document.getElementById('score-display').textContent = this.score.toLocaleString();
+            const aliveTargets = this.targets.filter(t => t.alive).length;
+            document.getElementById('targets-count').textContent = aliveTargets;
+        }
+
+        checkTargetsRemaining() {
+            const aliveTargets = this.targets.filter(t => t.alive).length;
+            if (aliveTargets === 0 && !this.levelFinished) {
+                this.levelFinished = true;
+                setTimeout(() => this.triggerVictory(), 1400);
+            }
+        }
+
+        triggerVictory() {
+            sound.playVictory();
+            const modal = document.getElementById('modal-screen');
+            modal.classList.remove('hidden');
+
+            document.getElementById('modal-icon').textContent = '🏆';
+            document.getElementById('modal-title').textContent = '¡ÁREA DESCONTAMINADA!';
+            document.getElementById('modal-title').className = 'font-fredoka text-3xl text-emerald-400 mb-1';
+            document.getElementById('modal-subtitle').textContent = 'Todos los artefactos parásitos han sido neutralizados con éxito.';
+
+            // Bono por fotones restantes
+            const remainingPhotons = this.projectilesQueue.length + (this.currentProjectile ? 1 : 0);
+            const bonus = remainingPhotons * 10000;
+            this.score += bonus;
+
+            // Desglose UI
+            document.getElementById('score-blocks').textContent = this.scoreBlocks.toLocaleString();
+            document.getElementById('score-targets').textContent = this.scoreTargets.toLocaleString();
+            document.getElementById('score-bonus').textContent = `+${bonus.toLocaleString()} (${remainingPhotons} fotones)`;
+            document.getElementById('score-final').textContent = this.score.toLocaleString();
+
+            // Estrellas (1, 2 o 3 según puntuación)
+            const stars = document.querySelectorAll('#modal-stars .star');
+            stars.forEach((s, idx) => {
+                s.classList.remove('opacity-100');
+                s.classList.add('opacity-25');
+                if (idx === 0) s.classList.replace('opacity-25', 'opacity-100');
+                if (idx === 1 && remainingPhotons >= 1) s.classList.replace('opacity-25', 'opacity-100');
+                if (idx === 2 && remainingPhotons >= 2) s.classList.replace('opacity-25', 'opacity-100');
+            });
+
+            document.getElementById('modal-btn-next').textContent = (this.currentLevelIdx < LEVELS.length - 1) ? 'Siguiente Nivel ➡️' : 'Rejugar Juego 🌟';
+        }
+
+        triggerDefeat() {
+            if (this.levelFinished) return;
+            this.levelFinished = true;
+
+            const modal = document.getElementById('modal-screen');
+            modal.classList.remove('hidden');
+
+            document.getElementById('modal-icon').textContent = '⚠️';
+            document.getElementById('modal-title').textContent = '¡RADIACIÓN RESIDUAL!';
+            document.getElementById('modal-title').className = 'font-fredoka text-3xl text-rose-500 mb-1';
+            document.getElementById('modal-subtitle').textContent = 'Te has quedado sin fotones colimados y aún quedan artefactos.';
+
+            document.getElementById('score-blocks').textContent = this.scoreBlocks.toLocaleString();
+            document.getElementById('score-targets').textContent = this.scoreTargets.toLocaleString();
+            document.getElementById('score-bonus').textContent = '0';
+            document.getElementById('score-final').textContent = this.score.toLocaleString();
+
+            const stars = document.querySelectorAll('#modal-stars .star');
+            stars.forEach(s => {
+                s.classList.remove('opacity-100');
+                s.classList.add('opacity-25');
+            });
+
+            document.getElementById('modal-btn-next').textContent = 'Reintentar Nivel 🔄';
+        }
+
+        initEvents() {
+            window.addEventListener('resize', () => this.resize());
+
+            // Pointer / Mouse events
+            const canvas = this.canvas;
+
+            const getPos = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            };
+
+            const onPointerDown = (e) => {
+                const pos = getPos(e);
+
+                // Si hay proyectiles activos en vuelo con habilidades especiales, activarlas al hacer clic
+                let usedSkill = false;
+                this.activeProjectiles.forEach(p => {
+                    if (p.inFlight && !p.abilityUsed && p.type.hasAbility) {
+                        p.activateSpecial(this.activeProjectiles);
+                        usedSkill = true;
+                    }
+                });
+                if (usedSkill) return;
+
+                // Si hacemos clic cerca del proyectil en la catapulta, iniciar arrastre
+                if (this.currentProjectile && !this.currentProjectile.inFlight) {
+                    const distToSling = Math.hypot(pos.x - this.slingX, pos.y - this.slingY);
+                    if (distToSling < 75) {
+                        this.isDragging = true;
+                        this.dragX = pos.x;
+                        this.dragY = pos.y;
+                    }
+                }
+            };
+
+            const onPointerMove = (e) => {
+                if (!this.isDragging) return;
+                const pos = getPos(e);
+
+                // Limitar distancia de estiramiento
+                const dx = pos.x - this.slingX;
+                const dy = pos.y - this.slingY;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist > this.slingRadius) {
+                    this.dragX = this.slingX + (dx / dist) * this.slingRadius;
+                    this.dragY = this.slingY + (dy / dist) * this.slingRadius;
+                } else {
+                    this.dragX = pos.x;
+                    this.dragY = pos.y;
+                }
+
+                sound.playRubberStretch(dist / this.slingRadius);
+            };
+
+            const onPointerUp = () => {
+                if (!this.isDragging) return;
+                this.isDragging = false;
+
+                const dx = this.slingX - this.dragX;
+                const dy = this.slingY - this.dragY;
+                const dist = Math.hypot(dx, dy);
+
+                // Solo lanzar si el estiramiento es suficiente
+                if (dist > 18 && this.currentProjectile) {
+                    const launchSpeed = dist * 0.28;
+                    const angle = Math.atan2(dy, dx);
+
+                    this.currentProjectile.x = this.dragX;
+                    this.currentProjectile.y = this.dragY;
+                    this.currentProjectile.launch(Math.cos(angle) * launchSpeed, Math.sin(angle) * launchSpeed);
+
+                    this.activeProjectiles.push(this.currentProjectile);
+                    this.currentProjectile = null;
+                } else if (this.currentProjectile) {
+                    // Volver a la posición central
+                    this.dragX = this.slingX;
+                    this.dragY = this.slingY;
+                }
+            };
+
+            canvas.addEventListener('mousedown', onPointerDown);
+            window.addEventListener('mousemove', onPointerMove);
+            window.addEventListener('mouseup', onPointerUp);
+
+            canvas.addEventListener('touchstart', (e) => { e.preventDefault(); onPointerDown(e); }, { passive: false });
+            window.addEventListener('touchmove', (e) => { if (this.isDragging) e.preventDefault(); onPointerMove(e); }, { passive: false });
+            window.addEventListener('touchend', onPointerUp);
+
+            // Botones de UI
+            document.getElementById('btn-restart').addEventListener('click', () => {
+                this.loadLevel(this.currentLevelIdx);
+            });
+
+            document.getElementById('btn-sound').addEventListener('click', () => {
+                sound.muted = !sound.muted;
+                document.getElementById('sound-icon').textContent = sound.muted ? '🔇' : '🔊';
+            });
+
+            document.getElementById('modal-btn-retry').addEventListener('click', () => {
+                this.loadLevel(this.currentLevelIdx);
+            });
+
+            document.getElementById('modal-btn-next').addEventListener('click', () => {
+                if (this.targets.filter(t => t.alive).length === 0) {
+                    const next = (this.currentLevelIdx + 1) % LEVELS.length;
+                    this.loadLevel(next);
+                } else {
+                    this.loadLevel(this.currentLevelIdx);
+                }
+            });
+        }
+
+        update(dt) {
+            // Actualizar proyectiles activos
+            for (let i = this.activeProjectiles.length - 1; i >= 0; i--) {
+                const p = this.activeProjectiles[i];
+                p.update(dt, this.groundY, this.gravity);
+
+                // Chequear colisiones con bloques
+                this.blocks.forEach(b => checkCircleBoxCollision(p, b));
+
+                // Chequear colisiones con objetivos
+                this.targets.forEach(t => checkCircleCircleCollision(p, t));
+
+                // Eliminar proyectil si se detuvo mucho tiempo o salió de pantalla
+                if (p.settledTimer > 2.5 || p.x > this.canvas.width + 400 || p.x < -200 || !p.alive) {
+                    this.activeProjectiles.splice(i, 1);
+                }
+            }
+
+            // Primer proyectil activo para interacción visual de ojos
+            const mainActivePhoton = this.activeProjectiles[0] || null;
+
+            // Actualizar bloques
+            this.blocks.forEach(b => b.update(dt, this.groundY, this.gravity));
+
+            // Actualizar objetivos
+            this.targets.forEach(t => t.update(dt, this.groundY, this.gravity, mainActivePhoton));
+
+            // Si no hay proyectiles volando y queda proyectil en cola, despachar
+            if (this.activeProjectiles.length === 0 && !this.currentProjectile && !this.levelFinished) {
+                if (this.projectilesQueue.length > 0) {
+                    this.prepareNextPhoton();
+                } else {
+                    // Se acabaron los proyectiles: verificar si quedaron objetivos vivos
+                    const aliveTargets = this.targets.filter(t => t.alive).length;
+                    if (aliveTargets > 0) {
+                        setTimeout(() => this.triggerDefeat(), 1600);
+                    }
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.vy += 0.2; // gravedad suave
+                pt.alpha -= pt.decay;
+                if (pt.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // Actualizar ondas expansivas
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.radius += 10;
+                sw.alpha -= 0.05;
+                if (sw.alpha <= 0 || sw.radius >= sw.maxRadius) shockwaves.splice(i, 1);
+            }
+        }
+
+        draw() {
+            const ctx = this.ctx;
+            const w = this.canvas.width;
+            const h = this.canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. FONDO: Cielo nocturno de sala de radiología con rejilla colimadora sutil
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, this.groundY);
+            skyGrad.addColorStop(0, '#020617');
+            skyGrad.addColorStop(0.7, '#0f172a');
+            skyGrad.addColorStop(1, '#1e293b');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, this.groundY);
+
+            // Rejilla colimadora de fondo
+            ctx.strokeStyle = 'rgba(6, 182, 212, 0.05)';
+            ctx.lineWidth = 1;
+            const gridSpacing = 40;
+            for (let x = 0; x < w; x += gridSpacing) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, this.groundY);
+                ctx.stroke();
+            }
+            for (let y = 0; y < this.groundY; y += gridSpacing) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            // 2. SUELO PLOMADO
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, this.groundY, w, h - this.groundY);
+
+            // Franja de advertencia de radiación
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(0, this.groundY, w, 8);
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            for (let x = 0; x < w; x += 30) {
+                ctx.beginPath();
+                ctx.moveTo(x, this.groundY);
+                ctx.lineTo(x + 12, this.groundY + 8);
+                ctx.stroke();
+            }
+
+            // 3. BASE DE LA CATAPULTA (COLIMADOR INDUSTRIAL)
+            this.drawSlingBase(ctx);
+
+            // 4. BANDA ELÁSTICA TRASERA
+            if (this.currentProjectile) {
+                const ballX = this.isDragging ? this.dragX : this.slingX;
+                const ballY = this.isDragging ? this.dragY : this.slingY;
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.moveTo(this.slingX - 16, this.slingY - 14);
+                ctx.lineTo(ballX, ballY);
+                ctx.stroke();
+            }
+
+            // 5. TRAYECTORIA PREDICHA (Puntos guía al apuntar)
+            if (this.isDragging && this.currentProjectile) {
+                this.drawTrajectory(ctx);
+            }
+
+            // 6. PROYECTIL LISTO EN LA HONDA
+            if (this.currentProjectile && !this.currentProjectile.inFlight) {
+                this.currentProjectile.x = this.isDragging ? this.dragX : this.slingX;
+                this.currentProjectile.y = this.isDragging ? this.dragY : this.slingY;
+                this.currentProjectile.draw(ctx);
+            }
+
+            // 7. BANDA ELÁSTICA DELANTERA
+            if (this.currentProjectile) {
+                const ballX = this.isDragging ? this.dragX : this.slingX;
+                const ballY = this.isDragging ? this.dragY : this.slingY;
+                ctx.strokeStyle = '#38bdf8';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(this.slingX + 16, this.slingY - 14);
+                ctx.lineTo(ballX, ballY);
+                ctx.stroke();
+            }
+
+            // 8. ESTRUCTURAS DE BLOQUES
+            this.blocks.forEach(b => b.draw(ctx));
+
+            // 9. OBJETIVOS (ARTEFACTOS)
+            this.targets.forEach(t => t.draw(ctx));
+
+            // 10. PROYECTILES EN VUELO
+            this.activeProjectiles.forEach(p => p.draw(ctx));
+
+            // 11. ONDAS EXPANSIVAS
+            shockwaves.forEach(sw => {
+                ctx.save();
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = sw.alpha;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // 12. PARTÍCULAS
+            particles.forEach(pt => {
+                ctx.save();
+                ctx.globalAlpha = pt.alpha;
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        drawSlingBase(ctx) {
+            ctx.save();
+            const baseX = this.slingX;
+            const baseY = this.groundY;
+
+            // Pedestal metálico
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(baseX - 18, this.slingY + 10, 36, baseY - (this.slingY + 10));
+
+            // Borde reforzado
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(baseX - 18, this.slingY + 10, 36, baseY - (this.slingY + 10));
+
+            // Horquilla bifurcada (Y de la catapulta)
+            ctx.fillStyle = '#0f766e';
+            ctx.beginPath();
+            ctx.moveTo(baseX - 25, this.slingY - 25);
+            ctx.lineTo(baseX - 16, this.slingY + 15);
+            ctx.lineTo(baseX + 16, this.slingY + 15);
+            ctx.lineTo(baseX + 25, this.slingY - 25);
+            ctx.lineTo(baseX + 14, this.slingY - 25);
+            ctx.lineTo(baseX, this.slingY - 5);
+            ctx.lineTo(baseX - 14, this.slingY - 25);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = '#2dd4bf';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Placa de advertencia radiológica en la base
+            ctx.fillStyle = '#fbbf24';
+            ctx.beginPath();
+            ctx.arc(baseX, baseY - 40, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#000000';
+            ctx.font = 'bold 9px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('☢', baseX, baseY - 40);
+
+            ctx.restore();
+        }
+
+        drawTrajectory(ctx) {
+            const dx = this.slingX - this.dragX;
+            const dy = this.slingY - this.dragY;
+            const dist = Math.hypot(dx, dy);
+            const launchSpeed = dist * 0.28;
+            const angle = Math.atan2(dy, dx);
+
+            let simX = this.dragX;
+            let simY = this.dragY;
+            let simVx = Math.cos(angle) * launchSpeed;
+            let simVy = Math.sin(angle) * launchSpeed;
+
+            ctx.save();
+            for (let step = 0; step < 32; step++) {
+                simVy += this.gravity * 0.024;
+                simX += simVx * 0.024 * 60;
+                simY += simVy * 0.024 * 60;
+
+                if (simY >= this.groundY) break;
+
+                const alpha = 1 - (step / 32);
+                const radius = 3.5 * alpha;
+
+                ctx.beginPath();
+                ctx.arc(simX, simY, radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(56, 189, 248, ${alpha * 0.8})`;
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        loop() {
+            const now = performance.now();
+            const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+            this.lastTime = now;
+
+            this.update(dt);
+            this.draw();
+
+            requestAnimationFrame(() => this.loop());
+        }
+    }
+
+    // --- INICIALIZACIÓN AL CARGAR ---
+    let game;
+    window.addEventListener('DOMContentLoaded', () => {
+        game = new AngryPhotonsGame();
+    });
+    </script>
+</body>
+</html>

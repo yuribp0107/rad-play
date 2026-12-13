@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arcade Mini Games</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    /* Custom scrollbars and micro-animations */
+    .game-tab {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .game-tab:hover {
+      transform: translateY(-1px);
+    }
+    .game-tab:active {
+      transform: translateY(1px);
+    }
+    .card-flip-inner {
+      transition: transform 0.4s;
+      transform-style: preserve-3d;
+    }
+    .card-flipped .card-flip-inner {
+      transform: rotateY(180deg);
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.1); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.25s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-28px); }
+    }
+    .float-score {
+      animation: floatUp 0.6s ease-out forwards;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden flex flex-col">
+    
+    <!-- Top Header -->
+    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-black text-base shadow-sm">
+          🕹️
+        </div>
+        <div>
+          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
+            Arcade Hub
+            <span class="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-foreground)] opacity-90">Mini Games</span>
+          </h1>
+          <p class="text-[11px] text-[var(--muted-foreground)]">5 juegos clásicos en 1</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar sonido">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <div class="text-[11px] font-mono px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--secondary-foreground)]">
+          ⭐ <span id="totalPoints">0</span> pts
+        </div>
+      </div>
+    </header>
+
+    <!-- Game Navigation Tabs -->
+    <nav class="flex items-center justify-between gap-1 p-2 bg-[var(--sidebar)] border-b border-[var(--border)] overflow-x-auto text-xs">
+      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-transparent active-tab bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm" data-game="snake">
+        <span class="text-sm">🐍</span>
+        <span>Snake</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="memory">
+        <span class="text-sm">🧠</span>
+        <span>Memoria</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="reaction">
+        <span class="text-sm">⚡</span>
+        <span>Reflejos</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="mole">
+        <span class="text-sm">🐹</span>
+        <span>Topos</span>
+      </button>
+      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="tictactoe">
+        <span class="text-sm">❌</span>
+        <span>3 en Raya</span>
+      </button>
+    </nav>
+
+    <!-- Main Game Content Area (Fixed Height for Compact UI) -->
+    <main class="relative p-3 min-h-[360px] flex flex-col justify-center items-center">
+      
+      <!-- ==================== 1. JUEGO: SNAKE ==================== -->
+      <section id="view-snake" class="game-view w-full flex flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
+          <div class="font-medium text-[var(--muted-foreground)]">Puntuación: <span id="snakeScore" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
+          <div class="font-medium text-[var(--muted-foreground)]">Récord: <span id="snakeBest" class="font-bold text-[var(--primary)] font-mono">0</span></div>
+          <button id="snakeRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div class="relative rounded-xl overflow-hidden border-2 border-[var(--border)] bg-black/5 dark:bg-black/40 shadow-inner">
+          <canvas id="snakeCanvas" width="280" height="220" class="block"></canvas>
+          
+          <div id="snakeOverlay" class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white backdrop-blur-[2px] transition-opacity">
+            <span class="text-3xl mb-1">🐍</span>
+            <h3 class="font-bold text-base mb-1" id="snakeOverlayTitle">Snake Clásico</h3>
+            <p class="text-xs text-zinc-300 mb-3" id="snakeOverlaySubtitle">Usa flechas o botones táctiles</p>
+            <button id="snakeStartBtn" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-lg transform active:scale-95 transition">
+              ¡JUGAR AHORA!
+            </button>
+          </div>
+        </div>
+
+        <!-- D-Pad Controls for Touch/Mouse -->
+        <div class="grid grid-cols-3 gap-1 mt-2.5 w-36">
+          <div></div>
+          <button id="btnUp" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">▲</button>
+          <div></div>
+          <button id="btnLeft" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">◀</button>
+          <button id="btnDown" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">▼</button>
+          <button id="btnRight" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">▶</button>
+        </div>
+      </section>
+
+      <!-- ==================== 2. JUEGO: MEMORIA ==================== -->
+      <section id="view-memory" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2.5 px-1">
+          <div class="text-[var(--muted-foreground)]">Movimientos: <span id="memoryMoves" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
+          <div class="text-[var(--muted-foreground)]">Parejas: <span id="memoryMatches" class="font-bold text-[var(--primary)] font-mono">0 / 6</span></div>
+          <button id="memoryRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div id="memoryGrid" class="grid grid-cols-4 gap-2 w-full max-w-[320px] aspect-[4/3] p-1">
+          <!-- 12 cards will be generated by JS -->
+        </div>
+
+        <div id="memoryWinMsg" class="hidden mt-3 text-center text-xs p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 font-medium animate-pop">
+          🎉 ¡Excelente memoria! Has encontrado todas las parejas.
+        </div>
+      </section>
+
+      <!-- ==================== 3. JUEGO: TEST DE REFLEJOS ==================== -->
+      <section id="view-reaction" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
+          <span class="text-[var(--muted-foreground)]">Mejor tiempo: <strong id="bestReaction" class="text-[var(--primary)] font-mono">-- ms</strong></span>
+          <span class="text-[11px] text-[var(--muted-foreground)]">Pon a prueba tu velocidad</span>
+        </div>
+
+        <div id="reactionTarget" class="w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-[var(--border)] bg-blue-500/15 hover:bg-blue-500/25">
+          <span id="reactionIcon" class="text-4xl mb-2">⚡</span>
+          <h3 id="reactionTitle" class="font-bold text-lg leading-tight mb-1 text-[var(--foreground)]">Haz clic para empezar</h3>
+          <p id="reactionSubtitle" class="text-xs text-[var(--muted-foreground)] max-w-xs">Cuando el recuadro se ponga en color VERDE, haz clic lo más rápido posible.</p>
+        </div>
+
+        <div id="reactionRank" class="mt-3 text-xs font-semibold text-[var(--muted-foreground)] h-5 text-center"></div>
+      </section>
+
+      <!-- ==================== 4. JUEGO: TOPOS (WHACK-A-MOLE) ==================== -->
+      <section id="view-mole" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
+          <div class="text-[var(--muted-foreground)]">Tiempo: <span id="moleTimer" class="font-bold text-[var(--foreground)] font-mono">20s</span></div>
+          <div class="text-[var(--muted-foreground)]">Puntos: <span id="moleScore" class="font-bold text-[var(--primary)] font-mono">0</span></div>
+          <div class="text-[var(--muted-foreground)]">Récord: <span id="moleBest" class="font-mono font-bold">0</span></div>
+        </div>
+
+        <div class="relative w-full max-w-[300px]">
+          <div id="moleGrid" class="grid grid-cols-3 gap-2.5 p-2 bg-[var(--sidebar)] rounded-2xl border border-[var(--border)] shadow-inner">
+            <!-- 9 holes -->
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="0">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="1">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="2">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="3">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="4">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="5">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="6">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="7">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="8">
+              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
+              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+            </div>
+          </div>
+
+          <!-- Mole Start / Game Over Overlay -->
+          <div id="moleOverlay" class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white rounded-2xl backdrop-blur-[2px]">
+            <span class="text-3xl mb-1">🎯</span>
+            <h3 id="moleOverlayTitle" class="font-bold text-base mb-1">Atrapa al Topo</h3>
+            <p id="moleOverlaySubtitle" class="text-xs text-zinc-300 mb-3">Atrapa topos (+10) y evita bombas (💣)</p>
+            <button id="moleStartBtn" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs shadow-lg active:scale-95 transition">
+              ¡EMPEZAR RONDA!
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 5. JUEGO: 3 EN RAYA (TIC-TAC-TOE) ==================== -->
+      <section id="view-tictactoe" class="game-view w-full hidden flex-col items-center">
+        <div class="w-full flex justify-between items-center text-xs mb-2.5 px-1 max-w-[280px]">
+          <div class="text-[var(--muted-foreground)]">Tú: <strong class="text-indigo-400 font-bold">X</strong> | IA: <strong class="text-rose-400 font-bold">O</strong></div>
+          <button id="tttResetBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
+        </div>
+
+        <div id="tttBoard" class="grid grid-cols-3 gap-2 w-full max-w-[280px] aspect-square p-2 bg-[var(--sidebar)] rounded-2xl border border-[var(--border)] shadow-inner">
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="0"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="1"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="2"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="3"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="4"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="5"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="6"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="7"></button>
+          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="8"></button>
+        </div>
+
+        <div id="tttStatus" class="mt-3 text-xs font-semibold text-[var(--foreground)] h-5 text-center">
+          Tu turno (X)
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer Stats Bar -->
+    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
+      <span>Antigravity Mini-Arcade</span>
+      <span class="flex items-center gap-1">Hecho con ⚡ & Generative UI</span>
+    </footer>
+
+  </div>
+
+  <script>
+    // Fallback de tema si se abre directamente en el navegador externo (fuera del iframe de Antigravity)
+    (function checkThemeFallback() {
+      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
+      if (!cardVar) {
+        const root = document.documentElement;
+        root.style.setProperty('--background', '#0f172a');
+        root.style.setProperty('--card', '#1e293b');
+        root.style.setProperty('--sidebar', '#111827');
+        root.style.setProperty('--border', '#334155');
+        root.style.setProperty('--foreground', '#f8fafc');
+        root.style.setProperty('--muted-foreground', '#94a3b8');
+        root.style.setProperty('--primary', '#6366f1');
+        root.style.setProperty('--primary-foreground', '#ffffff');
+        root.style.setProperty('--secondary', '#334155');
+        root.style.setProperty('--secondary-foreground', '#f1f5f9');
+        root.style.setProperty('--accent', '#475569');
+        root.style.setProperty('--accent-foreground', '#ffffff');
+        document.body.classList.add('bg-slate-950');
+      }
+    })();
+
+    // ==========================================
+    // AUDIO SYNTHESIZER (Web Audio API)
+    // ==========================================
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch (e) {
+        // Audio fallback ignore
+      }
+    }
+
+    const sound = {
+      click: () => playTone(540, 'triangle', 0.04, 0.1),
+      eat: () => {
+        playTone(660, 'sine', 0.06, 0.2);
+        setTimeout(() => playTone(880, 'sine', 0.08, 0.2), 60);
+      },
+      match: () => {
+        playTone(523.25, 'triangle', 0.08, 0.15);
+        setTimeout(() => playTone(659.25, 'triangle', 0.08, 0.15), 80);
+        setTimeout(() => playTone(783.99, 'triangle', 0.14, 0.2), 160);
+      },
+      hit: () => playTone(320, 'square', 0.06, 0.15),
+      bomb: () => playTone(120, 'sawtooth', 0.2, 0.25),
+      win: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          setTimeout(() => playTone(f, 'sine', 0.15, 0.2), idx * 90);
+        });
+      },
+      gameOver: () => {
+        playTone(280, 'sawtooth', 0.1, 0.2);
+        setTimeout(() => playTone(190, 'sawtooth', 0.25, 0.25), 100);
+      }
+    };
+
+    // Toggle Sound Button
+    const soundToggle = document.getElementById('soundToggle');
+    const soundIcon = document.getElementById('soundIcon');
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) sound.click();
+    });
+
+    // Global Meta Score
+    let totalScore = parseInt(localStorage.getItem('arcade_total_pts') || '0', 10);
+    const totalPtsEl = document.getElementById('totalPoints');
+    function addGlobalPoints(pts) {
+      totalScore = Math.max(0, totalScore + pts);
+      totalPtsEl.textContent = totalScore;
+      localStorage.setItem('arcade_total_pts', totalScore);
+    }
+    totalPtsEl.textContent = totalScore;
+
+    // ==========================================
+    // TAB NAVIGATION
+    // ==========================================
+    const tabs = document.querySelectorAll('.game-tab');
+    const views = {
+      snake: document.getElementById('view-snake'),
+      memory: document.getElementById('view-memory'),
+      reaction: document.getElementById('view-reaction'),
+      mole: document.getElementById('view-mole'),
+      tictactoe: document.getElementById('view-tictactoe')
+    };
+
+    let activeGame = 'snake';
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        sound.click();
+        const target = tab.dataset.game;
+        if (target === activeGame) return;
+
+        // Switch active tab styling
+        tabs.forEach(t => {
+          t.classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]', 'shadow-sm');
+          t.classList.add('bg-[var(--card)]', 'text-[var(--muted-foreground)]', 'border-[var(--border)]');
+        });
+        tab.classList.remove('bg-[var(--card)]', 'text-[var(--muted-foreground)]');
+        tab.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]', 'shadow-sm');
+
+        // Switch views
+        Object.keys(views).forEach(key => {
+          if (key === target) {
+            views[key].classList.remove('hidden');
+            views[key].classList.add('flex');
+          } else {
+            views[key].classList.add('hidden');
+            views[key].classList.remove('flex');
+          }
+        });
+
+        // Pause / Clean up previous game loops if needed
+        if (activeGame === 'snake' && snakeRunning) pauseSnake();
+        if (activeGame === 'mole' && moleTimerId) stopMoleGame();
+
+        activeGame = target;
+
+        // Auto initialize on open
+        if (target === 'memory' && memoryCards.length === 0) initMemoryGame();
+      });
+    });
+
+    // ==========================================
+    // GAME 1: SNAKE
+    // ==========================================
+    const canvas = document.getElementById('snakeCanvas');
+    const ctx = canvas.getContext('2d');
+    const snakeScoreEl = document.getElementById('snakeScore');
+    const snakeBestEl = document.getElementById('snakeBest');
+    const snakeOverlay = document.getElementById('snakeOverlay');
+    const snakeOverlayTitle = document.getElementById('snakeOverlayTitle');
+    const snakeOverlaySubtitle = document.getElementById('snakeOverlaySubtitle');
+    const snakeStartBtn = document.getElementById('snakeStartBtn');
+    const snakeRestartBtn = document.getElementById('snakeRestartBtn');
+
+    const GRID_SIZE = 14;
+    const COLS = Math.floor(canvas.width / GRID_SIZE); // 20
+    const ROWS = Math.floor(canvas.height / GRID_SIZE); // 15
+
+    let snake = [];
+    let food = { x: 5, y: 5, isGolden: false };
+    let dir = { x: 1, y: 0 };
+    let nextDir = { x: 1, y: 0 };
+    let snakeScore = 0;
+    let snakeBest = parseInt(localStorage.getItem('arcade_snake_best') || '0', 10);
+    let snakeRunning = false;
+    let snakeLoop = null;
+
+    snakeBestEl.textContent = snakeBest;
+
+    function resetSnake() {
+      snake = [
+        { x: 6, y: 7 },
+        { x: 5, y: 7 },
+        { x: 4, y: 7 }
+      ];
+      dir = { x: 1, y: 0 };
+      nextDir = { x: 1, y: 0 };
+      snakeScore = 0;
+      snakeScoreEl.textContent = '0';
+      spawnFood();
+      drawSnake();
+    }
+
+    function spawnFood() {
+      let valid = false;
+      while (!valid) {
+        food.x = Math.floor(Math.random() * COLS);
+        food.y = Math.floor(Math.random() * ROWS);
+        valid = !snake.some(segment => segment.x === food.x && segment.y === food.y);
+      }
+      food.isGolden = Math.random() < 0.2; // 20% chance golden
+    }
+
+    function startSnake() {
+      initAudio();
+      resetSnake();
+      snakeOverlay.classList.add('hidden');
+      snakeRunning = true;
+      clearInterval(snakeLoop);
+      snakeLoop = setInterval(updateSnake, 120);
+    }
+
+    function pauseSnake() {
+      snakeRunning = false;
+      clearInterval(snakeLoop);
+      snakeOverlayTitle.textContent = "Pausa";
+      snakeOverlaySubtitle.textContent = "Partida en pausa";
+      snakeStartBtn.textContent = "CONTINUAR";
+      snakeOverlay.classList.remove('hidden');
+    }
+
+    function gameOverSnake() {
+      snakeRunning = false;
+      clearInterval(snakeLoop);
+      sound.gameOver();
+      if (snakeScore > snakeBest) {
+        snakeBest = snakeScore;
+        localStorage.setItem('arcade_snake_best', snakeBest);
+        snakeBestEl.textContent = snakeBest;
+      }
+      addGlobalPoints(snakeScore * 2);
+      snakeOverlayTitle.textContent = "¡Fin de Partida!";
+      snakeOverlaySubtitle.textContent = `Puntos obtenidos: ${snakeScore}`;
+      snakeStartBtn.textContent = "JUGAR DE NUEVO";
+      snakeOverlay.classList.remove('hidden');
+    }
+
+    function updateSnake() {
+      dir = nextDir;
+      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+      // Wall collision
+      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+        gameOverSnake();
+        return;
+      }
+
+      // Self collision
+      if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
+        gameOverSnake();
+        return;
+      }
+
+      snake.unshift(head);
+
+      // Eat Food
+      if (head.x === food.x && head.y === food.y) {
+        const points = food.isGolden ? 3 : 1;
+        snakeScore += points;
+        snakeScoreEl.textContent = snakeScore;
+        sound.eat();
+        spawnFood();
+      } else {
+        snake.pop();
+      }
+
+      drawSnake();
+    }
+
+    function drawSnake() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle grid dots
+      ctx.fillStyle = 'rgba(150, 150, 150, 0.08)';
+      for (let x = 0; x < COLS; x++) {
+        for (let y = 0; y < ROWS; y++) {
+          ctx.fillRect(x * GRID_SIZE + GRID_SIZE / 2 - 0.5, y * GRID_SIZE + GRID_SIZE / 2 - 0.5, 1, 1);
+        }
+      }
+
+      // Draw Food
+      if (food.isGolden) {
+        ctx.fillStyle = '#eab308';
+        ctx.shadowColor = '#eab308';
+        ctx.shadowBlur = 8;
+      } else {
+        ctx.fillStyle = '#ef4444';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 6;
+      }
+      ctx.beginPath();
+      ctx.arc(food.x * GRID_SIZE + GRID_SIZE / 2, food.y * GRID_SIZE + GRID_SIZE / 2, GRID_SIZE / 2 - 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Draw Snake
+      snake.forEach((seg, i) => {
+        if (i === 0) {
+          ctx.fillStyle = '#10b981'; // Head emerald
+        } else {
+          ctx.fillStyle = i % 2 === 0 ? '#059669' : '#34d399';
+        }
+        ctx.beginPath();
+        ctx.roundRect(seg.x * GRID_SIZE + 1, seg.y * GRID_SIZE + 1, GRID_SIZE - 2, GRID_SIZE - 2, 3);
+        ctx.fill();
+      });
+    }
+
+    snakeStartBtn.addEventListener('click', startSnake);
+    snakeRestartBtn.addEventListener('click', startSnake);
+
+    // Controls
+    function setSnakeDir(dx, dy) {
+      if (!snakeRunning) return;
+      if (dx !== 0 && dir.x === 0) nextDir = { x: dx, y: 0 };
+      if (dy !== 0 && dir.y === 0) nextDir = { x: 0, y: dy };
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (activeGame !== 'snake') return;
+      if (['ArrowUp', 'KeyW'].includes(e.code)) { setSnakeDir(0, -1); e.preventDefault(); }
+      if (['ArrowDown', 'KeyS'].includes(e.code)) { setSnakeDir(0, 1); e.preventDefault(); }
+      if (['ArrowLeft', 'KeyA'].includes(e.code)) { setSnakeDir(-1, 0); e.preventDefault(); }
+      if (['ArrowRight', 'KeyD'].includes(e.code)) { setSnakeDir(1, 0); e.preventDefault(); }
+    });
+
+    document.getElementById('btnUp').addEventListener('click', () => setSnakeDir(0, -1));
+    document.getElementById('btnDown').addEventListener('click', () => setSnakeDir(0, 1));
+    document.getElementById('btnLeft').addEventListener('click', () => setSnakeDir(-1, 0));
+    document.getElementById('btnRight').addEventListener('click', () => setSnakeDir(1, 0));
+
+    resetSnake();
+
+    // ==========================================
+    // GAME 2: MEMORIA
+    // ==========================================
+    const memoryGrid = document.getElementById('memoryGrid');
+    const memoryMovesEl = document.getElementById('memoryMoves');
+    const memoryMatchesEl = document.getElementById('memoryMatches');
+    const memoryRestartBtn = document.getElementById('memoryRestartBtn');
+    const memoryWinMsg = document.getElementById('memoryWinMsg');
+
+    const EMOJIS = ['🚀', '💎', '🍕', '👾', '⚡', '🎸'];
+    let memoryCards = [];
+    let flippedCards = [];
+    let memoryMoves = 0;
+    let memoryMatches = 0;
+    let lockBoard = false;
+
+    function initMemoryGame() {
+      memoryGrid.innerHTML = '';
+      memoryMoves = 0;
+      memoryMatches = 0;
+      memoryMovesEl.textContent = '0';
+      memoryMatchesEl.textContent = '0 / 6';
+      memoryWinMsg.classList.add('hidden');
+      flippedCards = [];
+      lockBoard = false;
+
+      const deck = [...EMOJIS, ...EMOJIS].sort(() => Math.random() - 0.5);
+      memoryCards = deck.map((emoji, index) => {
+        const card = document.createElement('div');
+        card.className = 'card relative cursor-pointer select-none rounded-xl';
+        card.dataset.emoji = emoji;
+        card.dataset.index = index;
+
+        card.innerHTML = `
+          <div class="card-flip-inner w-full h-full relative rounded-xl shadow-sm border border-[var(--border)]">
+            <div class="backface-hidden absolute inset-0 bg-[var(--secondary)] text-[var(--muted-foreground)] flex items-center justify-center font-bold text-lg rounded-xl hover:bg-[var(--accent)] transition">
+              ?
+            </div>
+            <div class="backface-hidden rotate-y-180 absolute inset-0 bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-2xl rounded-xl shadow-inner">
+              ${emoji}
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => flipCard(card));
+        memoryGrid.appendChild(card);
+        return card;
+      });
+    }
+
+    function flipCard(card) {
+      if (lockBoard) return;
+      if (card.classList.contains('card-flipped')) return;
+      initAudio();
+      sound.click();
+
+      card.classList.add('card-flipped');
+      flippedCards.push(card);
+
+      if (flippedCards.length === 2) {
+        memoryMoves++;
+        memoryMovesEl.textContent = memoryMoves;
+        checkMemoryMatch();
+      }
+    }
+
+    function checkMemoryMatch() {
+      lockBoard = true;
+      const [card1, card2] = flippedCards;
+      const isMatch = card1.dataset.emoji === card2.dataset.emoji;
+
+      if (isMatch) {
+        sound.match();
+        card1.classList.add('pointer-events-none');
+        card2.classList.add('pointer-events-none');
+        memoryMatches++;
+        memoryMatchesEl.textContent = `${memoryMatches} / 6`;
+        flippedCards = [];
+        lockBoard = false;
+
+        if (memoryMatches === 6) {
+          sound.win();
+          memoryWinMsg.classList.remove('hidden');
+          addGlobalPoints(30);
+        }
+      } else {
+        setTimeout(() => {
+          card1.classList.remove('card-flipped');
+          card2.classList.remove('card-flipped');
+          flippedCards = [];
+          lockBoard = false;
+        }, 850);
+      }
+    }
+
+    memoryRestartBtn.addEventListener('click', () => {
+      sound.click();
+      initMemoryGame();
+    });
+
+    // ==========================================
+    // GAME 3: TEST DE REFLEJOS
+    // ==========================================
+    const reactionTarget = document.getElementById('reactionTarget');
+    const reactionIcon = document.getElementById('reactionIcon');
+    const reactionTitle = document.getElementById('reactionTitle');
+    const reactionSubtitle = document.getElementById('reactionSubtitle');
+    const reactionRank = document.getElementById('reactionRank');
+    const bestReactionEl = document.getElementById('bestReaction');
+
+    let reactionState = 'idle'; // 'idle', 'waiting', 'ready', 'result'
+    let reactionTimer = null;
+    let startTime = 0;
+    let bestReaction = parseInt(localStorage.getItem('arcade_reaction_best') || '9999', 10);
+    if (bestReaction < 9000) bestReactionEl.textContent = `${bestReaction} ms`;
+
+    function resetReaction() {
+      reactionState = 'idle';
+      clearTimeout(reactionTimer);
+      reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-[var(--border)] bg-blue-500/15 hover:bg-blue-500/25";
+      reactionIcon.textContent = "⚡";
+      reactionTitle.textContent = "Haz clic para empezar";
+      reactionSubtitle.textContent = "Cuando el fondo se ponga en color VERDE, haz clic rápidamente.";
+    }
+
+    reactionTarget.addEventListener('click', () => {
+      initAudio();
+
+      if (reactionState === 'idle' || reactionState === 'result') {
+        // Start waiting
+        reactionState = 'waiting';
+        reactionRank.textContent = "";
+        reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-rose-500/50 bg-rose-500/30 text-rose-100";
+        reactionIcon.textContent = "⏳";
+        reactionTitle.textContent = "¡Espera al color VERDE!";
+        reactionSubtitle.textContent = "No te apresures antes de tiempo...";
+
+        const randomDelay = Math.floor(Math.random() * 2500) + 1500;
+        reactionTimer = setTimeout(() => {
+          reactionState = 'ready';
+          startTime = performance.now();
+          reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-75 border-2 border-emerald-400 bg-emerald-500 text-white shadow-lg transform scale-[1.02]";
+          reactionIcon.textContent = "🟢";
+          reactionTitle.textContent = "¡¡CLIC YA!!";
+          reactionSubtitle.textContent = "¡Toca ahora!";
+          playTone(880, 'sine', 0.1, 0.25);
+        }, randomDelay);
+
+      } else if (reactionState === 'waiting') {
+        // Clicked too early
+        clearTimeout(reactionTimer);
+        reactionState = 'result';
+        sound.bomb();
+        reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors border-2 border-amber-500/50 bg-amber-500/20";
+        reactionIcon.textContent = "⚠️";
+        reactionTitle.textContent = "¡Demasiado pronto!";
+        reactionSubtitle.textContent = "Hiciste clic antes de tiempo. Toca para volver a probar.";
+        reactionRank.textContent = "❌ Penalización por impaciencia";
+
+      } else if (reactionState === 'ready') {
+        // Success
+        const elapsed = Math.round(performance.now() - startTime);
+        reactionState = 'result';
+        sound.match();
+
+        if (elapsed < bestReaction) {
+          bestReaction = elapsed;
+          localStorage.setItem('arcade_reaction_best', bestReaction);
+          bestReactionEl.textContent = `${bestReaction} ms`;
+        }
+        addGlobalPoints(Math.max(5, Math.floor(400 - elapsed / 2)));
+
+        let rank = "🐢 ¡Reflejos dormilones!";
+        if (elapsed < 210) rank = "⚡ ¡RÁPIDO COMO EL RAYO! (Nivel Dios)";
+        else if (elapsed < 260) rank = "🎯 ¡Excelente! Reflejos Pro Gamer";
+        else if (elapsed < 330) rank = "👍 ¡Buen tiempo! Muy ágil";
+
+        reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors border-2 border-emerald-500/50 bg-emerald-500/20";
+        reactionIcon.textContent = "🏆";
+        reactionTitle.textContent = `${elapsed} ms`;
+        reactionSubtitle.textContent = "¡Gran intento! Haz clic para probar de nuevo.";
+        reactionRank.textContent = rank;
+      }
+    });
+
+    // ==========================================
+    // GAME 4: TOPOS (WHACK-A-MOLE)
+    // ==========================================
+    const moleHoles = document.querySelectorAll('.mole-hole');
+    const moleTimerEl = document.getElementById('moleTimer');
+    const moleScoreEl = document.getElementById('moleScore');
+    const moleBestEl = document.getElementById('moleBest');
+    const moleOverlay = document.getElementById('moleOverlay');
+    const moleOverlayTitle = document.getElementById('moleOverlayTitle');
+    const moleOverlaySubtitle = document.getElementById('moleOverlaySubtitle');
+    const moleStartBtn = document.getElementById('moleStartBtn');
+
+    let moleScore = 0;
+    let moleTimeLeft = 20;
+    let moleTimerId = null;
+    let moleSpawnId = null;
+    let moleBest = parseInt(localStorage.getItem('arcade_mole_best') || '0', 10);
+    moleBestEl.textContent = moleBest;
+
+    function startMoleGame() {
+      initAudio();
+      moleScore = 0;
+      moleTimeLeft = 20;
+      moleScoreEl.textContent = '0';
+      moleTimerEl.textContent = `${moleTimeLeft}s`;
+      moleOverlay.classList.add('hidden');
+
+      clearInterval(moleTimerId);
+      clearInterval(moleSpawnId);
+
+      moleTimerId = setInterval(() => {
+        moleTimeLeft--;
+        moleTimerEl.textContent = `${moleTimeLeft}s`;
+        if (moleTimeLeft <= 0) {
+          stopMoleGame();
+        }
+      }, 1000);
+
+      moleSpawnId = setInterval(spawnMole, 650);
+    }
+
+    function stopMoleGame() {
+      clearInterval(moleTimerId);
+      clearInterval(moleSpawnId);
+      moleTimerId = null;
+
+      // Hide all moles
+      moleHoles.forEach(hole => {
+        const item = hole.querySelector('.mole-item');
+        item.classList.add('hidden');
+      });
+
+      if (moleScore > moleBest) {
+        moleBest = moleScore;
+        localStorage.setItem('arcade_mole_best', moleBest);
+        moleBestEl.textContent = moleBest;
+      }
+      addGlobalPoints(moleScore);
+
+      sound.win();
+      moleOverlayTitle.textContent = "¡Ronda Terminada!";
+      moleOverlaySubtitle.textContent = `Puntuación final: ${moleScore} puntos`;
+      moleStartBtn.textContent = "OTRA PARTIDA";
+      moleOverlay.classList.remove('hidden');
+    }
+
+    function spawnMole() {
+      // Pick random hole
+      const availableHoles = Array.from(moleHoles).filter(h => h.querySelector('.mole-item').classList.contains('hidden'));
+      if (availableHoles.length === 0) return;
+
+      const hole = availableHoles[Math.floor(Math.random() * availableHoles.length)];
+      const item = hole.querySelector('.mole-item');
+      
+      const isBomb = Math.random() < 0.22; // 22% chance of bomb
+      item.textContent = isBomb ? '💣' : (Math.random() < 0.15 ? '⭐' : '🐹');
+      item.dataset.type = isBomb ? 'bomb' : (item.textContent === '⭐' ? 'star' : 'mole');
+      
+      item.classList.remove('hidden');
+      item.classList.add('animate-pop');
+
+      const stayTime = Math.random() * 500 + 600;
+      setTimeout(() => {
+        if (!item.classList.contains('hidden')) {
+          item.classList.add('hidden');
+          item.classList.remove('animate-pop');
+        }
+      }, stayTime);
+    }
+
+    moleHoles.forEach(hole => {
+      hole.addEventListener('click', (e) => {
+        const item = hole.querySelector('.mole-item');
+        if (item.classList.contains('hidden')) return;
+
+        initAudio();
+        const type = item.dataset.type;
+        item.classList.add('hidden');
+        item.classList.remove('animate-pop');
+
+        if (type === 'bomb') {
+          sound.bomb();
+          moleScore = Math.max(0, moleScore - 15);
+          showFloatingScore(hole, '-15', 'text-rose-500');
+        } else if (type === 'star') {
+          sound.eat();
+          moleScore += 25;
+          showFloatingScore(hole, '+25 ⭐', 'text-amber-400');
+        } else {
+          sound.hit();
+          moleScore += 10;
+          showFloatingScore(hole, '+10', 'text-emerald-500');
+        }
+        moleScoreEl.textContent = moleScore;
+      });
+    });
+
+    function showFloatingScore(container, text, colorClass) {
+      const el = document.createElement('span');
+      el.className = `float-score absolute font-black text-sm ${colorClass}`;
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 600);
+    }
+
+    moleStartBtn.addEventListener('click', startMoleGame);
+
+    // ==========================================
+    // GAME 5: TRES EN RAYA (TIC-TAC-TOE CON IA)
+    // ==========================================
+    const tttCells = document.querySelectorAll('.ttt-cell');
+    const tttStatus = document.getElementById('tttStatus');
+    const tttResetBtn = document.getElementById('tttResetBtn');
+
+    let tttBoard = Array(9).fill(null);
+    let tttActive = true;
+    const HUMAN = 'X';
+    const AI = 'O';
+
+    const WIN_PATTERNS = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+      [0, 3, 6], [1, 4, 7], [2, 5, 8], // Cols
+      [0, 4, 8], [2, 4, 6]             // Diagonals
+    ];
+
+    function checkWin(board, player) {
+      return WIN_PATTERNS.some(combo => combo.every(idx => board[idx] === player));
+    }
+
+    function checkTie(board) {
+      return board.every(cell => cell !== null);
+    }
+
+    function resetTicTacToe() {
+      tttBoard = Array(9).fill(null);
+      tttActive = true;
+      tttStatus.textContent = "Tu turno (X)";
+      tttStatus.className = "mt-3 text-xs font-semibold text-[var(--foreground)] h-5 text-center";
+      tttCells.forEach(cell => {
+        cell.textContent = '';
+        cell.className = "ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95";
+      });
+    }
+
+    tttCells.forEach(cell => {
+      cell.addEventListener('click', () => {
+        const idx = parseInt(cell.dataset.idx, 10);
+        if (!tttActive || tttBoard[idx] !== null) return;
+
+        initAudio();
+        sound.click();
+
+        // Human Turn
+        tttBoard[idx] = HUMAN;
+        cell.textContent = HUMAN;
+        cell.classList.add('text-indigo-400');
+
+        if (checkWin(tttBoard, HUMAN)) {
+          sound.win();
+          tttStatus.textContent = "🎉 ¡Ganaste la partida!";
+          tttStatus.className = "mt-3 text-xs font-bold text-emerald-500 h-5 text-center";
+          addGlobalPoints(20);
+          tttActive = false;
+          return;
+        }
+
+        if (checkTie(tttBoard)) {
+          tttStatus.textContent = "🤝 ¡Empate!";
+          tttStatus.className = "mt-3 text-xs font-medium text-amber-500 h-5 text-center";
+          tttActive = false;
+          return;
+        }
+
+        // AI Turn
+        tttActive = false;
+        tttStatus.textContent = "La IA está pensando...";
+        setTimeout(playAITurn, 320);
+      });
+    });
+
+    function playAITurn() {
+      if (!views.tictactoe || views.tictactoe.classList.contains('hidden')) return;
+
+      // Smart Minimax or Tactical AI
+      const bestMove = getAIMove();
+      if (bestMove !== null && tttBoard[bestMove] === null) {
+        tttBoard[bestMove] = AI;
+        const cell = tttCells[bestMove];
+        cell.textContent = AI;
+        cell.classList.add('text-rose-400');
+        playTone(380, 'sine', 0.05, 0.15);
+
+        if (checkWin(tttBoard, AI)) {
+          sound.gameOver();
+          tttStatus.textContent = "🤖 La IA gana. ¡Prueba otra vez!";
+          tttStatus.className = "mt-3 text-xs font-bold text-rose-500 h-5 text-center";
+          tttActive = false;
+          return;
+        }
+
+        if (checkTie(tttBoard)) {
+          tttStatus.textContent = "🤝 ¡Empate!";
+          tttStatus.className = "mt-3 text-xs font-medium text-amber-500 h-5 text-center";
+          tttActive = false;
+          return;
+        }
+
+        tttActive = true;
+        tttStatus.textContent = "Tu turno (X)";
+      }
+    }
+
+    // AI Heuristics: Win if possible -> Block human win -> Center -> Random
+    function getAIMove() {
+      // 1. Can AI win immediately?
+      for (let i = 0; i < 9; i++) {
+        if (tttBoard[i] === null) {
+          tttBoard[i] = AI;
+          if (checkWin(tttBoard, AI)) {
+            tttBoard[i] = null;
+            return i;
+          }
+          tttBoard[i] = null;
+        }
+      }
+
+      // 2. Block Human Win
+      for (let i = 0; i < 9; i++) {
+        if (tttBoard[i] === null) {
+          tttBoard[i] = HUMAN;
+          if (checkWin(tttBoard, HUMAN)) {
+            tttBoard[i] = null;
+            return i;
+          }
+          tttBoard[i] = null;
+        }
+      }
+
+      // 3. Take Center
+      if (tttBoard[4] === null) return 4;
+
+      // 4. Take Corners
+      const corners = [0, 2, 6, 8].filter(i => tttBoard[i] === null);
+      if (corners.length > 0) return corners[Math.floor(Math.random() * corners.length)];
+
+      // 5. Open Edges
+      const edges = [1, 3, 5, 7].filter(i => tttBoard[i] === null);
+      if (edges.length > 0) return edges[Math.floor(Math.random() * edges.length)];
+
+      return null;
+    }
+
+    tttResetBtn.addEventListener('click', () => {
+      sound.click();
+      resetTicTacToe();
+    });
+
+  </script>
+</body>
+</html>
