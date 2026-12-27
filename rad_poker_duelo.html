@@ -1,0 +1,4750 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rad-Poker: Duelo de Ateneo | Radiología Multijugador &amp; ELO</title>
+  <meta name="description" content="Juego multijugador de radiología diagnóstica tipo poker clínico. Apuesta según tu certeza diagnóstica, compra pistas de imagen, compite por ranking ELO y reta a colegas con códigos sin servidor.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-base: #090e13;
+      --bg-surface: #101820;
+      --bg-elevated: #16202a;
+      --felt-core: #0d332d;
+      --felt-mid: #0b2924;
+      --felt-edge: #071c19;
+      --border-subtle: #243440;
+      --border-bronze: #594630;
+      --text-primary: #e8eef3;
+      --text-secondary: #98aab8;
+      --text-muted: #6c8090;
+      --gold: #d9a036;
+      --gold-soft: #2a2112;
+      --gold-text: #f0c368;
+      --cyan: #38a8c7;
+      --cyan-soft: #0e262e;
+      --emerald: #2ca56f;
+      --emerald-soft: #0d291d;
+      --crimson: #d14b57;
+      --crimson-soft: #2d1216;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow-panel: 0 12px 32px rgba(0, 0, 0, 0.42);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-base);
+      background-image: radial-gradient(circle at 50% 0%, #11222b 0%, #090e13 58%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.42;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    /* HEADER */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 14, 19, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 20px;
+    }
+
+    .header-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, var(--felt-core), #0a1f1c);
+      border: 1px solid var(--border-bronze);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      margin: 0;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .header-telemetry {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 5px 12px;
+      display: flex;
+      flex-direction: column;
+      min-width: 92px;
+    }
+
+    .stat-chip .label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-chip .val {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .stat-chip .val.gold { color: var(--gold-text); }
+    .stat-chip .val.cyan { color: var(--cyan); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* BUTTONS */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: transform 0.14s ease, background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #1d2a37;
+      border-color: #364d5e;
+      transform: translateY(-1px);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: var(--gold);
+      border-color: #e4b457;
+      color: #161106;
+      font-weight: 800;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #e6ae44;
+      border-color: #f3ca78;
+    }
+
+    .btn-cyan {
+      background: var(--cyan-soft);
+      border-color: #24677c;
+      color: #9be0f4;
+    }
+
+    .btn-cyan:hover:not(:disabled) {
+      background: #143642;
+      border-color: var(--cyan);
+    }
+
+    .btn-emerald {
+      background: var(--emerald);
+      border-color: #42be86;
+      color: #061810;
+      font-weight: 800;
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background: #34ba7e;
+      border-color: #5cd49d;
+    }
+
+    .btn-danger {
+      background: var(--crimson-soft);
+      border-color: #6b2931;
+      color: #f2a2aa;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #3d181e;
+      border-color: var(--crimson);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 0.74rem;
+    }
+
+    .btn-lg {
+      padding: 12px 22px;
+      font-size: 0.92rem;
+      border-radius: 10px;
+    }
+
+    /* MAIN CONTAINER */
+    .app-main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+      width: 100%;
+    }
+
+    /* SURFACE / FELT */
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-panel);
+    }
+
+    .felt-surface {
+      background: radial-gradient(ellipse at 50% 35%, var(--felt-core) 0%, var(--felt-mid) 58%, var(--felt-edge) 100%);
+      border: 1px solid var(--border-bronze);
+      border-radius: var(--radius-lg);
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.45), 0 18px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    /* LOBBY */
+    .lobby-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.9fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    .lobby-hero {
+      padding: 26px 28px;
+      margin-bottom: 18px;
+    }
+
+    .lobby-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--gold-text);
+      margin-bottom: 8px;
+    }
+
+    .lobby-hero h2 {
+      margin: 0 0 10px 0;
+      font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .lobby-hero p {
+      margin: 0;
+      color: #c1d5d1;
+      font-size: 0.92rem;
+      max-width: 65ch;
+    }
+
+    .lobby-pillars {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .pillar-tag {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(9, 14, 19, 0.55);
+      border: 1px solid rgba(217, 160, 54, 0.28);
+      color: #e6ddc8;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .mode-card {
+      text-align: left;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .mode-card:hover {
+      border-color: #3f586b;
+      transform: translateY(-1px);
+    }
+
+    .mode-card.active {
+      background: #13222b;
+      border-color: var(--gold);
+      box-shadow: inset 0 0 0 1px rgba(217, 160, 54, 0.35);
+    }
+
+    .mode-card .mode-icon {
+      font-size: 1.35rem;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .mode-card .mode-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .mode-card .mode-desc {
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--cyan);
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 76px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .player-inputs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .area-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .area-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-base);
+      color: var(--text-secondary);
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .area-pill.active {
+      background: var(--cyan-soft);
+      border-color: var(--cyan);
+      color: #c2eefb;
+    }
+
+    .ai-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ai-option {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      text-align: left;
+    }
+
+    .ai-option.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+    }
+
+    .ai-option strong {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-primary);
+    }
+
+    .ai-option span {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--gold-text);
+      margin-top: 2px;
+    }
+
+    .ai-option small {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .alert-inline {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      border: 1px solid #6b2931;
+      background: var(--crimson-soft);
+      color: #f8b4ba;
+    }
+
+    .alert-inline.ok {
+      border-color: #216d4b;
+      background: var(--emerald-soft);
+      color: #a9ecd0;
+    }
+
+    .lobby-cta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+      flex-wrap: wrap;
+    }
+
+    .top3-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .top3-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .top3-rank {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bronze);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--gold-text);
+      flex-shrink: 0;
+    }
+
+    .top3-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .top3-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top3-meta {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+    }
+
+    .top3-elo {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--gold-text);
+    }
+
+    .rules-mini {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .rules-mini ul {
+      margin: 8px 0 0 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    /* PRIVACY SCREEN */
+    .privacy-wrap {
+      max-width: 560px;
+      margin: 48px auto;
+      padding: 38px 30px;
+      text-align: center;
+    }
+
+    .privacy-badge {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      margin: 0 auto 14px;
+      background: var(--bg-base);
+      border: 2px solid var(--gold);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--gold-text);
+    }
+
+    .privacy-wrap h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.55rem;
+      font-weight: 800;
+    }
+
+    .privacy-wrap p {
+      margin: 0 auto 20px;
+      max-width: 42ch;
+      color: #c2d4d0;
+      font-size: 0.9rem;
+    }
+
+    .privacy-meta {
+      display: inline-flex;
+      gap: 16px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(9, 14, 19, 0.7);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-bottom: 22px;
+      color: var(--gold-text);
+    }
+
+    /* TABLE VIEW */
+    .table-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .dicom-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-panel);
+    }
+
+    .dicom-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .case-tags {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .tag.cyan { color: var(--cyan); border-color: #215768; background: var(--cyan-soft); }
+    .tag.gold { color: var(--gold-text); border-color: var(--border-bronze); background: var(--gold-soft); }
+    .tag.crimson { color: #f1a3ab; border-color: #6b2931; background: var(--crimson-soft); }
+    .tag.emerald { color: #9de8c7; border-color: #216d4b; background: var(--emerald-soft); }
+
+    .dicom-viewport {
+      position: relative;
+      background: #020507;
+      border: 1px solid #2b3c48;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .dicom-viewport canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 460px;
+      aspect-ratio: 460 / 360;
+      background: #020507;
+    }
+
+    .dicom-hud {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      color: rgba(205, 232, 240, 0.85);
+      pointer-events: none;
+      line-height: 1.35;
+      text-shadow: 0 1px 2px #000;
+      padding: 6px 8px;
+    }
+
+    .dicom-hud.tl { top: 0; left: 0; }
+    .dicom-hud.tr { top: 0; right: 0; text-align: right; color: var(--cyan); }
+    .dicom-hud.bl { bottom: 0; left: 0; color: var(--gold-text); }
+    .dicom-hud.br { bottom: 0; right: 0; text-align: right; }
+
+    .dicom-controls {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .slider-wrap label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+      height: 14px;
+    }
+
+    .patient-box {
+      margin-top: 12px;
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+    }
+
+    .patient-box .patient-title {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .patient-box p {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--text-primary);
+    }
+
+    .patient-box .base-finding {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      border-top: 1px solid #1b2833;
+      padding-top: 6px;
+    }
+
+    .clues-row {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .clue-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .clue-box.unlocked {
+      border-color: #21677b;
+      background: #0b2026;
+    }
+
+    .clue-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .clue-cost {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--gold-text);
+    }
+
+    .clue-text {
+      font-size: 0.78rem;
+      color: #c2e5ef;
+      line-height: 1.4;
+    }
+
+    /* RIGHT COLUMN: POKER TABLE */
+    .table-felt-panel {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .seats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+
+    .seat-card {
+      background: rgba(9, 14, 19, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      transition: border-color 0.15s ease;
+    }
+
+    .seat-card.active {
+      border-color: var(--gold);
+      background: rgba(34, 27, 14, 0.88);
+    }
+
+    .seat-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 3px;
+    }
+
+    .seat-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-bronze);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--gold-text);
+      flex-shrink: 0;
+    }
+
+    .seat-name {
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .seat-chips {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--gold-text);
+    }
+
+    .seat-status {
+      font-family: var(--font-mono);
+      font-size: 0.63rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* POT DISPLAY */
+    .pot-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(5, 16, 14, 0.72);
+      border: 1px solid rgba(217, 160, 54, 0.35);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      flex-wrap: wrap;
+    }
+
+    .pot-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .chip-stack {
+      display: flex;
+      align-items: center;
+    }
+
+    .poker-chip {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 700;
+      border: 3px dashed rgba(255, 255, 255, 0.65);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    .poker-chip + .poker-chip {
+      margin-left: -10px;
+    }
+
+    .chip-gold { background: #a8741c; color: #fff6df; }
+    .chip-cyan { background: #1d6d84; color: #e2f7fc; }
+    .chip-red { background: #962f3b; color: #ffe7ea; }
+
+    .pot-label {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+    }
+
+    .pot-amount {
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--gold-text);
+      line-height: 1.1;
+    }
+
+    .turn-indicator {
+      text-align: right;
+    }
+
+    .turn-indicator .turn-player {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .turn-indicator .turn-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: #a9d6ce;
+    }
+
+    /* DIAGNOSTIC OPTIONS */
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #9ec0b9;
+      margin-bottom: 6px;
+    }
+
+    .options-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 14, 19, 0.85);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: #11222b;
+    }
+
+    .option-btn.selected {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+      color: #fff2d3;
+      font-weight: 600;
+    }
+
+    .option-btn.eliminated {
+      text-decoration: line-through;
+      opacity: 0.34;
+      background: #0d1115;
+    }
+
+    .opt-key {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .option-btn.selected .opt-key {
+      background: var(--gold);
+      color: #161106;
+      border-color: #f3ca78;
+    }
+
+    /* BETTING TIERS */
+    .bet-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .bet-btn {
+      padding: 9px 6px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 14, 19, 0.88);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease;
+    }
+
+    .bet-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: #4f6c7d;
+    }
+
+    .bet-btn .bet-name {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+
+    .bet-btn .bet-amt {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--gold-text);
+    }
+
+    .bet-btn.active {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+    }
+
+    .bet-btn.fold.active {
+      border-color: var(--cyan);
+      background: var(--cyan-soft);
+    }
+
+    .bet-btn.allin {
+      border-color: #6b2931;
+    }
+
+    .bet-btn.allin .bet-amt {
+      color: #f298a1;
+    }
+
+    .bet-btn.allin.active {
+      border-color: var(--crimson);
+      background: var(--crimson-soft);
+    }
+
+    .action-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      flex-wrap: wrap;
+    }
+
+    .bet-summary-note {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #b7d0cb;
+    }
+
+    /* SHOWDOWN VIEW */
+    .showdown-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .showdown-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .reveal-card {
+      background: rgba(9, 14, 19, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .reveal-card.winner {
+      border-color: var(--emerald);
+      background: linear-gradient(180deg, rgba(13, 41, 29, 0.85), rgba(9, 14, 19, 0.95));
+    }
+
+    .reveal-card.overconf {
+      border-color: var(--crimson);
+      background: linear-gradient(180deg, rgba(45, 18, 22, 0.85), rgba(9, 14, 19, 0.95));
+    }
+
+    .reveal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .reveal-name {
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .reveal-delta {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .reveal-delta.pos { color: #7ee3b6; }
+    .reveal-delta.neg { color: #f499a2; }
+    .reveal-delta.zero { color: var(--text-secondary); }
+
+    .reveal-choice {
+      font-size: 0.8rem;
+      color: var(--text-primary);
+      line-height: 1.35;
+    }
+
+    .reveal-meta {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pearl-box {
+      background: #101f27;
+      border: 1px solid #2b6478;
+      border-left: 4px solid var(--gold);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+    }
+
+    .pearl-title {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gold-text);
+      margin-bottom: 5px;
+    }
+
+    .pearl-dx {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin: 0 0 6px 0;
+    }
+
+    .pearl-body {
+      margin: 0;
+      font-size: 0.86rem;
+      color: #cfe0e6;
+      line-height: 1.5;
+    }
+
+    .pot-outcome-bar {
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: rgba(9, 14, 19, 0.75);
+      border: 1px solid var(--border-bronze);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--gold-text);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* SUMMARY VIEW */
+    .summary-wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .summary-hero {
+      padding: 26px;
+      text-align: center;
+    }
+
+    .summary-hero h2 {
+      margin: 6px 0 6px;
+      font-size: clamp(1.5rem, 3vw, 2.15rem);
+      font-weight: 800;
+    }
+
+    .summary-hero p {
+      margin: 0;
+      color: #bfd3ce;
+      font-size: 0.92rem;
+    }
+
+    .standings-table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      background: rgba(9, 14, 19, 0.6);
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--font-mono);
+    }
+
+    .challenge-share-box {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .share-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* MODALS */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(3, 6, 9, 0.78);
+      backdrop-filter: blur(4px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 820px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-card.narrow {
+      max-width: 600px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-header h3 {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+    }
+
+    .guardia-q {
+      background: var(--bg-base);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .guardia-q h4 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+    }
+
+    .guardia-feedback {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: #c2e5ef;
+      line-height: 1.4;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: #14262e;
+      border: 1px solid var(--cyan);
+      color: var(--text-primary);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+
+    .footer-note {
+      max-width: 1320px;
+      margin: 18px auto 0;
+      padding: 12px 20px 24px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 1024px) {
+      .lobby-layout,
+      .table-grid,
+      .showdown-grid {
+        grid-template-columns: 1fr;
+      }
+      .bet-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app-main { padding: 12px; }
+      .mode-grid,
+      .ai-grid,
+      .clues-row,
+      .player-inputs-grid,
+      .form-row {
+        grid-template-columns: 1fr;
+      }
+      .dicom-controls {
+        grid-template-columns: 1fr 1fr;
+      }
+      .bet-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .header-telemetry {
+        width: 100%;
+      }
+      .stat-chip {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🃏</div>
+        <div>
+          <h1>Rad-Poker: Duelo de Ateneo</h1>
+          <p class="brand-sub">Apuestas de certeza diagnóstica, pistas pagadas &amp; ranking ELO</p>
+        </div>
+      </div>
+
+      <div class="header-telemetry" aria-label="Indicadores de partida">
+        <div class="stat-chip">
+          <span class="label">Mano</span>
+          <span id="hud-hand" class="val cyan">—</span>
+        </div>
+        <div class="stat-chip">
+          <span class="label">Pozo</span>
+          <span id="hud-pot" class="val gold">0</span>
+        </div>
+        <div class="stat-chip">
+          <span class="label">Bote acum.</span>
+          <span id="hud-carryover" class="val">0</span>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-open-ranking" class="btn btn-sm" type="button">🏆 Ranking ELO</button>
+        <button id="btn-open-rules" class="btn btn-sm" type="button">📖 Reglas</button>
+        <button id="btn-sound-toggle" class="btn btn-sm" type="button" title="Activar o silenciar sonido">🔊 Sonido</button>
+        <a id="link-back-hub" href="index.html" class="btn btn-sm">← Hub Rad-Play</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- VISTA 1: LOBBY -->
+    <section id="view-lobby" aria-label="Configuración de partida">
+      <div class="lobby-layout">
+        <div>
+          <div class="felt-surface lobby-hero">
+            <div class="lobby-eyebrow">Simulador Competitivo • 100% Offline</div>
+            <h2>Apuesta por tu certeza clínica, no por azar.</h2>
+            <p>
+              Cada mano presenta un caso radiológico con visor DICOM interactivo. Compra secuencias o signos semiológicos del pozo cuando dudes, calibra tu apuesta según tu confianza real y domina el ranking de tu servicio.
+            </p>
+            <div class="lobby-pillars">
+              <span class="pillar-tag">16 casos originales</span>
+              <span class="pillar-tag">5 manos por duelo</span>
+              <span class="pillar-tag">Banca inicial: 500 fichas</span>
+              <span class="pillar-tag">Ante obligatorio: 40</span>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="field-group">
+              <span class="field-label">1. Selecciona modo de juego</span>
+              <div class="mode-grid">
+                <button id="mode-btn-ai" class="mode-card active" type="button" data-mode="ai">
+                  <span class="mode-icon">🤖</span>
+                  <span class="mode-title">vs. Staff IA</span>
+                  <span class="mode-desc">Duelo 1v1 contra un rival virtual con nivel y calibración propios.</span>
+                </button>
+                <button id="mode-btn-hotseat" class="mode-card" type="button" data-mode="hotseat">
+                  <span class="mode-icon">👥</span>
+                  <span class="mode-title">Hot-Seat (2–4P)</span>
+                  <span class="mode-desc">Mismo equipo o proyector de ateneo con pantalla privada entre turnos.</span>
+                </button>
+                <button id="mode-btn-challenge" class="mode-card" type="button" data-mode="challenge">
+                  <span class="mode-icon">🔗</span>
+                  <span class="mode-title">Reto por Código</span>
+                  <span class="mode-desc">Comparte o pega un código para jugar exactamente las mismas 5 manos.</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Panel modo AI -->
+            <div id="config-ai">
+              <div class="form-row">
+                <div class="field-group">
+                  <label class="field-label" for="input-ai-player-name">Tu nombre o iniciales</label>
+                  <input id="input-ai-player-name" class="input" type="text" maxlength="24" value="Dra. / Dr. Invitado" placeholder="Ej. Dr. Morales">
+                </div>
+                <div class="field-group">
+                  <span class="field-label">Rival IA</span>
+                  <div class="ai-grid">
+                    <button id="ai-level-r1" class="ai-option" type="button" data-ai="r1">
+                      <strong>R1 Impulsivo</strong>
+                      <span>ELO 950</span>
+                      <small>~62% • Agresivo</small>
+                    </button>
+                    <button id="ai-level-fellow" class="ai-option active" type="button" data-ai="fellow">
+                      <strong>Fellow</strong>
+                      <span>ELO 1150</span>
+                      <small>~78% • Equilibrado</small>
+                    </button>
+                    <button id="ai-level-chief" class="ai-option" type="button" data-ai="chief">
+                      <strong>Jefe Servicio</strong>
+                      <span>ELO 1350</span>
+                      <small>~90% • Calibrado</small>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel modo Hot-Seat -->
+            <div id="config-hotseat" class="hidden">
+              <div class="field-group">
+                <label class="field-label" for="select-player-count">Número de jugadores</label>
+                <select id="select-player-count" class="select">
+                  <option value="2" selected>2 jugadores (Duelo directo)</option>
+                  <option value="3">3 jugadores (Mesa de residentes)</option>
+                  <option value="4">4 jugadores (Ateneo completo)</option>
+                </select>
+              </div>
+              <div id="hotseat-names-grid" class="player-inputs-grid">
+                <div class="field-group">
+                  <label class="field-label" for="hs-name-0">Jugador 1</label>
+                  <input id="hs-name-0" class="input" type="text" maxlength="24" value="Jugador 1">
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="hs-name-1">Jugador 2</label>
+                  <input id="hs-name-1" class="input" type="text" maxlength="24" value="Jugador 2">
+                </div>
+                <div id="hs-wrap-2" class="field-group hidden">
+                  <label class="field-label" for="hs-name-2">Jugador 3</label>
+                  <input id="hs-name-2" class="input" type="text" maxlength="24" value="Jugador 3">
+                </div>
+                <div id="hs-wrap-3" class="field-group hidden">
+                  <label class="field-label" for="hs-name-3">Jugador 4</label>
+                  <input id="hs-name-3" class="input" type="text" maxlength="24" value="Jugador 4">
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel modo Challenge -->
+            <div id="config-challenge" class="hidden">
+              <div class="field-group">
+                <label class="field-label" for="input-chal-player-name">Tu nombre o iniciales</label>
+                <input id="input-chal-player-name" class="input" type="text" maxlength="24" value="Residente Retador" placeholder="Ej. Dra. Soto">
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="textarea-challenge-code">Pega un Código de Reto recibido (opcional — si lo dejas vacío, creas uno nuevo)</label>
+                <textarea id="textarea-challenge-code" class="textarea" placeholder="Pega aquí el código Base64URL o la URL completa con #reto=..."></textarea>
+                <div id="challenge-parse-msg" class="alert-inline hidden"></div>
+              </div>
+              <div class="share-actions">
+                <button id="btn-validate-challenge" class="btn btn-cyan btn-sm" type="button">Validar código</button>
+                <button id="btn-clear-challenge" class="btn btn-sm" type="button">Limpiar</button>
+              </div>
+            </div>
+
+            <!-- Filtro temático -->
+            <div id="config-area-wrap" class="field-group" style="margin-top: 16px;">
+              <span class="field-label">2. Área temática (el mazo mezcla hasta 5 manos)</span>
+              <div class="area-pills">
+                <button id="area-all" class="area-pill active" type="button" data-area="Todas">Todas las áreas</button>
+                <button id="area-torax" class="area-pill" type="button" data-area="Tórax">Tórax</button>
+                <button id="area-neuro" class="area-pill" type="button" data-area="Neuro">Neuro</button>
+                <button id="area-abdomen" class="area-pill" type="button" data-area="Abdomen">Abdomen</button>
+                <button id="area-mmf" class="area-pill" type="button" data-area="Mama / MSK / Física">Mama / MSK / Física</button>
+              </div>
+            </div>
+
+            <div class="lobby-cta">
+              <span id="lobby-deck-hint" class="mono" style="font-size:0.74rem;color:var(--text-secondary);">
+                Mazo listo: 5 manos aleatorias de 16 casos.
+              </span>
+              <button id="btn-start-match" class="btn btn-primary btn-lg" type="button">Repartir Mano 1 →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: TOP 3 RANKING + RESUMEN RÁPIDO -->
+        <aside class="panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <h3 style="margin:0;font-size:1rem;font-weight:800;">Ranking del Servicio</h3>
+            <button id="btn-lobby-full-ranking" class="btn btn-sm" type="button">Ver todo</button>
+          </div>
+          <p style="margin:4px 0 0;font-size:0.76rem;color:var(--text-secondary);">
+            Guardado localmente en este navegador con ELO y calibración diagnóstica.
+          </p>
+
+          <div id="lobby-top3" class="top3-list"></div>
+
+          <div class="rules-mini">
+            <strong style="color:var(--text-primary);">Cómo se gana una mano</strong>
+            <ul>
+              <li>Todos ponen un <strong>ante de 40</strong> fichas al pozo.</li>
+              <li>Las pistas son privadas: <strong>Pista 1 (-30)</strong> activa otra vista/secuencia en el visor; <strong>Pista 2 (-50)</strong> destaca un signo y tacha 1 distractor.</li>
+              <li>Apostar fuerte y acertar da <strong>Calibración Óptima</strong>. Fallar con apuesta alta marca <strong>Exceso de Confianza</strong>.</li>
+              <li>Si alguien llega a <strong>0 fichas</strong>, se activa un <em>Turno de Guardia Express</em> de 2 preguntas para recargar banca.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VISTA 2: PANTALLA DE PRIVACIDAD (HOT-SEAT) -->
+    <section id="view-privacy" class="hidden" aria-label="Cambio de turno privado">
+      <div class="felt-surface privacy-wrap">
+        <div id="privacy-avatar" class="privacy-badge">J2</div>
+        <h2 id="privacy-title">Pasa el control a Jugador 2</h2>
+        <p>Las apuestas y pistas del turno anterior están ocultas para mantener el duelo justo. Pulsa el botón cuando solo este jugador mire la pantalla.</p>
+        <div class="privacy-meta">
+          <span id="privacy-hand">Mano 1 / 5</span>
+          <span id="privacy-chips">Banca: 500 fichas</span>
+        </div>
+        <div>
+          <button id="btn-reveal-turn" class="btn btn-primary btn-lg" type="button">Mostrar mi turno →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 3: MESA ACTIVA -->
+    <section id="view-table" class="hidden" aria-label="Mesa de Rad-Poker">
+      <div class="table-grid">
+        <!-- VISOR DICOM + CASO CLÍNICO -->
+        <div class="dicom-card">
+          <div class="dicom-header">
+            <div class="case-tags">
+              <span id="case-tag-area" class="tag cyan">Tórax</span>
+              <span id="case-tag-modality" class="tag">RX</span>
+              <span id="case-tag-diff" class="tag gold">Dificultad ★★☆</span>
+            </div>
+            <span id="case-tag-id" class="mono" style="font-size:0.7rem;color:var(--text-muted);">CASO #TX-01</span>
+          </div>
+
+          <div class="dicom-viewport">
+            <canvas id="dicom-canvas" width="460" height="360"></canvas>
+            <div class="dicom-hud tl" id="hud-tl">RAD-PLAY PACS<br>ANONIMIZADO</div>
+            <div class="dicom-hud tr" id="hud-tr">SEQ: BASE</div>
+            <div class="dicom-hud bl" id="hud-bl">W: 400 • L: 40</div>
+            <div class="dicom-hud br" id="hud-br">120 kVp</div>
+          </div>
+
+          <div class="dicom-controls" aria-label="Controles de ventana DICOM">
+            <div class="slider-wrap">
+              <label for="slider-brightness"><span>Brillo (L)</span><span id="val-brightness">0</span></label>
+              <input id="slider-brightness" type="range" min="-60" max="60" value="0">
+            </div>
+            <div class="slider-wrap">
+              <label for="slider-contrast"><span>Contraste (W)</span><span id="val-contrast">100%</span></label>
+              <input id="slider-contrast" type="range" min="60" max="180" value="100">
+            </div>
+            <button id="btn-invert-dicom" class="btn btn-sm" type="button">Invertir</button>
+            <button id="btn-reset-dicom" class="btn btn-sm" type="button">Reset</button>
+          </div>
+
+          <div class="patient-box">
+            <div class="patient-title">Historia Clínica &amp; Signos Vitales</div>
+            <p id="case-patient-text">—</p>
+            <p id="case-base-finding" class="base-finding">—</p>
+          </div>
+
+          <div class="clues-row">
+            <div id="clue1-box" class="clue-box">
+              <div class="clue-head">
+                <span>Pista 1 • Estudio extra</span>
+                <span class="clue-cost">-30 fichas</span>
+              </div>
+              <div id="clue1-content" class="clue-text" style="color:var(--text-muted);">
+                Mejora visual en visor DICOM + nueva secuencia o ventana.
+              </div>
+              <button id="btn-buy-clue1" class="btn btn-cyan btn-sm" type="button">Comprar Pista 1 (-30)</button>
+            </div>
+
+            <div id="clue2-box" class="clue-box">
+              <div class="clue-head">
+                <span>Pista 2 • Signo guía</span>
+                <span class="clue-cost">-50 fichas</span>
+              </div>
+              <div id="clue2-content" class="clue-text" style="color:var(--text-muted);">
+                Pista semiológica dirigida + tacha 1 distractor incorrecto.
+              </div>
+              <button id="btn-buy-clue2" class="btn btn-cyan btn-sm" type="button">Comprar Pista 2 (-50)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MESA DE APUESTAS Y OPCIONES -->
+        <div class="felt-surface table-felt-panel">
+          <div id="seats-bar" class="seats-bar"></div>
+
+          <div class="pot-banner">
+            <div class="pot-left">
+              <div class="chip-stack" aria-hidden="true">
+                <div class="poker-chip chip-gold">A</div>
+                <div class="poker-chip chip-cyan">W</div>
+                <div class="poker-chip chip-red">★</div>
+              </div>
+              <div>
+                <div class="pot-label">Pozo total de esta mano</div>
+                <div id="table-pot-amount" class="pot-amount">0 fichas</div>
+              </div>
+            </div>
+            <div class="turn-indicator">
+              <div id="turn-player-name" class="turn-player">Turno de —</div>
+              <div id="turn-player-meta" class="turn-sub">Banca disponible: 0 fichas</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-kicker">Paso 1 • Elige tu diagnóstico (o interconsulta con Fold)</div>
+            <div id="options-list" class="options-list"></div>
+          </div>
+
+          <div>
+            <div class="section-kicker">Paso 2 • Fija tu apuesta de certeza diagnóstica</div>
+            <div class="bet-grid">
+              <button id="bet-btn-fold" class="bet-btn fold" type="button" data-bet="fold">
+                <span class="bet-name">Fold / Interc.</span>
+                <span class="bet-amt">+0</span>
+              </button>
+              <button id="bet-btn-call" class="bet-btn" type="button" data-bet="call">
+                <span class="bet-name">Igualar</span>
+                <span class="bet-amt">+40</span>
+              </button>
+              <button id="bet-btn-raise" class="bet-btn active" type="button" data-bet="raise">
+                <span class="bet-name">Subir / Seguro</span>
+                <span class="bet-amt">+100</span>
+              </button>
+              <button id="bet-btn-strong" class="bet-btn" type="button" data-bet="strong">
+                <span class="bet-name">Fuerte</span>
+                <span class="bet-amt">+200</span>
+              </button>
+              <button id="bet-btn-allin" class="bet-btn allin" type="button" data-bet="allin">
+                <span class="bet-name">ALL-IN</span>
+                <span id="bet-allin-amt" class="bet-amt">+0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="action-footer">
+            <span id="bet-summary-note" class="bet-summary-note">Selecciona una opción diagnóstica para confirmar.</span>
+            <button id="btn-confirm-turn" class="btn btn-primary btn-lg" type="button" disabled>Confirmar jugada</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 4: SHOWDOWN -->
+    <section id="view-showdown" class="hidden" aria-label="Showdown y perla radiológica">
+      <div class="showdown-grid">
+        <div class="dicom-card">
+          <div class="dicom-header">
+            <div class="case-tags">
+              <span class="tag emerald">Hallazgo anotado</span>
+              <span id="sd-case-area" class="tag cyan">Tórax</span>
+              <span id="sd-case-modality" class="tag">RX</span>
+            </div>
+            <span id="sd-finding-label" class="mono" style="font-size:0.72rem;color:var(--gold-text);">—</span>
+          </div>
+          <div class="dicom-viewport">
+            <canvas id="showdown-canvas" width="460" height="360"></canvas>
+            <div class="dicom-hud tl">SHOWDOWN<br>ANOTACIÓN PACS</div>
+            <div class="dicom-hud tr" id="sd-hud-tr">VERIFICADO</div>
+          </div>
+        </div>
+
+        <div class="felt-surface table-felt-panel">
+          <div class="pot-outcome-bar">
+            <span id="sd-pot-summary">Pozo resuelto: 0 fichas</span>
+            <span id="sd-carryover-badge" class="tag gold hidden">Bote acumulado</span>
+          </div>
+
+          <div class="pearl-box">
+            <div class="pearl-title">Perla Radiológica del Caso</div>
+            <p id="sd-correct-dx" class="pearl-dx">—</p>
+            <p id="sd-pearl-text" class="pearl-body">—</p>
+          </div>
+
+          <div>
+            <div class="section-kicker">Cartas reveladas y calibración diagnóstica</div>
+            <div id="sd-cards-grid" class="showdown-cards"></div>
+          </div>
+
+          <div class="action-footer">
+            <span id="sd-next-hint" class="bet-summary-note">Revisa la perla antes de continuar.</span>
+            <button id="btn-next-hand" class="btn btn-emerald btn-lg" type="button">Siguiente mano →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VISTA 5: RESUMEN FINAL -->
+    <section id="view-summary" class="hidden" aria-label="Resumen final del duelo">
+      <div class="summary-wrap">
+        <div class="felt-surface summary-hero">
+          <div class="lobby-eyebrow">Fin del Ateneo • 5 Manos Completadas</div>
+          <h2 id="summary-winner-title">—</h2>
+          <p id="summary-winner-sub">—</p>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin:0 0 12px;font-size:1rem;font-weight:800;">Clasificación y variación de ELO</h3>
+          <div class="standings-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Jugador</th>
+                  <th>Liga</th>
+                  <th class="num">Fichas</th>
+                  <th class="num">Aciertos</th>
+                  <th class="num">Calibración</th>
+                  <th class="num">ELO</th>
+                </tr>
+              </thead>
+              <tbody id="summary-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="summary-challenge-panel" class="panel">
+          <h3 style="margin:0 0 6px;font-size:1rem;font-weight:800;">Comparte este Reto por Código</h3>
+          <p style="margin:0 0 12px;font-size:0.82rem;color:var(--text-secondary);">
+            Un colega puede abrir este enlace o pegar el código en el lobby para jugar las mismas 5 manos contra tus apuestas exactas. Sin servidor.
+          </p>
+          <div class="challenge-share-box">
+            <textarea id="summary-challenge-code" class="textarea" readonly></textarea>
+            <div class="share-actions">
+              <button id="btn-copy-code" class="btn btn-primary btn-sm" type="button">Copiar código</button>
+              <button id="btn-copy-link" class="btn btn-cyan btn-sm" type="button">Copiar enlace (#reto=...)</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+          <button id="btn-rematch" class="btn btn-primary btn-lg" type="button">↻ Revancha</button>
+          <button id="btn-back-lobby" class="btn btn-lg" type="button">← Volver al Lobby</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-note">
+    Rad-Poker • Suite Rad-Play • Esquemas DICOM sintéticos con fines estrictamente educativos — sin datos de pacientes reales.
+  </footer>
+
+  <!-- MODAL: RANKING ELO -->
+  <div id="modal-ranking" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ranking-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="ranking-modal-title">🏆 Ranking ELO del Servicio</h3>
+        <button id="btn-close-ranking" class="btn btn-sm" type="button">Cerrar ✕</button>
+      </div>
+      <div class="standings-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Jugador</th>
+              <th>Liga</th>
+              <th class="num">ELO</th>
+              <th class="num">Part.</th>
+              <th class="num">Precisión</th>
+              <th class="num">Calib.</th>
+              <th class="num">Balance</th>
+              <th>Fuerte / Reforzar</th>
+            </tr>
+          </thead>
+          <tbody id="ranking-table-body"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--border-subtle);">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-export-ranking" class="btn btn-cyan btn-sm" type="button">Exportar JSON</button>
+          <button id="btn-import-ranking" class="btn btn-sm" type="button">Importar JSON</button>
+          <input id="input-import-file" type="file" accept=".json,application/json" class="hidden">
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <button id="btn-reset-ranking" class="btn btn-danger btn-sm" type="button">Reiniciar ranking</button>
+          <button id="btn-confirm-reset-ranking" class="btn btn-danger btn-sm hidden" type="button">Confirmar borrado</button>
+          <button id="btn-cancel-reset-ranking" class="btn btn-sm hidden" type="button">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGLAS -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title">
+    <div class="modal-card narrow">
+      <div class="modal-header">
+        <h3 id="rules-modal-title">📖 Reglas de Rad-Poker</h3>
+        <button id="btn-close-rules" class="btn btn-sm" type="button">Cerrar ✕</button>
+      </div>
+      <div style="font-size:0.86rem;color:var(--text-secondary);display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;color:var(--text-primary);">
+          <strong>Objetivo:</strong> Terminar las 5 manos con la mayor banca de fichas y mejorar tu calibración diagnóstica (acertar cuando apuestas alto y ser prudente cuando dudas).
+        </p>
+        <p style="margin:0;">
+          <strong>1. Ante y banca:</strong> Cada jugador inicia con 500 fichas y aporta 40 fichas de <em>ante</em> por mano (o su remanente si tiene menos).
+        </p>
+        <p style="margin:0;">
+          <strong>2. Pistas privadas:</strong> Antes de elegir tu diagnóstico puedes comprar <em>Pista 1 (-30)</em> para mejorar la imagen/secuencia en el visor, y <em>Pista 2 (-50)</em> para obtener el signo clave y tachar un distractor incorrecto. El gasto entra al pozo.
+        </p>
+        <p style="margin:0;">
+          <strong>3. Apuestas de certeza:</strong> <em>Fold / Interconsultar (+0)</em> asume solo el ante; <em>Igualar (+40)</em>; <em>Subir / Seguro (+100)</em>; <em>Fuerte (+200)</em>; o <em>ALL-IN</em> con toda tu banca restante.
+        </p>
+        <p style="margin:0;">
+          <strong>4. Reparto del pozo:</strong> Si un solo jugador acierta sin Fold, gana el 100%. Si varios aciertan, se reparte según <code>peso = max(20, apuesta) × bono_eficiencia</code> (sin pistas ×1.25, 1 pista ×1.0, 2 pistas ×0.85). Si nadie acierta, el bote se acumula para la siguiente mano.
+        </p>
+        <p style="margin:0;">
+          <strong>5. Calibración y ELO:</strong> Se registra un acierto de calibración cuando aciertas con apuesta ≥ 100, cuando haces Fold en un caso difícil (★★ o ★★★), o cuando limitas pérdidas (≤ 40) al fallar. El ELO usa <code>K = 32</code> con ligas desde <em>Interno</em> (&lt;950) hasta <em>Jefe de Servicio</em> (≥1800).
+        </p>
+        <p style="margin:0;">
+          <strong>6. Turno de Guardia Express:</strong> Si quedas en 0 fichas al comenzar una nueva mano, resuelves 2 preguntas rápidas para recuperar +100 fichas por acierto (mínimo +100 al completar el repaso).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TURNO DE GUARDIA EXPRESS -->
+  <div id="modal-guardia" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guardia-modal-title">
+    <div class="modal-card narrow">
+      <div class="modal-header">
+        <h3 id="guardia-modal-title">🚑 Turno de Guardia Express</h3>
+      </div>
+      <p id="guardia-intro" style="margin:0 0 14px;font-size:0.86rem;color:var(--text-secondary);">
+        Te quedaste sin fichas. Resuelve 2 preguntas rápidas de radiología para recuperar banca y continuar en la mesa.
+      </p>
+      <div id="guardia-questions"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+        <button id="btn-finish-guardia" class="btn btn-emerald" type="button" disabled>Volver a la mesa (+0 fichas)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // CONSTANTES Y CONFIGURACIÓN
+      // ============================================================
+      const STORAGE_KEY = 'rad_poker_ranking_v1';
+      const STARTING_CHIPS = 500;
+      const ANTE_AMOUNT = 40;
+      const HANDS_PER_MATCH = 5;
+      const CLUE1_COST = 30;
+      const CLUE2_COST = 50;
+      const BET_VALUES = { fold: 0, call: 40, raise: 100, strong: 200, allin: null };
+      const AREAS = ['Tórax', 'Neuro', 'Abdomen', 'Mama / MSK / Física'];
+
+      const AI_PROFILES = {
+        r1: {
+          id: 'r1',
+          name: 'R1 Impulsivo (IA)',
+          shortName: 'R1 IA',
+          elo: 950,
+          baseAcc: 0.62,
+          clueProb: 0.25,
+          aggression: 0.78,
+          desc: 'Apuesta fuerte incluso con dudas.'
+        },
+        fellow: {
+          id: 'fellow',
+          name: 'Fellow Equilibrado (IA)',
+          shortName: 'Fellow IA',
+          elo: 1150,
+          baseAcc: 0.78,
+          clueProb: 0.58,
+          aggression: 0.52,
+          desc: 'Compra pistas en casos difíciles.'
+        },
+        chief: {
+          id: 'chief',
+          name: 'Jefe de Servicio (IA)',
+          shortName: 'Jefe IA',
+          elo: 1350,
+          baseAcc: 0.90,
+          clueProb: 0.40,
+          aggression: 0.44,
+          desc: 'Muy calibrado: Fold oportuno y apuestas precisas.'
+        }
+      };
+
+      const LEAGUES = [
+        { min: 1800, name: 'Jefe de Servicio' },
+        { min: 1600, name: 'Staff' },
+        { min: 1400, name: 'Fellow' },
+        { min: 1250, name: 'Residente R3' },
+        { min: 1100, name: 'Residente R2' },
+        { min: 950, name: 'Residente R1' },
+        { min: 0, name: 'Interno' }
+      ];
+
+      // ============================================================
+      // BANCO DE 16 CASOS CLÍNICOS ORIGINALES
+      // ============================================================
+      const CASES_DB = [
+        // --- TÓRAX ---
+        {
+          id: 'tx-neumotorax',
+          area: 'Tórax',
+          modality: 'RX Tórax AP',
+          difficulty: 1,
+          patient: 'Varón de 26 años, politraumatizado en moto. Disnea súbita, hipotensión (TA 78/45 mmHg), FC 132 lpm y SatO₂ 84%.',
+          techMeta: 'W: 3500 • L: -500 | PORTÁTIL AP',
+          baseFinding: 'Hemitórax izquierdo hiperlucente con ausencia de trama vascular periférica y leve desplazamiento del mediastino hacia la derecha.',
+          clue1: 'Se aplica realce de bordes/ventana de aire pleural: se define claramente la línea pleural visceral colapsada hacia el hilio izquierdo con hemitórax derecho normal.',
+          clue1Tag: 'VENTANA AIRE / BORDES',
+          clue2: 'El hemidiafragma izquierdo está descendido y el mediastino desviado contralateralmente: criterio hemodinámico y radiológico de urgencia descompresiva.',
+          elimIndex: 2,
+          options: [
+            'Neumotórax a tensión izquierdo',
+            'Enfisema lobar congénito',
+            'Derrame pleural izquierdo masivo',
+            'Hernia diafragmática estrangulada'
+          ],
+          correctIndex: 0,
+          pearl: 'Hiperlucidez unilateral sin trama vascular, línea pleural visceral visible y desplazamiento mediastínico contralateral en un paciente inestable confirman neumotórax a tensión. El manejo es descompresión inmediata, nunca esperar un segundo estudio.',
+          renderType: 'chest_pneumo',
+          findingSpot: { x: 305, y: 155, r: 62, label: 'Colapso + línea pleural' }
+        },
+        {
+          id: 'tx-tep',
+          area: 'Tórax',
+          modality: 'Angio-TC Tórax',
+          difficulty: 2,
+          patient: 'Mujer de 58 años, 6 días post-prótesis de rodilla. Dolor pleurítico, taquicardia 118 lpm y dímero D en 4.800 ng/mL.',
+          techMeta: 'W: 700 • L: 100 | 100 kVp',
+          baseFinding: 'Corte axial a nivel de la bifurcación del tronco pulmonar en adquisición con contraste yodado.',
+          clue1: 'Se optimiza la ventana vascular TEP (W 700 / L 100): destaca un gran defecto de repleción hipodenso central que cruza la bifurcación arterial.',
+          clue1Tag: 'VENTANA VASCULAR TEP',
+          clue2: 'Relación VD/VI > 1.0 y rectificación septal. El defecto cabalga entre ambas ramas principales (aspecto "en silla de montar").',
+          elimIndex: 1,
+          options: [
+            'Disección aórtica tipo A',
+            'Artefacto de movimiento respiratorio',
+            'Tromboembolismo pulmonar en silla de montar',
+            'Estenosis congénita de rama pulmonar'
+          ],
+          correctIndex: 2,
+          pearl: 'El signo de la "silla de montar" corresponde a un trombo hipodenso alojado en la bifurcación del tronco pulmonar hacia ambas ramas principales. La dilatación del ventrículo derecho indica sobrecarga hemodinámica aguda.',
+          renderType: 'chest_pe',
+          findingSpot: { x: 230, y: 156, r: 44, label: 'Defecto en silla de montar' }
+        },
+        {
+          id: 'tx-derrame',
+          area: 'Tórax',
+          modality: 'RX Tórax PA',
+          difficulty: 1,
+          patient: 'Hombre de 64 años con disnea progresiva de 2 semanas y matidez percutoria basal derecha.',
+          techMeta: 'W: 2800 • L: -400 | PA BIPEDESTACIÓN',
+          baseFinding: 'Opacidad homogénea que ocupa los dos tercios inferiores del hemitórax derecho y oblitera el ángulo costofrénico.',
+          clue1: 'Aumento de contraste pleural: se confirma borde superior cóncavo ascendente hacia la pared costal lateral (curva de Damoiseau) sin broncograma aéreo.',
+          clue1Tag: 'REALCE PLEURAL PA',
+          clue2: 'El hemidiafragma derecho no es identificable (signo de la silueta positivo) y la tráquea se desplaza levemente a la izquierda.',
+          elimIndex: 3,
+          options: [
+            'Atelectasia completa con pérdida de volumen',
+            'Derrame pleural derecho extenso',
+            'Consolidación neumónica lobar media',
+            'Elevación fisiológica del hemidiafragma'
+          ],
+          correctIndex: 1,
+          pearl: 'El menisco cóncavo lateral (curva de Damoiseau) con borramiento costofrénico y ausencia de broncograma aéreo define un derrame pleural libre. A diferencia de la atelectasia masiva, ejerce efecto de masa y desvía el mediastino hacia el lado opuesto.',
+          renderType: 'chest_effusion',
+          findingSpot: { x: 162, y: 235, r: 58, label: 'Signo del menisco' }
+        },
+        {
+          id: 'tx-edema',
+          area: 'Tórax',
+          modality: 'RX Tórax PA',
+          difficulty: 2,
+          patient: 'Varón de 72 años con antecedente de IAM previo. Ortopnea súbita, estertores crepitantes bilaterales y expectoración rosada.',
+          techMeta: 'W: 3000 • L: -450 | PORTÁTIL',
+          baseFinding: 'Cardiomegalia evidente con opacidades algodonosas bilaterales de predominio central.',
+          clue1: 'Filtro de detalle intersticial: se visualizan líneas B de Kerley en bases y cefalización del flujo vascular hacia lóbulos superiores.',
+          clue1Tag: 'FILTRO INTERSTICIAL',
+          clue2: 'Las consolidaciones respetan la periferia cortical pulmonar formando un patrón simétrico perihiliar en "alas de mariposa".',
+          elimIndex: 0,
+          options: [
+            'Neumonía lobar unifocal bacteriana',
+            'Fibrosis pulmonar idiopática avanzada',
+            'Edema agudo de pulmón cardiogénico',
+            'Hemorragia alveolar unilateral por trauma'
+          ],
+          correctIndex: 2,
+          pearl: 'Cardiomegalia + redistribución vascular apical + líneas B de Kerley + consolidación perihiliar bilateral ("alas de mariposa") constituyen la secuencia clásica del edema agudo pulmonar cardiogénico.',
+          renderType: 'chest_edema',
+          findingSpot: { x: 230, y: 175, r: 76, label: 'Patrón en alas de mariposa' }
+        },
+
+        // --- NEURO ---
+        {
+          id: 'nr-epidural',
+          area: 'Neuro',
+          modality: 'TC Encéfalo s/c',
+          difficulty: 1,
+          patient: 'Joven de 22 años golpeado en región temporal derecha. Pérdida de conciencia inicial, intervalo lúcido de 1 hora y posterior deterioro Glasgow 9.',
+          techMeta: 'W: 80 • L: 40 | 120 kVp AXIAL',
+          baseFinding: 'Colección extraaxial hiperdensa localizada en la convexidad frontotemporal derecha con efecto de masa.',
+          clue1: 'Ventana ósea combinada: se evidencia una fractura lineal temporal derecha cruzando el surco de la arteria meníngea media.',
+          clue1Tag: 'VENTANA ÓSEA / FRACTURA',
+          clue2: 'La colección tiene contorno biconvexo (lenticular) y se detiene abruptamente en las suturas craneales coronal y lambdoidea.',
+          elimIndex: 2,
+          options: [
+            'Hematoma epidural agudo derecho',
+            'Hematoma subdural agudo derecho',
+            'Higroma subdural crónico',
+            'Infarto hemorrágico lacunar'
+          ],
+          correctIndex: 0,
+          pearl: 'La morfología biconvexa (en lente), la asociación a fractura temporal y el respeto por las suturas craneales caracterizan al hematoma epidural, clásicamente originado por rotura de la arteria meníngea media.',
+          renderType: 'neuro_epidural',
+          findingSpot: { x: 146, y: 168, r: 44, label: 'Lente biconvexa hiperdensa' }
+        },
+        {
+          id: 'nr-subdural',
+          area: 'Neuro',
+          modality: 'TC Encéfalo s/c',
+          difficulty: 1,
+          patient: 'Adulto mayor de 79 años usuario de warfarina. Caída doméstica hace 6 horas, ahora con confusión y hemiparesia izquierda.',
+          techMeta: 'W: 80 • L: 40 | 120 kVp AXIAL',
+          baseFinding: 'Lámina hiperdensa periférica extensa que abraza el hemisferio cerebral derecho y oblitera surcos corticales.',
+          clue1: 'Ventana intermedia sangre/encéfalo (W 130 / L 50): destaca que la colección cruza libremente las líneas de sutura frontal y parietal sin cruzar la hoz.',
+          clue1Tag: 'VENTANA SUBDURAL W130',
+          clue2: 'Presenta morfología cóncavo-convexa ("en semiluna" o banana) con desviación de línea media hacia la izquierda de 8 mm.',
+          elimIndex: 3,
+          options: [
+            'Hematoma epidural agudo',
+            'Hematoma subdural agudo derecho',
+            'Calcificación dural fisiológica',
+            'Quiste aracnoideo temporal'
+          ],
+          correctIndex: 1,
+          pearl: 'El hematoma subdural agudo se produce por desgarro de venas puente corticales. A diferencia del epidural, adopta forma de semiluna, cruza suturas craneales pero respeta la hoz del cerebro y el tentorio.',
+          renderType: 'neuro_subdural',
+          findingSpot: { x: 148, y: 175, r: 52, label: 'Colección en semiluna' }
+        },
+        {
+          id: 'nr-acv',
+          area: 'Neuro',
+          modality: 'TC / RM Difusión',
+          difficulty: 2,
+          patient: 'Mujer de 66 años con afasia global y hemiplejía derecha iniciadas hace 95 minutos (NIHSS 16).',
+          techMeta: 'W: 30 • L: 30 | CÓDIGO ACV',
+          baseFinding: 'TC simple con borramiento sutil del ribete insular izquierdo y signo lineal hiperdenso en cisura silviana.',
+          clue1: 'Se añade mapa de RM Difusión (DWI b=1000): extensa restricción hiperintensa en el territorio superficial y profundo de la ACM izquierda.',
+          clue1Tag: 'SECUENCIA DWI b=1000',
+          clue2: 'La hiperdensidad tubular corresponde al segmento M1 trombosado ("signo de la arteria cerebral media hiperdensa").',
+          elimIndex: 0,
+          options: [
+            'Esclerosis múltiple pseudotumoral',
+            'Migraña hemipléjica familiar',
+            'Infarto isquémico agudo de ACM izquierda',
+            'Absceso cerebral piógeno temporal'
+          ],
+          correctIndex: 2,
+          pearl: 'El signo de la ACM hiperdensa traduce trombo intraluminal agudo en M1. Combinado con pérdida de diferenciación sustancia gris-blanca insular y restricción en DWI confirma isquemia aguda candidata a reperfusión.',
+          renderType: 'neuro_stroke',
+          findingSpot: { x: 288, y: 184, r: 44, label: 'ACM hiperdensa + edema insular' }
+        },
+        {
+          id: 'nr-hsa',
+          area: 'Neuro',
+          modality: 'TC Encéfalo s/c',
+          difficulty: 2,
+          patient: 'Mujer de 44 años que consulta por cefalea en estallido ("la peor de su vida"), náuseas y rigidez de nuca.',
+          techMeta: 'W: 80 • L: 40 | AXIAL BASAL',
+          baseFinding: 'Corte axial basal a nivel de la cisterna supraselar y mesencéfalo sin contraste intravenoso.',
+          clue1: 'Ventana aguda de hemorragia: ocupación hiperdensa simétrica de la cisterna supraselar y ambas cisuras silvianas dibujando una "estrella blanca".',
+          clue1Tag: 'REALCE CISTERNAL',
+          clue2: 'También se observa leve dilatación de las astas temporales (hidrocefalia incipiente). No hay lesiones focales parenquimatosas.',
+          elimIndex: 1,
+          options: [
+            'Hemorragia subaracnoidea aguda',
+            'Edema cerebral por encefalopatía hipertensiva',
+            'Neumoencéfalo a tensión basal',
+            'Atrofia cortical frontotemporal'
+          ],
+          correctIndex: 0,
+          pearl: 'La sangre fresca en el espacio subaracnoideo llena la cisterna supraselar y cisuras silvianas formando el clásico "signo de la estrella hiperdensa". Obliga a realizar Angio-TC urgente para descartar rotura de aneurisma del polígono de Willis.',
+          renderType: 'neuro_sah',
+          findingSpot: { x: 230, y: 182, r: 50, label: 'Estrella basal hiperdensa' }
+        },
+
+        // --- ABDOMEN ---
+        {
+          id: 'ab-neumoperitoneo',
+          area: 'Abdomen',
+          modality: 'RX Tórax Bipedest.',
+          difficulty: 1,
+          patient: 'Hombre de 56 años, usuario crónico de AINEs. Dolor abdominal epigástrico "en puñalada" y abdomen en tabla.',
+          techMeta: 'W: 2500 • L: -350 | BIPEDESTACIÓN',
+          baseFinding: 'Radiografía de tórax/hemidiafragmas en bipedestación con paciente sostenido 10 minutos antes de la exposición.',
+          clue1: 'Zoom y contraste de interfaz aire-tejido: se dibuja una fina semiluna radiolúcida por debajo de ambas cúpulas diafragmáticas.',
+          clue1Tag: 'REALCE SUBDIAFRAGMÁTICO',
+          clue2: 'La colección aérea es bilateral, superior al hígado derecho, descartando interposición gástrica simple.',
+          elimIndex: 3,
+          options: [
+            'Cámara gástrica distendida fisiológica',
+            'Hepatomegalia con steatosis difusa',
+            'Neumoperitoneo por víscera hueca perforada',
+            'Derrame pleural subpulmonar derecho'
+          ],
+          correctIndex: 2,
+          pearl: 'Una semiluna de aire libre subdiafragmática derecha (y/o bilateral) en bipedestación confirma neumoperitoneo, típico de úlcera péptica perforada. Solo se diferencia de Chilaiditi verificando ausencia de haustras colónicas.',
+          renderType: 'abd_freeair',
+          findingSpot: { x: 175, y: 182, r: 46, label: 'Aire libre subdiafragmático' }
+        },
+        {
+          id: 'ab-volvulo',
+          area: 'Abdomen',
+          modality: 'RX Abdomen Simple',
+          difficulty: 2,
+          patient: 'Anciano de 81 años institucionalizado con estreñimiento severo, distensión abdominal timpánica y ausencia de gases.',
+          techMeta: 'W: 2200 • L: -100 | DECÚBITO AP',
+          baseFinding: 'Asa colónica masivamente dilatada en "U invertida" que se eleva desde la pelvis hacia el cuadrante superior derecho.',
+          clue1: 'Filtro de contraste aéreo: se distinguen dos paredes mediales adosadas formando una línea blanca central nítida ("signo del grano de café").',
+          clue1Tag: 'FILTRO PARED COLÓNICA',
+          clue2: 'Ausencia de haustras en el asa cerrada, cuyo ápice apunta sobre la línea media hacia el hipocondrio derecho.',
+          elimIndex: 0,
+          options: [
+            'Íleo paralítico metabólico leve',
+            'Vólvulo de sigmoides',
+            'Vólvulo de ciego exclusivo',
+            'Megacolon con fecaloma rectal simple'
+          ],
+          correctIndex: 1,
+          pearl: 'El "signo del grano de café" (dos paredes internas coalescentes formando la línea central de un asa en U invertida que nace en la pelvis) es altamente específico de vólvulo de sigmoides. Requiere descompresión endoscópica o cirugía si hay signos de isquemia.',
+          renderType: 'abd_volvulus',
+          findingSpot: { x: 228, y: 184, r: 66, label: 'Signo del grano de café' }
+        },
+        {
+          id: 'ab-apendicitis',
+          area: 'Abdomen',
+          modality: 'TC Abdomen c/c',
+          difficulty: 1,
+          patient: 'Mujer de 24 años. Dolor periumbilical que migró a fosa ilíaca derecha, fiebre de 38.2 °C y leucocitosis de 15.600/mm³.',
+          techMeta: 'W: 400 • L: 40 | FASE PORTAL',
+          baseFinding: 'Corte axial en fosa ilíaca derecha mostrando estructura tubular ciega distendida de 12 mm de diámetro.',
+          clue1: 'Realce de contraste y grasa mesentérica: se observa hiperrealce mural con marcada estriación de la grasa periapendicular.',
+          clue1Tag: 'VENTANA GRASA MESENT.',
+          clue2: 'En su luz proximal se identifica una imagen cálcica focal hiperdensa redondeada (apendicolito / fecalito).',
+          elimIndex: 2,
+          options: [
+            'Apendicitis aguda con apendicolito',
+            'Quiste ovárico simple izquierdo',
+            'Diverticulitis de sigmoides distal',
+            'Pielonefritis focal izquierda'
+          ],
+          correctIndex: 0,
+          pearl: 'Un apéndice > 6 mm de diámetro, paredes engrosadas con hiperrealce, estriación de la grasa adyacente y presencia de apendicolito intraluminal confirman apendicitis aguda y aumentan el riesgo de perforación.',
+          renderType: 'abd_appendix',
+          findingSpot: { x: 162, y: 215, r: 42, label: 'Apéndice >10mm + apendicolito' }
+        },
+        {
+          id: 'ab-hidronefrosis',
+          area: 'Abdomen',
+          modality: 'Uro-TC s/c',
+          difficulty: 2,
+          patient: 'Varón de 42 años con cólico lumbar izquierdo intenso irradiado a ingle y microhematuria en el sedimento.',
+          techMeta: 'W: 400 • L: 40 | BAJA DOSIS',
+          baseFinding: 'Asimetría renal manifiesta: aumento de volumen del riñón izquierdo con dilatación hipodensa del seno renal.',
+          clue1: 'Reconstrucción de contraste tisular: dilatación pielocalicial grado III y trabeculación de la grasa perirrenal izquierda.',
+          clue1Tag: 'REALCE PIELOCALICIAL',
+          clue2: 'Se sigue el uréter dilatado hasta un foco cálcico hiperdenso de 7 mm en el trayecto proximal ("signo del anillo tisular").',
+          elimIndex: 1,
+          options: [
+            'Quistes corticales simples bilaterales',
+            'Angiomiolipoma renal lipídico',
+            'Litiasis ureteral obstructiva con hidronefrosis',
+            'Riñón en herradura asintomático'
+          ],
+          correctIndex: 2,
+          pearl: 'La Uro-TC sin contraste es el estándar de oro para cólico renal. La dilatación pielocalicial + nefromegalia + edema perirrenal + "signo del anillo tisular" (edema de pared ureteral rodeando el cálculo) distinguen litiasis de flebolito pélvico.',
+          renderType: 'abd_hydro',
+          findingSpot: { x: 296, y: 180, r: 48, label: 'Hidronefrosis + lito proximal' }
+        },
+
+        // --- MAMA / MSK / FÍSICA ---
+        {
+          id: 'mm-birads5',
+          area: 'Mama / MSK / Física',
+          modality: 'Mamografía MLO',
+          difficulty: 2,
+          patient: 'Mujer de 59 años con nódulo palpable duro y adherido en cuadrante superoexterno de mama izquierda.',
+          techMeta: 'W: 4096 • L: 2048 | 28 kVp',
+          baseFinding: 'Proyección oblicua mediolateral con masa de alta densidad en el tercio posterior.',
+          clue1: 'Magnificación digital de bordes: contornos claramente espiculados con retracción del tejido fibroglandular adyacente.',
+          clue1Tag: 'MAGNIFICACIÓN BORDES',
+          clue2: 'En su interior existen microcalcificaciones pleomórficas agrupadas con distribución segmentaria.',
+          elimIndex: 0,
+          options: [
+            'Fibroadenoma hialinizado típico (BI-RADS 2)',
+            'Lesión altamente sospechosa (BI-RADS 5)',
+            'Ganglio intramamario benigno con hilio graso',
+            'Quiste simple con refuerzo posterior'
+          ],
+          correctIndex: 1,
+          pearl: 'Masa densa, irregular y espiculada asociada a microcalcificaciones pleomórficas tiene probabilidad de malignidad > 95% (BI-RADS 5). Requiere biopsia histológica con aguja gruesa (tru-cut), sin diferir.',
+          renderType: 'mammo_birads5',
+          findingSpot: { x: 256, y: 158, r: 46, label: 'Masa espiculada + microcalc.' }
+        },
+        {
+          id: 'mm-lca',
+          area: 'Mama / MSK / Física',
+          modality: 'RM Rodilla DP-FS',
+          difficulty: 2,
+          patient: 'Futbolista de 23 años. Giro brusco con pie fijo, chasquido audible y hemartrosis rápida en rodilla derecha.',
+          techMeta: 'SAGITAL T2/DP • FAT-SAT 1.5T',
+          baseFinding: 'Corte sagital intercondíleo con derrame articular voluminoso en el receso suprarrotuliano.',
+          clue1: 'Aumento de señal de médula ósea: contusión ósea clásica ("kissing contusions") en cóndilo femoral lateral y platillo tibial posterior.',
+          clue1Tag: 'MAPA EDEMA ÓSEO',
+          clue2: 'Pérdida de continuidad de las fibras hipointensas en la escotadura intercondílea y horizontalización anormal del ligamento distal.',
+          elimIndex: 3,
+          options: [
+            'Lesión aislada del tendón rotuliano',
+            'Rotura completa del ligamento cruzado anterior',
+            'Rotura exclusiva del ligamento cruzado posterior',
+            'Osteocondritis disecante de rótula'
+          ],
+          correctIndex: 1,
+          pearl: 'La discontinuidad focal de fibras + pérdida de la línea paralela al techo de Blumensaat + edema óseo en espejo (cóndilo femoral externo y borde posterior del platillo tibial) confirman rotura aguda del LCA.',
+          renderType: 'msk_acl',
+          findingSpot: { x: 222, y: 176, r: 40, label: 'Discontinuidad de fibras LCA' }
+        },
+        {
+          id: 'mm-artefacto',
+          area: 'Mama / MSK / Física',
+          modality: 'TC Física / Artefacto',
+          difficulty: 3,
+          patient: 'Paciente de 70 años en control de TC de cráneo por vértigo. Sin déficit focal. Revise la fosa posterior.',
+          techMeta: 'W: 80 • L: 40 | 120 kVp 5mm',
+          baseFinding: 'Bandas oscuras e hiperdensas alternantes que atraviesan la protuberancia entre ambos peñascos temporales.',
+          clue1: 'Mapa de atenuación policromática: las bandas coinciden exactamente en línea recta con la máxima densidad cortical ósea de ambos peñascos.',
+          clue1Tag: 'MAPA ATENUACIÓN ÓSEA',
+          clue2: 'Al reconstruir con cortes finos (1 mm) y algoritmo de corrección iterativa o mayor kVp, la banda desaparece por completo.',
+          elimIndex: 1,
+          options: [
+            'Infarto pontino isquémico bilateral agudo',
+            'Hematoma intraparenquimatoso del tronco',
+            'Artefacto de endurecimiento del haz (beam hardening)',
+            'Metástasis cerebelosa hemorrágica'
+          ],
+          correctIndex: 2,
+          pearl: 'El endurecimiento del haz (signo de Hounsfield) ocurre porque los fotones de baja energía se absorben al atravesar hueso denso (peñascos) o metal, generando estrías hipo/hiperdensas en fosa posterior. Se mitiga aumentando kVp, usando cortes finos o reconstrucción iterativa.',
+          renderType: 'phys_beam',
+          findingSpot: { x: 230, y: 204, r: 62, label: 'Bandas entre peñascos' }
+        },
+        {
+          id: 'mm-alara',
+          area: 'Mama / MSK / Física',
+          modality: 'Consola ALARA',
+          difficulty: 3,
+          patient: 'Niño de 6 años (20 kg) con sospecha de apendicitis tras ecografía no concluyente. Debe validar el protocolo TC.',
+          techMeta: 'PROTOCOLO PEDIÁTRICO • CTDIvol',
+          baseFinding: 'Se cargó por defecto el protocolo Adulto Estándar (120 kVp, 240 mAs fijos, cobertura tórax-pelvis).',
+          clue1: 'Simulación de ruido vs. dosis: bajar a 80–100 kVp y activar modulación automática de corriente (AEC) mantiene contraste diagnóstico.',
+          clue1Tag: 'SIMULACIÓN CTDIvol',
+          clue2: 'El área de interés clínica es únicamente abdomen-pelvis (o fosa ilíaca derecha con colimación ajustada). Reducir la longitud z recorta DLP directamente.',
+          elimIndex: 0,
+          options: [
+            'Mantener 120 kVp y 240 mAs fijos sin cambios',
+            'Añadir fase arterial, portal y tardía de rutina',
+            'Bajar kVp (80–100), usar AEC y acotar cobertura z',
+            'Aumentar el tiempo de rotación para triplicar dosis'
+          ],
+          correctIndex: 2,
+          pearl: 'Bajo el principio ALARA en pediatría, la dosis es proporcional a ~kVp²·⁵ y al producto mAs y longitud de barrido (DLP = CTDIvol × L). Ajustar kVp/mAs por peso, activar modulación automática y limitar el rango z a una sola fase reduce drásticamente la radiación sin perder diagnóstico.',
+          renderType: 'phys_alara',
+          findingSpot: { x: 230, y: 175, r: 78, label: 'Exceso CTDIvol vs. zona objetivo' }
+        }
+      ];
+
+      // ============================================================
+      // ESTADO GLOBAL
+      // ============================================================
+      const state = {
+        mode: 'ai', // 'ai' | 'hotseat' | 'challenge'
+        aiLevel: 'fellow',
+        areaFilter: 'Todas',
+        soundEnabled: true,
+
+        // Partida activa
+        match: null,
+        // Visor DICOM para el turno actual
+        viewer: { brightness: 0, contrast: 100, inverted: false, clue1Active: false },
+        // Selección actual del jugador humano
+        turnSelection: { choice: null, betType: 'raise' },
+        // Reto entrante validado
+        pendingChallenge: null,
+        // Guardia Express estado
+        guardia: null,
+        // Último reto generado
+        lastChallengeCode: '',
+        // Última configuración para revancha
+        lastSetup: null
+      };
+
+      // ============================================================
+      // UTILIDADES DE AUDIO WEB API
+      // ============================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!state.soundEnabled) return null;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            audioCtx = new AC();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+          return audioCtx;
+        } catch {
+          return null;
+        }
+      }
+
+      function playSound(type) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        try {
+          if (type === 'win') {
+            const notes = [523.25, 659.25, 783.99];
+            notes.forEach((freq, i) => {
+              const o = ctx.createOscillator();
+              const g = ctx.createGain();
+              o.type = 'triangle';
+              o.frequency.setValueAtTime(freq, now + i * 0.07);
+              g.gain.setValueAtTime(0.08, now + i * 0.07);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.25);
+              o.connect(g);
+              g.connect(ctx.destination);
+              o.start(now + i * 0.07);
+              o.stop(now + i * 0.07 + 0.26);
+            });
+            return;
+          }
+
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+
+          if (type === 'chip') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(1180, now);
+            osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+            osc.start(now);
+            osc.stop(now + 0.12);
+          } else if (type === 'flip') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.07);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+            osc.start(now);
+            osc.stop(now + 0.1);
+          } else if (type === 'fold') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(280, now);
+            osc.frequency.exponentialRampToValueAtTime(160, now + 0.16);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.start(now);
+            osc.stop(now + 0.19);
+          } else if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+            gain.gain.setValueAtTime(0.055, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now);
+            osc.stop(now + 0.25);
+          }
+        } catch {
+          // Silencioso si audio falla
+        }
+      }
+
+      // ============================================================
+      // UTILIDADES GENERALES
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function initialsOf(name) {
+        const parts = String(name || 'J').trim().split(/\s+/).filter(Boolean);
+        if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+        return parts[0].slice(0, 2).toUpperCase();
+      }
+
+      function getLeague(elo) {
+        return LEAGUES.find(l => elo >= l.min)?.name || 'Interno';
+      }
+
+      function getCaseById(id) {
+        return CASES_DB.find(c => c.id === id) || null;
+      }
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function normalizeName(name) {
+        return String(name || '').trim().slice(0, 24) || 'Jugador';
+      }
+
+      // ============================================================
+      // BASE64 URL-SAFE UTF-8 (CÓDIGO DE RETO)
+      // ============================================================
+      function encodeChallengePayload(obj) {
+        const json = JSON.stringify(obj);
+        const bytes = new TextEncoder().encode(json);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) {
+          bin += String.fromCharCode(bytes[i]);
+        }
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeChallengePayload(rawInput) {
+        let token = String(rawInput || '').trim();
+        if (!token) throw new Error('El código está vacío.');
+        const hashIdx = token.indexOf('#reto=');
+        const qIdx = token.indexOf('?reto=');
+        const ampIdx = token.indexOf('&reto=');
+        if (hashIdx !== -1) token = token.slice(hashIdx + 6);
+        else if (qIdx !== -1) token = token.slice(qIdx + 6).split('&')[0].split('#')[0];
+        else if (ampIdx !== -1) token = token.slice(ampIdx + 6).split('&')[0].split('#')[0];
+        token = token.trim().replace(/-/g, '+').replace(/_/g, '/');
+        while (token.length % 4 !== 0) token += '=';
+
+        const bin = atob(token);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        const json = new TextDecoder().decode(bytes);
+        const data = JSON.parse(json);
+
+        if (!data || data.v !== 1 || !Array.isArray(data.caseIds) || data.caseIds.length !== HANDS_PER_MATCH) {
+          throw new Error('Formato de código no válido o versión incompatible.');
+        }
+        if (!Array.isArray(data.hands) || data.hands.length !== HANDS_PER_MATCH) {
+          throw new Error('El código no contiene las 5 manos requeridas.');
+        }
+        for (const cid of data.caseIds) {
+          if (!getCaseById(cid)) {
+            throw new Error(`El caso "${cid}" no existe en esta versión.`);
+          }
+        }
+        return data;
+      }
+
+      // ============================================================
+      // RANKING ELO & PERSISTENCIA EN LOCALSTORAGE
+      // ============================================================
+      function emptyAreaStats() {
+        return {
+          'Tórax': { c: 0, t: 0 },
+          'Neuro': { c: 0, t: 0 },
+          'Abdomen': { c: 0, t: 0 },
+          'Mama / MSK / Física': { c: 0, t: 0 }
+        };
+      }
+
+      function loadRanking() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return {};
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch {
+          return {};
+        }
+      }
+
+      function saveRanking(map) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+        } catch {
+          // Ignorar cuotas o modo privado estricto
+        }
+      }
+
+      function getOrCreateProfile(ranking, name) {
+        const key = name.toLowerCase();
+        if (!ranking[key]) {
+          ranking[key] = {
+            name: normalizeName(name),
+            elo: 1000,
+            matches: 0,
+            wins: 0,
+            handsPlayed: 0,
+            correct: 0,
+            calibrationHits: 0,
+            calibrationTotal: 0,
+            netChips: 0,
+            areaStats: emptyAreaStats()
+          };
+        } else {
+          ranking[key].name = normalizeName(name);
+          if (!ranking[key].areaStats) ranking[key].areaStats = emptyAreaStats();
+        }
+        return ranking[key];
+      }
+
+      function getPlayerElo(name) {
+        const r = loadRanking();
+        return r[name.toLowerCase()]?.elo ?? 1000;
+      }
+
+      function computeEloDelta(playerElo, oppElos, actualScore, K = 32) {
+        if (!oppElos.length) return 0;
+        let expectedSum = 0;
+        for (const oElo of oppElos) {
+          expectedSum += 1 / (1 + Math.pow(10, (oElo - playerElo) / 400));
+        }
+        const expectedAvg = expectedSum / oppElos.length;
+        return Math.round(K * (actualScore - expectedAvg));
+      }
+
+      function renderLobbyTop3() {
+        const container = $('lobby-top3');
+        const ranking = loadRanking();
+        const list = Object.values(ranking).sort((a, b) => b.elo - a.elo).slice(0, 3);
+        if (!list.length) {
+          container.innerHTML = `<div style="padding:14px;border:1px dashed var(--border-subtle);border-radius:10px;text-align:center;font-size:0.78rem;color:var(--text-muted);">
+            Aún no hay duelos registrados. Juega tu primera partida para aparecer en la tabla.
+          </div>`;
+          return;
+        }
+        container.innerHTML = list.map((p, idx) => {
+          const acc = p.handsPlayed ? Math.round((p.correct / p.handsPlayed) * 100) : 0;
+          return `
+            <div class="top3-item">
+              <div class="top3-rank">${idx + 1}</div>
+              <div class="top3-info">
+                <div class="top3-name">${escapeHtml(p.name)}</div>
+                <div class="top3-meta">${escapeHtml(getLeague(p.elo))} • ${acc}% acierto</div>
+              </div>
+              <div class="top3-elo">${p.elo}</div>
+            </div>`;
+        }).join('');
+      }
+
+      function bestAndWorstArea(areaStats) {
+        const entries = Object.entries(areaStats || {}).filter(([, v]) => v && v.t > 0);
+        if (!entries.length) return '— / —';
+        const sorted = entries
+          .map(([area, v]) => ({ area, pct: v.c / v.t, t: v.t }))
+          .sort((a, b) => b.pct - a.pct || b.t - a.t);
+        const best = sorted[0].area.split('/')[0].trim();
+        const worst = sorted[sorted.length - 1].area.split('/')[0].trim();
+        return `${best} / ${worst}`;
+      }
+
+      function renderRankingModal() {
+        const tbody = $('ranking-table-body');
+        const ranking = loadRanking();
+        const list = Object.values(ranking).sort((a, b) => b.elo - a.elo);
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:22px;">Sin partidas registradas todavía.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = list.map((p, idx) => {
+          const acc = p.handsPlayed ? `${Math.round((p.correct / p.handsPlayed) * 100)}%` : '—';
+          const cal = p.calibrationTotal ? `${Math.round((p.calibrationHits / p.calibrationTotal) * 100)}%` : '—';
+          const netStr = (p.netChips >= 0 ? '+' : '') + p.netChips;
+          const netColor = p.netChips > 0 ? '#7ee3b6' : p.netChips < 0 ? '#f499a2' : 'var(--text-secondary)';
+          return `
+            <tr>
+              <td class="mono">${idx + 1}</td>
+              <td><strong>${escapeHtml(p.name)}</strong></td>
+              <td><span class="tag gold">${escapeHtml(getLeague(p.elo))}</span></td>
+              <td class="num" style="color:var(--gold-text);font-weight:700;">${p.elo}</td>
+              <td class="num">${p.matches} (${p.wins}V)</td>
+              <td class="num">${acc}</td>
+              <td class="num">${cal}</td>
+              <td class="num" style="color:${netColor};">${netStr}</td>
+              <td style="font-size:0.74rem;color:var(--text-secondary);">${escapeHtml(bestAndWorstArea(p.areaStats))}</td>
+            </tr>`;
+        }).join('');
+      }
+
+      // ============================================================
+      // MOTOR DE DIBUJO DICOM PROCEDURAL EN <canvas> (460x360)
+      // ============================================================
+      function drawDicomCase(canvas, caseObj, opts = {}) {
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+        const clue1 = !!opts.clue1;
+        const showdown = !!opts.showdown;
+        const brightness = Number(opts.brightness || 0);
+        const contrast = Number(opts.contrast || 100) / 100;
+        const inverted = !!opts.inverted;
+
+        // Usar canvas auxiliar para aplicar W/L (brillo, contraste, inversión) limpio sin afectar anotación de showdown
+        const off = drawDicomCase._off || document.createElement('canvas');
+        drawDicomCase._off = off;
+        off.width = W;
+        off.height = H;
+        const c = off.getContext('2d');
+
+        // Fondo oscuro radiológico
+        c.fillStyle = '#05070a';
+        c.fillRect(0, 0, W, H);
+
+        // Viñeta radial suave
+        const bgGrad = c.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 260);
+        bgGrad.addColorStop(0, '#13181f');
+        bgGrad.addColorStop(1, '#040608');
+        c.fillStyle = bgGrad;
+        c.fillRect(0, 0, W, H);
+
+        const rt = caseObj.renderType;
+
+        if (rt.startsWith('chest_')) {
+          drawChestBase(c, W, H, rt, clue1);
+        } else if (rt.startsWith('neuro_')) {
+          drawNeuroBase(c, W, H, rt, clue1);
+        } else if (rt.startsWith('abd_')) {
+          drawAbdomenBase(c, W, H, rt, clue1);
+        } else if (rt === 'mammo_birads5') {
+          drawMammo(c, W, H, clue1);
+        } else if (rt === 'msk_acl') {
+          drawMskAcl(c, W, H, clue1);
+        } else if (rt === 'phys_beam') {
+          drawBeamHardening(c, W, H, clue1);
+        } else if (rt === 'phys_alara') {
+          drawAlaraConsole(c, W, H, clue1);
+        }
+
+        // Ruido sutil cuántico realista
+        c.fillStyle = 'rgba(255,255,255,0.03)';
+        for (let i = 0; i < 420; i++) {
+          const rx = (i * 97 + caseObj.id.charCodeAt(0) * 19) % W;
+          const ry = (i * 53 + caseObj.id.charCodeAt(3) * 29) % H;
+          c.fillRect(rx, ry, 2, 2);
+        }
+
+        // Aplicar ajuste de ventana W/L
+        ctx.save();
+        ctx.fillStyle = inverted ? '#f0f3f5' : '#020507';
+        ctx.fillRect(0, 0, W, H);
+        const brPct = Math.max(30, 100 + brightness);
+        const ctPct = Math.round(contrast * 100);
+        const invPct = inverted ? 100 : 0;
+        ctx.filter = `brightness(${brPct}%) contrast(${ctPct}%) invert(${invPct}%)`;
+        ctx.drawImage(off, 0, 0);
+        ctx.restore();
+
+        // Pequeño indicador de pista 1 activa
+        if (clue1) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56,168,199,0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(8, 8, W - 16, H - 16);
+          ctx.restore();
+        }
+
+        // Anotación en Showdown
+        if (showdown && caseObj.findingSpot) {
+          const fs = caseObj.findingSpot;
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.strokeStyle = '#38a8c7';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(fs.x, fs.y, fs.r, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#d9a036';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(fs.x, fs.y, fs.r + 4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Etiqueta
+          ctx.font = '600 11px "IBM Plex Mono", monospace';
+          const tw = ctx.measureText(fs.label).width;
+          const bx = Math.min(Math.max(12, fs.x - tw / 2 - 8), W - tw - 28);
+          const by = fs.y - fs.r - 28 > 22 ? fs.y - fs.r - 28 : Math.min(H - 32, fs.y + fs.r + 10);
+          ctx.fillStyle = 'rgba(9,14,19,0.9)';
+          ctx.strokeStyle = '#d9a036';
+          ctx.lineWidth = 1;
+          ctx.fillRect(bx, by, tw + 16, 22);
+          ctx.strokeRect(bx, by, tw + 16, 22);
+          ctx.fillStyle = '#f0c368';
+          ctx.fillText(fs.label, bx + 8, by + 15);
+          ctx.restore();
+        }
+      }
+
+      function drawChestBase(c, W, H, rt, clue1) {
+        if (rt === 'chest_pe') {
+          // Corte axial de TC tórax (corazón/grandes vasos)
+          c.fillStyle = '#555d66';
+          c.beginPath();
+          c.ellipse(W / 2, H / 2 + 8, 172, 128, 0, 0, Math.PI * 2);
+          c.fill();
+
+          // Pulmones oscuros
+          c.fillStyle = clue1 ? '#040608' : '#0b0e12';
+          c.beginPath();
+          c.ellipse(152, H / 2 + 6, 68, 92, 0.15, 0, Math.PI * 2);
+          c.ellipse(308, H / 2 + 6, 68, 92, -0.15, 0, Math.PI * 2);
+          c.fill();
+
+          // Columna posterior
+          c.fillStyle = '#cfd6dd';
+          c.beginPath();
+          c.arc(W / 2, H / 2 + 95, 24, 0, Math.PI * 2);
+          c.fill();
+
+          // Esternón anterior
+          c.fillStyle = '#c8d0d8';
+          c.fillRect(W / 2 - 22, H / 2 - 116, 44, 14);
+
+          // Tronco y ramas pulmonares con contraste
+          const arterialColor = clue1 ? '#f2f7fb' : '#cfd8e0';
+          c.fillStyle = arterialColor;
+          c.beginPath();
+          c.ellipse(230, 176, 28, 34, 0, 0, Math.PI * 2);
+          c.fill();
+          // Ramas izquierda y derecha
+          c.strokeStyle = arterialColor;
+          c.lineWidth = 30;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(164, 166);
+          c.quadraticCurveTo(230, 134, 296, 168);
+          c.stroke();
+
+          // Aorta ascendente/descendente
+          c.fillStyle = '#e5edf4';
+          c.beginPath();
+          c.arc(204, 198, 21, 0, Math.PI * 2);
+          c.arc(248, 246, 17, 0, Math.PI * 2);
+          c.fill();
+
+          // Trombo en silla de montar
+          c.fillStyle = clue1 ? '#2a313a' : '#58626e';
+          c.beginPath();
+          c.ellipse(230, 152, 46, 11, 0, 0, Math.PI * 2);
+          c.fill();
+          c.beginPath();
+          c.ellipse(185, 164, 22, 8, -0.3, 0, Math.PI * 2);
+          c.ellipse(274, 164, 22, 8, 0.3, 0, Math.PI * 2);
+          c.fill();
+
+          if (clue1) {
+            c.strokeStyle = '#6ecae3';
+            c.lineWidth = 1.5;
+            c.setLineDash([4, 3]);
+            c.beginPath();
+            c.ellipse(230, 154, 58, 22, 0, 0, Math.PI * 2);
+            c.stroke();
+            c.setLineDash([]);
+          }
+          return;
+        }
+
+        // RX Tórax AP/PA clásico
+        const shiftX = rt === 'chest_pneumo' ? 24 : rt === 'chest_effusion' ? -14 : 0;
+
+        // Silueta torácica / caja costal
+        c.fillStyle = '#2d333a';
+        c.beginPath();
+        c.ellipse(W / 2, 190, 162, 146, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Clavículas
+        c.strokeStyle = '#b4bdc7';
+        c.lineWidth = 6;
+        c.beginPath();
+        c.moveTo(118, 86);
+        c.quadraticCurveTo(185, 98, 224, 96);
+        c.moveTo(342, 86);
+        c.quadraticCurveTo(275, 98, 236, 96);
+        c.stroke();
+
+        // Campos pulmonares
+        c.fillStyle = '#12171d';
+        // Derecho (izquierda en pantalla)
+        c.beginPath();
+        c.moveTo(212, 86);
+        c.quadraticCurveTo(132, 92, 108, 178);
+        c.quadraticCurveTo(100, 260, 128, 286);
+        c.quadraticCurveTo(178, 258, 214, 270);
+        c.closePath();
+        c.fill();
+
+        // Izquierdo (derecha en pantalla)
+        c.beginPath();
+        c.moveTo(248, 86);
+        c.quadraticCurveTo(328, 92, 352, 178);
+        c.quadraticCurveTo(360, 260, 332, 286);
+        c.quadraticCurveTo(282, 258, 246, 270);
+        c.closePath();
+        c.fill();
+
+        // Trama vascular (normal)
+        c.strokeStyle = 'rgba(180,192,206,0.28)';
+        c.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          c.beginPath();
+          c.moveTo(192, 145 + i * 16);
+          c.lineTo(130 + i * 5, 118 + i * 24);
+          c.stroke();
+          if (rt !== 'chest_pneumo') {
+            c.beginPath();
+            c.moveTo(268, 145 + i * 16);
+            c.lineTo(330 - i * 5, 118 + i * 24);
+            c.stroke();
+          }
+        }
+
+        // Costillas posteriores sutiles
+        c.strokeStyle = 'rgba(200,210,220,0.22)';
+        c.lineWidth = 5;
+        for (let r = 0; r < 6; r++) {
+          const y = 108 + r * 28;
+          c.beginPath();
+          c.arc(230, y + 40, 118 + r * 3, Math.PI * 1.18, Math.PI * 1.44);
+          c.stroke();
+          c.beginPath();
+          c.arc(230, y + 40, 118 + r * 3, Math.PI * 1.56, Math.PI * 1.82);
+          c.stroke();
+        }
+
+        // Tráquea
+        c.fillStyle = '#090c10';
+        c.fillRect(223 + shiftX * 0.45, 58, 14, 72);
+
+        // Corazón / mediastino
+        c.fillStyle = '#c5ced7';
+        c.beginPath();
+        c.ellipse(222 + shiftX, 212, 42 + (rt === 'chest_edema' ? 20 : 0), 54, -0.25, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.arc(232 + shiftX * 0.7, 134, 24, 0, Math.PI * 2);
+        c.fill();
+
+        if (rt === 'chest_pneumo') {
+          // Hemitórax izquierdo hiperlucente
+          c.fillStyle = clue1 ? '#010203' : '#050709';
+          c.beginPath();
+          c.moveTo(286, 94);
+          c.quadraticCurveTo(352, 108, 358, 198);
+          c.quadraticCurveTo(356, 286, 310, 294);
+          c.lineTo(270, 232);
+          c.closePath();
+          c.fill();
+          // Pulmón colapsado
+          c.fillStyle = '#8b96a3';
+          c.beginPath();
+          c.ellipse(268, 178, 22, 48, 0.1, 0, Math.PI * 2);
+          c.fill();
+          // Línea pleural visceral
+          c.strokeStyle = clue1 ? '#e8f7fc' : '#b8c4cf';
+          c.lineWidth = clue1 ? 2.8 : 1.6;
+          c.beginPath();
+          c.moveTo(282, 114);
+          c.quadraticCurveTo(300, 176, 280, 240);
+          c.stroke();
+        } else if (rt === 'chest_effusion') {
+          // Derrame pleural derecho con signo del menisco
+          const grad = c.createLinearGradient(100, 165, 100, 295);
+          grad.addColorStop(0, clue1 ? '#d7e2ec' : '#aeb9c4');
+          grad.addColorStop(1, '#dce3ea');
+          c.fillStyle = grad;
+          c.beginPath();
+          c.moveTo(106, 152);
+          c.quadraticCurveTo(132, 212, 216, 208);
+          c.lineTo(216, 290);
+          c.lineTo(104, 290);
+          c.closePath();
+          c.fill();
+          if (clue1) {
+            c.strokeStyle = '#6ecae3';
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(106, 152);
+            c.quadraticCurveTo(132, 212, 216, 208);
+            c.stroke();
+          }
+        } else if (rt === 'chest_edema') {
+          // Opacidades perihiliares en alas de mariposa
+          const edGradL = c.createRadialGradient(184, 178, 8, 176, 178, 56);
+          edGradL.addColorStop(0, clue1 ? 'rgba(235,242,248,0.92)' : 'rgba(205,215,224,0.75)');
+          edGradL.addColorStop(1, 'rgba(205,215,224,0)');
+          c.fillStyle = edGradL;
+          c.beginPath();
+          c.arc(182, 178, 60, 0, Math.PI * 2);
+          c.fill();
+
+          const edGradR = c.createRadialGradient(278, 178, 8, 286, 178, 56);
+          edGradR.addColorStop(0, clue1 ? 'rgba(235,242,248,0.92)' : 'rgba(205,215,224,0.75)');
+          edGradR.addColorStop(1, 'rgba(205,215,224,0)');
+          c.fillStyle = edGradR;
+          c.beginPath();
+          c.arc(280, 178, 60, 0, Math.PI * 2);
+          c.fill();
+
+          if (clue1) {
+            // Líneas B de Kerley en bases
+            c.strokeStyle = '#e5f1f8';
+            c.lineWidth = 1.8;
+            for (let k = 0; k < 4; k++) {
+              c.beginPath();
+              c.moveTo(108, 224 + k * 11);
+              c.lineTo(132, 224 + k * 11);
+              c.moveTo(352, 224 + k * 11);
+              c.lineTo(328, 224 + k * 11);
+              c.stroke();
+            }
+          }
+        }
+      }
+
+      function drawNeuroBase(c, W, H, rt, clue1) {
+        const cx = W / 2;
+        const cy = H / 2;
+        const midShift = rt === 'neuro_epidural' ? 14 : rt === 'neuro_subdural' ? 12 : 0;
+
+        // Calota ósea
+        c.fillStyle = '#d4dde6';
+        c.beginPath();
+        c.ellipse(cx, cy, 114, 138, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Parénquima cerebral
+        c.fillStyle = clue1 && rt === 'neuro_stroke' ? '#1c232c' : '#535b64';
+        c.beginPath();
+        c.ellipse(cx, cy, 102, 126, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Surcos sutiles
+        c.strokeStyle = 'rgba(22,27,34,0.45)';
+        c.lineWidth = 3;
+        for (let i = 0; i < 6; i++) {
+          const ang = -0.9 + i * 0.35;
+          c.beginPath();
+          c.arc(cx, cy, 88, ang, ang + 0.18);
+          c.stroke();
+          c.beginPath();
+          c.arc(cx, cy, 88, Math.PI - ang - 0.18, Math.PI - ang);
+          c.stroke();
+        }
+
+        // Línea media (hoz)
+        c.strokeStyle = '#9aa5b1';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(cx, cy - 122);
+        c.quadraticCurveTo(cx + midShift, cy, cx, cy + 122);
+        c.stroke();
+
+        // Ventrículos laterales (si no es corte basal HSA)
+        if (rt !== 'neuro_sah') {
+          c.fillStyle = '#181e24';
+          c.beginPath();
+          c.ellipse(cx - 18 + midShift * 0.7, cy - 8, 12, 34, 0.25, 0, Math.PI * 2);
+          c.ellipse(cx + 18 + midShift * 0.7, cy - 8, 12, 34, -0.25, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        if (rt === 'neuro_epidural') {
+          // Hematoma biconvexo (lente)
+          c.fillStyle = '#f2f5f7';
+          c.beginPath();
+          c.moveTo(136, 126);
+          c.quadraticCurveTo(116, 174, 138, 222);
+          c.quadraticCurveTo(188, 174, 136, 126);
+          c.closePath();
+          c.fill();
+
+          if (clue1) {
+            // Línea de fractura temporal
+            c.strokeStyle = '#090e13';
+            c.lineWidth = 3;
+            c.beginPath();
+            c.moveTo(106, 162);
+            c.lineTo(132, 170);
+            c.lineTo(114, 186);
+            c.stroke();
+            c.strokeStyle = '#e0f4fa';
+            c.lineWidth = 1;
+            c.strokeRect(102, 152, 36, 40);
+          }
+        } else if (rt === 'neuro_subdural') {
+          // Hematoma en semiluna cruzando sutura
+          c.fillStyle = clue1 ? '#f8fafc' : '#e6ecf2';
+          c.beginPath();
+          c.arc(cx, cy, 100, Math.PI * 0.62, Math.PI * 1.44);
+          c.quadraticCurveTo(164, cy, 194, cy + 92);
+          c.closePath();
+          c.fill();
+        } else if (rt === 'neuro_stroke') {
+          // Hipodensidad territorio ACM izquierda (derecha en pantalla)
+          c.fillStyle = clue1 ? '#f4fbff' : '#3a4149';
+          c.beginPath();
+          c.ellipse(282, 180, 40, 56, -0.1, 0, Math.PI * 2);
+          c.fill();
+          if (clue1) {
+            // DWI hiperintenso
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            c.ellipse(282, 180, 32, 46, -0.1, 0, Math.PI * 2);
+            c.fill();
+          }
+          // Signo de la cuerda ACM hiperdensa
+          c.strokeStyle = clue1 ? '#38a8c7' : '#e8eff5';
+          c.lineWidth = 6;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(240, 184);
+          c.lineTo(278, 176);
+          c.stroke();
+        } else if (rt === 'neuro_sah') {
+          // Tronco encefálico
+          c.fillStyle = '#3c434a';
+          c.beginPath();
+          c.arc(cx, cy + 20, 26, 0, Math.PI * 2);
+          c.fill();
+
+          // Estrella basal hiperdensa (cisterna supraselar + silvianas)
+          c.fillStyle = clue1 ? '#ffffff' : '#ebf1f7';
+          c.beginPath();
+          c.moveTo(cx, cy - 30);
+          c.lineTo(cx + 16, cy - 8);
+          c.lineTo(cx + 58, cy - 2);
+          c.lineTo(cx + 22, cy + 12);
+          c.lineTo(cx + 36, cy + 44);
+          c.lineTo(cx, cy + 22);
+          c.lineTo(cx - 36, cy + 44);
+          c.lineTo(cx - 22, cy + 12);
+          c.lineTo(cx - 58, cy - 2);
+          c.lineTo(cx - 16, cy - 8);
+          c.closePath();
+          c.fill();
+        }
+      }
+
+      function drawAbdomenBase(c, W, H, rt, clue1) {
+        if (rt === 'abd_freeair') {
+          // Bases pulmonares oscuras + cúpulas diafragmáticas
+          c.fillStyle = '#181f26';
+          c.fillRect(60, 40, W - 120, 150);
+
+          // Abdomen inferior / hígado denso
+          c.fillStyle = '#9aa5b1';
+          c.beginPath();
+          c.moveTo(68, 210);
+          c.quadraticCurveTo(155, 162, 230, 198);
+          c.quadraticCurveTo(305, 164, 392, 210);
+          c.lineTo(392, 320);
+          c.lineTo(68, 320);
+          c.closePath();
+          c.fill();
+
+          // Cúpula diafragmática fina (línea blanca)
+          c.strokeStyle = '#e5edf4';
+          c.lineWidth = 4;
+          c.beginPath();
+          c.moveTo(76, 198);
+          c.quadraticCurveTo(156, 146, 230, 194);
+          c.quadraticCurveTo(304, 150, 384, 198);
+          c.stroke();
+
+          // Aire libre subdiafragmático (semiluna negra)
+          c.fillStyle = clue1 ? '#000000' : '#080b0f';
+          c.beginPath();
+          c.moveTo(92, 192);
+          c.quadraticCurveTo(156, 154, 218, 190);
+          c.quadraticCurveTo(156, 178, 92, 192);
+          c.fill();
+
+          c.beginPath();
+          c.moveTo(244, 190);
+          c.quadraticCurveTo(304, 156, 366, 192);
+          c.quadraticCurveTo(304, 176, 244, 190);
+          c.fill();
+
+          // Corazón encima
+          c.fillStyle = '#c0cad4';
+          c.beginPath();
+          c.ellipse(234, 118, 44, 52, -0.2, 0, Math.PI * 2);
+          c.fill();
+          return;
+        }
+
+        if (rt === 'abd_volvulus') {
+          // Cavidad abdominal
+          c.fillStyle = '#4f5963';
+          c.beginPath();
+          c.roundRect(72, 34, W - 144, H - 68, 56);
+          c.fill();
+
+          // Columna
+          c.fillStyle = '#9aa4af';
+          for (let i = 0; i < 6; i++) {
+            c.fillRect(W / 2 - 16, 62 + i * 40, 32, 26);
+          }
+
+          // Grano de café (asa sigmoides gigante en U invertida)
+          c.save();
+          c.translate(228, 190);
+          c.rotate(-0.24);
+          c.fillStyle = clue1 ? '#06080b' : '#12161c';
+          c.beginPath();
+          c.ellipse(0, 0, 82, 118, 0, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = '#dde5ed';
+          c.lineWidth = clue1 ? 6 : 4;
+          c.stroke();
+
+          // Línea blanca central (dos paredes mediales adosadas)
+          c.beginPath();
+          c.moveTo(0, -112);
+          c.lineTo(0, 112);
+          c.stroke();
+          c.restore();
+          return;
+        }
+
+        // TC Axial Abdomen (apendicitis o hidronefrosis)
+        c.fillStyle = '#2c333b';
+        c.beginPath();
+        c.ellipse(W / 2, H / 2, 168, 118, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Grasa peritoneal
+        c.fillStyle = '#151a20';
+        c.beginPath();
+        c.ellipse(W / 2, H / 2, 148, 98, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Vértebra lumbar posterior
+        c.fillStyle = '#d4dde6';
+        c.beginPath();
+        c.arc(W / 2, H / 2 + 64, 24, 0, Math.PI * 2);
+        c.fill();
+
+        if (rt === 'abd_appendix') {
+          // Asas intestinales
+          c.fillStyle = '#58626e';
+          c.beginPath();
+          c.ellipse(246, 152, 42, 32, 0, 0, Math.PI * 2);
+          c.ellipse(308, 196, 36, 28, 0, 0, Math.PI * 2);
+          c.fill();
+
+          // Estriación inflamatoria grasa FID
+          if (clue1) {
+            const g = c.createRadialGradient(162, 212, 10, 162, 212, 54);
+            g.addColorStop(0, 'rgba(195,210,224,0.45)');
+            g.addColorStop(1, 'rgba(195,210,224,0)');
+            c.fillStyle = g;
+            c.beginPath();
+            c.arc(162, 212, 54, 0, Math.PI * 2);
+            c.fill();
+          }
+
+          // Apéndice dilatado > 10mm
+          c.strokeStyle = '#cfd8e0';
+          c.lineWidth = 22;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(138, 186);
+          c.quadraticCurveTo(166, 212, 184, 224);
+          c.stroke();
+
+          c.strokeStyle = '#252c35';
+          c.lineWidth = 12;
+          c.beginPath();
+          c.moveTo(138, 186);
+          c.quadraticCurveTo(166, 212, 184, 224);
+          c.stroke();
+
+          // Apendicolito cálcico
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(156, 204, 6.5, 0, Math.PI * 2);
+          c.fill();
+        } else if (rt === 'abd_hydro') {
+          // Riñón derecho normal
+          c.fillStyle = '#9aa6b2';
+          c.beginPath();
+          c.ellipse(158, 180, 32, 42, 0.2, 0, Math.PI * 2);
+          c.fill();
+
+          // Riñón izquierdo hidronefrótico
+          c.fillStyle = '#a4b0bc';
+          c.beginPath();
+          c.ellipse(298, 180, 46, 54, -0.2, 0, Math.PI * 2);
+          c.fill();
+
+          // Pelvis y cálices dilatados hipodensos
+          c.fillStyle = clue1 ? '#0e141a' : '#262f38';
+          c.beginPath();
+          c.ellipse(294, 180, 26, 30, -0.1, 0, Math.PI * 2);
+          c.arc(318, 158, 12, 0, Math.PI * 2);
+          c.arc(322, 182, 12, 0, Math.PI * 2);
+          c.arc(314, 204, 11, 0, Math.PI * 2);
+          c.fill();
+
+          // Cálculo cálcico hiperdenso
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.arc(266, 204, 6, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      function drawMammo(c, W, H, clue1) {
+        // Silueta mama MLO
+        c.fillStyle = '#2e343b';
+        c.beginPath();
+        c.moveTo(96, 34);
+        c.lineTo(290, 34);
+        c.quadraticCurveTo(372, 146, 320, 240);
+        c.quadraticCurveTo(230, 316, 96, 326);
+        c.closePath();
+        c.fill();
+
+        // Tejido fibroglandular sutil
+        const fib = c.createRadialGradient(220, 170, 20, 220, 170, 110);
+        fib.addColorStop(0, 'rgba(180,190,200,0.28)');
+        fib.addColorStop(1, 'rgba(80,90,100,0)');
+        c.fillStyle = fib;
+        c.fillRect(96, 34, 260, 290);
+
+        // Masa espiculada BI-RADS 5
+        c.save();
+        c.translate(256, 158);
+        c.strokeStyle = clue1 ? '#f4f8fb' : '#cfd7df';
+        c.lineWidth = clue1 ? 2.6 : 1.8;
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const len = 24 + (i % 3) * 14;
+          c.beginPath();
+          c.moveTo(0, 0);
+          c.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+          c.stroke();
+        }
+        c.fillStyle = '#f0f5f9';
+        c.beginPath();
+        c.ellipse(0, 0, 20, 16, 0.3, 0, Math.PI * 2);
+        c.fill();
+
+        // Microcalcificaciones pleomórficas agrupadas
+        if (clue1) {
+          c.fillStyle = '#ffffff';
+          const pts = [[-8, -6], [4, -10], [10, 2], [-3, 9], [14, -4], [-14, 4], [2, 1]];
+          pts.forEach(([px, py]) => {
+            c.fillRect(px, py, 2.5, 2.5);
+          });
+        }
+        c.restore();
+      }
+
+      function drawMskAcl(c, W, H, clue1) {
+        // Fémur distal (arriba)
+        c.fillStyle = clue1 ? '#707b87' : '#8d97a3';
+        c.beginPath();
+        c.roundRect(156, 40, 132, 108, 42);
+        c.fill();
+
+        // Tibia proximal (abajo)
+        c.beginPath();
+        c.roundRect(160, 202, 136, 118, 28);
+        c.fill();
+
+        // Edema óseo kissing contusions (clue1)
+        if (clue1) {
+          const g1 = c.createRadialGradient(204, 128, 6, 204, 128, 34);
+          g1.addColorStop(0, 'rgba(240,248,255,0.92)');
+          g1.addColorStop(1, 'rgba(240,248,255,0)');
+          c.fillStyle = g1;
+          c.beginPath();
+          c.arc(204, 128, 34, 0, Math.PI * 2);
+          c.fill();
+
+          const g2 = c.createRadialGradient(252, 218, 6, 252, 218, 30);
+          g2.addColorStop(0, 'rgba(240,248,255,0.92)');
+          g2.addColorStop(1, 'rgba(240,248,255,0)');
+          c.fillStyle = g2;
+          c.beginPath();
+          c.arc(252, 218, 30, 0, Math.PI * 2);
+          c.fill();
+        }
+
+        // Derrame suprarrotuliano hiperintenso
+        c.fillStyle = '#dde9f2';
+        c.beginPath();
+        c.ellipse(142, 104, 16, 48, 0.25, 0, Math.PI * 2);
+        c.fill();
+
+        // Rótula
+        c.fillStyle = '#798490';
+        c.beginPath();
+        c.ellipse(122, 168, 20, 32, 0.1, 0, Math.PI * 2);
+        c.fill();
+
+        // Ligamento cruzado anterior ROTO (discontinuidad con señal blanca)
+        c.strokeStyle = '#090d11';
+        c.lineWidth = 10;
+        c.beginPath();
+        c.moveTo(250, 146);
+        c.lineTo(232, 166);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(214, 186);
+        c.lineTo(196, 204);
+        c.stroke();
+
+        // Foco líquido en la brecha
+        c.fillStyle = '#f1f7fc';
+        c.beginPath();
+        c.arc(223, 176, 8, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      function drawBeamHardening(c, W, H, clue1) {
+        const cx = W / 2;
+        const cy = H / 2;
+        // Cráneo posterior
+        c.fillStyle = '#dce4ec';
+        c.beginPath();
+        c.ellipse(cx, cy, 114, 130, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#58616a';
+        c.beginPath();
+        c.ellipse(cx, cy, 100, 116, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Peñascos temporales muy densos
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.ellipse(146, 204, 30, 20, 0.45, 0, Math.PI * 2);
+        c.ellipse(314, 204, 30, 20, -0.45, 0, Math.PI * 2);
+        c.fill();
+
+        // Bandas lineales oscuras y claras alternantes entre peñascos
+        for (let i = -2; i <= 2; i++) {
+          c.strokeStyle = i % 2 === 0 ? 'rgba(10,14,18,0.85)' : 'rgba(225,235,244,0.68)';
+          c.lineWidth = clue1 ? 7 : 5;
+          c.beginPath();
+          c.moveTo(156, 204 + i * 9);
+          c.lineTo(304, 204 + i * 9);
+          c.stroke();
+        }
+        if (clue1) {
+          c.strokeStyle = '#6ecae3';
+          c.setLineDash([4, 4]);
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(126, 204);
+          c.lineTo(334, 204);
+          c.stroke();
+          c.setLineDash([]);
+        }
+      }
+
+      function drawAlaraConsole(c, W, H, clue1) {
+        // Silueta pediátrica y rango de barrido Z
+        c.fillStyle = '#313a44';
+        c.beginPath();
+        c.ellipse(W / 2, 180, 92, 132, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Caja de barrido excesiva (Adulto estándar)
+        c.strokeStyle = '#e07a84';
+        c.lineWidth = 2.5;
+        c.setLineDash([6, 4]);
+        c.strokeRect(118, 56, 224, 248);
+        c.setLineDash([]);
+
+        // Zona objetivo real (abdomen-pelvis)
+        c.strokeStyle = clue1 ? '#6ee6b2' : '#7acae0';
+        c.lineWidth = 2.5;
+        c.strokeRect(138, 170, 184, 110);
+
+        // Gráfico barra CTDIvol dentro del visor
+        c.font = '600 12px "IBM Plex Mono", monospace';
+        c.fillStyle = '#e8eef3';
+        c.fillText('CTDIvol actual: 18.4 mGy (ADULTO)', 96, 38);
+        c.fillStyle = '#f0c368';
+        c.fillText(clue1 ? 'Objetivo ALARA: 3.1 mGy (-83%)' : 'Barrido excesivo: Tórax → Pelvis', 102, 332);
+      }
+
+      // ============================================================
+      // CONTROL DE VISTAS Y MODALES
+      // ============================================================
+      const VIEWS = ['view-lobby', 'view-privacy', 'view-table', 'view-showdown', 'view-summary'];
+      function showView(viewId) {
+        VIEWS.forEach(v => $(v).classList.toggle('hidden', v !== viewId));
+      }
+
+      function updateHeaderHud() {
+        const m = state.match;
+        if (!m) {
+          $('hud-hand').textContent = '—';
+          $('hud-pot').textContent = '0';
+          $('hud-carryover').textContent = '0';
+          return;
+        }
+        const handNum = Math.min(m.handIndex + 1, m.cases.length);
+        $('hud-hand').textContent = `${handNum} / ${m.cases.length}`;
+        $('hud-pot').textContent = `${m.currentPot} f.`;
+        $('hud-carryover').textContent = `${m.carryoverPot} f.`;
+      }
+
+      // ============================================================
+      // MOTOR DEL JUEGO: CONFIGURACIÓN E INICIO
+      // ============================================================
+      function updateDeckHint() {
+        if (state.mode === 'challenge' && state.pendingChallenge) {
+          $('lobby-deck-hint').textContent = `Reto validado de ${state.pendingChallenge.challenger} (5 manos fijas).`;
+          $('config-area-wrap').classList.add('hidden');
+          return;
+        }
+        $('config-area-wrap').classList.remove('hidden');
+        const pool = state.areaFilter === 'Todas'
+          ? CASES_DB
+          : CASES_DB.filter(c => c.area === state.areaFilter);
+        const info = pool.length >= HANDS_PER_MATCH
+          ? `5 manos de ${pool.length} casos (${state.areaFilter}).`
+          : `${pool.length} de ${state.areaFilter} + relleno aleatorio hasta 5 manos.`;
+        $('lobby-deck-hint').textContent = `Mazo listo: ${info}`;
+      }
+
+      function buildDeck(areaFilter) {
+        if (areaFilter === 'Todas') return shuffle(CASES_DB).slice(0, HANDS_PER_MATCH);
+        const primary = shuffle(CASES_DB.filter(c => c.area === areaFilter));
+        const fill = shuffle(CASES_DB.filter(c => c.area !== areaFilter));
+        return primary.concat(fill).slice(0, HANDS_PER_MATCH);
+      }
+
+      function startMatch(overrideSetup = null) {
+        ensureAudio();
+        const setup = overrideSetup || {
+          mode: state.mode,
+          aiLevel: state.aiLevel,
+          areaFilter: state.areaFilter,
+          playerCount: parseInt($('select-player-count').value, 10) || 2,
+          aiPlayerName: normalizeName($('input-ai-player-name').value),
+          chalPlayerName: normalizeName($('input-chal-player-name').value),
+          hsNames: [0, 1, 2, 3].map(i => normalizeName($(`hs-name-${i}`).value)),
+          incomingChallenge: state.mode === 'challenge' ? state.pendingChallenge : null
+        };
+        state.lastSetup = setup;
+
+        let players = [];
+        let cases = [];
+
+        if (setup.mode === 'ai') {
+          const ai = AI_PROFILES[setup.aiLevel] || AI_PROFILES.fellow;
+          players = [
+            makePlayer(setup.aiPlayerName, false, getPlayerElo(setup.aiPlayerName)),
+            makePlayer(ai.name, true, ai.elo, ai)
+          ];
+          cases = buildDeck(setup.areaFilter);
+        } else if (setup.mode === 'hotseat') {
+          const cnt = Math.max(2, Math.min(4, setup.playerCount));
+          const used = new Set();
+          for (let i = 0; i < cnt; i++) {
+            let nm = setup.hsNames[i] || `Jugador ${i + 1}`;
+            if (used.has(nm.toLowerCase())) nm = `${nm} (${i + 1})`;
+            used.add(nm.toLowerCase());
+            players.push(makePlayer(nm, false, getPlayerElo(nm)));
+          }
+          cases = buildDeck(setup.areaFilter);
+        } else {
+          // challenge mode
+          if (setup.incomingChallenge) {
+            const ch = setup.incomingChallenge;
+            players = [
+              makePlayer(setup.chalPlayerName, false, getPlayerElo(setup.chalPlayerName)),
+              makePlayer(`${ch.challenger} (Reto)`, true, ch.challengerElo || 1000, null, ch.hands)
+            ];
+            cases = ch.caseIds.map(id => getCaseById(id));
+          } else {
+            // Jugador crea un reto en solitario contra fantasma de referencia Staff
+            players = [
+              makePlayer(setup.chalPlayerName, false, getPlayerElo(setup.chalPlayerName))
+            ];
+            cases = buildDeck(setup.areaFilter);
+          }
+        }
+
+        state.match = {
+          mode: setup.mode,
+          areaFilter: setup.areaFilter,
+          incomingChallenge: setup.incomingChallenge || null,
+          players,
+          cases,
+          handIndex: 0,
+          turnIndex: 0,
+          carryoverPot: 0,
+          currentPot: 0,
+          handActions: [],
+          recordedHumanHands: [],
+          turnStartedAt: Date.now()
+        };
+
+        playSound('flip');
+        beginHand();
+      }
+
+      function makePlayer(name, isAi, elo, aiProfile = null, ghostHands = null) {
+        return {
+          name,
+          initials: initialsOf(name),
+          isAi,
+          isGhost: !!ghostHands,
+          aiProfile,
+          ghostHands,
+          startElo: elo,
+          chips: STARTING_CHIPS,
+          wins: 0,
+          correct: 0,
+          handsPlayed: 0,
+          calibrationHits: 0,
+          calibrationTotal: 0,
+          areaStats: emptyAreaStats()
+        };
+      }
+
+      // ============================================================
+      // SALVAVIDAS PEDAGÓGICO: TURNO DE GUARDIA EXPRESS
+      // ============================================================
+      function maybeTriggerGuardia(callback) {
+        const m = state.match;
+        const bankrupt = m.players.find(p => !p.isAi && p.chips <= 0);
+        if (!bankrupt) {
+          callback();
+          return;
+        }
+        const matchIds = new Set(m.cases.map(c => c.id));
+        const extraPool = shuffle(CASES_DB.filter(c => !matchIds.has(c.id)));
+        const questions = extraPool.slice(0, 2);
+        state.guardia = {
+          player: bankrupt,
+          questions,
+          answers: questions.map(() => null),
+          earned: 0,
+          onDone: callback
+        };
+        renderGuardiaModal();
+        $('modal-guardia').classList.remove('hidden');
+      }
+
+      function renderGuardiaModal() {
+        const g = state.guardia;
+        $('guardia-intro').textContent = `${g.player.name} llegó a 0 fichas. Responde 2 preguntas rápidas para recargar banca (+100 fichas por acierto, mínimo +100 al completar).`;
+        const box = $('guardia-questions');
+        box.innerHTML = g.questions.map((q, qi) => {
+          const ans = g.answers[qi];
+          const optsHtml = q.options.map((opt, oi) => {
+            let cls = 'option-btn';
+            if (ans !== null) {
+              if (oi === q.correctIndex) cls += ' selected';
+              else if (oi === ans) cls += ' eliminated';
+            }
+            return `<button type="button" class="${cls}" data-g-qi="${qi}" data-g-oi="${oi}" ${ans !== null ? 'disabled' : ''}>
+              <span class="opt-key">${'ABCD'[oi]}</span>
+              <span>${escapeHtml(opt)}</span>
+            </button>`;
+          }).join('');
+          const fb = ans !== null
+            ? `<div class="guardia-feedback"><strong>${ans === q.correctIndex ? '✅ Correcto (+100 fichas).' : 'ℹ️ Revisión.'}</strong> ${escapeHtml(q.pearl)}</div>`
+            : '';
+          return `<div class="guardia-q">
+            <h4>${qi + 1}. [${escapeHtml(q.area)}] ${escapeHtml(q.patient)}</h4>
+            <div class="options-list">${optsHtml}</div>
+            ${fb}
+          </div>`;
+        }).join('');
+
+        box.querySelectorAll('button[data-g-qi]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const qi = parseInt(btn.dataset.gQi, 10);
+            const oi = parseInt(btn.dataset.gOi, 10);
+            if (g.answers[qi] !== null) return;
+            g.answers[qi] = oi;
+            if (oi === g.questions[qi].correctIndex) {
+              g.earned += 100;
+              playSound('chip');
+            } else {
+              playSound('error');
+            }
+            renderGuardiaModal();
+          });
+        });
+
+        const done = g.answers.every(a => a !== null);
+        const totalGrant = Math.max(100, g.earned);
+        const fBtn = $('btn-finish-guardia');
+        fBtn.disabled = !done;
+        fBtn.textContent = done ? `Volver a la mesa (+${totalGrant} fichas)` : 'Responde las 2 preguntas';
+      }
+
+      // ============================================================
+      // FLUJO DE MANO, ANTE Y TURNOS
+      // ============================================================
+      function beginHand() {
+        maybeTriggerGuardia(() => {
+          const m = state.match;
+          m.handActions = m.players.map(() => null);
+          m.currentPot = m.carryoverPot;
+          m.turnIndex = 0;
+
+          // Cobrar ante obligatorio a cada jugador
+          m.players.forEach((p, idx) => {
+            const ante = Math.min(p.chips, ANTE_AMOUNT);
+            p.chips -= ante;
+            m.currentPot += ante;
+            m.handActions[idx] = {
+              playerIdx: idx,
+              antePaid: ante,
+              cluesBought: 0,
+              clue1: false,
+              clue2: false,
+              clueCost: 0,
+              eliminatedIdx: null,
+              choice: null,
+              betType: null,
+              betAmount: 0,
+              folded: false,
+              timeSec: 0,
+              done: false
+            };
+          });
+
+          updateHeaderHud();
+          advanceToTurn(0);
+        });
+      }
+
+      function advanceToTurn(idx) {
+        const m = state.match;
+        if (idx >= m.players.length) {
+          resolveShowdown();
+          return;
+        }
+        m.turnIndex = idx;
+        const player = m.players[idx];
+
+        if (player.isAi) {
+          if (player.isGhost) executeGhostTurn(idx);
+          else executeAiTurn(idx);
+          advanceToTurn(idx + 1);
+          return;
+        }
+
+        // Reiniciar visor DICOM y selección privada para este humano
+        state.viewer = { brightness: 0, contrast: 100, inverted: false, clue1Active: false };
+        state.turnSelection = { choice: null, betType: player.chips >= 100 ? 'raise' : player.chips >= 40 ? 'call' : 'allin' };
+        m.turnStartedAt = Date.now();
+
+        if (m.mode === 'hotseat') {
+          $('privacy-avatar').textContent = player.initials;
+          $('privacy-title').textContent = `Pasa el control a ${player.name}`;
+          $('privacy-hand').textContent = `Mano ${m.handIndex + 1} / ${m.cases.length}`;
+          $('privacy-chips').textContent = `Banca tras ante: ${player.chips} fichas`;
+          showView('view-privacy');
+        } else {
+          renderTableTurn();
+          showView('view-table');
+        }
+      }
+
+      function executeAiTurn(idx) {
+        const m = state.match;
+        const p = m.players[idx];
+        const act = m.handActions[idx];
+        const cs = m.cases[m.handIndex];
+        const prof = p.aiProfile;
+
+        // Decidir compra de pistas
+        const diffPenalty = (cs.difficulty - 1) * 0.1;
+        if (p.chips >= CLUE1_COST + 40 && Math.random() < prof.clueProb + diffPenalty) {
+          p.chips -= CLUE1_COST;
+          m.currentPot += CLUE1_COST;
+          act.clue1 = true;
+          act.cluesBought += 1;
+          act.clueCost += CLUE1_COST;
+        }
+        if (p.chips >= CLUE2_COST + 40 && cs.difficulty >= 2 && Math.random() < prof.clueProb * 0.65) {
+          p.chips -= CLUE2_COST;
+          m.currentPot += CLUE2_COST;
+          act.clue2 = true;
+          act.cluesBought += 1;
+          act.clueCost += CLUE2_COST;
+          act.eliminatedIdx = cs.elimIndex;
+        }
+
+        const effectiveAcc = Math.min(0.95, prof.baseAcc - diffPenalty + act.cluesBought * 0.08);
+        const willBeRight = Math.random() < effectiveAcc;
+        if (willBeRight) {
+          act.choice = cs.correctIndex;
+        } else {
+          const wrongs = [0, 1, 2, 3].filter(i => i !== cs.correctIndex && i !== act.eliminatedIdx);
+          act.choice = wrongs[Math.floor(Math.random() * wrongs.length)];
+        }
+
+        // Apuesta calibrada
+        const roll = Math.random();
+        let betType = 'call';
+        if (p.chips === 0) {
+          betType = 'allin';
+        } else if (willBeRight) {
+          if (roll < 0.20 + prof.aggression * 0.25 && p.chips >= 200) betType = 'strong';
+          else if (roll < 0.80 && p.chips >= 100) betType = 'raise';
+          else betType = p.chips >= 40 ? 'call' : 'allin';
+        } else {
+          if (prof.id === 'chief' && cs.difficulty >= 2 && roll < 0.45) betType = 'fold';
+          else if (prof.id === 'r1' && roll < 0.50 && p.chips >= 100) betType = 'raise';
+          else if (roll < 0.28) betType = 'fold';
+          else betType = p.chips >= 40 ? 'call' : 'allin';
+        }
+
+        if (betType === 'fold') {
+          act.folded = true;
+          act.betType = 'fold';
+          act.betAmount = 0;
+        } else {
+          const desired = betType === 'allin' ? p.chips : Math.min(p.chips, BET_VALUES[betType]);
+          act.betType = betType;
+          act.betAmount = desired;
+          p.chips -= desired;
+          m.currentPot += desired;
+        }
+        act.timeSec = +(4 + Math.random() * 9).toFixed(1);
+        act.done = true;
+      }
+
+      function executeGhostTurn(idx) {
+        const m = state.match;
+        const p = m.players[idx];
+        const act = m.handActions[idx];
+        const gh = p.ghostHands[m.handIndex] || {};
+
+        const cluesBought = Math.max(0, Math.min(2, Number(gh.cluesBought || 0)));
+        if (cluesBought >= 1 && p.chips >= CLUE1_COST) {
+          p.chips -= CLUE1_COST;
+          m.currentPot += CLUE1_COST;
+          act.clue1 = true;
+          act.clueCost += CLUE1_COST;
+          act.cluesBought += 1;
+        }
+        if (cluesBought >= 2 && p.chips >= CLUE2_COST) {
+          p.chips -= CLUE2_COST;
+          m.currentPot += CLUE2_COST;
+          act.clue2 = true;
+          act.clueCost += CLUE2_COST;
+          act.cluesBought += 1;
+        }
+        act.folded = !!gh.folded;
+        act.choice = gh.choice === null || gh.choice === undefined ? null : Number(gh.choice);
+        const requestedBet = act.folded ? 0 : Math.max(0, Math.min(p.chips, Number(gh.betAmount || 0)));
+        act.betType = gh.betType || (act.folded ? 'fold' : 'call');
+        act.betAmount = requestedBet;
+        p.chips -= requestedBet;
+        m.currentPot += requestedBet;
+        act.timeSec = Number(gh.timeSec || 10);
+        act.done = true;
+      }
+
+      // ============================================================
+      // RENDER DE LA MESA ACTIVA
+      // ============================================================
+      function renderTableTurn() {
+        const m = state.match;
+        const cs = m.cases[m.handIndex];
+        const p = m.players[m.turnIndex];
+        const act = m.handActions[m.turnIndex];
+
+        updateHeaderHud();
+
+        // Tags del caso
+        $('case-tag-area').textContent = cs.area;
+        $('case-tag-modality').textContent = cs.modality;
+        $('case-tag-diff').textContent = `Dificultad ${'★'.repeat(cs.difficulty)}${'☆'.repeat(3 - cs.difficulty)}`;
+        $('case-tag-id').textContent = `CASO #${cs.id.toUpperCase()}`;
+
+        // HUD DICOM
+        $('hud-tr').textContent = act.clue1 ? `SEQ: ${cs.clue1Tag}` : 'SEQ: BASE';
+        $('hud-bl').textContent = cs.techMeta.split('|')[0].trim();
+        $('hud-br').textContent = cs.techMeta.split('|')[1]?.trim() || cs.modality;
+
+        // Sliders DICOM
+        $('slider-brightness').value = state.viewer.brightness;
+        $('val-brightness').textContent = state.viewer.brightness;
+        $('slider-contrast').value = state.viewer.contrast;
+        $('val-contrast').textContent = `${state.viewer.contrast}%`;
+        $('btn-invert-dicom').textContent = state.viewer.inverted ? 'Normal' : 'Invertir';
+
+        // Canvas
+        drawDicomCase($('dicom-canvas'), cs, {
+          clue1: act.clue1,
+          brightness: state.viewer.brightness,
+          contrast: state.viewer.contrast,
+          inverted: state.viewer.inverted,
+          showdown: false
+        });
+
+        // Paciente
+        $('case-patient-text').textContent = cs.patient;
+        $('case-base-finding').textContent = cs.baseFinding;
+
+        // Pistas
+        const c1Box = $('clue1-box');
+        const c1Btn = $('btn-buy-clue1');
+        if (act.clue1) {
+          c1Box.classList.add('unlocked');
+          $('clue1-content').textContent = cs.clue1;
+          $('clue1-content').style.color = '#d3eef7';
+          c1Btn.disabled = true;
+          c1Btn.textContent = 'Pista 1 desbloqueada';
+        } else {
+          c1Box.classList.remove('unlocked');
+          $('clue1-content').textContent = 'Mejora visual en visor DICOM + nueva secuencia o ventana.';
+          $('clue1-content').style.color = 'var(--text-muted)';
+          c1Btn.disabled = p.chips < CLUE1_COST;
+          c1Btn.textContent = p.chips < CLUE1_COST ? 'Fichas insuficientes' : `Comprar Pista 1 (-${CLUE1_COST})`;
+        }
+
+        const c2Box = $('clue2-box');
+        const c2Btn = $('btn-buy-clue2');
+        if (act.clue2) {
+          c2Box.classList.add('unlocked');
+          $('clue2-content').textContent = cs.clue2;
+          $('clue2-content').style.color = '#d3eef7';
+          c2Btn.disabled = true;
+          c2Btn.textContent = 'Pista 2 desbloqueada';
+        } else {
+          c2Box.classList.remove('unlocked');
+          $('clue2-content').textContent = 'Pista semiológica dirigida + tacha 1 distractor incorrecto.';
+          $('clue2-content').style.color = 'var(--text-muted)';
+          c2Btn.disabled = p.chips < CLUE2_COST;
+          c2Btn.textContent = p.chips < CLUE2_COST ? 'Fichas insuficientes' : `Comprar Pista 2 (-${CLUE2_COST})`;
+        }
+
+        // Asientos
+        $('seats-bar').innerHTML = m.players.map((pl, i) => {
+          const a = m.handActions[i];
+          const status = i === m.turnIndex
+            ? 'Jugando'
+            : a && a.done
+              ? (pl.isAi ? 'Listo (oculto)' : 'Listo ✓')
+              : 'Esperando';
+          return `<div class="seat-card ${i === m.turnIndex ? 'active' : ''}">
+            <div class="seat-top">
+              <div class="seat-avatar">${escapeHtml(pl.initials)}</div>
+              <div class="seat-name">${escapeHtml(pl.name)}</div>
+            </div>
+            <div class="seat-chips">${pl.chips} f.</div>
+            <div class="seat-status">${status}</div>
+          </div>`;
+        }).join('');
+
+        // Pozo y turno
+        $('table-pot-amount').textContent = `${m.currentPot} fichas`;
+        $('turn-player-name').textContent = `Turno de ${p.name}`;
+        $('turn-player-meta').textContent = `Banca disponible: ${p.chips} fichas • Pistas compradas: ${act.cluesBought}`;
+
+        // Opciones diagnósticas
+        const optContainer = $('options-list');
+        optContainer.innerHTML = cs.options.map((opt, oi) => {
+          const isElim = act.eliminatedIdx === oi;
+          const isSel = state.turnSelection.choice === oi && !isElim;
+          return `<button id="option-btn-${oi}" type="button" class="option-btn ${isSel ? 'selected' : ''} ${isElim ? 'eliminated' : ''}" data-opt="${oi}" ${isElim ? 'disabled' : ''}>
+            <span class="opt-key">${'ABCD'[oi]}</span>
+            <span>${escapeHtml(opt)}</span>
+          </button>`;
+        }).join('');
+
+        optContainer.querySelectorAll('button[data-opt]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.turnSelection.choice = parseInt(btn.dataset.opt, 10);
+            playSound('flip');
+            renderTableTurn();
+          });
+        });
+
+        // Botones de apuesta
+        $('bet-allin-amt').textContent = `+${p.chips}`;
+        const betButtons = {
+          fold: $('bet-btn-fold'),
+          call: $('bet-btn-call'),
+          raise: $('bet-btn-raise'),
+          strong: $('bet-btn-strong'),
+          allin: $('bet-btn-allin')
+        };
+
+        betButtons.call.disabled = p.chips < 40;
+        betButtons.raise.disabled = p.chips < 100;
+        betButtons.strong.disabled = p.chips < 200;
+        betButtons.allin.disabled = false;
+        betButtons.fold.disabled = false;
+
+        // Si el betType seleccionado quedó deshabilitado tras comprar pista, degradar de forma segura
+        let bt = state.turnSelection.betType;
+        if (bt !== 'fold' && bt !== 'allin' && p.chips < BET_VALUES[bt]) {
+          bt = p.chips >= 100 ? 'raise' : p.chips >= 40 ? 'call' : 'allin';
+          state.turnSelection.betType = bt;
+        }
+
+        Object.entries(betButtons).forEach(([k, el]) => {
+          el.classList.toggle('active', k === bt);
+        });
+
+        // Estado botón confirmar
+        const confirmBtn = $('btn-confirm-turn');
+        const note = $('bet-summary-note');
+        if (bt === 'fold') {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'Confirmar Fold (+0)';
+          note.textContent = 'Conservas tu banca actual y solo asumes el ante.';
+        } else if (state.turnSelection.choice === null) {
+          confirmBtn.disabled = true;
+          confirmBtn.textContent = 'Confirmar jugada';
+          note.textContent = 'Elige una opción (A–D) o pulsa Fold.';
+        } else {
+          const amt = bt === 'allin' ? p.chips : BET_VALUES[bt];
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = `Confirmar ${'ABCD'[state.turnSelection.choice]} (+${amt})`;
+          note.textContent = `Apuestas +${amt} fichas por tu certeza en la opción ${'ABCD'[state.turnSelection.choice]}.`;
+        }
+      }
+
+      function buyClue(num) {
+        const m = state.match;
+        const p = m.players[m.turnIndex];
+        const act = m.handActions[m.turnIndex];
+        const cs = m.cases[m.handIndex];
+        const cost = num === 1 ? CLUE1_COST : CLUE2_COST;
+        if (p.chips < cost) return;
+        if (num === 1 && act.clue1) return;
+        if (num === 2 && act.clue2) return;
+
+        p.chips -= cost;
+        m.currentPot += cost;
+        act.cluesBought += 1;
+        act.clueCost += cost;
+        if (num === 1) {
+          act.clue1 = true;
+          state.viewer.clue1Active = true;
+        } else {
+          act.clue2 = true;
+          act.eliminatedIdx = cs.elimIndex;
+          if (state.turnSelection.choice === cs.elimIndex) {
+            state.turnSelection.choice = null;
+          }
+        }
+        playSound('chip');
+        renderTableTurn();
+      }
+
+      function confirmHumanTurn() {
+        const m = state.match;
+        const p = m.players[m.turnIndex];
+        const act = m.handActions[m.turnIndex];
+        const bt = state.turnSelection.betType;
+
+        if (bt !== 'fold' && state.turnSelection.choice === null) return;
+
+        act.folded = bt === 'fold';
+        act.betType = bt;
+        act.choice = act.folded ? null : state.turnSelection.choice;
+        act.betAmount = act.folded ? 0 : (bt === 'allin' ? p.chips : Math.min(p.chips, BET_VALUES[bt]));
+        p.chips -= act.betAmount;
+        m.currentPot += act.betAmount;
+        act.timeSec = +((Date.now() - m.turnStartedAt) / 1000).toFixed(1);
+        act.done = true;
+
+        // Registrar mano humana 0 para generar código de reto
+        if (m.turnIndex === 0) {
+          m.recordedHumanHands.push({
+            choice: act.choice,
+            betType: act.betType,
+            betAmount: act.betAmount,
+            cluesBought: act.cluesBought,
+            folded: act.folded,
+            timeSec: act.timeSec
+          });
+        }
+
+        playSound(act.folded ? 'fold' : 'chip');
+        advanceToTurn(m.turnIndex + 1);
+      }
+
+      // ============================================================
+      // RESOLUCIÓN DEL SHOWDOWN (CONSERVACIÓN EXACTA DE FICHAS)
+      // ============================================================
+      function resolveShowdown() {
+        const m = state.match;
+        const cs = m.cases[m.handIndex];
+        const totalPot = m.currentPot;
+        const winners = [];
+
+        // Evaluar aciertos y etiquetas de calibración
+        m.players.forEach((p, idx) => {
+          const act = m.handActions[idx];
+          const isCorrect = !act.folded && act.choice === cs.correctIndex;
+          const totalSpent = act.antePaid + act.clueCost + act.betAmount;
+
+          act.isCorrect = isCorrect;
+          act.totalSpent = totalSpent;
+          act.won = 0;
+
+          // Etiqueta de calibración + tracking formativo
+          if (act.folded) {
+            act.calLabel = 'Prudencia Clínica';
+            act.calTagCls = 'cyan';
+            p.calibrationTotal += 1;
+            if (cs.difficulty >= 2) p.calibrationHits += 1;
+          } else if (isCorrect) {
+            if (act.betAmount >= 100 || act.betType === 'allin') {
+              act.calLabel = 'Calibración Óptima';
+              act.calTagCls = 'emerald';
+              p.calibrationHits += 1;
+              p.calibrationTotal += 1;
+            } else {
+              act.calLabel = 'Acierto Conservador';
+              act.calTagCls = 'gold';
+              p.calibrationTotal += 1;
+            }
+          } else {
+            if (act.betAmount >= 100 || act.betType === 'allin') {
+              act.calLabel = 'Exceso de Confianza';
+              act.calTagCls = 'crimson';
+              p.calibrationTotal += 1;
+            } else {
+              act.calLabel = 'Desacierto Controlado';
+              act.calTagCls = 'gold';
+              p.calibrationHits += 1;
+              p.calibrationTotal += 1;
+            }
+          }
+
+          if (!act.folded) {
+            p.handsPlayed += 1;
+            p.areaStats[cs.area].t += 1;
+            if (isCorrect) {
+              p.correct += 1;
+              p.areaStats[cs.area].c += 1;
+              const effMult = act.cluesBought === 0 ? 1.25 : act.cluesBought === 1 ? 1.0 : 0.85;
+              act.weight = Math.max(20, act.betAmount) * effMult;
+              winners.push(act);
+            }
+          }
+        });
+
+        let potOutcomeText = '';
+        let carriedOver = false;
+        const isLastHand = m.handIndex === m.cases.length - 1;
+
+        if (winners.length === 1) {
+          const w = winners[0];
+          w.won = totalPot;
+          m.players[w.playerIdx].chips += totalPot;
+          m.carryoverPot = 0;
+          potOutcomeText = `Ganador único: ${m.players[w.playerIdx].name} (+${totalPot} fichas al pozo)`;
+          playSound('win');
+        } else if (winners.length > 1) {
+          const totalWeight = winners.reduce((s, w) => s + w.weight, 0);
+          let distributed = 0;
+          winners.forEach(w => {
+            const share = Math.floor((totalPot * w.weight) / totalWeight);
+            w.won = share;
+            distributed += share;
+          });
+          // Asignar resto entero al ganador con mayor peso y menor tiempo
+          const remainder = totalPot - distributed;
+          if (remainder > 0) {
+            const top = winners.slice().sort((a, b) => b.weight - a.weight || a.timeSec - b.timeSec)[0];
+            top.won += remainder;
+          }
+          winners.forEach(w => {
+            m.players[w.playerIdx].chips += w.won;
+          });
+          m.carryoverPot = 0;
+          potOutcomeText = `Pozo dividido entre ${winners.length} aciertos (total exacto: ${totalPot} fichas)`;
+          playSound('win');
+        } else {
+          if (!isLastHand) {
+            m.carryoverPot = totalPot;
+            carriedOver = true;
+            potOutcomeText = `Sin aciertos: ${totalPot} fichas pasan al bote acumulado`;
+          } else {
+            m.carryoverPot = 0;
+            potOutcomeText = `Sin aciertos en última mano: bote desierto (${totalPot} f.)`;
+          }
+          playSound('error');
+        }
+
+        // Renderizar Showdown
+        $('sd-case-area').textContent = cs.area;
+        $('sd-case-modality').textContent = cs.modality;
+        $('sd-finding-label').textContent = cs.findingSpot.label;
+        $('sd-hud-tr').textContent = `CASO #${cs.id.toUpperCase()}`;
+
+        drawDicomCase($('showdown-canvas'), cs, {
+          clue1: true,
+          showdown: true,
+          brightness: 0,
+          contrast: 108,
+          inverted: false
+        });
+
+        $('sd-pot-summary').textContent = potOutcomeText;
+        $('sd-carryover-badge').classList.toggle('hidden', !carriedOver);
+        $('sd-correct-dx').textContent = `Diagnóstico correcto: ${'ABCD'[cs.correctIndex]}) ${cs.options[cs.correctIndex]}`;
+        $('sd-pearl-text').textContent = cs.pearl;
+
+        $('sd-cards-grid').innerHTML = m.players.map((p, i) => {
+          const act = m.handActions[i];
+          const net = act.won - act.totalSpent;
+          const netStr = (net > 0 ? `+${net}` : `${net}`) + ' f.';
+          const netCls = net > 0 ? 'pos' : net < 0 ? 'neg' : 'zero';
+          const cardCls = act.won > 0 ? 'winner' : act.calLabel === 'Exceso de Confianza' ? 'overconf' : '';
+          const choiceText = act.folded
+            ? 'Interconsulta / Fold'
+            : `${'ABCD'[act.choice]}) ${cs.options[act.choice] || 'Sin selección'}`;
+          return `<div class="reveal-card ${cardCls}">
+            <div class="reveal-head">
+              <span class="reveal-name">${escapeHtml(p.name)}</span>
+              <span class="reveal-delta ${netCls}">${netStr}</span>
+            </div>
+            <div class="reveal-choice">${escapeHtml(choiceText)}</div>
+            <div class="reveal-meta">
+              <span>Apuesta: +${act.betAmount}</span>
+              <span>Pistas: ${act.cluesBought}</span>
+              <span>Banca: ${p.chips}</span>
+            </div>
+            <div>
+              <span class="tag ${act.calTagCls}">${escapeHtml(act.calLabel)}</span>
+            </div>
+          </div>`;
+        }).join('');
+
+        const nextBtn = $('btn-next-hand');
+        if (isLastHand) {
+          nextBtn.textContent = 'Ver resultado final →';
+          $('sd-next-hint').textContent = 'Última mano completada: revisa la tabla ELO.';
+        } else {
+          nextBtn.textContent = `Siguiente mano (${m.handIndex + 2}/${m.cases.length}) →`;
+          $('sd-next-hint').textContent = 'Revisa la perla radiológica antes de repartir.';
+        }
+
+        updateHeaderHud();
+        showView('view-showdown');
+      }
+
+      // ============================================================
+      // RESUMEN FINAL, ELO Y CÓDIGO DE RETO
+      // ============================================================
+      function finishMatch() {
+        const m = state.match;
+        const ranked = m.players.slice().sort((a, b) => b.chips - a.chips || b.correct - a.correct);
+        const topChips = ranked[0].chips;
+        const topWinners = ranked.filter(p => p.chips === topChips);
+
+        // Guardar y actualizar ELO en localStorage para jugadores humanos
+        const ranking = loadRanking();
+        const eloChanges = new Map();
+
+        m.players.forEach((p, idx) => {
+          if (p.isAi) {
+            eloChanges.set(p.name, { oldElo: p.startElo, newElo: p.startElo, delta: 0 });
+            return;
+          }
+          const prof = getOrCreateProfile(ranking, p.name);
+          const oppElos = m.players.filter((_, j) => j !== idx).map(o => o.startElo);
+
+          let score = 0.5;
+          if (oppElos.length > 0) {
+            let sum = 0;
+            m.players.forEach((o, j) => {
+              if (j === idx) return;
+              if (p.chips > o.chips) sum += 1;
+              else if (p.chips === o.chips) sum += 0.5;
+            });
+            score = sum / oppElos.length;
+          } else {
+            // Modo creador de reto sin rival: evaluar según aciertos
+            score = p.correct / m.cases.length;
+          }
+
+          const delta = oppElos.length > 0 ? computeEloDelta(prof.elo, oppElos, score, 32) : 0;
+          const oldElo = prof.elo;
+          prof.elo = Math.max(600, prof.elo + delta);
+          prof.matches += 1;
+          if (topWinners.some(tw => tw.name === p.name) && m.players.length > 1) {
+            prof.wins += 1;
+          }
+          prof.handsPlayed += p.handsPlayed;
+          prof.correct += p.correct;
+          prof.calibrationHits += p.calibrationHits;
+          prof.calibrationTotal += p.calibrationTotal;
+          prof.netChips += (p.chips - STARTING_CHIPS);
+          AREAS.forEach(a => {
+            prof.areaStats[a].c += p.areaStats[a].c;
+            prof.areaStats[a].t += p.areaStats[a].t;
+          });
+          eloChanges.set(p.name, { oldElo, newElo: prof.elo, delta });
+        });
+
+        saveRanking(ranking);
+        renderLobbyTop3();
+
+        // Títulos de podio
+        if (m.players.length === 1) {
+          $('summary-winner-title').textContent = `Reto grabado: ${ranked[0].name}`;
+          $('summary-winner-sub').textContent = `Cerraste con ${ranked[0].chips} fichas y ${ranked[0].correct}/${m.cases.length} aciertos. Comparte el código abajo.`;
+        } else if (topWinners.length === 1) {
+          $('summary-winner-title').textContent = `🏆 Victoria para ${topWinners[0].name}`;
+          $('summary-winner-sub').textContent = `Ganó el ateneo con ${topWinners[0].chips} fichas y ${topWinners[0].correct}/${m.cases.length} diagnósticos correctos.`;
+        } else {
+          $('summary-winner-title').textContent = `Empate en la cima (${topWinners.map(w => w.name).join(' & ')})`;
+          $('summary-winner-sub').textContent = `Ambos finalizaron con ${topChips} fichas.`;
+        }
+
+        // Tabla resumen
+        $('summary-table-body').innerHTML = ranked.map((p, idx) => {
+          const ec = eloChanges.get(p.name) || { newElo: p.startElo, delta: 0 };
+          const dStr = p.isAi ? 'IA' : (ec.delta >= 0 ? `+${ec.delta}` : `${ec.delta}`);
+          const dCol = p.isAi ? 'var(--text-muted)' : ec.delta > 0 ? '#7ee3b6' : ec.delta < 0 ? '#f499a2' : 'var(--text-secondary)';
+          const calPct = p.calibrationTotal ? `${Math.round((p.calibrationHits / p.calibrationTotal) * 100)}%` : '—';
+          return `<tr>
+            <td class="mono">${idx + 1}</td>
+            <td><strong>${escapeHtml(p.name)}</strong></td>
+            <td><span class="tag gold">${escapeHtml(getLeague(ec.newElo))}</span></td>
+            <td class="num" style="color:var(--gold-text);font-weight:700;">${p.chips}</td>
+            <td class="num">${p.correct} / ${m.cases.length}</td>
+            <td class="num">${calPct}</td>
+            <td class="num">${ec.newElo} <span style="color:${dCol};">(${dStr})</span></td>
+          </tr>`;
+        }).join('');
+
+        // Generar Código de Reto desde la mano 0 del jugador humano
+        const p0 = m.players[0];
+        const p0Elo = eloChanges.get(p0.name)?.newElo || p0.startElo;
+        const payload = {
+          v: 1,
+          challenger: p0.name,
+          challengerElo: p0Elo,
+          area: m.areaFilter,
+          caseIds: m.cases.map(c => c.id),
+          hands: m.recordedHumanHands
+        };
+        const code = encodeChallengePayload(payload);
+        state.lastChallengeCode = code;
+        $('summary-challenge-code').value = code;
+
+        updateHeaderHud();
+        showView('view-summary');
+      }
+
+      // ============================================================
+      // EVENTOS DE INTERFAZ
+      // ============================================================
+      function bindEvents() {
+        // Modos de lobby
+        document.querySelectorAll('.mode-card').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.mode = btn.dataset.mode;
+            document.querySelectorAll('.mode-card').forEach(b => b.classList.toggle('active', b === btn));
+            $('config-ai').classList.toggle('hidden', state.mode !== 'ai');
+            $('config-hotseat').classList.toggle('hidden', state.mode !== 'hotseat');
+            $('config-challenge').classList.toggle('hidden', state.mode !== 'challenge');
+            updateDeckHint();
+          });
+        });
+
+        // Dificultad IA
+        document.querySelectorAll('.ai-option').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.aiLevel = btn.dataset.ai;
+            document.querySelectorAll('.ai-option').forEach(b => b.classList.toggle('active', b === btn));
+          });
+        });
+
+        // Número de jugadores Hot-Seat
+        $('select-player-count').addEventListener('change', (e) => {
+          const n = parseInt(e.target.value, 10);
+          $('hs-wrap-2').classList.toggle('hidden', n < 3);
+          $('hs-wrap-3').classList.toggle('hidden', n < 4);
+        });
+
+        // Área temática
+        document.querySelectorAll('.area-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.areaFilter = btn.dataset.area;
+            document.querySelectorAll('.area-pill').forEach(b => b.classList.toggle('active', b === btn));
+            updateDeckHint();
+          });
+        });
+
+        // Validar código de reto
+        $('btn-validate-challenge').addEventListener('click', () => {
+          const msg = $('challenge-parse-msg');
+          try {
+            const parsed = decodeChallengePayload($('textarea-challenge-code').value);
+            state.pendingChallenge = parsed;
+            msg.textContent = `✅ Reto válido de ${parsed.challenger} (ELO ${parsed.challengerElo || 1000}) • 5 manos listas.`;
+            msg.className = 'alert-inline ok';
+            updateDeckHint();
+          } catch (err) {
+            state.pendingChallenge = null;
+            msg.textContent = `⚠️ ${err.message}`;
+            msg.className = 'alert-inline';
+            updateDeckHint();
+          }
+        });
+
+        $('btn-clear-challenge').addEventListener('click', () => {
+          $('textarea-challenge-code').value = '';
+          state.pendingChallenge = null;
+          $('challenge-parse-msg').classList.add('hidden');
+          updateDeckHint();
+        });
+
+        // Iniciar partida
+        $('btn-start-match').addEventListener('click', () => startMatch());
+
+        // Privacidad Hot-Seat
+        $('btn-reveal-turn').addEventListener('click', () => {
+          playSound('flip');
+          renderTableTurn();
+          showView('view-table');
+        });
+
+        // Controles DICOM
+        const rerenderCanvasOnly = () => {
+          if (!state.match) return;
+          const cs = state.match.cases[state.match.handIndex];
+          const act = state.match.handActions[state.match.turnIndex];
+          drawDicomCase($('dicom-canvas'), cs, {
+            clue1: act.clue1,
+            brightness: state.viewer.brightness,
+            contrast: state.viewer.contrast,
+            inverted: state.viewer.inverted,
+            showdown: false
+          });
+        };
+
+        $('slider-brightness').addEventListener('input', (e) => {
+          state.viewer.brightness = parseInt(e.target.value, 10);
+          $('val-brightness').textContent = state.viewer.brightness;
+          rerenderCanvasOnly();
+        });
+        $('slider-contrast').addEventListener('input', (e) => {
+          state.viewer.contrast = parseInt(e.target.value, 10);
+          $('val-contrast').textContent = `${state.viewer.contrast}%`;
+          rerenderCanvasOnly();
+        });
+        $('btn-invert-dicom').addEventListener('click', () => {
+          state.viewer.inverted = !state.viewer.inverted;
+          $('btn-invert-dicom').textContent = state.viewer.inverted ? 'Normal' : 'Invertir';
+          rerenderCanvasOnly();
+        });
+        $('btn-reset-dicom').addEventListener('click', () => {
+          state.viewer.brightness = 0;
+          state.viewer.contrast = 100;
+          state.viewer.inverted = false;
+          $('slider-brightness').value = 0;
+          $('val-brightness').textContent = '0';
+          $('slider-contrast').value = 100;
+          $('val-contrast').textContent = '100%';
+          $('btn-invert-dicom').textContent = 'Invertir';
+          rerenderCanvasOnly();
+        });
+
+        // Pistas
+        $('btn-buy-clue1').addEventListener('click', () => buyClue(1));
+        $('btn-buy-clue2').addEventListener('click', () => buyClue(2));
+
+        // Botones de apuesta
+        document.querySelectorAll('.bet-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            state.turnSelection.betType = btn.dataset.bet;
+            playSound('chip');
+            renderTableTurn();
+          });
+        });
+
+        // Confirmar turno
+        $('btn-confirm-turn').addEventListener('click', confirmHumanTurn);
+
+        // Siguiente mano / fin de partida
+        $('btn-next-hand').addEventListener('click', () => {
+          const m = state.match;
+          if (m.handIndex + 1 >= m.cases.length) {
+            finishMatch();
+          } else {
+            m.handIndex += 1;
+            playSound('flip');
+            beginHand();
+          }
+        });
+
+        // Resumen acciones
+        $('btn-copy-code').addEventListener('click', () => {
+          navigator.clipboard?.writeText(state.lastChallengeCode)
+            .then(() => showToast('Código de reto copiado.'))
+            .catch(() => {
+              $('summary-challenge-code').select();
+              showToast('Selecciona y copia el código manualmente.');
+            });
+        });
+        $('btn-copy-link').addEventListener('click', () => {
+          const baseUrl = window.location.href.split('#')[0].split('?')[0];
+          const url = `${baseUrl}#reto=${state.lastChallengeCode}`;
+          navigator.clipboard?.writeText(url)
+            .then(() => showToast('Enlace de reto (#reto=...) copiado.'))
+            .catch(() => showToast('No se pudo copiar automáticamente.'));
+        });
+        $('btn-rematch').addEventListener('click', () => startMatch(state.lastSetup));
+        $('btn-back-lobby').addEventListener('click', () => {
+          state.match = null;
+          updateHeaderHud();
+          renderLobbyTop3();
+          showView('view-lobby');
+        });
+
+        // Sonido
+        $('btn-sound-toggle').addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          $('btn-sound-toggle').textContent = state.soundEnabled ? '🔊 Sonido' : '🔇 Silencio';
+        });
+
+        // Modal Ranking
+        const openRanking = () => {
+          renderRankingModal();
+          $('btn-reset-ranking').classList.remove('hidden');
+          $('btn-confirm-reset-ranking').classList.add('hidden');
+          $('btn-cancel-reset-ranking').classList.add('hidden');
+          $('modal-ranking').classList.remove('hidden');
+        };
+        $('btn-open-ranking').addEventListener('click', openRanking);
+        $('btn-lobby-full-ranking').addEventListener('click', openRanking);
+        $('btn-close-ranking').addEventListener('click', () => $('modal-ranking').classList.add('hidden'));
+
+        $('btn-export-ranking').addEventListener('click', () => {
+          const data = JSON.stringify(loadRanking(), null, 2);
+          const blob = new Blob([data], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'rad_poker_ranking.json';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          showToast('Ranking exportado en JSON.');
+        });
+
+        $('btn-import-ranking').addEventListener('click', () => $('input-import-file').click());
+        $('input-import-file').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const obj = JSON.parse(String(reader.result));
+              if (!obj || typeof obj !== 'object') throw new Error('Archivo inválido');
+              saveRanking(obj);
+              renderRankingModal();
+              renderLobbyTop3();
+              showToast('Ranking importado correctamente.');
+            } catch {
+              showToast('Error: archivo JSON no válido.');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        $('btn-reset-ranking').addEventListener('click', () => {
+          $('btn-reset-ranking').classList.add('hidden');
+          $('btn-confirm-reset-ranking').classList.remove('hidden');
+          $('btn-cancel-reset-ranking').classList.remove('hidden');
+        });
+        $('btn-cancel-reset-ranking').addEventListener('click', () => {
+          $('btn-reset-ranking').classList.remove('hidden');
+          $('btn-confirm-reset-ranking').classList.add('hidden');
+          $('btn-cancel-reset-ranking').classList.add('hidden');
+        });
+        $('btn-confirm-reset-ranking').addEventListener('click', () => {
+          localStorage.removeItem(STORAGE_KEY);
+          renderRankingModal();
+          renderLobbyTop3();
+          $('btn-reset-ranking').classList.remove('hidden');
+          $('btn-confirm-reset-ranking').classList.add('hidden');
+          $('btn-cancel-reset-ranking').classList.add('hidden');
+          showToast('Ranking reiniciado.');
+        });
+
+        // Modal Reglas
+        $('btn-open-rules').addEventListener('click', () => $('modal-rules').classList.remove('hidden'));
+        $('btn-close-rules').addEventListener('click', () => $('modal-rules').classList.add('hidden'));
+
+        // Guardia Express finalizar
+        $('btn-finish-guardia').addEventListener('click', () => {
+          const g = state.guardia;
+          if (!g) return;
+          const grant = Math.max(100, g.earned);
+          g.player.chips += grant;
+          $('modal-guardia').classList.add('hidden');
+          showToast(`${g.player.name} recuperó +${grant} fichas en Turno de Guardia.`);
+          const cb = g.onDone;
+          state.guardia = null;
+          cb();
+        });
+
+        // Cerrar modales con clic en backdrop o Escape
+        ['modal-ranking', 'modal-rules'].forEach(mid => {
+          $(mid).addEventListener('click', (e) => {
+            if (e.target === $(mid)) $(mid).classList.add('hidden');
+          });
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            $('modal-ranking').classList.add('hidden');
+            $('modal-rules').classList.add('hidden');
+          }
+        });
+      }
+
+      // ============================================================
+      // INICIALIZACIÓN & DETECCIÓN DE ENLACE #reto=... / ?reto=...
+      // ============================================================
+      function init() {
+        bindEvents();
+        renderLobbyTop3();
+        updateDeckHint();
+        updateHeaderHud();
+
+        const rawUrl = window.location.hash + window.location.search;
+        if (rawUrl.includes('reto=')) {
+          try {
+            const parsed = decodeChallengePayload(window.location.href);
+            state.pendingChallenge = parsed;
+            state.mode = 'challenge';
+            document.querySelectorAll('.mode-card').forEach(b => b.classList.toggle('active', b.dataset.mode === 'challenge'));
+            $('config-ai').classList.add('hidden');
+            $('config-hotseat').classList.add('hidden');
+            $('config-challenge').classList.remove('hidden');
+            $('textarea-challenge-code').value = window.location.href;
+            const msg = $('challenge-parse-msg');
+            msg.textContent = `✅ Reto detectado de ${parsed.challenger} (ELO ${parsed.challengerElo || 1000}). Pulsa "Repartir Mano 1".`;
+            msg.className = 'alert-inline ok';
+            updateDeckHint();
+          } catch (err) {
+            showToast(`Código de reto en URL inválido: ${err.message}`);
+          }
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

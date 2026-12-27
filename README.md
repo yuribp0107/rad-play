@@ -5,7 +5,7 @@ Suite interactiva de minijuegos, simuladores y herramientas educativas en HTML5 
 ## Contenido del repositorio
 
 - **`index.html`**: Portal principal (*Rad-Play Launcher*) con catálogo filtrable por categorías, búsqueda y acceso directo a todos los títulos.
-- **59 minijuegos, simuladores y herramientas HTML5**: Archivos `.html` autocontenidos ubicados en la raíz del repositorio (para mantener intactas las rutas relativas desde `index.html`).
+- **60 minijuegos, simuladores y herramientas HTML5**: Archivos `.html` autocontenidos ubicados en la raíz del repositorio (para mantener intactas las rutas relativas desde `index.html`).
 - **`Iniciar_Juegos.bat`**: Lanzador rápido para abrir `index.html` directamente en Windows.
 
 ## Cómo ejecutarlo localmente
