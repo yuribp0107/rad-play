@@ -3,914 +3,1811 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rad-Quest: Crónicas del Gantry | RPG de Fantasía & Radiología Médica</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Rad-RPG Chronicles | Roguelike Clínico con Mazmorras Procedurales</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Crect x='14' y='14' width='36' height='36' rx='6' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23fbbf24'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+        html, body {
+            height: 100%;
+            margin: 0;
+            background-color: #020617;
+            color: #f1f5f9;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            user-select: none;
-            overflow: hidden;
-            background-color: #030712;
+            display: flex;
+            flex-direction: column;
         }
 
         .rpg-font {
-            font-family: 'Press Start 2P', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+            font-weight: 900;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
-        /* Scanlines y bordes retro JRPG */
         .rpg-box {
-            background: linear-gradient(180deg, #090e1c 0%, #030611 100%);
-            border: 3px double #38bdf8;
-            box-shadow: inset 0 0 15px rgba(56, 189, 248, 0.15), 0 8px 25px rgba(0, 0, 0, 0.8);
+            background: linear-gradient(180deg, #0b1224 0%, #030712 100%);
+            border: 2px solid #0ea5e9;
+            box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.12), 0 8px 24px rgba(0, 0, 0, 0.72);
         }
 
         .rpg-box-gold {
-            background: linear-gradient(180deg, #1c1505 0%, #0c0902 100%);
-            border: 3px double #f59e0b;
-            box-shadow: inset 0 0 15px rgba(245, 158, 11, 0.15), 0 8px 25px rgba(0, 0, 0, 0.8);
+            background: linear-gradient(180deg, #1c1506 0%, #090702 100%);
+            border: 2px solid #f59e0b;
+            box-shadow: inset 0 0 16px rgba(245, 158, 11, 0.14), 0 12px 30px rgba(0, 0, 0, 0.8);
         }
 
-        /* Efecto de pantalla temblorosa en golpe crítico */
         @keyframes battle-shake {
             0%, 100% { transform: translate(0, 0); }
             20%, 60% { transform: translate(-6px, 4px); }
             40%, 80% { transform: translate(6px, -4px); }
         }
         .shake-screen {
-            animation: battle-shake 0.35s ease-in-out;
+            animation: battle-shake 0.32s ease-in-out;
         }
 
-        /* Destello de magia / ataque */
-        @keyframes flash-attack {
-            0% { filter: brightness(1); }
-            50% { filter: brightness(3); }
-            100% { filter: brightness(1); }
+        .rq-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(2, 6, 23, 0.86);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
         }
-        .flash-anim {
-            animation: flash-attack 0.3s ease-out;
+
+        .rq-overlay.hidden {
+            display: none !important;
+        }
+
+        .rq-opt-btn {
+            width: 100%;
+            text-align: left;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #f1f5f9;
+            font-size: 13px;
+            line-height: 1.35;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: border-color 0.14s ease, background-color 0.14s ease;
+        }
+
+        .rq-opt-btn:hover:not(:disabled) {
+            border-color: #38bdf8;
+            background: #172554;
+        }
+
+        .rq-opt-btn.is-correct {
+            border-color: #34d399;
+            background: rgba(16, 185, 129, 0.2);
+            color: #d1fae5;
+        }
+
+        .rq-opt-btn.is-wrong {
+            border-color: #fb7185;
+            background: rgba(244, 63, 94, 0.2);
+            color: #ffe4e6;
+        }
+
+        .rq-dpad-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #f8fafc;
+            font-weight: 800;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+
+        .rq-dpad-btn:active {
+            transform: scale(0.92);
+            background: #0284c7;
+        }
+
+        .rq-hud-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            border-radius: 8px;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            font-size: 11px;
+            white-space: nowrap;
         }
     </style>
 </head>
-<body id="app-body" class="h-full w-full flex flex-col bg-[#02050e] text-slate-100 antialiased overflow-hidden">
-
-    <!-- HEADER / HUD DEL GRUPO (PARTY) -->
-    <header class="border-b-2 border-slate-800 bg-slate-950/90 px-3 py-2 flex items-center justify-between gap-3 z-30 shadow-lg">
-        <div class="flex items-center gap-2">
-            <span class="text-xl">⚔️</span>
-            <div>
-                <h1 class="rpg-font text-[10px] sm:text-xs text-amber-400 tracking-wider">RAD-QUEST</h1>
-                <div class="text-[9px] text-cyan-400 mono-console font-bold">LAS CRÓNICAS DEL GANTRY • ACTO I</div>
-            </div>
+<body>
+    <!-- SUB-HUD RPG DEL GRUPO -->
+    <div class="border-b border-slate-800 bg-slate-950 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 z-30">
+        <div class="flex flex-wrap items-center gap-2 mono-console">
+            <span class="rq-hud-chip text-cyan-300 font-bold" id="hud-zone">Piso 1/3 • Sótano RX</span>
+            <span class="rq-hud-chip text-amber-300 font-bold">🪙 <span id="hud-gold">120</span></span>
+            <span class="rq-hud-chip text-emerald-300 font-bold">NV <span id="hud-level">1</span> (<span id="hud-xp">0</span> XP)</span>
+            <span class="rq-hud-chip text-purple-300 font-bold">Casos <span id="hud-cases">0</span>/15</span>
+            <span class="rq-hud-chip text-slate-400" id="hud-engine">ROT.js</span>
         </div>
 
-        <!-- Métricas del Grupo: Oro, Zona y Nivel -->
-        <div class="flex items-center gap-4 text-xs mono-console">
-            <div class="hidden sm:flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg">
-                <span class="text-amber-400">🪙</span>
-                <span id="hud-gold" class="font-bold text-amber-300">120 Oro</span>
-            </div>
-            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-lg">
-                <span class="text-cyan-400">📍</span>
-                <span id="hud-zone" class="font-bold text-slate-200">Sótano Búquer TC</span>
-            </div>
-        </div>
-
-        <!-- Controles -->
         <div class="flex items-center gap-1.5">
-            <button onclick="toggleAudio()" id="btn-sound" class="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
-                🔊
-            </button>
-            <button onclick="openInventoryModal()" title="Inventario & Grupo" class="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600 text-amber-300 hover:text-slate-950 border border-amber-500/40 text-xs font-bold transition flex items-center gap-1">
+            <button type="button" onclick="openInventoryModal(false)" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-500/40 text-xs font-bold cursor-pointer">
                 🎒 Grupo
             </button>
-            <a href="index.html" title="Hub Principal" class="p-1.5 rounded-lg bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
-                🚪
-            </a>
+            <button type="button" onclick="regenerateCurrentFloor()" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-semibold cursor-pointer" title="Generar nueva distribución procedural">
+                🎲 Mapa
+            </button>
+            <button type="button" onclick="finishRunManual()" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-[11px] font-bold cursor-pointer">
+                📋 Informe
+            </button>
         </div>
-    </header>
+    </div>
 
-    <!-- ÁREA PRINCIPAL: VISTA DE EXPLORACIÓN / COMBATE -->
-    <main class="flex-1 relative overflow-hidden flex items-center justify-center bg-black">
-        
-        <!-- PANTALLA 1: MODO EXPLORACIÓN DE MAZMORRA (DUNGEON CRAWLER) -->
+    <!-- ÁREA PRINCIPAL -->
+    <main id="rpg-main" class="flex-1 relative overflow-hidden bg-black" style="min-height: 0;">
+
+        <!-- VISTA 1: MAZMORRA PROCEDURAL (ROT.js + FOV) -->
         <div id="view-dungeon" class="absolute inset-0 flex flex-col">
             <canvas id="dungeon-canvas" class="flex-1 block w-full h-full cursor-pointer"></canvas>
-            
-            <!-- CONTROLES TÁCTILES / D-PAD VIRTUAL PARA MÓVIL O MOUSE -->
-            <div class="absolute bottom-4 left-4 z-20 flex flex-col items-center gap-1 bg-slate-950/70 p-2 rounded-2xl border border-slate-800/80 backdrop-blur pointer-events-auto">
-                <button onclick="movePlayer('up')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">▲</button>
-                <div class="flex gap-2">
-                    <button onclick="movePlayer('left')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">◀</button>
-                    <button onclick="movePlayer('down')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">▼</button>
-                    <button onclick="movePlayer('right')" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center justify-center text-sm active:scale-95">▶</button>
-                </div>
+
+            <!-- Leyenda compacta superior -->
+            <div class="absolute top-2.5 left-1/2 pointer-events-none flex flex-wrap items-center justify-center gap-2 px-3 py-1 rounded-full bg-slate-950/85 border border-slate-800 text-[10px] text-slate-300 mono-console"
+                 style="transform: translateX(-50%); max-width: calc(100% - 16px);">
+                <span><b class="text-white">WASD/Flechas</b> o clic</span>
+                <span>•</span>
+                <span>⚠️ Enemigo</span>
+                <span>•</span>
+                <span>⛲ Santuario ALARA</span>
+                <span>•</span>
+                <span>🎁 Botín</span>
+                <span>•</span>
+                <span>👑 Jefe de Piso</span>
             </div>
 
-            <!-- INSTRUCCIÓN SUPERIOR EN EXPLORACIÓN -->
-            <div class="absolute top-3 left-1/2 transform -translate-x-1/2 bg-slate-950/80 border border-slate-800 px-3 py-1 rounded-full text-[10px] text-slate-400 mono-console pointer-events-none">
-                Usa <b class="text-white">WASD / Flechas</b> para explorar el servicio subterráneo
+            <!-- Estado inferior derecho: Mini estado del grupo -->
+            <div id="dungeon-party-strip" class="absolute bottom-3 right-3 z-20 hidden sm:flex items-center gap-2 bg-slate-950/85 border border-slate-800 px-3 py-2 rounded-xl text-[10px] mono-console"></div>
+
+            <!-- D-Pad táctil -->
+            <div class="absolute bottom-3 left-3 z-20 flex flex-col items-center gap-1 bg-slate-950/75 p-1.5 rounded-2xl border border-slate-800">
+                <button type="button" onclick="movePlayer('up')" class="rq-dpad-btn" aria-label="Arriba">▲</button>
+                <div class="flex gap-1">
+                    <button type="button" onclick="movePlayer('left')" class="rq-dpad-btn" aria-label="Izquierda">◀</button>
+                    <button type="button" onclick="movePlayer('down')" class="rq-dpad-btn" aria-label="Abajo">▼</button>
+                    <button type="button" onclick="movePlayer('right')" class="rq-dpad-btn" aria-label="Derecha">▶</button>
+                </div>
             </div>
         </div>
 
-        <!-- PANTALLA 2: MODO COMBATE POR TURNOS (JRPG BATTLE SCENE) -->
-        <div id="view-battle" class="hidden absolute inset-0 flex flex-col bg-slate-950/95 z-20">
-            <!-- ARENA DE COMBATE (CANVAS 2D) -->
-            <div class="flex-1 relative flex items-center justify-center overflow-hidden border-b-2 border-slate-800">
+        <!-- VISTA 2: COMBATE JRPG POR TURNOS -->
+        <div id="view-battle" class="hidden absolute inset-0 flex flex-col bg-slate-950 z-20">
+            <div class="flex-1 relative flex items-center justify-center overflow-hidden border-b-2 border-slate-800" style="min-height: 150px;">
                 <canvas id="battle-canvas" class="w-full h-full block"></canvas>
 
-                <!-- DATOS DEL ENEMIGO FLOTANTE -->
-                <div class="absolute top-4 right-4 bg-slate-950/90 border border-rose-500/60 p-3 rounded-2xl flex flex-col gap-1 min-w-[200px] shadow-2xl">
-                    <div class="flex justify-between items-center text-xs">
-                        <span id="enemy-name" class="font-black text-rose-400">Titán del Quench 7T</span>
-                        <span id="enemy-level" class="text-[10px] mono-console text-slate-400">Nv. 3</span>
+                <!-- Ficha flotante del enemigo -->
+                <div class="absolute top-3 right-3 bg-slate-950/90 border border-rose-500/60 p-3 rounded-2xl flex flex-col gap-1 shadow-2xl" style="min-width: 210px; max-width: 48vw;">
+                    <div class="flex justify-between items-center gap-2 text-xs">
+                        <span id="enemy-name" class="font-black text-rose-400 truncate">Enemigo</span>
+                        <span id="enemy-cat" class="text-[9px] mono-console px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-200 shrink-0">Piso 1</span>
                     </div>
-                    <!-- Barra de Vida del Enemigo -->
                     <div class="w-full bg-slate-900 border border-slate-800 rounded-full h-2.5 overflow-hidden">
                         <div id="enemy-hp-bar" class="bg-rose-500 h-2.5 rounded-full transition-all duration-300" style="width: 100%"></div>
                     </div>
                     <div class="flex justify-between text-[10px] mono-console text-slate-400">
-                        <span>ESTADO: HOSTIL</span>
-                        <span id="enemy-hp-text">240 / 240 PV</span>
+                        <span id="enemy-status">HOSTIL</span>
+                        <span id="enemy-hp-text">100 / 100 PV</span>
                     </div>
                 </div>
 
-                <!-- NOTIFICACIÓN DE DAÑO / TEXTO FLOTANTE -->
-                <div id="battle-floating-text" class="hidden absolute text-2xl font-black text-amber-300 rpg-font drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] animate-bounce">
-                    ¡-45 PV!
+                <!-- Badge izquierda -->
+                <div id="battle-shield-badge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-[10px] mono-console text-cyan-200 font-bold">
+                    🛡️ Blindaje Plomado activo
+                </div>
+
+                <div id="battle-floating-text" class="hidden absolute text-2xl font-black text-amber-300 rpg-font pointer-events-none"
+                     style="text-shadow: 0 4px 10px rgba(0,0,0,0.95);">
+                    -45 PV
                 </div>
             </div>
 
-            <!-- PANEL INFERIOR: COMANDOS DE BATALLA Y ESTADO DEL GRUPO -->
-            <div class="h-56 sm:h-64 bg-slate-950 grid grid-cols-1 md:grid-cols-12 p-3 gap-3">
-                <!-- COLUMNA IZQUIERDA: MENÚ DE COMANDOS JRPG (5 de 12 col) -->
+            <!-- Panel inferior de comandos y grupo -->
+            <div class="bg-slate-950 grid grid-cols-1 md:grid-cols-12 p-2.5 gap-2.5" style="min-height: 196px;">
                 <div class="md:col-span-5 rpg-box p-3 flex flex-col justify-between rounded-xl">
-                    <div class="text-[10px] text-cyan-400 rpg-font mb-2">
-                        TURNO DE: <span id="active-hero-turn" class="text-white">TECNÓLOGO</span>
-                    </div>
-                    
-                    <!-- Submenú de Acciones Principales -->
-                    <div id="battle-main-menu" class="grid grid-cols-2 gap-2 text-xs font-bold">
-                        <button onclick="battleAction('attack')" class="p-2 rounded-lg bg-slate-800 hover:bg-cyan-600 hover:text-slate-950 border border-slate-700 transition flex items-center gap-1.5">
-                            <span>⚔️</span> <span>Atacar</span>
-                        </button>
-                        <button onclick="openSkillsMenu()" class="p-2 rounded-lg bg-slate-800 hover:bg-purple-600 hover:text-white border border-slate-700 transition flex items-center gap-1.5">
-                            <span>✨</span> <span>Habilidad</span>
-                        </button>
-                        <button onclick="openItemsMenu()" class="p-2 rounded-lg bg-slate-800 hover:bg-emerald-600 hover:text-slate-950 border border-slate-700 transition flex items-center gap-1.5">
-                            <span>🧪</span> <span>Objeto</span>
-                        </button>
-                        <button onclick="battleAction('defend')" class="p-2 rounded-lg bg-slate-800 hover:bg-amber-600 hover:text-slate-950 border border-slate-700 transition flex items-center gap-1.5">
-                            <span>🛡️</span> <span>Defender</span>
-                        </button>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-[10px] text-cyan-400 rpg-font">TURNO: <span id="active-hero-turn" class="text-white">TM. SOTO</span></span>
+                        <span id="case-state-chip" class="text-[9px] mono-console px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">Diagnóstico pendiente</span>
                     </div>
 
-                    <!-- Submenú de Habilidades (Oculto inicialmente) -->
-                    <div id="battle-skills-menu" class="hidden flex flex-col gap-1.5 max-h-[110px] overflow-y-auto text-xs">
-                        <!-- Inyectado dinámicamente -->
+                    <div id="battle-main-menu" class="grid grid-cols-2 gap-1.5 text-xs font-bold">
+                        <button type="button" onclick="battleAction('attack')" class="p-2 rounded-lg bg-slate-800 hover:bg-cyan-600 hover:text-slate-950 border border-slate-700 cursor-pointer transition">⚔️ Atacar</button>
+                        <button type="button" onclick="openClinicalBattlePrompt()" id="btn-diagnose" class="p-2 rounded-lg bg-amber-500/20 hover:bg-amber-500 hover:text-slate-950 border border-amber-500/50 text-amber-200 cursor-pointer transition">🧠 Diagnóstico</button>
+                        <button type="button" onclick="openSkillsMenu()" class="p-2 rounded-lg bg-slate-800 hover:bg-purple-600 hover:text-white border border-slate-700 cursor-pointer transition">✨ Habilidad</button>
+                        <button type="button" onclick="openInventoryModal(true)" class="p-2 rounded-lg bg-slate-800 hover:bg-emerald-600 hover:text-slate-950 border border-slate-700 cursor-pointer transition">🧪 Objeto</button>
                     </div>
 
-                    <!-- Bitácora de combate -->
-                    <div id="battle-log-text" class="text-[11px] mono-console text-slate-300 mt-2 bg-black/60 p-1.5 rounded border border-slate-800 truncate">
+                    <div id="battle-skills-menu" class="hidden flex flex-col gap-1 overflow-y-auto text-xs" style="max-height: 112px;"></div>
+
+                    <div id="battle-log-text" class="text-[11px] mono-console text-slate-300 mt-1.5 bg-black/60 p-1.5 rounded border border-slate-800 truncate">
                         ¡Comienza el encuentro!
                     </div>
                 </div>
 
-                <!-- COLUMNA DERECHA: ESTADO DE LA COMITIVA (7 de 12 col) -->
-                <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <!-- HÉROE 1: TECNÓLOGO -->
-                    <div id="hero-card-0" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-xl">🛡️</span>
-                            <div>
-                                <div class="font-bold text-white text-xs">TM. Soto</div>
-                                <div class="text-[9px] text-cyan-400">Paladín de Plomo</div>
-                            </div>
-                        </div>
-                        <div class="flex flex-col gap-1 mt-1">
-                            <div class="text-[9px] mono-console flex justify-between">
-                                <span>PV:</span> <span id="hero-hp-0" class="text-emerald-400 font-bold">120/120</span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div id="hero-hp-bar-0" class="bg-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
-                            </div>
-                            <div class="text-[9px] mono-console flex justify-between">
-                                <span>mAs:</span> <span id="hero-mp-0" class="text-cyan-400 font-bold">40/40</span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div id="hero-mp-bar-0" class="bg-cyan-500 h-1.5 rounded-full" style="width: 100%"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- HÉROE 2: RADIÓLOGO -->
-                    <div id="hero-card-1" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-xl">🔍</span>
-                            <div>
-                                <div class="font-bold text-white text-xs">Dr. Vega</div>
-                                <div class="text-[9px] text-amber-400">Erudito DICOM</div>
-                            </div>
-                        </div>
-                        <div class="flex flex-col gap-1 mt-1">
-                            <div class="text-[9px] mono-console flex justify-between">
-                                <span>PV:</span> <span id="hero-hp-1" class="text-emerald-400 font-bold">85/85</span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div id="hero-hp-bar-1" class="bg-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
-                            </div>
-                            <div class="text-[9px] mono-console flex justify-between">
-                                <span>mAs:</span> <span id="hero-mp-1" class="text-purple-400 font-bold">70/70</span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div id="hero-mp-bar-1" class="bg-purple-500 h-1.5 rounded-full" style="width: 100%"></div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- HÉROE 3: FÍSICO MÉDICO -->
-                    <div id="hero-card-2" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs">
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-xl">⚡</span>
-                            <div>
-                                <div class="font-bold text-white text-xs">Fís. Durán</div>
-                                <div class="text-[9px] text-rose-400">Archimago Cuántico</div>
-                            </div>
-                        </div>
-                        <div class="flex flex-col gap-1 mt-1">
-                            <div class="text-[9px] mono-console flex justify-between">
-                                <span>PV:</span> <span id="hero-hp-2" class="text-emerald-400 font-bold">95/95</span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div id="hero-hp-bar-2" class="bg-emerald-500 h-1.5 rounded-full" style="width: 100%"></div>
-                            </div>
-                            <div class="text-[9px] mono-console flex justify-between">
-                                <span>mAs:</span> <span id="hero-mp-2" class="text-yellow-400 font-bold">60/60</span>
-                            </div>
-                            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                                <div id="hero-mp-bar-2" class="bg-yellow-500 h-1.5 rounded-full" style="width: 100%"></div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="md:col-span-7 grid grid-cols-3 gap-2" id="party-cards-wrap">
+                    <div id="hero-card-0" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs"></div>
+                    <div id="hero-card-1" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs"></div>
+                    <div id="hero-card-2" class="rpg-box p-2 rounded-xl flex flex-col justify-between text-xs"></div>
                 </div>
             </div>
         </div>
     </main>
 
-    <!-- MODAL DE INVENTARIO Y FICHA DEL GRUPO -->
-    <div id="inventory-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="rpg-box-gold max-w-lg w-full p-5 rounded-2xl flex flex-col gap-4 text-xs">
-            <div class="flex items-center justify-between border-b border-amber-500/40 pb-2">
-                <div class="flex items-center gap-2">
-                    <span class="text-2xl">🎒</span>
-                    <h3 class="rpg-font text-xs text-amber-400">INVENTARIO DEL GRUPO</h3>
+    <!-- MODAL DE CASO CLÍNICO (COMBATE / JEFE / SANTUARIO ALARA) -->
+    <div id="clinical-case-modal" class="rq-overlay hidden">
+        <div class="rpg-box w-full rounded-2xl p-4 sm:p-5 flex flex-col gap-3" style="max-width: 580px;">
+            <div class="flex items-start justify-between gap-2 border-b border-slate-800 pb-2">
+                <div>
+                    <span id="cc-badge" class="text-[10px] mono-console font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">CASO CLÍNICO</span>
+                    <h3 id="cc-title" class="text-base sm:text-lg font-black text-white mt-1.5 leading-snug">Título</h3>
                 </div>
-                <button onclick="closeInventoryModal()" class="text-slate-400 hover:text-white font-bold text-sm">✕</button>
+                <span id="cc-icon" class="text-3xl shrink-0">🏥</span>
             </div>
 
-            <!-- Lista de Objetos Médicos -->
-            <div id="inventory-items-list" class="flex flex-col gap-2 max-h-[240px] overflow-y-auto">
-                <!-- Inyectado dinámicamente -->
-            </div>
+            <p id="cc-prompt" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+            <div id="cc-options" class="flex flex-col gap-2"></div>
 
-            <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-[11px] mono-console">
-                <span class="text-slate-400">Total ítems: <span id="inv-total-count" class="text-white font-bold">3</span></span>
-                <button onclick="closeInventoryModal()" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 font-black">
-                    Cerrar
+            <div id="cc-feedback" class="hidden p-3 rounded-xl border text-xs leading-relaxed">
+                <div id="cc-feedback-title" class="font-black text-sm mb-1"></div>
+                <div id="cc-feedback-pearl" class="text-slate-200"></div>
+                <button type="button" onclick="closeClinicalCaseModal()" class="mt-2.5 px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-black text-xs cursor-pointer">
+                    Continuar ↵
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- NOTIFICACIÓN TOAST -->
-    <div id="toast" class="fixed bottom-4 right-4 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none bg-slate-900 border border-amber-400/80 text-amber-200 px-4 py-2 rounded-xl shadow-2xl text-xs flex items-center gap-2">
+    <!-- MODAL DE INVENTARIO Y ESTADO DEL GRUPO -->
+    <div id="inventory-modal" class="rq-overlay hidden">
+        <div class="rpg-box-gold w-full p-4 sm:p-5 rounded-2xl flex flex-col gap-3 text-xs" style="max-width: 520px;">
+            <div class="flex items-center justify-between border-b border-amber-500/40 pb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🎒</span>
+                    <h3 class="rpg-font text-xs text-amber-400">INVENTARIO &amp; GRUPO</h3>
+                </div>
+                <button type="button" onclick="closeInventoryModal()" class="text-slate-400 hover:text-white font-bold text-sm cursor-pointer">✕</button>
+            </div>
+
+            <div id="inventory-party-summary" class="grid grid-cols-3 gap-2 text-[10px] mono-console"></div>
+            <div id="inventory-items-list" class="flex flex-col gap-2 overflow-y-auto" style="max-height: 220px;"></div>
+
+            <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-[11px] mono-console">
+                <span class="text-slate-400">Total ítems: <span id="inv-total-count" class="text-white font-bold">0</span></span>
+                <button type="button" onclick="closeInventoryModal()" class="px-4 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 font-black cursor-pointer">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FALLBACK MODAL DE REVISIÓN (SI RadPlay.shell NO ESTÁ) -->
+    <div id="fallback-review-modal" class="rq-overlay hidden">
+        <div class="rpg-box w-full p-5 rounded-2xl flex flex-col gap-3" style="max-width: 540px;">
+            <h2 id="fb-title" class="text-lg font-black text-white">Fin de la expedición</h2>
+            <p id="fb-summary" class="text-xs text-slate-300"></p>
+            <div id="fb-missed" class="flex flex-col gap-1.5 text-xs overflow-y-auto" style="max-height: 200px;"></div>
+            <div id="fb-pearl" class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs text-cyan-100"></div>
+            <div class="flex justify-end gap-2">
+                <a href="./index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-slate-200 text-xs font-bold no-underline">← Hub</a>
+                <button type="button" onclick="restartWholeRun()" class="px-3 py-1.5 rounded-lg bg-cyan-600 text-slate-950 text-xs font-black cursor-pointer">Reintentar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 transition-all duration-300 pointer-events-none bg-slate-900 border border-amber-400/70 text-amber-200 px-3.5 py-2 rounded-xl shadow-2xl text-xs flex items-center gap-2"
+         style="transform: translateY(100px); opacity: 0; max-width: 340px;">
         <span id="toast-icon">ℹ️</span>
         <span id="toast-text">Mensaje</span>
     </div>
 
-    <!-- MOTOR RPG COMPLETO ES6 -->
+    <!-- SCRIPTS CLÁSICOS OFFLINE (COMPATIBLES CON file://) -->
+    <script src="./src/vendor/rot.min.js"></script>
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+
     <script>
-        // ==========================================
-        // SISTEMA DE AUDIO SINTETIZADO JRPG
-        // ==========================================
-        let audioCtx = null;
-        let isAudioMuted = false;
+        (function () {
+            'use strict';
 
-        function initAudio() {
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) audioCtx = new AudioContext();
+            var GAME_ID = 'rad_rpg_chronicles';
+            var MAP_COLS = 30;
+            var MAP_ROWS = 18;
+            var FOV_RADIUS = 6;
+
+            var FLOOR_META = {
+                1: { name: 'Sótano RX', wallFill: '#1e293b', wallStroke: '#334155', floorFill: '#0b1220', accent: '#38bdf8' },
+                2: { name: 'Pabellón TC', wallFill: '#272038', wallStroke: '#4c3f6b', floorFill: '#0f0c1d', accent: '#f59e0b' },
+                3: { name: 'Núcleo Criogénico 7T', wallFill: '#132a36', wallStroke: '#225772', floorFill: '#06151c', accent: '#2dd4bf' }
+            };
+
+            // ==========================================
+            // 15 ENCUENTROS CLÍNICOS, JEFES Y SANTUARIOS
+            // ==========================================
+            var ENCOUNTERS_CATALOG = [
+                // --- PISO 1: ENEMIGOS (3) ---
+                {
+                    id: 'enc_tube_specter', kind: 'enemy', floor: 1,
+                    name: 'Espectro del Tubo Quemado', icon: '🔥', category: 'ALARA • Pediatría',
+                    hp: 95, attack: 16, xp: 45, gold: 35,
+                    prompt: 'Lactante de 8 meses requiere RX de tórax portátil por bronquiolitis grave. ¿Qué ajuste respeta mejor el principio ALARA?',
+                    options: [
+                        'Colimación estricta, sin rejilla antidifusora y mAs mínimo',
+                        'Subir mAs al máximo y usar rejilla gruesa fija',
+                        'Radiografiar cuerpo completo para no repetir',
+                        'Aumentar exposición a doble dosis por rutina'
+                    ],
+                    answer: 0,
+                    pearl: 'En lactantes delgados la radiación dispersa es baja; omitir rejilla, colimar al tórax y usar tiempo corto reduce dosis y artefacto por movimiento.'
+                },
+                {
+                    id: 'enc_occult_ptx', kind: 'enemy', floor: 1,
+                    name: 'Sombra del Neumotórax Oculto', icon: '🫁', category: 'Urgencia Tórax',
+                    hp: 105, attack: 18, xp: 50, gold: 40,
+                    prompt: 'Politraumatizado en decúbito supino con RX de tórax portátil que muestra ángulo costofrénico lateral anormalmente profundo y radiolúcido. Sospecha:',
+                    options: [
+                        'Neumotórax anterior (signo del surco profundo)',
+                        'Derrame pericárdico masivo crónico',
+                        'Atelectasia redonda basal benigna',
+                        'Enfisema panlobulillar antiguo'
+                    ],
+                    answer: 0,
+                    pearl: 'En supino el aire pleural se colecta anteriormente; el signo del surco profundo obliga a correlacionar con clínica y descartar neumotórax a tensión.'
+                },
+                {
+                    id: 'enc_colles_phantom', kind: 'enemy', floor: 1,
+                    name: 'Espectro de Fractura de Colles', icon: '🦴', category: 'Diagnóstico RX',
+                    hp: 100, attack: 17, xp: 50, gold: 40,
+                    prompt: 'Mujer mayor cae sobre mano extendida con deformidad en "dorso de tenedor". ¿Qué estudio inicial mínimo es obligatorio?',
+                    options: [
+                        'Dos proyecciones ortogonales: PA y lateral de muñeca',
+                        'Solo proyección oblicua única',
+                        'Ecografía hepática Doppler',
+                        'RM craneal de urgencia'
+                    ],
+                    answer: 0,
+                    pearl: 'Toda fractura requiere al menos dos proyecciones ortogonales para valorar desplazamiento, angulación dorsal (Colles) e impacto articular.'
+                },
+                // --- PISO 1: JEFE (1) ---
+                {
+                    id: 'boss_pneumoperitoneum', kind: 'boss', floor: 1,
+                    name: 'Coloso del Neumoperitoneo', icon: '💥', category: 'Jefe • Urgencia Abd',
+                    hp: 155, attack: 23, xp: 95, gold: 80,
+                    prompt: 'Abdomen en tabla tras úlcera péptica. ¿Qué radiografía simple detecta con mayor sensibilidad pequeñas cantidades de aire libre intraperitoneal?',
+                    options: [
+                        'RX de tórax en bipedestación (aire bajo hemidiafragmas)',
+                        'RX de antebrazo comparativa',
+                        'RX de abdomen en supino sin otra vista',
+                        'Proyección de Waters de senos paranasales'
+                    ],
+                    answer: 0,
+                    pearl: 'El aire asciende por debajo del diafragma en bipedestación; la RX de tórax erecta puede detectar apenas 1–2 mL de neumoperitoneo libre.'
+                },
+
+                // --- PISO 2: ENEMIGOS (3) ---
+                {
+                    id: 'enc_motion_hydra', kind: 'enemy', floor: 2,
+                    name: 'Hidra de Movimiento Respiratorio', icon: '〰️', category: 'Física TC',
+                    hp: 125, attack: 22, xp: 65, gold: 50,
+                    prompt: 'En un angioTC pulmonar aparecen artefactos dobles vasculares por respiración. ¿Qué parámetro técnico los reduce mejor?',
+                    options: [
+                        'Mayor velocidad de rotación del gantry y pitch más alto',
+                        'Reducir la velocidad de mesa para escanear más lento',
+                        'Colimar en cortes de 10 mm con reconstrucción blanda',
+                        'Aplicar contraste oral y esperar 2 horas'
+                    ],
+                    answer: 0,
+                    pearl: 'Acelerar el tiempo de adquisición (rotación rápida, alto pitch) congela el movimiento respiratorio y evita falsos defectos de repleción.'
+                },
+                {
+                    id: 'enc_quantum_golem', kind: 'enemy', floor: 2,
+                    name: 'Golem de Ruido Cuántico', icon: '🗿', category: 'ALARA • TC',
+                    hp: 135, attack: 24, xp: 70, gold: 55,
+                    prompt: 'Al bajar drásticamente el mAs en TC de seguimiento aparece grano (ruido cuántico). ¿Qué herramienta moderna preserva calidad diagnóstica con baja dosis?',
+                    options: [
+                        'Reconstrucción iterativa o de aprendizaje profundo (DLIR)',
+                        'Eliminar la filtración del haz de rayos X',
+                        'Repetir el estudio 3 veces con igual dosis baja',
+                        'Usar siempre 140 kVp en pacientes delgados'
+                    ],
+                    answer: 0,
+                    pearl: 'La reconstrucción iterativa desacopla ruido de dosis, permitiendo estudios de control con reducción sustancial de radiación efectiva.'
+                },
+                {
+                    id: 'enc_aortic_basilisk', kind: 'enemy', floor: 2,
+                    name: 'Basilisco de la Disección Aórtica', icon: '🐍', category: 'Modalidad Vascular',
+                    hp: 140, attack: 25, xp: 75, gold: 60,
+                    prompt: 'Paciente hipertenso con dolor torácico súbito desgarrador. En el protocolo de angioTC aórtico, ¿por qué se suele incluir una fase sin contraste previa?',
+                    options: [
+                        'Para detectar hematoma intramural agudo hiperdenso',
+                        'Para descartar caries dentales incidentales',
+                        'Para medir la grasa subcutánea plantar',
+                        'Porque el contraste bloquea los rayos X por completo'
+                    ],
+                    answer: 0,
+                    pearl: 'La fase basal sin contraste evidencia sangre aguda hiperdensa en la pared aórtica (hematoma intramural), que quedaría oculta tras inyectar yodo.'
+                },
+                // --- PISO 2: JEFE (1) ---
+                {
+                    id: 'boss_massive_pe', kind: 'boss', floor: 2,
+                    name: 'Arconte del TEP Masivo', icon: '🫀', category: 'Jefe • Urgencia TC',
+                    hp: 195, attack: 28, xp: 120, gold: 100,
+                    prompt: 'En un angioTC pulmonar con trombo en silla de montar, ¿qué signo indica sobrecarga aguda grave del ventrículo derecho?',
+                    options: [
+                        'Relación VD/VI > 1.0 y rectificación/arqueamiento del septo',
+                        'Aumento de la grasa mediastínica anterior',
+                        'Disminución del calibre de la vena cava inferior',
+                        'Calcificación focal del arco costal posterior'
+                    ],
+                    answer: 0,
+                    pearl: 'VD/VI > 1.0, abombamiento septal hacia el VI y reflujo de contraste a vena cava inferior/suprahepáticas señalan disfunción ventricular derecha de alto riesgo.'
+                },
+
+                // --- PISO 3: ENEMIGOS (2) ---
+                {
+                    id: 'enc_gadolinium_succubus', kind: 'enemy', floor: 3,
+                    name: 'Espectro del Gadolinio Retenido', icon: '⚗️', category: 'Seguridad RM',
+                    hp: 155, attack: 27, xp: 85, gold: 70,
+                    prompt: 'Paciente con enfermedad renal crónica estadio 4 (TFGe 22 mL/min) requiere RM. ¿Cuál es la conducta segura respecto al gadolinio?',
+                    options: [
+                        'Priorizar secuencias sin contraste o usar agente macrocíclico grupo II solo si es esencial',
+                        'Usar el agente lineal más antiguo a doble dosis',
+                        'Indicar contraste yodado IV en el resonador',
+                        'Realizar hemodiálisis innecesaria antes de toda RM simple'
+                    ],
+                    answer: 0,
+                    pearl: 'Los quelatos macrocíclicos estables (grupo II ACR) presentan riesgo extremadamente bajo de fibrosis sistémica nefrogénica frente a los lineales antiguos.'
+                },
+                {
+                    id: 'enc_stroke_chimera', kind: 'enemy', floor: 3,
+                    name: 'Quimera del ACV Isquémico', icon: '🧠', category: 'Urgencia Neuro',
+                    hp: 165, attack: 29, xp: 90, gold: 75,
+                    prompt: 'Déficit motor agudo de 45 minutos de evolución. ¿Cuál es la primera imagen cerebral obligatoria antes de decidir trombólisis IV?',
+                    options: [
+                        'TC cerebral sin contraste (descartar hemorragia)',
+                        'Gammagrafía ósea de cuerpo entero',
+                        'RM con espectroscopia de 45 minutos',
+                        'RX lateral de cráneo portátil'
+                    ],
+                    answer: 0,
+                    pearl: 'En el código ACV "tiempo es cerebro": la TC sin contraste excluye hemorragia al instante y calcula ASPECTS antes de angioTC y terapia de reperfusión.'
+                },
+                // --- PISO 3: JEFE SUPREMO (1) ---
+                {
+                    id: 'boss_quench_titan', kind: 'boss', floor: 3,
+                    name: 'Titán del Quench de 7.0 Tesla', icon: '🧲', category: 'Jefe Final • Seguridad RM',
+                    hp: 245, attack: 34, xp: 180, gold: 150,
+                    prompt: 'Falla el ducto de venteo durante un quench en la sala RM y una densa nube blanca de helio llena la habitación. Acción prioritaria inmediata:',
+                    options: [
+                        'Evacuar de inmediato al paciente y equipo fuera de la sala',
+                        'Ingresar con linterna a desconectar las bobinas',
+                        'Abrir la ventana del baño vecino y continuar el estudio',
+                        'Aumentar el aire acondicionado sin sacar al paciente'
+                    ],
+                    answer: 0,
+                    pearl: 'El helio desplaza el oxígeno creando riesgo letal de asfixia e hipotermia/sobrepresión; evacuar primero y activar el protocolo de emergencia.'
+                },
+
+                // --- SANTUARIOS CLÍNICOS ALARA / DIAGNÓSTICO (4) ---
+                {
+                    id: 'shrine_pregnancy', kind: 'shrine', floor: 1,
+                    name: 'Santuario de la Gestante', icon: '⛲', category: 'ALARA • Gestación',
+                    prompt: 'Mujer de 28 años embarazada (18 sem) con dolor en fosa ilíaca derecha. ¿Cuál es el algoritmo de imagen más seguro?',
+                    options: [
+                        'Ecografía inicial y, si es inconclusa, RM sin gadolinio',
+                        'TC de abdomen y pelvis con doble contraste al ingreso',
+                        'RX de abdomen cada 2 horas hasta aclarar',
+                        'Evitar cualquier estudio aunque empeore'
+                    ],
+                    answer: 0,
+                    pearl: 'Ecografía graduada y RM sin gadolinio eliminan exposición ionizante fetal manteniendo alta precisión diagnóstica para apendicitis.'
+                },
+                {
+                    id: 'shrine_iodine_allergy', kind: 'shrine', floor: 2,
+                    name: 'Santuario del Yodo Seguro', icon: '⛲', category: 'Contraste IV',
+                    prompt: 'Paciente con antecedente de anafilaxia previa grave al contraste yodado precisa estudio abdominal electivo. Mejor conducta:',
+                    options: [
+                        'Considerar alternativa sin yodo (RM/ECO) o valorar premedicación + cambio de agente si es imprescindible',
+                        'Inyectar el mismo contraste yodado rápido sin avisar',
+                        'Asumir que la alergia a mariscos equivale siempre a yodo',
+                        'Reemplazar por aire ambiental intravenoso'
+                    ],
+                    answer: 0,
+                    pearl: 'Una reacción grave previa al contraste yodado es el principal factor de riesgo; priorizar alternativas sin yodo o coordinar premedicación y soporte vital.'
+                },
+                {
+                    id: 'shrine_scaphoid', kind: 'shrine', floor: 2,
+                    name: 'Santuario del Escafoides Oculto', icon: '⛲', category: 'RX • MSK',
+                    prompt: 'Dolor focal en tabaquera anatómica post-traumatismo con radiografía de muñeca inicialmente normal. ¿Qué hacer?',
+                    options: [
+                        'Inmovilizar y realizar RM precoz o control radiográfico en 10–14 días',
+                        'Dar de alta sin inmovilización ni control',
+                        'Solicitar mamografía bilateral',
+                        'Indicar TC torácica de alta resolución'
+                    ],
+                    answer: 0,
+                    pearl: 'Las fracturas ocultas de escafoides pueden comprometer la vascularización retrógrada del polo proximal; la inmovilización evita pseudoartrosis.'
+                },
+                {
+                    id: 'shrine_subdural_window', kind: 'shrine', floor: 3,
+                    name: 'Santuario de la Ventana Subdural', icon: '⛲', category: 'TC • Ventanas',
+                    prompt: 'Sospechas un hematoma subdural agudo delgado pegado al hueso craneal que se confunde con la tabla interna en ventana cerebral. ¿Qué ventana TC ayudas a detectar mejor?',
+                    options: [
+                        'Ventana subdural (WW ~150–200, WL ~50–80 HU)',
+                        'Ventana pulmonar (WW ~1500, WL -600 HU)',
+                        'Ventana hepática exclusiva para bazo',
+                        'Invertir completamente la imagen a mapa térmico'
+                    ],
+                    answer: 0,
+                    pearl: 'Una ventana subdural intermedia separa con claridad el borde hiperdenso de la colección extraaxial respecto al hueso cortical brillante.'
+                }
+            ];
+
+            // ==========================================
+            // ESTADO GLOBAL DEL RPG
+            // ==========================================
+            var party = [];
+            var inventory = [];
+            var gold = 120;
+            var runXp = 0;
+            var partyLevel = 1;
+            var shieldTurns = 0;
+            var currentFloor = 1;
+            var runEnded = false;
+
+            var grid = []; // 0=floor, 1=wall
+            var rooms = [];
+            var entities = []; // { x, y, type: 'enemy'|'boss'|'shrine'|'chest'|'stairs', data, defeated }
+            var visibleSet = {};
+            var exploredSet = {};
+            var playerPos = { x: 1, y: 1 };
+            var dungeonEngineName = 'ROT.js';
+
+            var solvedCaseIds = {};
+            var missedItems = [];
+            var casesCorrect = 0;
+            var casesAttempted = 0;
+            var lastPearl = 'Explora cada piso con luz FOV, resuelve los casos en enemigos, jefes y santuarios ALARA para potenciar al equipo.';
+
+            var currentBattle = null; // { entity, enemy, hp, maxHp, stunned, diagnosed, vulnerable, atkBuff }
+            var currentTurnHeroIdx = 0;
+            var isPlayerTurn = true;
+            var enemyTurnTimeout = null;
+            var pendingCaseCallback = null;
+            var currentCaseObj = null;
+            var caseAnswered = false;
+            var toastTimeout = null;
+            var inBattleInvMode = false;
+
+            // ==========================================
+            // AUDIO SEGURO
+            // ==========================================
+            function playSfx(preset) {
+                if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                    window.RadPlay.audio.play(preset);
+                }
             }
-        }
 
-        function playSound(freq, type = 'square', duration = 0.1, vol = 0.1) {
-            if (isAudioMuted) return;
-            initAudio();
-            if (!audioCtx) return;
-            try {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + duration);
-            } catch (e) {}
-        }
-
-        function sfxAttack() {
-            playSound(160, 'sawtooth', 0.1, 0.15);
-            setTimeout(() => playSound(80, 'noise', 0.15, 0.1), 50);
-        }
-
-        function sfxMagic() {
-            playSound(523, 'sine', 0.1, 0.12);
-            setTimeout(() => playSound(784, 'sine', 0.12, 0.12), 70);
-            setTimeout(() => playSound(1046, 'sine', 0.2, 0.15), 140);
-        }
-
-        function sfxHeal() {
-            playSound(440, 'triangle', 0.1, 0.1);
-            setTimeout(() => playSound(554, 'triangle', 0.1, 0.1), 80);
-            setTimeout(() => playSound(659, 'triangle', 0.18, 0.12), 160);
-        }
-
-        function sfxVictoryFanfare() {
-            playSound(523, 'square', 0.12, 0.15); // C5
-            setTimeout(() => playSound(523, 'square', 0.12, 0.15), 130);
-            setTimeout(() => playSound(523, 'square', 0.12, 0.15), 260);
-            setTimeout(() => playSound(659, 'square', 0.25, 0.2), 390); // E5
-            setTimeout(() => playSound(784, 'square', 0.4, 0.22), 650); // G5
-        }
-
-        function toggleAudio() {
-            isAudioMuted = !isAudioMuted;
-            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
-            showToast(isAudioMuted ? 'Audio silenciado' : 'Audio activado', isAudioMuted ? '🔇' : '🔊');
-        }
-
-        // ==========================================
-        // MODELO DE DATOS DE HÉROES Y HABILIDADES
-        // ==========================================
-        const party = [
-            {
-                name: 'TM. Soto',
-                role: 'Paladín de Plomo',
-                avatar: '🛡️',
-                hp: 120,
-                maxHp: 120,
-                mp: 40,
-                maxMp: 40,
-                attack: 32,
-                defense: 25,
-                skills: [
-                    { name: 'Colimación Estricta', mpCost: 12, power: 55, type: 'damage', desc: 'Concentra el haz para infligir gran daño penetrante.' },
-                    { name: 'Blindaje Plomado 0.5', mpCost: 15, power: 20, type: 'shield', desc: 'Aumenta la defensa de todo el grupo.' }
-                ]
-            },
-            {
-                name: 'Dr. Vega',
-                role: 'Erudito DICOM',
-                avatar: '🔍',
-                hp: 85,
-                maxHp: 85,
-                mp: 70,
-                maxMp: 70,
-                attack: 18,
-                defense: 14,
-                skills: [
-                    { name: 'Diagnóstico Certero', mpCost: 20, power: 65, type: 'magic_damage', desc: 'Ataque de deducción pura que ignora el blindaje.' },
-                    { name: 'Segunda Opinión (Cura)', mpCost: 18, power: 45, type: 'heal', desc: 'Cura a un miembro herido del grupo.' }
-                ]
-            },
-            {
-                name: 'Fís. Durán',
-                role: 'Archimago Cuántico',
-                avatar: '⚡',
-                hp: 95,
-                maxHp: 95,
-                mp: 60,
-                maxMp: 60,
-                attack: 22,
-                defense: 18,
-                skills: [
-                    { name: 'Descarga de kVp Alto', mpCost: 22, power: 75, type: 'magic_damage', desc: 'Disparo de rayos X de máxima energía.' },
-                    { name: 'Pulso de Resonancia 180°', mpCost: 25, power: 40, type: 'stun', desc: 'Aturde al enemigo con campo magnético.' }
-                ]
+            // ==========================================
+            // INICIALIZACIÓN DEL GRUPO
+            // ==========================================
+            function resetRunData() {
+                party = [
+                    {
+                        name: 'TM. Soto', role: 'Paladín de Plomo', avatar: '🛡️',
+                        hp: 130, maxHp: 130, mp: 45, maxMp: 45, attack: 32, defense: 24, isDefending: false,
+                        skills: [
+                            { name: 'Colimación Estricta', mpCost: 12, power: 58, type: 'damage', desc: 'Golpe concentrado de alta penetración.' },
+                            { name: 'Blindaje Plomado 0.5', mpCost: 14, power: 2, type: 'shield', desc: 'Reduce daño recibido a la mitad por 2 turnos.' }
+                        ]
+                    },
+                    {
+                        name: 'Dr. Vega', role: 'Erudito DICOM', avatar: '🔍',
+                        hp: 95, maxHp: 95, mp: 75, maxMp: 75, attack: 20, defense: 16, isDefending: false,
+                        skills: [
+                            { name: 'Diagnóstico Certero', mpCost: 18, power: 68, type: 'magic_damage', desc: 'Daño puro basado en evidencia.' },
+                            { name: 'Segunda Opinión (Cura)', mpCost: 16, power: 55, type: 'heal', desc: 'Sana o revive al héroe más herido.' }
+                        ]
+                    },
+                    {
+                        name: 'Fís. Durán', role: 'Archimago Cuántico', avatar: '⚡',
+                        hp: 105, maxHp: 105, mp: 65, maxMp: 65, attack: 24, defense: 18, isDefending: false,
+                        skills: [
+                            { name: 'Descarga 150 kVp', mpCost: 20, power: 78, type: 'magic_damage', desc: 'Descarga de fotones de máxima energía.' },
+                            { name: 'Pulso 180° (Aturdir)', mpCost: 22, power: 42, type: 'stun', desc: 'Aturde al enemigo durante 1 turno.' }
+                        ]
+                    }
+                ];
+                inventory = [
+                    { id: 'saline_ampoule', name: 'Ampolla de Suero Salino', count: 4, icon: '🧪', desc: 'Restaura 60 PV (o revive con 50%).' },
+                    { id: 'gadolinium_elixir', name: 'Elixir de Gadolinio', count: 3, icon: '✨', desc: 'Restaura 35 mAs a un héroe.' },
+                    { id: 'lead_shield_orb', name: 'Esfera de Bismuto', count: 2, icon: '🛡️', desc: 'Blindaje grupal -50% daño (2 turnos).' }
+                ];
+                gold = 120;
+                runXp = 0;
+                partyLevel = 1;
+                shieldTurns = 0;
+                currentFloor = 1;
+                runEnded = false;
+                solvedCaseIds = {};
+                missedItems = [];
+                casesCorrect = 0;
+                casesAttempted = 0;
+                currentBattle = null;
+                if (enemyTurnTimeout) { clearTimeout(enemyTurnTimeout); enemyTurnTimeout = null; }
             }
-        ];
 
-        let inventory = [
-            { id: 'saline_ampoule', name: 'Ampolla de Suero Salino', count: 3, icon: '🧪', desc: 'Restaura 50 PV a un héroe.' },
-            { id: 'gadolinium_elixir', name: 'Elixir de Gadolinio', count: 2, icon: '✨', desc: 'Restaura 30 mAs (energía) a un héroe.' },
-            { id: 'lead_shield_orb', name: 'Esfera de Bismuto', count: 1, icon: '🛡️', desc: 'Otorga inmunidad temporal a estados alterados.' }
-        ];
+            // ==========================================
+            // GENERADOR PROCEDURAL (ROT.js + FALLBACK DETERMINISTA)
+            // ==========================================
+            function makeRng(seed) {
+                var s = (seed >>> 0) || 1337;
+                return function () {
+                    s = (s * 1664525 + 1013904223) >>> 0;
+                    return s / 4294967296;
+                };
+            }
 
-        let gold = 120;
+            function buildFallbackDungeon(seed) {
+                var rng = makeRng(seed);
+                var g = [];
+                for (var y = 0; y < MAP_ROWS; y++) {
+                    var row = [];
+                    for (var x = 0; x < MAP_COLS; x++) row.push(1);
+                    g.push(row);
+                }
+                var rms = [];
+                var templates = [
+                    { x1: 2, y1: 2, x2: 7, y2: 6 },
+                    { x1: 11, y1: 2, x2: 17, y2: 6 },
+                    { x1: 21, y1: 2, x2: 27, y2: 6 },
+                    { x1: 3, y1: 10, x2: 9, y2: 15 },
+                    { x1: 12, y1: 10, x2: 18, y2: 15 },
+                    { x1: 21, y1: 10, x2: 27, y2: 15 }
+                ];
+                templates.forEach(function (t, i) {
+                    var jitter = Math.floor(rng() * 2);
+                    var x1 = Math.max(1, t.x1 - (i % 2 === 0 ? 0 : jitter));
+                    var y1 = Math.max(1, t.y1);
+                    var x2 = Math.min(MAP_COLS - 2, t.x2);
+                    var y2 = Math.min(MAP_ROWS - 2, t.y2);
+                    for (var yy = y1; yy <= y2; yy++) {
+                        for (var xx = x1; xx <= x2; xx++) g[yy][xx] = 0;
+                    }
+                    rms.push({ cx: Math.floor((x1 + x2) / 2), cy: Math.floor((y1 + y2) / 2), x1: x1, y1: y1, x2: x2, y2: y2 });
+                });
+                // Conectar corredores
+                for (var r = 0; r < rms.length - 1; r++) {
+                    carveCorridor(g, rms[r].cx, rms[r].cy, rms[r + 1].cx, rms[r + 1].cy);
+                }
+                carveCorridor(g, rms[0].cx, rms[0].cy, rms[3].cx, rms[3].cy);
+                carveCorridor(g, rms[2].cx, rms[2].cy, rms[5].cx, rms[5].cy);
+                return { grid: g, rooms: rms, engine: 'Fallback Determinista' };
+            }
 
-        // Enemigos Posibles en Mazmorra
-        const ENEMIES_DB = [
-            { name: 'Espectro del Tubo Quemado', hp: 110, maxHp: 110, attack: 18, xp: 45, gold: 35, icon: '🔥', desc: 'Ánodo recalentado que emite radiación de frenado errática.' },
-            { name: 'Hidra de Artefactos de Movimiento', hp: 150, maxHp: 150, attack: 24, xp: 70, gold: 50, icon: '〰️', desc: 'Sombras fantasmales que degradan la resolución espacial.' },
-            { name: 'Golem de Ruido Cuántico', hp: 180, maxHp: 180, attack: 28, xp: 95, gold: 65, icon: '🗿', desc: 'Entidad masiva de baja dosis que resiste el daño físico.' },
-            { name: 'Titán del Quench de 7.0 Tesla', hp: 280, maxHp: 280, attack: 38, xp: 200, gold: 150, icon: '🧲', desc: 'Jefe Supremo: Criostato colapsado que expulsa helio gélido.' }
-        ];
+            function carveCorridor(g, x0, y0, x1, y1) {
+                var x = x0, y = y0;
+                while (x !== x1) { g[y][x] = 0; x += x < x1 ? 1 : -1; }
+                while (y !== y1) { g[y][x] = 0; y += y < y1 ? 1 : -1; }
+                g[y][x] = 0;
+            }
 
-        // ==========================================
-        // MOTOR DE EXPLORACIÓN DE MAZMORRA (CANVAS 2D)
-        // ==========================================
-        const dungeonCanvas = document.getElementById('dungeon-canvas');
-        const dCtx = dungeonCanvas.getContext('2d');
+            function generateFloorMap(floorNum, customSeed) {
+                var seed = customSeed || (Date.now() + floorNum * 7919);
+                var built = null;
 
-        const mapCols = 15;
-        const mapRows = 11;
-        let tileSize = 48;
+                if (window.ROT && window.ROT.Map && typeof window.ROT.Map.Digger === 'function') {
+                    try {
+                        if (window.ROT.RNG && typeof window.ROT.RNG.setSeed === 'function') {
+                            window.ROT.RNG.setSeed(seed);
+                        }
+                        var g = [];
+                        for (var y = 0; y < MAP_ROWS; y++) {
+                            var row = [];
+                            for (var x = 0; x < MAP_COLS; x++) row.push(1);
+                            g.push(row);
+                        }
+                        var digger = new window.ROT.Map.Digger(MAP_COLS, MAP_ROWS, {
+                            roomWidth: [4, 7],
+                            roomHeight: [3, 5],
+                            corridorLength: [2, 6],
+                            dugPercentage: 0.44
+                        });
+                        digger.create(function (x, y, val) {
+                            if (y >= 0 && y < MAP_ROWS && x >= 0 && x < MAP_COLS) {
+                                g[y][x] = val ? 1 : 0;
+                            }
+                        });
+                        var rawRooms = typeof digger.getRooms === 'function' ? digger.getRooms() : [];
+                        if (rawRooms.length < 4 && typeof window.ROT.Map.Uniform === 'function') {
+                            var uni = new window.ROT.Map.Uniform(MAP_COLS, MAP_ROWS, { roomWidth: [4, 6], roomHeight: [3, 5] });
+                            g = [];
+                            for (var uy = 0; uy < MAP_ROWS; uy++) {
+                                var urow = [];
+                                for (var ux = 0; ux < MAP_COLS; ux++) urow.push(1);
+                                g.push(urow);
+                            }
+                            uni.create(function (x, y, val) {
+                                if (y >= 0 && y < MAP_ROWS && x >= 0 && x < MAP_COLS) g[y][x] = val ? 1 : 0;
+                            });
+                            rawRooms = typeof uni.getRooms === 'function' ? uni.getRooms() : [];
+                        }
+                        if (rawRooms.length >= 3) {
+                            var parsedRooms = rawRooms.map(function (rm) {
+                                var c = rm.getCenter();
+                                return { cx: c[0], cy: c[1], x1: rm.getLeft(), y1: rm.getTop(), x2: rm.getRight(), y2: rm.getBottom() };
+                            });
+                            built = { grid: g, rooms: parsedRooms, engine: 'ROT.Map.Digger + FOV' };
+                        }
+                    } catch (_err) {
+                        built = null;
+                    }
+                }
 
-        // 0 = Suelo, 1 = Muro plomado, 2 = Cofre de Ítem, 3 = Portal al Boss
-        const dungeonMap = [
-            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-            [1,0,0,0,1,0,0,0,0,0,1,0,0,2,1],
-            [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1],
-            [1,0,1,0,0,0,0,2,1,0,0,0,1,0,1],
-            [1,0,1,1,1,1,0,1,1,1,1,0,1,0,1],
-            [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
-            [1,1,1,0,1,1,1,0,1,1,1,0,1,1,1],
-            [1,0,0,0,1,0,0,0,0,0,1,0,0,0,1],
-            [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1],
-            [1,2,1,0,0,0,0,3,0,0,0,0,1,0,1],
-            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
-        ];
+                if (!built) built = buildFallbackDungeon(seed);
+                grid = built.grid;
+                rooms = built.rooms;
+                dungeonEngineName = built.engine;
 
-        let playerPos = { x: 1, y: 1 };
-        let stepsSinceLastBattle = 0;
+                // Elegir sala de inicio y ordenar las demás por distancia
+                var startRoom = rooms[0];
+                playerPos = { x: startRoom.cx, y: startRoom.cy };
 
-        function resizeDungeon() {
-            dungeonCanvas.width = dungeonCanvas.parentElement.clientWidth;
-            dungeonCanvas.height = dungeonCanvas.parentElement.clientHeight;
-            tileSize = Math.min(dungeonCanvas.width / mapCols, dungeonCanvas.height / mapRows);
-            drawDungeon();
-        }
-        window.addEventListener('resize', resizeDungeon);
+                var ordered = rooms.slice(1).sort(function (a, b) {
+                    var da = Math.hypot(a.cx - startRoom.cx, a.cy - startRoom.cy);
+                    var db = Math.hypot(b.cx - startRoom.cx, b.cy - startRoom.cy);
+                    return db - da; // más lejana primero para el Boss
+                });
 
-        function drawDungeon() {
-            if (!dCtx) return;
-            dCtx.clearRect(0, 0, dungeonCanvas.width, dungeonCanvas.height);
+                entities = [];
+                var occupied = {};
+                occupied[playerPos.x + ',' + playerPos.y] = true;
 
-            const offsetX = (dungeonCanvas.width - (mapCols * tileSize)) / 2;
-            const offsetY = (dungeonCanvas.height - (mapRows * tileSize)) / 2;
+                function takeFreeTile(preferredRoom) {
+                    if (preferredRoom) {
+                        var candidates = [
+                            [preferredRoom.cx, preferredRoom.cy],
+                            [preferredRoom.x1 + 1, preferredRoom.y1 + 1],
+                            [preferredRoom.x2 - 1, preferredRoom.y2 - 1],
+                            [preferredRoom.x1 + 1, preferredRoom.y2 - 1],
+                            [preferredRoom.x2 - 1, preferredRoom.y1 + 1]
+                        ];
+                        for (var ci = 0; ci < candidates.length; ci++) {
+                            var cx = candidates[ci][0], cy = candidates[ci][1];
+                            if (inBounds(cx, cy) && grid[cy][cx] === 0 && !occupied[cx + ',' + cy]) {
+                                occupied[cx + ',' + cy] = true;
+                                return { x: cx, y: cy };
+                            }
+                        }
+                    }
+                    // Buscar cualquier baldosa libre ordenada por distancia al jugador
+                    var openTiles = [];
+                    for (var y = 1; y < MAP_ROWS - 1; y++) {
+                        for (var x = 1; x < MAP_COLS - 1; x++) {
+                            if (grid[y][x] === 0 && !occupied[x + ',' + y]) {
+                                openTiles.push({ x: x, y: y, d: Math.hypot(x - playerPos.x, y - playerPos.y) });
+                            }
+                        }
+                    }
+                    openTiles.sort(function (a, b) { return b.d - a.d; });
+                    if (openTiles.length > 0) {
+                        var pick = openTiles[Math.min(openTiles.length - 1, Math.floor(Math.random() * Math.min(8, openTiles.length)))];
+                        occupied[pick.x + ',' + pick.y] = true;
+                        return { x: pick.x, y: pick.y };
+                    }
+                    return { x: playerPos.x, y: playerPos.y };
+                }
 
-            for (let r = 0; r < mapRows; r++) {
-                for (let c = 0; c < mapCols; c++) {
-                    const tile = dungeonMap[r][c];
-                    const x = offsetX + (c * tileSize);
-                    const y = offsetY + (r * tileSize);
+                // Boss del piso en la sala más lejana
+                var floorBoss = ENCOUNTERS_CATALOG.filter(function (e) { return e.floor === floorNum && e.kind === 'boss'; });
+                floorBoss.forEach(function (b) {
+                    var pos = takeFreeTile(ordered[0]);
+                    entities.push({ x: pos.x, y: pos.y, type: 'boss', data: b, defeated: false });
+                });
 
-                    if (tile === 1) {
-                        // Muro Plomado
-                        dCtx.fillStyle = '#1e293b';
-                        dCtx.fillRect(x, y, tileSize, tileSize);
-                        dCtx.strokeStyle = '#334155';
-                        dCtx.lineWidth = 1.5;
-                        dCtx.strokeRect(x, y, tileSize, tileSize);
-                    } else {
-                        // Suelo de sala de examen
-                        dCtx.fillStyle = '#090d16';
-                        dCtx.fillRect(x, y, tileSize, tileSize);
-                        dCtx.strokeStyle = '#0f172a';
-                        dCtx.strokeRect(x, y, tileSize, tileSize);
+                // Enemigos y santuarios del piso
+                var floorOthers = ENCOUNTERS_CATALOG.filter(function (e) { return e.floor === floorNum && e.kind !== 'boss'; });
+                floorOthers.forEach(function (enc, idx) {
+                    var rm = ordered[(idx + 1) % Math.max(1, ordered.length)];
+                    var pos = takeFreeTile(rm);
+                    entities.push({ x: pos.x, y: pos.y, type: enc.kind, data: enc, defeated: false });
+                });
 
-                        if (tile === 2) {
-                            // Cofre de botín
-                            dCtx.font = `${tileSize * 0.55}px sans-serif`;
-                            dCtx.textAlign = 'center';
-                            dCtx.textBaseline = 'middle';
-                            dCtx.fillText('🎁', x + tileSize / 2, y + tileSize / 2);
-                        } else if (tile === 3) {
-                            // Portal al Jefe
-                            dCtx.font = `${tileSize * 0.6}px sans-serif`;
-                            dCtx.textAlign = 'center';
-                            dCtx.textBaseline = 'middle';
-                            dCtx.fillText('🌀', x + tileSize / 2, y + tileSize / 2);
+                // 2 cofres estériles de botín por piso
+                for (var c = 0; c < 2; c++) {
+                    var cRm = rooms[(c * 2 + 1) % rooms.length];
+                    var cPos = takeFreeTile(cRm);
+                    entities.push({ x: cPos.x, y: cPos.y, type: 'chest', data: { name: 'Contenedor Estéril', icon: '🎁' }, defeated: false });
+                }
+
+                visibleSet = {};
+                exploredSet = {};
+                computeFOV();
+                updateTopHud();
+                renderDungeonPartyStrip();
+                resizeDungeonCanvas();
+            }
+
+            function regenerateCurrentFloor() {
+                playSfx('click');
+                generateFloorMap(currentFloor);
+                showToast('Nueva mazmorra procedural generada (' + dungeonEngineName + ')', '🎲');
+            }
+
+            function inBounds(x, y) {
+                return x >= 0 && x < MAP_COLS && y >= 0 && y < MAP_ROWS;
+            }
+
+            function computeFOV() {
+                visibleSet = {};
+                var passable = function (x, y) {
+                    return inBounds(x, y) && grid[y][x] === 0;
+                };
+
+                if (window.ROT && window.ROT.FOV && typeof window.ROT.FOV.PreciseShadowcasting === 'function') {
+                    try {
+                        var fov = new window.ROT.FOV.PreciseShadowcasting(passable);
+                        fov.compute(playerPos.x, playerPos.y, FOV_RADIUS, function (x, y, _r, vis) {
+                            if (vis > 0 && inBounds(x, y)) {
+                                var k = x + ',' + y;
+                                visibleSet[k] = true;
+                                exploredSet[k] = true;
+                            }
+                        });
+                        return;
+                    } catch (_err) {}
+                }
+
+                // Fallback radial simple
+                for (var dy = -FOV_RADIUS; dy <= FOV_RADIUS; dy++) {
+                    for (var dx = -FOV_RADIUS; dx <= FOV_RADIUS; dx++) {
+                        if (dx * dx + dy * dy <= FOV_RADIUS * FOV_RADIUS) {
+                            var nx = playerPos.x + dx;
+                            var ny = playerPos.y + dy;
+                            if (inBounds(nx, ny)) {
+                                var key = nx + ',' + ny;
+                                visibleSet[key] = true;
+                                exploredSet[key] = true;
+                            }
                         }
                     }
                 }
             }
 
-            // Dibujar al Jugador (Líder del Grupo)
-            const px = offsetX + (playerPos.x * tileSize) + tileSize / 2;
-            const py = offsetY + (playerPos.y * tileSize) + tileSize / 2;
+            // ==========================================
+            // RENDERIZADO DE MAZMORRA EN CANVAS
+            // ==========================================
+            var dungeonCanvas = document.getElementById('dungeon-canvas');
+            var dCtx = dungeonCanvas.getContext('2d');
+            var tileSize = 28;
+            var mapOffsetX = 0;
+            var mapOffsetY = 0;
 
-            dCtx.font = `${tileSize * 0.65}px sans-serif`;
-            dCtx.textAlign = 'center';
-            dCtx.textBaseline = 'middle';
-            dCtx.fillText('🧑‍⚕️', px, py);
-        }
+            function resizeDungeonCanvas() {
+                var parent = dungeonCanvas.parentElement;
+                if (!parent) return;
+                dungeonCanvas.width = Math.max(320, parent.clientWidth);
+                dungeonCanvas.height = Math.max(240, parent.clientHeight);
+                tileSize = Math.floor(Math.min(dungeonCanvas.width / MAP_COLS, dungeonCanvas.height / MAP_ROWS));
+                tileSize = Math.max(12, tileSize);
+                mapOffsetX = Math.floor((dungeonCanvas.width - MAP_COLS * tileSize) / 2);
+                mapOffsetY = Math.floor((dungeonCanvas.height - MAP_ROWS * tileSize) / 2);
+                drawDungeon();
+            }
 
-        function movePlayer(dir) {
-            let targetX = playerPos.x;
-            let targetY = playerPos.y;
+            function drawDungeon() {
+                if (!dCtx || grid.length === 0) return;
+                var meta = FLOOR_META[currentFloor] || FLOOR_META[1];
 
-            if (dir === 'up') targetY--;
-            if (dir === 'down') targetY++;
-            if (dir === 'left') targetX--;
-            if (dir === 'right') targetX++;
+                dCtx.fillStyle = '#020617';
+                dCtx.fillRect(0, 0, dungeonCanvas.width, dungeonCanvas.height);
 
-            if (targetX >= 0 && targetX < mapCols && targetY >= 0 && targetY < mapRows) {
-                const targetTile = dungeonMap[targetY][targetX];
-                if (targetTile !== 1) {
-                    playerPos.x = targetX;
-                    playerPos.y = targetY;
-                    playSound(220, 'sine', 0.04, 0.04);
+                for (var y = 0; y < MAP_ROWS; y++) {
+                    for (var x = 0; x < MAP_COLS; x++) {
+                        var key = x + ',' + y;
+                        var isVis = Boolean(visibleSet[key]);
+                        var isExp = Boolean(exploredSet[key]);
+                        if (!isExp && !isVis) continue;
 
-                    // Recompensa en Cofre
-                    if (targetTile === 2) {
-                        dungeonMap[targetY][targetX] = 0;
-                        collectChestReward();
-                    } else if (targetTile === 3) {
-                        // Encuentro con el Jefe
-                        startBattle(ENEMIES_DB[3]);
-                        return;
+                        var px = mapOffsetX + x * tileSize;
+                        var py = mapOffsetY + y * tileSize;
+
+                        if (grid[y][x] === 1) {
+                            dCtx.fillStyle = isVis ? meta.wallFill : '#0f172a';
+                            dCtx.fillRect(px, py, tileSize, tileSize);
+                            dCtx.strokeStyle = isVis ? meta.wallStroke : '#1e293b';
+                            dCtx.lineWidth = 1;
+                            dCtx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+                        } else {
+                            dCtx.fillStyle = isVis ? meta.floorFill : '#050814';
+                            dCtx.fillRect(px, py, tileSize, tileSize);
+                            dCtx.strokeStyle = isVis ? 'rgba(56,189,248,0.08)' : 'rgba(15,23,42,0.5)';
+                            dCtx.lineWidth = 1;
+                            dCtx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+                        }
                     }
+                }
 
+                // Entidades (visibles o santuarios/jefes explorados en tenue)
+                dCtx.textAlign = 'center';
+                dCtx.textBaseline = 'middle';
+                entities.forEach(function (ent) {
+                    if (ent.defeated) return;
+                    var key = ent.x + ',' + ent.y;
+                    var isVis = Boolean(visibleSet[key]);
+                    var isExp = Boolean(exploredSet[key]);
+                    if (!isVis && !(isExp && (ent.type === 'boss' || ent.type === 'shrine'))) return;
+
+                    var cx = mapOffsetX + ent.x * tileSize + tileSize / 2;
+                    var cy = mapOffsetY + ent.y * tileSize + tileSize / 2;
+
+                    dCtx.save();
+                    dCtx.globalAlpha = isVis ? 1 : 0.45;
+                    if (ent.type === 'boss') {
+                        dCtx.fillStyle = 'rgba(244, 63, 94, 0.28)';
+                        dCtx.beginPath(); dCtx.arc(cx, cy, tileSize * 0.48, 0, Math.PI * 2); dCtx.fill();
+                        dCtx.font = Math.max(12, Math.floor(tileSize * 0.68)) + 'px sans-serif';
+                        dCtx.fillText('👑', cx, cy + 1);
+                    } else if (ent.type === 'shrine') {
+                        dCtx.fillStyle = 'rgba(45, 212, 191, 0.24)';
+                        dCtx.beginPath(); dCtx.arc(cx, cy, tileSize * 0.44, 0, Math.PI * 2); dCtx.fill();
+                        dCtx.font = Math.max(12, Math.floor(tileSize * 0.64)) + 'px sans-serif';
+                        dCtx.fillText('⛲', cx, cy + 1);
+                    } else if (ent.type === 'chest') {
+                        dCtx.font = Math.max(11, Math.floor(tileSize * 0.58)) + 'px sans-serif';
+                        dCtx.fillText('🎁', cx, cy + 1);
+                    } else if (ent.type === 'stairs') {
+                        dCtx.fillStyle = 'rgba(251, 191, 36, 0.28)';
+                        dCtx.beginPath(); dCtx.arc(cx, cy, tileSize * 0.46, 0, Math.PI * 2); dCtx.fill();
+                        dCtx.font = Math.max(12, Math.floor(tileSize * 0.64)) + 'px sans-serif';
+                        dCtx.fillText('🌀', cx, cy + 1);
+                    } else {
+                        dCtx.fillStyle = 'rgba(251, 146, 60, 0.22)';
+                        dCtx.beginPath(); dCtx.arc(cx, cy, tileSize * 0.42, 0, Math.PI * 2); dCtx.fill();
+                        dCtx.font = Math.max(11, Math.floor(tileSize * 0.6)) + 'px sans-serif';
+                        dCtx.fillText(ent.data.icon || '⚠️', cx, cy + 1);
+                    }
+                    dCtx.restore();
+                });
+
+                // Jugador
+                var plX = mapOffsetX + playerPos.x * tileSize + tileSize / 2;
+                var plY = mapOffsetY + playerPos.y * tileSize + tileSize / 2;
+                dCtx.strokeStyle = meta.accent;
+                dCtx.lineWidth = 2;
+                dCtx.beginPath(); dCtx.arc(plX, plY, tileSize * 0.44, 0, Math.PI * 2); dCtx.stroke();
+                dCtx.font = Math.max(12, Math.floor(tileSize * 0.68)) + 'px sans-serif';
+                dCtx.fillText('🧑‍⚕️', plX, plY + 1);
+            }
+
+            // Movimiento por clic/tap en el canvas
+            dungeonCanvas.addEventListener('click', function (ev) {
+                if (document.getElementById('view-dungeon').classList.contains('hidden')) return;
+                var rect = dungeonCanvas.getBoundingClientRect();
+                var gx = Math.floor((ev.clientX - rect.left - mapOffsetX) / tileSize);
+                var gy = Math.floor((ev.clientY - rect.top - mapOffsetY) / tileSize);
+                var dx = gx - playerPos.x;
+                var dy = gy - playerPos.y;
+                if (dx === 0 && dy === 0) return;
+                if (Math.abs(dx) >= Math.abs(dy)) movePlayer(dx > 0 ? 'right' : 'left');
+                else movePlayer(dy > 0 ? 'down' : 'up');
+            });
+
+            function movePlayer(dir) {
+                if (runEnded || document.getElementById('view-dungeon').classList.contains('hidden')) return;
+                if (!document.getElementById('clinical-case-modal').classList.contains('hidden')) return;
+                if (!document.getElementById('inventory-modal').classList.contains('hidden')) return;
+
+                var tx = playerPos.x;
+                var ty = playerPos.y;
+                if (dir === 'up') ty--;
+                if (dir === 'down') ty++;
+                if (dir === 'left') tx--;
+                if (dir === 'right') tx++;
+                if (!inBounds(tx, ty) || grid[ty][tx] === 1) return;
+
+                playerPos.x = tx;
+                playerPos.y = ty;
+                playSfx('tick');
+                computeFOV();
+                drawDungeon();
+
+                // Comprobar entidad en la casilla
+                var hit = entities.find(function (e) { return !e.defeated && e.x === tx && e.y === ty; });
+                if (!hit) return;
+
+                if (hit.type === 'chest') {
+                    hit.defeated = true;
+                    gold += 50;
+                    var roll = Math.random();
+                    if (roll < 0.5) {
+                        inventory[0].count++;
+                        showToast('Contenedor estéril: +50 Oro y +1 Ampolla Salina', '🎁');
+                    } else if (roll < 0.85) {
+                        inventory[1].count++;
+                        showToast('Contenedor estéril: +50 Oro y +1 Elixir de Gadolinio', '✨');
+                    } else {
+                        inventory[2].count++;
+                        showToast('Reliquia encontrada: +50 Oro y +1 Esfera de Bismuto', '🛡️');
+                    }
+                    playSfx('bet');
+                    updateTopHud();
                     drawDungeon();
-                    stepsSinceLastBattle++;
+                } else if (hit.type === 'shrine') {
+                    openClinicalCaseModal(hit.data, function (isCorrect) {
+                        hit.defeated = true;
+                        if (isCorrect) {
+                            party.forEach(function (h) {
+                                h.hp = Math.min(h.maxHp, h.hp + 45);
+                                h.mp = Math.min(h.maxMp, h.mp + 25);
+                                h.attack += 3;
+                            });
+                            gold += 60;
+                            gainXp(55);
+                            showToast('Bendición ALARA: +45 PV, +25 mAs, +3 ATQ, +60 Oro', '✨');
+                        } else {
+                            party.forEach(function (h) {
+                                if (h.hp > 0) h.hp = Math.min(h.maxHp, h.hp + 15);
+                            });
+                            showToast('Santuario parcial: +15 PV. Revisa la perla clínica.', '⛲');
+                        }
+                        updateTopHud();
+                        renderDungeonPartyStrip();
+                        drawDungeon();
+                    });
+                } else if (hit.type === 'stairs') {
+                    playSfx('win');
+                    currentFloor++;
+                    showToast('Descendiendo al Piso ' + currentFloor + ': ' + FLOOR_META[currentFloor].name, '🌀');
+                    generateFloorMap(currentFloor);
+                } else if (hit.type === 'enemy' || hit.type === 'boss') {
+                    startBattle(hit);
+                }
+            }
 
-                    // Probabilidad de encuentro aleatorio (12% tras dar 3 pasos)
-                    if (stepsSinceLastBattle > 3 && Math.random() < 0.16) {
-                        stepsSinceLastBattle = 0;
-                        const randomEnemy = ENEMIES_DB[Math.floor(Math.random() * (ENEMIES_DB.length - 1))];
-                        startBattle(randomEnemy);
+            // ==========================================
+            // XP Y SUBIDA DE NIVEL
+            // ==========================================
+            function gainXp(amount) {
+                runXp += amount;
+                var needed = partyLevel * 120;
+                if (runXp >= needed) {
+                    partyLevel++;
+                    party.forEach(function (h) {
+                        h.maxHp += 14;
+                        h.hp = Math.min(h.maxHp, Math.max(h.hp + 25, Math.round(h.maxHp * 0.65)));
+                        h.maxMp += 8;
+                        h.mp = Math.min(h.maxMp, h.mp + 20);
+                        h.attack += 4;
+                        h.defense += 2;
+                    });
+                    playSfx('win');
+                    showToast('¡Nivel ' + partyLevel + '! Todo el equipo gana PV, mAs y ATQ', '⬆️');
+                }
+                updateTopHud();
+                renderDungeonPartyStrip();
+            }
+
+            // ==========================================
+            // COMBATE JRPG POR TURNOS + DIAGNÓSTICO CLÍNICO
+            // ==========================================
+            var battleCanvas = document.getElementById('battle-canvas');
+            var bCtx = battleCanvas.getContext('2d');
+
+            function startBattle(entity) {
+                var e = entity.data;
+                currentBattle = {
+                    entity: entity,
+                    enemy: e,
+                    hp: e.hp,
+                    maxHp: e.hp,
+                    stunned: false,
+                    diagnosed: false,
+                    vulnerable: false,
+                    atkBuff: 1.0
+                };
+                currentTurnHeroIdx = findNextLivingHeroIdx(0);
+                isPlayerTurn = true;
+
+                document.getElementById('view-dungeon').classList.add('hidden');
+                document.getElementById('view-battle').classList.remove('hidden');
+                document.getElementById('battle-skills-menu').classList.add('hidden');
+                document.getElementById('battle-main-menu').classList.remove('hidden');
+
+                document.getElementById('enemy-name').textContent = e.name;
+                document.getElementById('enemy-cat').textContent = e.category;
+                updateBattleUI();
+                showBattleLog('¡' + e.name + ' bloquea el paso! Usa Diagnóstico para exponer su debilidad.');
+                resizeBattleCanvas();
+                playSfx('alarm');
+            }
+
+            function findNextLivingHeroIdx(startIdx) {
+                for (var i = startIdx; i < party.length; i++) {
+                    if (party[i].hp > 0) return i;
+                }
+                return -1;
+            }
+
+            function resizeBattleCanvas() {
+                var parent = battleCanvas.parentElement;
+                if (!parent) return;
+                battleCanvas.width = Math.max(300, parent.clientWidth);
+                battleCanvas.height = Math.max(150, parent.clientHeight);
+                drawBattleScene();
+            }
+
+            function drawBattleScene() {
+                if (!bCtx || !currentBattle) return;
+                var w = battleCanvas.width;
+                var h = battleCanvas.height;
+                var grad = bCtx.createRadialGradient(w / 2, h / 2, 24, w / 2, h / 2, Math.max(w, h) * 0.7);
+                grad.addColorStop(0, currentBattle.entity.type === 'boss' ? '#2e101f' : '#0f172a');
+                grad.addColorStop(1, '#020617');
+                bCtx.fillStyle = grad;
+                bCtx.fillRect(0, 0, w, h);
+
+                // Anillo arena
+                bCtx.fillStyle = currentBattle.vulnerable ? 'rgba(52, 211, 153, 0.2)' : 'rgba(244, 63, 94, 0.16)';
+                bCtx.beginPath();
+                bCtx.ellipse(w / 2, h / 2 + 46, 92, 24, 0, 0, Math.PI * 2);
+                bCtx.fill();
+
+                bCtx.font = Math.max(56, Math.min(w, h) * 0.34) + 'px sans-serif';
+                bCtx.textAlign = 'center';
+                bCtx.textBaseline = 'middle';
+                bCtx.fillText(currentBattle.enemy.icon, w / 2, h / 2 - 4);
+            }
+
+            function updateBattleUI() {
+                if (currentBattle) {
+                    var pct = Math.max(0, Math.min(100, (currentBattle.hp / currentBattle.maxHp) * 100));
+                    document.getElementById('enemy-hp-bar').style.width = pct + '%';
+                    document.getElementById('enemy-hp-text').textContent = Math.max(0, Math.round(currentBattle.hp)) + ' / ' + currentBattle.maxHp + ' PV';
+                    document.getElementById('enemy-status').textContent = currentBattle.stunned
+                        ? 'ATURDIDO'
+                        : (currentBattle.vulnerable ? 'VULNERABLE +55%' : (currentBattle.atkBuff > 1 ? 'ENFURECIDO' : 'HOSTIL'));
+
+                    var chip = document.getElementById('case-state-chip');
+                    var diagBtn = document.getElementById('btn-diagnose');
+                    if (currentBattle.diagnosed) {
+                        chip.className = 'text-[9px] mono-console px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold';
+                        chip.textContent = currentBattle.vulnerable ? 'Debilidad expuesta' : 'Caso evaluado';
+                        diagBtn.disabled = true;
+                        diagBtn.style.opacity = '0.45';
+                    } else {
+                        chip.className = 'text-[9px] mono-console px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold';
+                        chip.textContent = 'Diagnóstico pendiente';
+                        diagBtn.disabled = false;
+                        diagBtn.style.opacity = '1';
                     }
                 }
-            }
-        }
 
-        window.addEventListener('keydown', (e) => {
-            if (document.getElementById('view-dungeon').classList.contains('hidden')) return;
-            if (e.key === 'w' || e.key === 'ArrowUp') movePlayer('up');
-            if (e.key === 's' || e.key === 'ArrowDown') movePlayer('down');
-            if (e.key === 'a' || e.key === 'ArrowLeft') movePlayer('left');
-            if (e.key === 'd' || e.key === 'ArrowRight') movePlayer('right');
-        });
-
-        function collectChestReward() {
-            gold += 45;
-            inventory[0].count += 1;
-            playSound(780, 'triangle', 0.15, 0.15);
-            showToast('¡Abriste un contenedor estéril! +45 Oro y +1 Ampolla Salina', '🎁');
-            document.getElementById('hud-gold').innerText = `${gold} Oro`;
-        }
-
-        // ==========================================
-        // MOTOR DE COMBATE POR TURNOS (JRPG BATTLE)
-        // ==========================================
-        let currentEnemy = null;
-        let currentTurnHeroIdx = 0;
-        let isPlayerTurn = true;
-
-        const battleCanvas = document.getElementById('battle-canvas');
-        const bCtx = battleCanvas.getContext('2d');
-
-        function resizeBattleCanvas() {
-            battleCanvas.width = battleCanvas.parentElement.clientWidth;
-            battleCanvas.height = battleCanvas.parentElement.clientHeight;
-            drawBattleScene();
-        }
-        window.addEventListener('resize', resizeBattleCanvas);
-
-        function startBattle(enemyTemplate) {
-            initAudio();
-            currentEnemy = { ...enemyTemplate, hp: enemyTemplate.maxHp };
-            currentTurnHeroIdx = 0;
-            isPlayerTurn = true;
-
-            document.getElementById('view-dungeon').classList.add('hidden');
-            document.getElementById('view-battle').classList.remove('hidden');
-
-            document.getElementById('enemy-name').innerText = currentEnemy.name;
-            updateEnemyHpBar();
-            updatePartyHUD();
-            showBattleLog(`¡Un ${currentEnemy.name} se interpone en tu camino!`);
-
-            resizeBattleCanvas();
-            sfxAttack();
-        }
-
-        function drawBattleScene() {
-            if (!bCtx || !currentEnemy) return;
-            bCtx.clearRect(0, 0, battleCanvas.width, battleCanvas.height);
-
-            const w = battleCanvas.width;
-            const h = battleCanvas.height;
-
-            // Fondo de la arena de combate
-            const grad = bCtx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w / 1.5);
-            grad.addColorStop(0, '#0f172a');
-            grad.addColorStop(1, '#020617');
-            bCtx.fillStyle = grad;
-            bCtx.fillRect(0, 0, w, h);
-
-            // Plataforma del Enemigo
-            bCtx.fillStyle = 'rgba(239, 68, 68, 0.15)';
-            bCtx.beginPath();
-            bCtx.ellipse(w / 2, h / 2 + 50, 90, 25, 0, 0, Math.PI * 2);
-            bCtx.fill();
-
-            // Dibujar Sprite del Enemigo
-            bCtx.font = `${Math.min(w, h) * 0.28}px sans-serif`;
-            bCtx.textAlign = 'center';
-            bCtx.textBaseline = 'middle';
-            bCtx.fillText(currentEnemy.icon, w / 2, h / 2);
-        }
-
-        function updateEnemyHpBar() {
-            const pct = Math.max(0, Math.min(100, (currentEnemy.hp / currentEnemy.maxHp) * 100));
-            document.getElementById('enemy-hp-bar').style.width = `${pct}%`;
-            document.getElementById('enemy-hp-text').innerText = `${Math.max(0, currentEnemy.hp)} / ${currentEnemy.maxHp} PV`;
-        }
-
-        function updatePartyHUD() {
-            party.forEach((hero, idx) => {
-                const hpPct = (hero.hp / hero.maxHp) * 100;
-                const mpPct = (hero.mp / hero.maxMp) * 100;
-
-                document.getElementById(`hero-hp-${idx}`).innerText = `${hero.hp}/${hero.maxHp}`;
-                document.getElementById(`hero-hp-bar-${idx}`).style.width = `${hpPct}%`;
-
-                document.getElementById(`hero-mp-${idx}`).innerText = `${hero.mp}/${hero.maxMp}`;
-                document.getElementById(`hero-mp-bar-${idx}`).style.width = `${mpPct}%`;
-
-                const card = document.getElementById(`hero-card-${idx}`);
-                if (idx === currentTurnHeroIdx && isPlayerTurn) {
-                    card.classList.add('border-cyan-400', 'scale-[1.02]');
+                var shieldEl = document.getElementById('battle-shield-badge');
+                if (shieldTurns > 0) {
+                    shieldEl.classList.remove('hidden');
+                    shieldEl.textContent = '🛡️ Blindaje Plomado (' + shieldTurns + 't)';
                 } else {
-                    card.classList.remove('border-cyan-400', 'scale-[1.02]');
+                    shieldEl.classList.add('hidden');
                 }
-            });
 
-            document.getElementById('active-hero-turn').innerText = party[currentTurnHeroIdx].name.toUpperCase();
-        }
+                party.forEach(function (hero, idx) {
+                    var card = document.getElementById('hero-card-' + idx);
+                    if (!card) return;
+                    var hpPct = Math.max(0, Math.min(100, (hero.hp / hero.maxHp) * 100));
+                    var mpPct = Math.max(0, Math.min(100, (hero.mp / hero.maxMp) * 100));
+                    var active = idx === currentTurnHeroIdx && isPlayerTurn && hero.hp > 0;
+                    card.style.borderColor = active ? '#38bdf8' : (hero.hp <= 0 ? '#475569' : '#0ea5e9');
+                    card.style.opacity = hero.hp <= 0 ? '0.55' : '1';
+                    card.innerHTML =
+                        '<div class="flex items-center gap-1.5">' +
+                            '<span class="text-lg">' + hero.avatar + '</span>' +
+                            '<div class="min-w-0">' +
+                                '<div class="font-bold text-white text-[11px] truncate">' + hero.name + '</div>' +
+                                '<div class="text-[9px] text-cyan-300 truncate">' + (hero.hp <= 0 ? 'K.O.' : hero.role) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="flex flex-col gap-1 mt-1 text-[9px] mono-console">' +
+                            '<div class="flex justify-between"><span>PV</span><span class="' + (hero.hp <= 0 ? 'text-rose-400' : 'text-emerald-400') + ' font-bold">' + hero.hp + '/' + hero.maxHp + '</span></div>' +
+                            '<div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-emerald-500 h-1.5" style="width:' + hpPct + '%"></div></div>' +
+                            '<div class="flex justify-between"><span>mAs</span><span class="text-cyan-300 font-bold">' + hero.mp + '/' + hero.maxMp + '</span></div>' +
+                            '<div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden"><div class="bg-cyan-500 h-1.5" style="width:' + mpPct + '%"></div></div>' +
+                        '</div>';
+                });
 
-        function battleAction(actionType) {
-            if (!isPlayerTurn) return;
-
-            const hero = party[currentTurnHeroIdx];
-
-            if (actionType === 'attack') {
-                const damage = Math.round(hero.attack * (0.9 + Math.random() * 0.3));
-                currentEnemy.hp -= damage;
-                sfxAttack();
-                shakeBattleScreen();
-                showFloatingDamage(`-${damage} PV`, '#f87171');
-                showBattleLog(`¡${hero.name} ataca con Bucky Blade causando ${damage} de daño!`);
-                updateEnemyHpBar();
-
-                checkEnemyDefeated();
-            } else if (actionType === 'defend') {
-                hero.isDefending = true;
-                playSound(320, 'triangle', 0.1, 0.1);
-                showBattleLog(`¡${hero.name} alza su blindaje de plomo en posición defensiva!`);
-                advanceTurn();
+                var activeHero = party[currentTurnHeroIdx];
+                document.getElementById('active-hero-turn').textContent = activeHero ? activeHero.name.toUpperCase() : '—';
             }
-        }
 
-        function openSkillsMenu() {
-            const hero = party[currentTurnHeroIdx];
-            const menu = document.getElementById('battle-skills-menu');
-            const main = document.getElementById('battle-main-menu');
-            menu.innerHTML = '';
-
-            hero.skills.forEach(sk => {
-                const canUse = hero.mp >= sk.mpCost;
-                const btn = document.createElement('button');
-                btn.className = `p-1.5 rounded-lg border text-left flex justify-between items-center transition ${canUse ? 'bg-slate-800 border-slate-700 hover:border-purple-400 text-slate-100' : 'bg-slate-900 border-slate-900 text-slate-600 cursor-not-allowed'}`;
-                btn.disabled = !canUse;
-                btn.onclick = () => executeSkill(sk);
-
-                btn.innerHTML = `
-                    <div>
-                        <div class="font-bold">${sk.name}</div>
-                        <div class="text-[9px] text-slate-400">${sk.desc}</div>
-                    </div>
-                    <span class="mono-console text-purple-300 font-bold shrink-0 ml-2">${sk.mpCost} mAs</span>
-                `;
-                menu.appendChild(btn);
-            });
-
-            const backBtn = document.createElement('button');
-            backBtn.className = 'text-[10px] text-slate-400 hover:text-white mt-1';
-            backBtn.innerText = '◀ Volver';
-            backBtn.onclick = () => {
-                menu.classList.add('hidden');
-                main.classList.remove('hidden');
-            };
-            menu.appendChild(backBtn);
-
-            main.classList.add('hidden');
-            menu.classList.remove('hidden');
-        }
-
-        function executeSkill(skill) {
-            const hero = party[currentTurnHeroIdx];
-            hero.mp -= skill.mpCost;
-
-            document.getElementById('battle-skills-menu').classList.add('hidden');
-            document.getElementById('battle-main-menu').classList.remove('hidden');
-
-            if (skill.type === 'heal') {
-                // Curar al héroe con menos vida
-                const target = party.reduce((prev, curr) => (curr.hp / curr.maxHp < prev.hp / prev.maxHp ? curr : prev));
-                target.hp = Math.min(target.maxHp, target.hp + skill.power);
-                sfxHeal();
-                showFloatingDamage(`+${skill.power} PV`, '#34d399');
-                showBattleLog(`¡${hero.name} usó ${skill.name} sanando ${skill.power} PV a ${target.name}!`);
-                updatePartyHUD();
-                advanceTurn();
-            } else {
-                // Daño mágico
-                const damage = Math.round(skill.power * (0.9 + Math.random() * 0.3));
-                currentEnemy.hp -= damage;
-                sfxMagic();
-                shakeBattleScreen();
-                showFloatingDamage(`¡${damage} MAGIA!`, '#c084fc');
-                showBattleLog(`¡${hero.name} desata ${skill.name} causando ${damage} de daño!`);
-                updateEnemyHpBar();
-                updatePartyHUD();
-                checkEnemyDefeated();
+            function openClinicalBattlePrompt() {
+                if (!isPlayerTurn || !currentBattle || currentBattle.diagnosed) return;
+                openClinicalCaseModal(currentBattle.enemy, function (isCorrect) {
+                    currentBattle.diagnosed = true;
+                    if (isCorrect) {
+                        currentBattle.vulnerable = true;
+                        party.forEach(function (h) { if (h.hp > 0) h.mp = Math.min(h.maxMp, h.mp + 12); });
+                        showFloatingDamage('¡VULNERABLE!', '#34d399');
+                        showBattleLog('¡Diagnóstico certero! Enemigo recibe +55% daño y el grupo recupera +12 mAs.');
+                    } else {
+                        currentBattle.atkBuff = 1.2;
+                        showFloatingDamage('¡ERROR!', '#fb7185');
+                        showBattleLog('Error diagnóstico: ' + currentBattle.enemy.name + ' se enfurece (+20% ataque).');
+                    }
+                    drawBattleScene();
+                    updateBattleUI();
+                });
             }
-        }
 
-        function openItemsMenu() {
-            const modal = document.getElementById('inventory-modal');
-            renderInventoryList(true); // true = modo batalla
-            modal.classList.remove('hidden');
-        }
+            function battleAction(actionType) {
+                if (!isPlayerTurn || !currentBattle) return;
+                var hero = party[currentTurnHeroIdx];
+                if (!hero || hero.hp <= 0) { advanceTurn(); return; }
 
-        function checkEnemyDefeated() {
-            if (currentEnemy.hp <= 0) {
-                currentEnemy.hp = 0;
-                updateEnemyHpBar();
-                sfxVictoryFanfare();
-                showBattleLog(`¡${currentEnemy.name} ha sido disuelto en fotones! Victoria del grupo.`);
+                if (actionType === 'attack') {
+                    var raw = hero.attack * (0.9 + Math.random() * 0.25);
+                    if (currentBattle.vulnerable) raw *= 1.55;
+                    var dmg = Math.round(raw);
+                    currentBattle.hp -= dmg;
+                    playSfx('click');
+                    shakeBattleScreen();
+                    showFloatingDamage('-' + dmg + ' PV', currentBattle.vulnerable ? '#34d399' : '#fb7185');
+                    showBattleLog(hero.name + ' ataca infligiendo ' + dmg + ' de daño.');
+                    updateBattleUI();
+                    checkEnemyDefeated();
+                }
+            }
 
-                setTimeout(() => {
-                    gold += currentEnemy.gold;
-                    showToast(`¡Victoria! Recibiste +${currentEnemy.gold} Oro y +${currentEnemy.xp} EXP`, '🏆');
-                    document.getElementById('hud-gold').innerText = `${gold} Oro`;
+            function openSkillsMenu() {
+                if (!isPlayerTurn || !currentBattle) return;
+                var hero = party[currentTurnHeroIdx];
+                var menu = document.getElementById('battle-skills-menu');
+                var main = document.getElementById('battle-main-menu');
+                menu.innerHTML = '';
+
+                hero.skills.forEach(function (sk) {
+                    var canUse = hero.mp >= sk.mpCost;
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.disabled = !canUse;
+                    btn.className = 'p-1.5 rounded-lg border text-left flex justify-between items-center ' +
+                        (canUse ? 'bg-slate-800 border-slate-600 hover:border-purple-400 text-slate-100 cursor-pointer' : 'bg-slate-900 border-slate-800 text-slate-600 cursor-not-allowed');
+                    btn.innerHTML = '<div><div class="font-bold text-[11px]">' + sk.name + '</div><div class="text-[9px] text-slate-400">' + sk.desc + '</div></div><span class="mono-console text-purple-300 font-bold ml-2 shrink-0">' + sk.mpCost + ' mAs</span>';
+                    btn.addEventListener('click', function () { executeSkill(sk); });
+                    menu.appendChild(btn);
+                });
+
+                var back = document.createElement('button');
+                back.type = 'button';
+                back.className = 'text-[10px] text-slate-400 hover:text-white mt-0.5 text-left cursor-pointer';
+                back.textContent = '◀ Volver';
+                back.addEventListener('click', function () {
+                    menu.classList.add('hidden');
+                    main.classList.remove('hidden');
+                });
+                menu.appendChild(back);
+
+                main.classList.add('hidden');
+                menu.classList.remove('hidden');
+            }
+
+            function executeSkill(sk) {
+                var hero = party[currentTurnHeroIdx];
+                hero.mp = Math.max(0, hero.mp - sk.mpCost);
+                document.getElementById('battle-skills-menu').classList.add('hidden');
+                document.getElementById('battle-main-menu').classList.remove('hidden');
+
+                if (sk.type === 'heal') {
+                    var target = party.reduce(function (a, b) { return (b.hp / b.maxHp < a.hp / a.maxHp) ? b : a; });
+                    if (target.hp <= 0) target.hp = Math.round(target.maxHp * 0.5);
+                    else target.hp = Math.min(target.maxHp, target.hp + sk.power);
+                    playSfx('correct');
+                    showFloatingDamage('+' + sk.power + ' PV', '#34d399');
+                    showBattleLog(hero.name + ' usa ' + sk.name + ' sobre ' + target.name + '.');
+                    updateBattleUI();
+                    advanceTurn();
+                } else if (sk.type === 'shield') {
+                    shieldTurns = Math.max(shieldTurns, sk.power);
+                    playSfx('bet');
+                    showFloatingDamage('BLINDAJE!', '#38bdf8');
+                    showBattleLog('¡Blindaje Plomado activado durante ' + shieldTurns + ' turnos!');
+                    updateBattleUI();
+                    advanceTurn();
+                } else {
+                    var dmg = Math.round(sk.power * (0.9 + Math.random() * 0.25) * (currentBattle.vulnerable ? 1.55 : 1));
+                    currentBattle.hp -= dmg;
+                    if (sk.type === 'stun') {
+                        currentBattle.stunned = true;
+                        showBattleLog(hero.name + ' aturde al enemigo con Pulso 180° (-' + dmg + ' PV).');
+                    } else {
+                        showBattleLog(hero.name + ' lanza ' + sk.name + ' (-' + dmg + ' PV).');
+                    }
+                    playSfx('bet');
+                    shakeBattleScreen();
+                    showFloatingDamage('-' + dmg + ' PV', '#c084fc');
+                    updateBattleUI();
+                    checkEnemyDefeated();
+                }
+            }
+
+            function checkEnemyDefeated() {
+                if (currentBattle.hp > 0) {
+                    advanceTurn();
+                    return;
+                }
+                currentBattle.hp = 0;
+                isPlayerTurn = false;
+                updateBattleUI();
+                playSfx('win');
+
+                var ent = currentBattle.entity;
+                var e = currentBattle.enemy;
+
+                // Si aún no se resolvió su caso clínico, mostrarlo antes de salir para aprendizaje garantizado
+                var finishVictory = function () {
+                    ent.defeated = true;
+                    gold += e.gold;
+                    gainXp(e.xp);
+                    showToast('¡Victoria! +' + e.gold + ' Oro y +' + e.xp + ' EXP', '🏆');
+
+                    var wasBoss = ent.type === 'boss';
+                    currentBattle = null;
                     document.getElementById('view-battle').classList.add('hidden');
                     document.getElementById('view-dungeon').classList.remove('hidden');
+
+                    if (wasBoss) {
+                        if (currentFloor >= 3) {
+                            finishRun('victory');
+                            return;
+                        }
+                        // Generar portal de descenso en la sala del jefe
+                        entities.push({ x: ent.x, y: ent.y, type: 'stairs', data: { name: 'Portal al Piso ' + (currentFloor + 1), icon: '🌀' }, defeated: false });
+                        showToast('¡Jefe derrotado! Apareció el portal al Piso ' + (currentFloor + 1), '🌀');
+                    }
+
+                    updateTopHud();
+                    renderDungeonPartyStrip();
                     drawDungeon();
-                }, 1800);
-            } else {
-                advanceTurn();
-            }
-        }
+                };
 
-        function advanceTurn() {
-            currentTurnHeroIdx++;
-            if (currentTurnHeroIdx >= party.length) {
-                // Turno del Enemigo
-                currentTurnHeroIdx = 0;
-                isPlayerTurn = false;
-                updatePartyHUD();
-                setTimeout(enemyTurn, 1000);
-            } else {
-                updatePartyHUD();
-            }
-        }
-
-        function enemyTurn() {
-            if (currentEnemy.hp <= 0) return;
-
-            // Elegir un héroe al azar
-            const livingHeroes = party.filter(h => h.hp > 0);
-            if (livingHeroes.length === 0) {
-                alert('¡Todo tu equipo ha caído en combate! Regresando al hospital...');
-                location.reload();
-                return;
+                if (!currentBattle.diagnosed) {
+                    showBattleLog('¡Enemigo neutralizado! Confirma su caso clínico para el informe final.');
+                    setTimeout(function () {
+                        openClinicalCaseModal(e, function () { finishVictory(); });
+                    }, 550);
+                } else {
+                    setTimeout(finishVictory, 900);
+                }
             }
 
-            const targetHero = livingHeroes[Math.floor(Math.random() * livingHeroes.length)];
-            let damage = Math.round(currentEnemy.attack * (0.8 + Math.random() * 0.4));
-            if (targetHero.isDefending) {
-                damage = Math.round(damage * 0.5);
-                targetHero.isDefending = false;
+            function advanceTurn() {
+                var nextIdx = findNextLivingHeroIdx(currentTurnHeroIdx + 1);
+                if (nextIdx === -1) {
+                    isPlayerTurn = false;
+                    currentTurnHeroIdx = 0;
+                    updateBattleUI();
+                    enemyTurnTimeout = setTimeout(enemyTurn, 750);
+                } else {
+                    currentTurnHeroIdx = nextIdx;
+                    updateBattleUI();
+                }
             }
 
-            targetHero.hp = Math.max(0, targetHero.hp - damage);
-            sfxAttack();
-            shakeBattleScreen();
-            showBattleLog(`¡${currentEnemy.name} ataca a ${targetHero.name} infligiendo ${damage} de daño!`);
-            updatePartyHUD();
+            function enemyTurn() {
+                if (!currentBattle || currentBattle.hp <= 0 || runEnded) return;
+                if (currentBattle.stunned) {
+                    currentBattle.stunned = false;
+                    showBattleLog(currentBattle.enemy.name + ' está aturdido y pierde el turno.');
+                } else {
+                    var alive = party.filter(function (h) { return h.hp > 0; });
+                    if (alive.length === 0) { finishRun('defeat'); return; }
+                    var target = alive[Math.floor(Math.random() * alive.length)];
+                    var raw = currentBattle.enemy.attack * currentBattle.atkBuff * (0.85 + Math.random() * 0.3);
+                    if (shieldTurns > 0) raw *= 0.5;
+                    var dmg = Math.max(4, Math.round(raw - target.defense * 0.12));
+                    target.hp = Math.max(0, target.hp - dmg);
+                    playSfx('wrong');
+                    shakeBattleScreen();
+                    showBattleLog(currentBattle.enemy.name + ' golpea a ' + target.name + ' (-' + dmg + ' PV).');
+                }
+                if (shieldTurns > 0) shieldTurns--;
 
-            isPlayerTurn = true;
-            updatePartyHUD();
-        }
+                var living = findNextLivingHeroIdx(0);
+                if (living === -1) {
+                    updateBattleUI();
+                    setTimeout(function () { finishRun('defeat'); }, 700);
+                    return;
+                }
+                currentTurnHeroIdx = living;
+                isPlayerTurn = true;
+                updateBattleUI();
+                renderDungeonPartyStrip();
+            }
 
-        function shakeBattleScreen() {
-            const body = document.getElementById('app-body');
-            body.classList.add('shake-screen');
-            setTimeout(() => body.classList.remove('shake-screen'), 350);
-        }
+            // ==========================================
+            // MODAL DE CASO CLÍNICO (15 ENCUENTROS)
+            // ==========================================
+            function openClinicalCaseModal(caseObj, onComplete) {
+                currentCaseObj = caseObj;
+                pendingCaseCallback = onComplete || null;
+                caseAnswered = false;
 
-        function showFloatingDamage(text, color) {
-            const el = document.getElementById('battle-floating-text');
-            el.innerText = text;
-            el.style.color = color;
-            el.classList.remove('hidden');
-            setTimeout(() => el.classList.add('hidden'), 900);
-        }
+                document.getElementById('cc-badge').textContent = caseObj.category.toUpperCase();
+                document.getElementById('cc-title').textContent = caseObj.name;
+                document.getElementById('cc-icon').textContent = caseObj.icon || '🏥';
+                document.getElementById('cc-prompt').textContent = caseObj.prompt;
+                document.getElementById('cc-feedback').classList.add('hidden');
 
-        function showBattleLog(msg) {
-            document.getElementById('battle-log-text').innerText = msg;
-        }
+                var wrap = document.getElementById('cc-options');
+                wrap.innerHTML = '';
 
-        // ==========================================
-        // GESTIÓN DE INVENTARIO
-        // ==========================================
-        function openInventoryModal() {
-            renderInventoryList(false);
-            document.getElementById('inventory-modal').classList.remove('hidden');
-        }
+                var idxs = [0, 1, 2, 3];
+                for (var i = idxs.length - 1; i > 0; i--) {
+                    var j = Math.floor(Math.random() * (i + 1));
+                    var tmp = idxs[i]; idxs[i] = idxs[j]; idxs[j] = tmp;
+                }
 
-        function closeInventoryModal() {
-            document.getElementById('inventory-modal').classList.add('hidden');
-        }
+                idxs.forEach(function (origIdx, pos) {
+                    var btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'rq-opt-btn';
+                    btn.dataset.origIdx = String(origIdx);
+                    var num = document.createElement('span');
+                    num.className = 'px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] mono-console font-bold text-cyan-300 shrink-0';
+                    num.textContent = String(pos + 1);
+                    var txt = document.createElement('span');
+                    txt.textContent = caseObj.options[origIdx];
+                    btn.appendChild(num);
+                    btn.appendChild(txt);
+                    btn.addEventListener('click', function () { answerClinicalCase(origIdx); });
+                    wrap.appendChild(btn);
+                });
 
-        function renderInventoryList(isBattleMode = false) {
-            const list = document.getElementById('inventory-items-list');
-            list.innerHTML = '';
-            document.getElementById('inv-total-count').innerText = inventory.reduce((sum, i) => sum + i.count, 0);
+                document.getElementById('clinical-case-modal').classList.remove('hidden');
+            }
 
-            inventory.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between text-xs';
-                card.innerHTML = `
-                    <div class="flex items-center gap-2.5">
-                        <span class="text-xl">${item.icon}</span>
-                        <div>
-                            <div class="font-bold text-white">${item.name} (x${item.count})</div>
-                            <div class="text-[10px] text-slate-400">${item.desc}</div>
-                        </div>
-                    </div>
-                    <button onclick="useItem('${item.id}', ${isBattleMode})" ${item.count > 0 ? '' : 'disabled'} class="px-2.5 py-1 rounded-lg ${item.count > 0 ? 'bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black' : 'bg-slate-800 text-slate-500'} text-[11px]">
-                        Usar
-                    </button>
-                `;
-                list.appendChild(card);
+            var lastCaseCorrect = false;
+            function answerClinicalCase(chosenOrigIdx) {
+                if (caseAnswered || !currentCaseObj) return;
+                caseAnswered = true;
+                var isCorrect = chosenOrigIdx === currentCaseObj.answer;
+                lastCaseCorrect = isCorrect;
+
+                if (!solvedCaseIds[currentCaseObj.id]) {
+                    solvedCaseIds[currentCaseObj.id] = isCorrect ? 'ok' : 'err';
+                    casesAttempted++;
+                    if (isCorrect) casesCorrect++;
+                }
+
+                var btns = document.querySelectorAll('#cc-options .rq-opt-btn');
+                btns.forEach(function (btn) {
+                    btn.disabled = true;
+                    var o = parseInt(btn.dataset.origIdx, 10);
+                    if (o === currentCaseObj.answer) btn.classList.add('is-correct');
+                    else if (o === chosenOrigIdx) btn.classList.add('is-wrong');
+                });
+
+                var fb = document.getElementById('cc-feedback');
+                var fbt = document.getElementById('cc-feedback-title');
+                var fbp = document.getElementById('cc-feedback-pearl');
+                fb.classList.remove('hidden');
+                lastPearl = currentCaseObj.pearl;
+
+                if (isCorrect) {
+                    playSfx('correct');
+                    fbt.textContent = '✅ ¡Criterio radiológico acertado!';
+                    fb.className = 'p-3 rounded-xl border text-xs leading-relaxed bg-emerald-500/10 border-emerald-500/40 text-emerald-100';
+                } else {
+                    playSfx('wrong');
+                    fbt.textContent = '❌ Respuesta incorrecta — revisa la perla';
+                    fb.className = 'p-3 rounded-xl border text-xs leading-relaxed bg-rose-500/10 border-rose-500/40 text-rose-100';
+                    missedItems.push({
+                        title: currentCaseObj.name + ' (' + currentCaseObj.category + ')',
+                        yourAnswer: currentCaseObj.options[chosenOrigIdx],
+                        correctAnswer: currentCaseObj.options[currentCaseObj.answer],
+                        note: currentCaseObj.pearl
+                    });
+                }
+                fbp.textContent = 'Perla clínica: ' + currentCaseObj.pearl;
+                updateTopHud();
+            }
+
+            function closeClinicalCaseModal() {
+                if (!caseAnswered) return;
+                document.getElementById('clinical-case-modal').classList.add('hidden');
+                var cb = pendingCaseCallback;
+                pendingCaseCallback = null;
+                currentCaseObj = null;
+                if (cb) cb(lastCaseCorrect);
+            }
+
+            // ==========================================
+            // INVENTARIO
+            // ==========================================
+            function openInventoryModal(isBattle) {
+                inBattleInvMode = Boolean(isBattle);
+                var sum = document.getElementById('inventory-party-summary');
+                sum.innerHTML = party.map(function (h) {
+                    return '<div class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-center">' +
+                        '<div class="text-base">' + h.avatar + '</div>' +
+                        '<div class="font-bold text-white truncate">' + h.name + '</div>' +
+                        '<div class="text-emerald-400">' + h.hp + '/' + h.maxHp + ' PV</div>' +
+                        '<div class="text-cyan-300">' + h.mp + '/' + h.maxMp + ' mAs</div>' +
+                        '</div>';
+                }).join('');
+
+                var list = document.getElementById('inventory-items-list');
+                list.innerHTML = '';
+                var totalCount = inventory.reduce(function (acc, it) { return acc + it.count; }, 0);
+                document.getElementById('inv-total-count').textContent = String(totalCount);
+
+                inventory.forEach(function (it) {
+                    var row = document.createElement('div');
+                    row.className = 'p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between gap-2';
+                    row.innerHTML = '<div class="flex items-center gap-2 min-w-0">' +
+                        '<span class="text-xl">' + it.icon + '</span>' +
+                        '<div class="min-w-0"><div class="font-bold text-white truncate">' + it.name + ' (x' + it.count + ')</div>' +
+                        '<div class="text-[10px] text-slate-400">' + it.desc + '</div></div></div>';
+                    var useBtn = document.createElement('button');
+                    useBtn.type = 'button';
+                    useBtn.textContent = 'Usar';
+                    useBtn.disabled = it.count <= 0;
+                    useBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-black shrink-0 ' +
+                        (it.count > 0 ? 'bg-emerald-600 hover:bg-emerald-500 text-slate-950 cursor-pointer' : 'bg-slate-800 text-slate-500 cursor-not-allowed');
+                    useBtn.addEventListener('click', function () { useItem(it.id); });
+                    row.appendChild(useBtn);
+                    list.appendChild(row);
+                });
+
+                document.getElementById('inventory-modal').classList.remove('hidden');
+            }
+
+            function closeInventoryModal() {
+                document.getElementById('inventory-modal').classList.add('hidden');
+            }
+
+            function useItem(itemId) {
+                var item = inventory.find(function (i) { return i.id === itemId; });
+                if (!item || item.count <= 0) return;
+                item.count--;
+
+                if (itemId === 'saline_ampoule') {
+                    var tgt = party.reduce(function (a, b) { return (b.hp / b.maxHp < a.hp / a.maxHp) ? b : a; });
+                    if (tgt.hp <= 0) tgt.hp = Math.round(tgt.maxHp * 0.5);
+                    else tgt.hp = Math.min(tgt.maxHp, tgt.hp + 60);
+                    playSfx('correct');
+                    showToast('Ampolla Salina en ' + tgt.name + ' (+60 PV)', '🧪');
+                } else if (itemId === 'gadolinium_elixir') {
+                    var mpTgt = party.reduce(function (a, b) { return (b.mp / b.maxMp < a.mp / a.maxMp) ? b : a; });
+                    mpTgt.mp = Math.min(mpTgt.maxMp, mpTgt.mp + 35);
+                    playSfx('bet');
+                    showToast('Elixir de Gadolinio en ' + mpTgt.name + ' (+35 mAs)', '✨');
+                } else if (itemId === 'lead_shield_orb') {
+                    shieldTurns += 2;
+                    playSfx('bet');
+                    showToast('Esfera de Bismuto: blindaje -50% daño (+2 turnos)', '🛡️');
+                }
+
+                closeInventoryModal();
+                renderDungeonPartyStrip();
+                if (inBattleInvMode && currentBattle) {
+                    updateBattleUI();
+                    advanceTurn();
+                }
+            }
+
+            // ==========================================
+            // HUD, FIN DE EXPEDICIÓN Y REVISIÓN
+            // ==========================================
+            function updateTopHud() {
+                var meta = FLOOR_META[currentFloor] || FLOOR_META[1];
+                document.getElementById('hud-zone').textContent = 'Piso ' + currentFloor + '/3 • ' + meta.name;
+                document.getElementById('hud-gold').textContent = String(gold);
+                document.getElementById('hud-level').textContent = String(partyLevel);
+                document.getElementById('hud-xp').textContent = String(runXp);
+                document.getElementById('hud-cases').textContent = String(casesAttempted);
+                document.getElementById('hud-engine').textContent = dungeonEngineName;
+            }
+
+            function renderDungeonPartyStrip() {
+                var el = document.getElementById('dungeon-party-strip');
+                if (!el) return;
+                el.innerHTML = party.map(function (h) {
+                    return '<span class="flex items-center gap-1">' +
+                        '<span>' + h.avatar + '</span>' +
+                        '<span class="' + (h.hp <= 0 ? 'text-rose-400' : 'text-emerald-300') + '">' + h.hp + 'PV</span>' +
+                        '<span class="text-cyan-300">' + h.mp + 'mAs</span>' +
+                        '</span>';
+                }).join('<span class="text-slate-700">|</span>');
+            }
+
+            function shakeBattleScreen() {
+                var main = document.getElementById('rpg-main');
+                main.classList.remove('shake-screen');
+                void main.offsetWidth;
+                main.classList.add('shake-screen');
+            }
+
+            function showFloatingDamage(text, color) {
+                var el = document.getElementById('battle-floating-text');
+                el.textContent = text;
+                el.style.color = color;
+                el.classList.remove('hidden');
+                setTimeout(function () { el.classList.add('hidden'); }, 820);
+            }
+
+            function showBattleLog(msg) {
+                document.getElementById('battle-log-text').textContent = msg;
+            }
+
+            function showToast(text, icon) {
+                var toast = document.getElementById('toast');
+                document.getElementById('toast-icon').textContent = icon || 'ℹ️';
+                document.getElementById('toast-text').textContent = text;
+                toast.style.transform = 'translateY(0)';
+                toast.style.opacity = '1';
+                if (toastTimeout) clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(function () {
+                    toast.style.transform = 'translateY(100px)';
+                    toast.style.opacity = '0';
+                }, 2600);
+            }
+
+            function finishRunManual() {
+                finishRun('manual');
+            }
+
+            function finishRun(reason) {
+                if (runEnded) return;
+                runEnded = true;
+                if (enemyTurnTimeout) { clearTimeout(enemyTurnTimeout); enemyTurnTimeout = null; }
+
+                var denom = Math.max(1, casesAttempted);
+                var acc = casesAttempted > 0 ? Math.round((casesCorrect / denom) * 100) : 0;
+                var totalScore = casesCorrect * 120 + gold + currentFloor * 100 + (reason === 'victory' ? 400 : 0);
+                var xpEarned = Math.min(250, 30 + casesCorrect * 20 + (reason === 'victory' ? 80 : 0));
+
+                if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+                    window.RadPlay.progress.recordSession(GAME_ID, {
+                        score: totalScore,
+                        total: ENCOUNTERS_CATALOG.length,
+                        accuracy: acc,
+                        xpEarned: xpEarned
+                    });
+                }
+
+                playSfx(reason === 'victory' ? 'win' : (reason === 'defeat' ? 'lose' : 'click'));
+
+                var title = reason === 'victory'
+                    ? '🏆 ¡Crónica Completada! Titán 7T Neutralizado'
+                    : (reason === 'defeat' ? '💀 Guardia Caída en el Gantry' : '📋 Informe de Expedición');
+
+                var challengePayload = {
+                    game: GAME_ID,
+                    floor: currentFloor,
+                    cases: casesAttempted,
+                    correct: casesCorrect,
+                    score: totalScore
+                };
+
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                    window.RadPlay.shell.showReviewModal({
+                        title: title,
+                        score: casesCorrect,
+                        total: Math.max(1, casesAttempted),
+                        accuracy: acc,
+                        missedItems: missedItems,
+                        pearl: lastPearl,
+                        challengePayload: challengePayload,
+                        onReplay: restartWholeRun
+                    });
+                } else {
+                    document.getElementById('fb-title').textContent = title;
+                    document.getElementById('fb-summary').textContent = 'Casos acertados: ' + casesCorrect + '/' + casesAttempted + ' (' + acc + '%) • Puntaje: ' + totalScore;
+                    var mw = document.getElementById('fb-missed');
+                    mw.innerHTML = missedItems.length === 0
+                        ? '<div>Ronda limpia: sin errores clínicos registrados.</div>'
+                        : missedItems.map(function (m) {
+                            return '<div class="p-2 rounded bg-rose-500/10 border border-rose-500/30">' + m.title + ' — Correcta: ' + m.correctAnswer + '</div>';
+                        }).join('');
+                    document.getElementById('fb-pearl').textContent = lastPearl;
+                    document.getElementById('fallback-review-modal').classList.remove('hidden');
+                }
+            }
+
+            function restartWholeRun() {
+                document.getElementById('fallback-review-modal').classList.add('hidden');
+                document.getElementById('view-battle').classList.add('hidden');
+                document.getElementById('view-dungeon').classList.remove('hidden');
+                document.getElementById('clinical-case-modal').classList.add('hidden');
+                document.getElementById('inventory-modal').classList.add('hidden');
+                resetRunData();
+                generateFloorMap(1);
+                showToast('Nueva expedición iniciada (' + dungeonEngineName + ')', '⚔️');
+            }
+
+            // Teclado global
+            window.addEventListener('keydown', function (e) {
+                if (!document.getElementById('clinical-case-modal').classList.contains('hidden')) {
+                    if (caseAnswered && (e.key === 'Enter' || e.key === ' ')) {
+                        closeClinicalCaseModal();
+                        return;
+                    }
+                    var kIdx = ['1', '2', '3', '4'].indexOf(e.key);
+                    if (kIdx !== -1) {
+                        var btns = document.querySelectorAll('#cc-options .rq-opt-btn');
+                        if (btns[kIdx]) btns[kIdx].click();
+                    }
+                    return;
+                }
+                if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.key) !== -1) {
+                    e.preventDefault();
+                }
+                var k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') movePlayer('up');
+                if (k === 's' || e.key === 'ArrowDown') movePlayer('down');
+                if (k === 'a' || e.key === 'ArrowLeft') movePlayer('left');
+                if (k === 'd' || e.key === 'ArrowRight') movePlayer('right');
             });
-        }
 
-        function useItem(itemId, isBattleMode) {
-            const item = inventory.find(i => i.id === itemId);
-            if (!item || item.count <= 0) return;
+            window.addEventListener('resize', function () {
+                resizeDungeonCanvas();
+                if (currentBattle) resizeBattleCanvas();
+            });
 
-            item.count--;
+            // Exponer funciones para botones inline
+            window.movePlayer = movePlayer;
+            window.regenerateCurrentFloor = regenerateCurrentFloor;
+            window.finishRunManual = finishRunManual;
+            window.openInventoryModal = openInventoryModal;
+            window.closeInventoryModal = closeInventoryModal;
+            window.battleAction = battleAction;
+            window.openSkillsMenu = openSkillsMenu;
+            window.openClinicalBattlePrompt = openClinicalBattlePrompt;
+            window.closeClinicalCaseModal = closeClinicalCaseModal;
+            window.restartWholeRun = restartWholeRun;
 
-            if (itemId === 'saline_ampoule') {
-                const target = party.reduce((prev, curr) => (curr.hp / curr.maxHp < prev.hp / prev.maxHp ? curr : prev));
-                target.hp = Math.min(target.maxHp, target.hp + 50);
-                sfxHeal();
-                showToast(`Usaste ${item.name} en ${target.name} (+50 PV)`, '🧪');
-            } else if (itemId === 'gadolinium_elixir') {
-                const target = party.reduce((prev, curr) => (curr.mp / curr.maxMp < prev.mp / prev.maxMp ? curr : prev));
-                target.mp = Math.min(target.maxMp, target.mp + 30);
-                sfxMagic();
-                showToast(`Usaste ${item.name} en ${target.name} (+30 mAs)`, '✨');
-            }
-
-            closeInventoryModal();
-            updatePartyHUD();
-
-            if (isBattleMode) {
-                advanceTurn();
-            }
-        }
-
-        function showToast(text, icon = 'ℹ️') {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-icon').innerText = icon;
-            document.getElementById('toast-text').innerText = text;
-            toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 2500);
-        }
-
-        // ==========================================
-        // ARRANQUE AUTOMÁTICO
-        // ==========================================
-        window.addEventListener('DOMContentLoaded', () => {
-            resizeDungeon();
-            updatePartyHUD();
-        });
+            document.addEventListener('DOMContentLoaded', function () {
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+                    window.RadPlay.shell.mount({
+                        gameId: GAME_ID,
+                        title: 'Rad-RPG Chronicles',
+                        modality: 'Roguelike Clínico',
+                        showElo: false
+                    });
+                }
+                resetRunData();
+                generateFloorMap(1);
+            });
+        })();
     </script>
 </body>
 </html>
