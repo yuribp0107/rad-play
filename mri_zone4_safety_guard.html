@@ -4,20 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MRI Zone IV: Magnetic Safety Guard | Oficial de Seguridad RM & Efecto Misil</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230ea5e9'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23bae6fd' stroke-width='5'/%3E%3Cpath d='M32 22v20M22 32h20' stroke='%23f8fafc' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+body {
+            font-family: var(--rp-font-sans, Inter, system-ui, sans-serif);
             user-select: none;
             background-color: #030712;
-            overflow: hidden;
+            overflow-y: auto; overflow-x: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Iluminación de Sala de Magneto 3 Tesla */
@@ -68,6 +71,7 @@
         ::-webkit-scrollbar-thumb:hover {
             background: #334155;
         }
+        body > .rp-topbar { flex-shrink: 0; }
     </style>
 </head>
 <body class="text-slate-100 flex flex-col h-full w-full">
@@ -440,7 +444,7 @@
             }
 
             // Sonido de Quench (escape de gas a alta presión)
-            playQuenchSound() {
+            playQuenchSound() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('lose'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -469,7 +473,7 @@
                 noise.stop(now + 2.5);
             }
 
-            playSuccess() {
+            playSuccess() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -488,7 +492,7 @@
                 });
             }
 
-            playAlarm() {
+            playAlarm() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('alarm'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -697,6 +701,8 @@
         let score = 0;
         let correctCount = 0;
         let totalCount = 0;
+        let missedItems = [];
+        let lastPearl = 'En Zona IV ACR, todo objeto no verificado como MR Safe debe detenerse antes de cruzar la línea de 5 Gauss.';
         let ferroScanned = false;
         let isSimulatingMissile = false;
 
@@ -1063,6 +1069,7 @@
                     document.getElementById('feedback-points').textContent = "+150 PUNTOS DE SEGURIDAD";
                 } else {
                     score = Math.max(0, score - 50);
+                    missedItems.push({ title: `${s.id}: ${s.name}`, chosen: actionLabels[actionChosen] || actionChosen, correct: actionLabels[s.correctAction] || s.correctAction, note: s.pearl });
                     soundEngine.playAlarm();
                     document.getElementById('feedback-result-title').textContent = "¡Violación de Seguridad en Zona IV!";
                     document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
@@ -1079,6 +1086,7 @@
                 document.getElementById('feedback-user-action').textContent = actionLabels[actionChosen];
                 document.getElementById('feedback-gold-action').textContent = actionLabels[s.correctAction];
                 document.getElementById('feedback-risk-label').textContent = s.riskDesc;
+                lastPearl = s.pearl;
                 document.getElementById('feedback-pearl').textContent = s.pearl;
 
                 document.getElementById('modal-feedback').classList.remove('hidden');
@@ -1100,7 +1108,17 @@
         // Botón de Quench de Emergencia
         document.getElementById('btn-quench-emergency').addEventListener('click', () => {
             soundEngine.playQuenchSound();
-            alert("☢ ¡QUENCH MANUAL ACCIONADO! ☢\nSe han evacuado 1.500 litros de helio líquido por el ducto criogénico.\nEl campo magnético B0 ha caído a 0 Tesla. Se liberó la fuerza de atracción sobre el paciente.");
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: '☢ QUENCH MANUAL ACCIONADO',
+                    score,
+                    total: SUBJECTS.length * 150,
+                    accuracy: totalCount > 0 ? correctCount / totalCount : 0,
+                    missedItems,
+                    pearl: 'Se evacuaron 1.500 L de helio líquido por el ducto criogénico y B0 cayó a 0 T. Usa el quench únicamente ante riesgo vital inmediato por atrapamiento o incendio.',
+                    onReplay: () => { loadSubject(currentSubjectIndex); }
+                });
+            }
         });
 
         // Siguiente Sujeto
@@ -1109,14 +1127,43 @@
             if (currentSubjectIndex < SUBJECTS.length - 1) {
                 loadSubject(currentSubjectIndex + 1);
             } else {
-                alert(`🎉 ¡Completaste el Turno de Seguridad en Resonancia Magnética (MRSO)!\nPuntaje de Seguridad: ${score} pts\nTasa de Eficacia: ${Math.round((correctCount / totalCount) * 100)}%`);
-                loadSubject(0);
+                const acc = totalCount > 0 ? correctCount / totalCount : 0;
+                window.RadPlay?.progress?.recordSession?.('mri_zone4_safety_guard', {
+                    score: correctCount,
+                    total: SUBJECTS.length,
+                    accuracy: acc,
+                    won: acc >= 0.7
+                });
+                const resetShift = () => {
+                    score = 0; correctCount = 0; totalCount = 0; missedItems = [];
+                    document.getElementById('stat-score').textContent = '0 pts';
+                    document.getElementById('stat-safety-score').textContent = '100%';
+                    loadSubject(0);
+                };
+                if (window.RadPlay?.shell?.showReviewModal) {
+                    window.RadPlay.shell.showReviewModal({
+                        title: 'Turno MRSO Completado · Zona IV',
+                        score: correctCount,
+                        total: SUBJECTS.length,
+                        accuracy: acc,
+                        missedItems,
+                        pearl: lastPearl,
+                        onReplay: resetShift
+                    });
+                } else {
+                    resetShift();
+                }
             }
         });
 
         // Utilidades: Sonido & Manual ACR
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEngine.enabled = !soundEngine.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                soundEngine.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                soundEngine.enabled = !soundEngine.enabled;
+            }
             document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
         });
         document.getElementById('btn-safety-manual').addEventListener('click', () => {
@@ -1127,10 +1174,21 @@
         });
 
         // Iniciar
-        setTimeout(() => {
-            resizeCanvas();
-            loadSubject(0);
-        }, 100);
+        window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'mri_zone4_safety_guard',
+                title: 'MRI Zone IV Safety Guard',
+                modality: 'Seguridad • RM',
+                showElo: false
+            });
+            soundEngine.enabled = window.RadPlay?.audio?.isMuted ? !window.RadPlay.audio.isMuted() : true;
+            const b = document.getElementById('btn-sound');
+            if (b) b.textContent = soundEngine.enabled ? "🔊" : "🔇";
+            setTimeout(() => {
+                resizeCanvas();
+                loadSubject(0);
+            }, 80);
+        });
     </script>
 </body>
 </html>

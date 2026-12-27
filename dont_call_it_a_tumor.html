@@ -4,15 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Don't Call It A Tumor! | Variantes Anatómicas & Lesiones 'No Tocar'</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <!-- Google Fonts Inter & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        body { font-family: 'Inter', sans-serif; }
-        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+        .mono-console { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
         /* Dramatic board glow */
         .viewer-frame {
             background: #020617;
@@ -210,6 +207,10 @@
                             <option value="pectus_pseudoconsolidation">Efecto Pectus Excavatum (Pseudo-consolidación cardíaca derecha)</option>
                             <option value="phantom_tumor">Tumor Fantasma de la Cisura (Derrame pleural loculado)</option>
                             <option value="hyperostosis_frontalis">Hiperostosis Frontal Interna (Benigna fisiológica)</option>
+                            <option value="herniation_pit">Fosa de Herniación Femoral / Pitt (Benigna cortical)</option>
+                            <option value="fabella">Hueso Fabella (Sesamoideo del gastrocnemio lateral)</option>
+                            <option value="skin_fold">Pliegue Cutáneo Torácico (Pseudo-neumotórax)</option>
+                            <option value="cavum_vergae">Cavum Septum Pellucidum y Vergae (Variante LCR)</option>
                             <option value="true_osteosarcoma">VERDADERO OSTEOSARCOMA / NEOPLASIA MALIGNA ACTIVA</option>
                         </select>
                     </div>
@@ -272,6 +273,10 @@
     </div>
 
     <!-- LOGICA JAVASCRIPT DEL SIMULADOR -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script>
         // --- 1. SINTETIZADOR DE AUDIO WEB AUDIO API ---
         class BoardSoundManager {
@@ -434,6 +439,62 @@
                 clinicalAnswerPrevious: "Sin historia de neoplasias ni síndromes endocrinológicos.",
                 clinicalAnswerCortex: "Tabla externa del cráneo completamente lisa e indemne.",
                 explanation: "¡Veredicto perfecto! La hiperostosis frontal interna es una variante benigna que no requiere ninguna intervención. El respeto por el seno sagital superior y la bilateralidad simétrica descartan por completo un meningioma en placa o metástasis osteoblástica."
+            },
+            {
+                id: 9,
+                title: "Caso 9: Radiolucidez oval en cuello femoral superolateral",
+                category: "TRAUMATOLOGÍA • CADERA",
+                patient: "38 años, Varón • Estudio por pubalgia deportiva",
+                presentation: "Radiografía AP de cadera muestra lesión lítica ovalada de 9 mm con fino halo escleroso nítido en el borde anterosuperolateral del cuello femoral subcapital.",
+                hintText: "La Fosa de Herniación de Pitt se produce por herniación de tejido sinovial a través de defectos corticales en el cuello femoral. Es estrictamente benigna y no requiere biopsia ni curetaje.",
+                correctNature: "herniation_pit",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Sin dolor mecánico profundo de cadera; molestia puramente en inserción de aductores.",
+                clinicalAnswerPrevious: "Lesión sin cambios al revisar radiografía pélvica de hace 4 años.",
+                clinicalAnswerCortex: "Halo esclerótico fino completo sin reacción perióstica ni masa de partes blandas.",
+                explanation: "¡Exacto! La fosa de herniación sinovial (Pitt's pit) es un hallazgo benigno 'no tocar' asociado a sobrecarga anterior. No debe confundirse con osteoma osteoide ni metástasis lítica."
+            },
+            {
+                id: 10,
+                title: "Caso 10: Pequeño hueso oval posterior al cóndilo femoral lateral",
+                category: "TRAUMATOLOGÍA • RODILLA",
+                patient: "49 años, Mujer • Control por gonalgia leve",
+                presentation: "Radiografía lateral de rodilla identifica un fragmento óseo ovalado de 12 mm de contorno completamente corticalizado situado posterior al cóndilo femoral lateral.",
+                hintText: "La Fabella es un hueso sesamoideo accesorio alojado en la cabeza lateral del músculo gastrocnemio (presente en 10–30% de adultos). Sus bordes lisos y corticalizados la distinguen de fracturas o cuerpos libres.",
+                correctNature: "fabella",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Sin bloqueo articular, sin derrame significativo ni antecedente de trauma agudo.",
+                clinicalAnswerPrevious: "Presente de forma simétrica en la radiografía de rodilla contralateral.",
+                clinicalAnswerCortex: "Perímetro cortical completamente íntegro y suave, extraarticular.",
+                explanation: "¡Perfecto! El hueso fabella es una variante anatómica normal en la fosa poplítea. Biopsiarlo o intentar extraerlo como 'cuerpo libre' sería un error innecesario."
+            },
+            {
+                id: 11,
+                title: "Caso 11: Línea vertical simulando neumotórax en cama portátil",
+                category: "TÓRAX • URGENCIAS / UCI",
+                patient: "72 años, Varón • Radiografía AP portátil en decúbito",
+                presentation: "Placa portátil AP con línea curvilínea vertical sobre el hemitórax izquierdo que parece delimitar un borde pulmonar. Sin embargo, los vasos pulmonares se observan más allá de la línea.",
+                hintText: "Un Pliegue Cutáneo Torácico (pseudo-neumotórax) forma un borde denso medial y una transición blanda lateral (al revés de la pleura visceral real), suele continuarse fuera de la jaula costal y deja ver trama vascular distal.",
+                correctNature: "skin_fold",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Saturación 98% estable, murmullo vesicular simétrico bilateral sin disnea.",
+                clinicalAnswerPrevious: "Sin trauma torácico ni accesos venosos centrales recientes.",
+                clinicalAnswerCortex: "La línea radiopaca rebasa claramente la proyección del arco costal lateral.",
+                explanation: "¡Evitaste un tubo de tórax innecesario! El pliegue cutáneo en placas portátiles de pacientes añosos o caquécticos es uno de los simuladores clásicos de neumotórax."
+            },
+            {
+                id: 12,
+                title: "Caso 12: Cavidad quística en línea media entre ventrículos laterales",
+                category: "NEURORADIOLOGÍA • ENCÉFALO",
+                patient: "29 años, Varón • Cefalea migrañosa incidental",
+                presentation: "TC de cráneo sin contraste muestra colección líquida bien delimitada con densidad de LCR (4 UH) localizada en la línea media entre ambos astas frontales y cuerpos ventriculares laterales.",
+                hintText: "El Cavum del Septum Pellucidum y Vergae representa la falta de fusión fisiológica de las hojas del septum pellucidum. Es una variante normal del desarrollo sin efecto de masa ni hidrocefalia.",
+                correctNature: "cavum_vergae",
+                correctAction: "DONT_TOUCH",
+                clinicalAnswerSymptoms: "Examen neurológico estrictamente normal, sin signos de hipertensión endocraneana.",
+                clinicalAnswerPrevious: "Sin antecedentes neuroquirúrgicos ni infecciones del SNC.",
+                clinicalAnswerCortex: "Líneas ventriculares simétricas, paredes paralelas finas, sin captación ni edema.",
+                explanation: "¡Gran criterio neuroimagenológico! El Cavum Septum Pellucidum/Vergae es una variante embrionaria benigna que jamás debe confundirse con un quiste coloidal (tercer ventrículo) o tumor intraventricular."
             }
         ];
 
@@ -513,6 +574,18 @@
                     break;
                 case 8: // Hiperostosis Frontal Interna (TC Cráneo)
                     renderHyperostosisFrontalis(ctx, w, h);
+                    break;
+                case 9: // Fosa de herniación femoral (Pitt)
+                    renderSimplePitfall(ctx, w, h, 'HIP_PIT');
+                    break;
+                case 10: // Hueso Fabella (Rodilla lateral)
+                    renderSimplePitfall(ctx, w, h, 'FABELLA');
+                    break;
+                case 11: // Pliegue cutáneo torácico
+                    renderSimplePitfall(ctx, w, h, 'SKIN_FOLD');
+                    break;
+                case 12: // Cavum Septum Pellucidum / Vergae
+                    renderSimplePitfall(ctx, w, h, 'CAVUM');
                     break;
             }
 
@@ -812,6 +885,10 @@
             if (c.id === 6) { ax = 320; ay = 270; }
             if (c.id === 7) { ax = 400; ay = 240; }
             if (c.id === 8) { ax = 400; ay = 120; }
+            if (c.id === 9) { ax = 418; ay = 268; }
+            if (c.id === 10) { ax = 472; ay = 212; }
+            if (c.id === 11) { ax = 315; ay = 250; }
+            if (c.id === 12) { ax = 400; ay = 245; }
 
             // Círculo objetivo
             ctx.beginPath();
@@ -999,8 +1076,98 @@
             }
         }
 
+        function renderSimplePitfall(ctx, w, h, kind) {
+            const cx = w / 2, cy = h / 2;
+            ctx.fillStyle = "#0b1220";
+            ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = "#cbd5e1";
+            ctx.lineWidth = 3;
+            if (kind === 'HIP_PIT') {
+                ctx.beginPath(); ctx.arc(cx - 55, cy - 35, 55, 0, Math.PI * 2); ctx.fillStyle = "#475569"; ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(cx - 10, cy - 20); ctx.lineTo(cx + 120, cy + 75); ctx.lineTo(cx + 60, cy + 125); ctx.lineTo(cx - 65, cy + 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+                ctx.beginPath(); ctx.ellipse(cx + 18, cy + 18, 16, 11, 0.5, 0, Math.PI * 2); ctx.fillStyle = "#0f172a"; ctx.fill(); ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2.5; ctx.stroke();
+            } else if (kind === 'FABELLA') {
+                ctx.fillStyle = "#64748b";
+                ctx.fillRect(cx - 35, cy - 120, 70, 110);
+                ctx.fillRect(cx - 32, cy + 10, 64, 110);
+                ctx.beginPath(); ctx.ellipse(cx + 72, cy - 38, 15, 11, -0.3, 0, Math.PI * 2); ctx.fillStyle = "#e2e8f0"; ctx.fill(); ctx.strokeStyle = "#f8fafc"; ctx.stroke();
+            } else if (kind === 'SKIN_FOLD') {
+                ctx.strokeStyle = "#475569"; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(cx, cy, 150, 130, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.strokeStyle = "rgba(148,163,184,0.35)"; ctx.lineWidth = 1.5;
+                for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(cx - 10, cy + i * 22); ctx.lineTo(cx - 130, cy + i * 28); ctx.stroke(); }
+                ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 5;
+                ctx.beginPath(); ctx.moveTo(cx - 75, cy - 145); ctx.quadraticCurveTo(cx - 95, cy, cx - 65, cy + 150); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.ellipse(cx, cy, 125, 145, 0, 0, Math.PI * 2); ctx.fillStyle = "#1e293b"; ctx.fill(); ctx.stroke();
+                ctx.fillStyle = "#020617";
+                ctx.beginPath(); ctx.ellipse(cx - 26, cy - 15, 22, 58, -0.1, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.ellipse(cx + 26, cy - 15, 22, 58, 0.1, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.rect(cx - 16, cy - 42, 32, 74); ctx.fillStyle = "#0f172a"; ctx.fill(); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2; ctx.stroke();
+            }
+        }
+
+        // Seguimiento de errores y conexión Rad-Play
+        const tumorMissedMap = new Map();
+        const tumorOrigValidate = validateVerdict;
+        validateVerdict = function() {
+            const c = PITFALL_CASES[currentCaseIdx];
+            const prevBiopsies = biopsiesSaved;
+            tumorOrigValidate();
+            const ok = biopsiesSaved > prevBiopsies;
+            if (sound.enabled && window.RadPlay?.audio?.play) {
+                window.RadPlay.audio.play(ok ? 'correct' : 'wrong');
+            }
+            if (!ok) {
+                tumorMissedMap.set(c.id, {
+                    title: c.title,
+                    correctAnswer: `${c.correctNature} · ${c.correctAction}`,
+                    note: c.hintText
+                });
+            }
+        };
+        const tumorOrigNext = nextCase;
+        nextCase = function() {
+            if (currentCaseIdx < PITFALL_CASES.length - 1) {
+                tumorOrigNext();
+            } else {
+                const missedItems = Array.from(tumorMissedMap.values());
+                const acc = Math.round((biopsiesSaved / PITFALL_CASES.length) * 100);
+                if (window.RadPlay?.progress?.recordSession) {
+                    window.RadPlay.progress.recordSession('dont_call_it_a_tumor', {
+                        score,
+                        total: PITFALL_CASES.length,
+                        accuracy: acc
+                    });
+                }
+                if (window.RadPlay?.shell?.showReviewModal) {
+                    window.RadPlay.shell.showReviewModal({
+                        title: "Don't Call It A Tumor! · Revisión",
+                        score,
+                        total: PITFALL_CASES.length,
+                        accuracy: acc,
+                        missedItems,
+                        pearl: "Antes de ordenar una biopsia, verifica si la lesión respeta bordes corticales, es simétrica o tiene localización patognomónica de variante 'no tocar'.",
+                        challengePayload: { game: 'dont_call_it_a_tumor', score, accuracy: acc },
+                        onReplay: () => {
+                            tumorMissedMap.clear();
+                            score = 1000;
+                            biopsiesSaved = 0;
+                            scoreBadge.textContent = `${score} PTS`;
+                            loadCase(0);
+                        }
+                    });
+                } else {
+                    loadCase(0);
+                }
+            }
+        };
+
         // Inicialización
         window.addEventListener('DOMContentLoaded', () => {
+            if (window.RadPlay && window.RadPlay.shell) {
+                window.RadPlay.shell.mount({ gameId: 'dont_call_it_a_tumor', title: "Don't Call It A Tumor!", modality: 'RX • TC • RM', showElo: false });
+            }
             setupEventListeners();
             loadCase(0);
         });

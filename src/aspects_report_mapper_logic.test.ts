@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +20,8 @@ import {
 test('all 5 slice specs point to existing attached PNG assets', () => {
   assert.equal(SLICE_IMAGE_SPECS.length, 5);
   for (const spec of SLICE_IMAGE_SPECS) {
-    assert.ok(spec.defaultFile.startsWith('/public/assets/aistudio/'));
-    const diskPath = path.join(process.cwd(), spec.defaultFile.slice(1));
+    assert.ok(spec.defaultFile.startsWith('./public/assets/aistudio/'));
+    const diskPath = path.resolve(process.cwd(), spec.defaultFile.replace(/^\.\//, ''));
     assert.ok(fs.existsSync(diskPath), `Missing image asset: ${diskPath}`);
     assert.equal(spec.crop.length, 4);
   }

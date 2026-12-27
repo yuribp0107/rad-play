@@ -3,197 +3,1270 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Árbol Vascular | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <title>Árbol Vascular Lab | Rad-Play</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b14'/%3E%3Cpath d='M32 10v20M32 30L16 50M32 30l16 20' stroke='%23f43f5e' stroke-width='7' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='32' cy='30' r='5' fill='%23fda4af'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css" />
+  <link rel="stylesheet" href="./src/radplay-kit/base.css" />
   <style>
     :root {
-      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --vasc-bg: #050914;
+      --vasc-panel: #0b1222;
+      --vasc-panel-2: #0f172a;
+      --vasc-border: #1e293b;
+      --vasc-border-hi: #334155;
+      --vasc-text: #f1f5f9;
+      --vasc-muted: #94a3b8;
+      --vasc-art: #f43f5e;
+      --vasc-art-hi: #fda4af;
+      --vasc-pulm: #38bdf8;
+      --vasc-pulm-hi: #bae6fd;
+      --vasc-portal: #818cf8;
+      --vasc-portal-hi: #c7d2fe;
+      --vasc-coronary: #fb7185;
+      --vasc-coronary-hi: #fecdd3;
+      --vasc-ok: #34d399;
+      --vasc-warn: #fbbf24;
+      --vasc-err: #fb7185;
     }
+
+    * { box-sizing: border-box; }
+
     body {
-      font-family: var(--font-sans);
-      background-color: #070b14;
-      color: #f1f5f9;
+      font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(244, 63, 94, 0.11), transparent 60%),
+        radial-gradient(760px 380px at 88% 0%, rgba(56, 189, 248, 0.09), transparent 62%),
+        var(--vasc-bg);
+      color: var(--vasc-text);
       margin: 0;
       min-height: 100vh;
     }
-    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    .mono {
+      font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .vasc-shell {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 16px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .vasc-hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.9);
+    }
+
+    .vasc-kicker {
+      margin: 0 0 4px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--vasc-art-hi);
+    }
+
+    .vasc-title {
+      margin: 0;
+      font-size: clamp(20px, 2.8vw, 26px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .vasc-stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .vasc-stat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--vasc-border);
+      background: rgba(11, 18, 34, 0.9);
+      font-size: 12px;
+      color: var(--vasc-muted);
+    }
+
+    .vasc-stat-chip strong {
+      color: #f8fafc;
+      font-weight: 700;
+    }
+
+    .vasc-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--vasc-border);
+      background: rgba(11, 18, 34, 0.88);
+    }
+
+    .vasc-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .vasc-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--vasc-border-hi);
+      background: var(--vasc-panel-2);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+
+    .vasc-btn:hover:not(:disabled) {
+      background: #1e293b;
+      border-color: #64748b;
+    }
+
+    .vasc-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .vasc-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .vasc-btn:focus-visible,
+    .vasc-circuit-pill:focus-visible,
+    .vasc-pipe-btn:focus-visible,
+    .vasc-opt-btn:focus-visible,
+    .vasc-node-hit:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+
+    .vasc-btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    .vasc-btn-primary:hover:not(:disabled) {
+      background: #0369a1;
+      border-color: #7dd3fc;
+    }
+
+    .vasc-btn-accent {
+      background: #be123c;
+      border-color: #fb7185;
+      color: #ffffff;
+    }
+
+    .vasc-btn-accent:hover:not(:disabled) {
+      background: #9f1239;
+      border-color: #fda4af;
+    }
+
+    .vasc-circuit-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 7px;
+    }
+
+    .vasc-circuit-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 9px;
+      border-radius: 10px;
+      border: 1px solid var(--vasc-border);
+      background: rgba(15, 23, 42, 0.72);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      min-width: 0;
+    }
+
+    .vasc-circuit-pill:hover {
+      border-color: #475569;
+      background: #162238;
+      color: #f8fafc;
+    }
+
+    .vasc-circuit-pill.is-active {
+      border-color: #f43f5e;
+      background: rgba(244, 63, 94, 0.15);
+      color: #ffffff;
+      box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.35);
+    }
+
+    .vasc-circuit-pill.is-active[data-sys="pulmonary"] {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.15);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .vasc-circuit-pill.is-active[data-sys="portal"] {
+      border-color: #818cf8;
+      background: rgba(129, 140, 248, 0.16);
+      box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.35);
+    }
+
+    .vasc-pill-num {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #0b1222;
+      border: 1px solid #334155;
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .vasc-pill-label {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .vasc-pill-dot {
+      flex-shrink: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #334155;
+    }
+
+    .vasc-pill-dot.is-ok { background: var(--vasc-ok); }
+    .vasc-pill-dot.is-err { background: var(--vasc-err); }
+    .vasc-pill-dot.is-perf { background: var(--vasc-warn); }
+
+    .vasc-main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.18fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .vasc-main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .vasc-card {
+      border-radius: 16px;
+      border: 1px solid var(--vasc-border);
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(7, 11, 20, 0.98) 100%);
+      padding: 16px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .vasc-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+
+    .vasc-step-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      background: rgba(244, 63, 94, 0.12);
+      color: #fda4af;
+    }
+
+    .vasc-step-tag.is-cyan {
+      border-color: rgba(56, 189, 248, 0.38);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+    }
+
+    .vasc-step-tag.is-indigo {
+      border-color: rgba(129, 140, 248, 0.42);
+      background: rgba(129, 140, 248, 0.14);
+      color: #c7d2fe;
+    }
+
+    .vasc-step-tag.is-ok {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+    }
+
+    .vasc-card-title {
+      margin: 5px 0 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    .vasc-board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 14px;
+      background: #030712;
+      border: 1px solid #1e293b;
+    }
+
+    .vasc-io-row {
+      width: 100%;
+      max-width: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .vasc-pipe-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 1 / 1;
+    }
+
+    .vasc-pipe-btn {
+      position: relative;
+      border-radius: 11px;
+      border: 1px solid #1e293b;
+      background: #0b1222;
+      overflow: hidden;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .vasc-pipe-btn:hover {
+      border-color: #64748b;
+    }
+
+    .vasc-pipe-btn.is-perfused {
+      border-color: rgba(244, 63, 94, 0.65);
+      background: rgba(136, 19, 55, 0.24);
+    }
+
+    .vasc-pipe-btn.is-perfused[data-sys="pulmonary"] {
+      border-color: rgba(56, 189, 248, 0.68);
+      background: rgba(12, 74, 110, 0.28);
+    }
+
+    .vasc-pipe-btn.is-perfused[data-sys="portal"] {
+      border-color: rgba(129, 140, 248, 0.72);
+      background: rgba(49, 46, 129, 0.28);
+    }
+
+    .vasc-pipe-btn.is-solved {
+      border-color: rgba(52, 211, 153, 0.85);
+      background: rgba(6, 78, 59, 0.30);
+    }
+
+    .vasc-pipe-btn.is-hint {
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45);
+    }
+
+    .vasc-pipe-btn.is-inlet::after,
+    .vasc-pipe-btn.is-outlet::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      width: 14px;
+      height: 3px;
+      transform: translateX(-50%);
+      border-radius: 99px;
+      background: #fb7185;
+      pointer-events: none;
+    }
+
+    .vasc-pipe-btn.is-inlet::after { top: 2px; }
+    .vasc-pipe-btn.is-outlet::after { bottom: 2px; background: #fbbf24; }
+
     .pipe-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
       transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
+
+    @keyframes flowDash {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .flow-active {
+      animation: flowDash 0.85s linear infinite;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .pipe-svg { transition: none; }
+      .flow-active { animation: none; }
+    }
+
+    .vasc-status {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+      background: rgba(15, 23, 42, 0.85);
+      font-size: 12px;
+      line-height: 1.4;
+      color: #cbd5e1;
+      text-align: center;
+    }
+
+    .vasc-status.is-ok {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 78, 59, 0.25);
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+
+    .vasc-status.is-warn {
+      border-color: rgba(251, 191, 36, 0.5);
+      background: rgba(120, 53, 15, 0.22);
+      color: #fde68a;
+    }
+
+    .vasc-context-box {
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid #1e293b;
+      background: rgba(3, 7, 18, 0.72);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    .vasc-prompt-box {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      background: rgba(14, 165, 233, 0.08);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #e0f2fe;
+    }
+
+    .vasc-angio-frame {
+      position: relative;
+      border-radius: 12px;
+      border: 1px solid #1e293b;
+      background: #020617;
+      overflow: hidden;
+    }
+
+    .vasc-angio-frame svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .vasc-node-hit {
+      cursor: pointer;
+    }
+
+    .vasc-node-hit .node-ring {
+      transition: transform 0.15s ease, fill 0.15s ease, stroke 0.15s ease;
+    }
+
+    .vasc-node-hit:hover .node-badge {
+      stroke-width: 2.6;
+      filter: brightness(1.18);
+    }
+
+    .vasc-options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 560px) {
+      .vasc-options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .vasc-opt-btn {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      border: 1px solid #263449;
+      background: #0d1628;
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 1.35;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .vasc-opt-btn:hover:not(:disabled) {
+      background: #17233a;
+      border-color: #64748b;
+    }
+
+    .vasc-opt-btn:disabled {
+      cursor: default;
+    }
+
+    .vasc-opt-btn.is-correct {
+      border-color: rgba(52, 211, 153, 0.85);
+      background: rgba(6, 78, 59, 0.34);
+      color: #d1fae5;
+    }
+
+    .vasc-opt-btn.is-wrong {
+      border-color: rgba(251, 113, 133, 0.85);
+      background: rgba(136, 19, 55, 0.32);
+      color: #ffe4e6;
+    }
+
+    .vasc-opt-key {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #070d1b;
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .vasc-opt-btn.is-correct .vasc-opt-key {
+      border-color: #34d399;
+      background: #065f46;
+      color: #ecfdf5;
+    }
+
+    .vasc-opt-btn.is-wrong .vasc-opt-key {
+      border-color: #fb7185;
+      background: #9f1239;
+      color: #fff1f2;
+    }
+
+    .vasc-pearl {
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1px solid rgba(52, 211, 153, 0.38);
+      background: rgba(6, 78, 59, 0.18);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #d1fae5;
+    }
+
+    .vasc-pearl.is-err {
+      border-color: rgba(251, 113, 133, 0.42);
+      background: rgba(136, 19, 55, 0.2);
+      color: #ffe4e6;
+    }
+
+    .vasc-pearl strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .vasc-actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .vasc-footer-note {
+      font-size: 11px;
+      color: #64748b;
+      text-align: center;
+      padding-top: 4px;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#070b14] text-slate-100 select-none">
-
-  <!-- Top Bar -->
-  <header class="w-full border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur-md">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
-      <span class="text-base sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
-        Árbol Vascular
-      </span>
-
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="soundToggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition whitespace-nowrap shrink-0">
-          <span id="soundLabel">Sonido: On</span>
-        </button>
-        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition whitespace-nowrap shrink-0">
-          Hub
-        </a>
-      </div>
-    </div>
-  </header>
-
-  <!-- Main Workspace -->
-  <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center justify-center">
-
-    <div class="w-full flex flex-wrap items-end justify-between gap-3 mb-4 pb-3 border-b border-slate-800/80">
+<body>
+  <main class="vasc-shell">
+    <!-- Title & Live Counters -->
+    <section class="vasc-hero">
       <div>
-        <p class="text-xs font-medium text-rose-400">Anatomía Vascular · Puzzle de Perfusión</p>
-        <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight mt-0.5">Conecta el Árbol Vascular</h1>
+        <p class="vasc-kicker">Angio-TC · Anatomía Vascular · 12 Circuitos Diagnósticos</p>
+        <h1 class="vasc-title">Árbol Vascular Lab</h1>
       </div>
-      <div class="flex items-center gap-3 text-xs text-slate-400">
-        <span>Movimientos <strong id="moveCount" class="mono text-white">0</strong></span>
-        <span aria-hidden="true">·</span>
-        <span>Puntos <strong id="scoreVal" class="mono text-cyan-400">0</strong></span>
+      <div class="vasc-stats-row">
+        <span class="vasc-stat-chip">Perfusión <strong id="perfCount" class="mono">0/12</strong></span>
+        <span class="vasc-stat-chip">Diagnóstico <strong id="diagCount" class="mono">0/12</strong></span>
+        <span class="vasc-stat-chip">Aciertos <strong id="accVal" class="mono">--</strong></span>
+        <span class="vasc-stat-chip">Puntos <strong id="scoreVal" class="mono">0</strong></span>
       </div>
-    </div>
+    </section>
 
-    <!-- Circuit Selector -->
-    <div class="w-full flex flex-wrap items-center justify-between gap-3 mb-5">
-      <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800">
-        <button data-lvl="0" class="lvl-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white transition whitespace-nowrap">Aorta → Hígado</button>
-        <button data-lvl="1" class="lvl-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap">Aorta → Riñón</button>
-        <button data-lvl="2" class="lvl-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap">Carótida → ACM</button>
+    <!-- Navigation & Session Toolbar -->
+    <section class="vasc-toolbar" aria-label="Navegación de circuitos">
+      <div class="vasc-nav-group">
+        <button id="prevBtn" type="button" class="vasc-btn">← Anterior</button>
+        <span id="circuitCounter" class="mono" style="font-size:12px;color:#cbd5e1;padding:0 4px;">Circuito 1 / 12</span>
+        <button id="nextBtn" type="button" class="vasc-btn">Siguiente →</button>
       </div>
-      <button id="pipeResetBtn" type="button" class="px-3.5 py-2 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition whitespace-nowrap">
-        Mezclar de nuevo
-      </button>
-    </div>
-
-    <!-- Vascular Board -->
-    <div class="relative p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 shadow-2xl">
-      <div class="flex items-center justify-between text-[11px] mono font-bold mb-3 px-1">
-        <span id="inletLabel" class="text-rose-400">▼ ENTRADA: AORTA</span>
-        <span class="text-slate-500">Haz clic para rotar 90°</span>
+      <div class="vasc-nav-group">
+        <button id="hintBtn" type="button" class="vasc-btn">Pista de flujo</button>
+        <button id="pipeResetBtn" type="button" class="vasc-btn">Mezclar</button>
+        <button id="finishBtn" type="button" class="vasc-btn vasc-btn-accent">Resumen y perlas</button>
       </div>
+    </section>
 
-      <div id="pipeGrid" class="grid grid-cols-4 gap-2 w-72 h-72 sm:w-80 sm:h-80"></div>
+    <!-- 12-Circuit Quick Selector Strip -->
+    <nav id="circuitStrip" class="vasc-circuit-strip" aria-label="Selector de los 12 circuitos vasculares"></nav>
 
-      <div class="flex items-center justify-end text-[11px] mono font-bold mt-3 px-1">
-        <span id="outletLabel" class="text-amber-400">SALIDA: HÍGADO ▼</span>
-      </div>
-    </div>
+    <!-- Dual Interactive Workspace -->
+    <section class="vasc-main-grid">
+      <!-- Phase 1: Classic 4x4 Arterial/Venous Perfusion Puzzle -->
+      <article class="vasc-card">
+        <div class="vasc-card-head">
+          <div>
+            <span id="pipeStepBadge" class="vasc-step-tag">Paso 1 · Perfusión</span>
+            <h2 id="pipeTitle" class="vasc-card-title">Restaura el flujo continuo</h2>
+          </div>
+          <span class="vasc-stat-chip mono" style="padding:4px 8px;font-size:11px;">
+            Movs <strong id="moveCount">0</strong>
+          </span>
+        </div>
 
-    <!-- Status Bar -->
-    <div id="pipeStatusBox" class="w-full max-w-md mt-5 px-4 py-3 rounded-xl border border-slate-800 bg-slate-900/80 text-center">
-      <p id="pipeStatus" class="text-xs sm:text-sm font-semibold text-slate-300">
-        Rota los segmentos arteriales para establecer flujo continuo hasta el órgano diana.
-      </p>
-    </div>
+        <div class="vasc-board-wrap">
+          <div class="vasc-io-row mono">
+            <span id="inletLabel" style="color:#fda4af;">▼ ENTRADA: AORTA</span>
+            <span style="color:#64748b;">Clic para rotar 90°</span>
+          </div>
+          <div id="pipeGrid" class="vasc-pipe-grid" role="grid" aria-label="Tablero vascular 4 por 4"></div>
+          <div class="vasc-io-row mono" style="justify-content:flex-end;">
+            <span id="outletLabel" style="color:#fbbf24;">SALIDA: ÓRGANO ▼</span>
+          </div>
+        </div>
 
+        <div id="pipeStatus" class="vasc-status">
+          Rota los segmentos vasculares para conectar la entrada con la salida.
+        </div>
+
+        <div class="vasc-actions-row" style="font-size:11px;color:#94a3b8;">
+          <span>Reperfusión verificada: <strong style="color:#e2e8f0;">+20 a +60 pts</strong></span>
+          <span id="systemLegend">Sistema arterial sistémico</span>
+        </div>
+      </article>
+
+      <!-- Phase 2: Diagnostic Vascular Map & Node/Branch Selection -->
+      <article class="vasc-card">
+        <div class="vasc-card-head">
+          <div>
+            <span id="diagModalityBadge" class="vasc-step-tag is-cyan">Angio-TC</span>
+            <h2 id="diagTitle" class="vasc-card-title">Arco Aórtico · Variante Bovina</h2>
+          </div>
+          <span id="diagStateBadge" class="mono" style="font-size:11px;color:#94a3b8;">Pendiente</span>
+        </div>
+
+        <div id="clinicalContext" class="vasc-context-box"></div>
+        <div id="targetPrompt" class="vasc-prompt-box"></div>
+
+        <div class="vasc-angio-frame">
+          <div id="angioContainer"></div>
+        </div>
+
+        <div id="optionsGrid" class="vasc-options-grid" role="group" aria-label="Opciones anatómicas"></div>
+
+        <div id="pearlBox" class="vasc-pearl" hidden></div>
+
+        <div class="vasc-actions-row">
+          <span style="font-size:11px;color:#64748b;">Atajos: teclas <kbd class="mono">1–4</kbd> o clic en nodo A–D del mapa.</span>
+          <button id="advanceBtn" type="button" class="vasc-btn vasc-btn-primary">Siguiente circuito →</button>
+        </div>
+      </article>
+    </section>
+
+    <p class="vasc-footer-note">
+      Entrenamiento educativo sin valor diagnóstico real · Puntaje acumulado persistido localmente (<span class="mono">radplay_vascular_pts_v1</span>) y sincronizado con el perfil Rad-Play.
+    </p>
   </main>
+
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
 
   <script>
     (() => {
-      // Connections at rot=0: [N, E, S, W]
+      'use strict';
+
+      const GAME_ID = 'rad_games_lab';
+      const STORAGE_KEY = 'radplay_vascular_pts_v1';
+      const KEYS = ['A', 'B', 'C', 'D'];
+
+      // Base connections at rot=0 clockwise: [N, E, S, W]
       const PIPE_TYPES = {
         straight: [true, false, true, false],
         curve:    [true, true, false, false],
         tee:      [true, true, false, true]
       };
 
-      const LEVELS = [
+      const SYSTEM_META = {
+        arterial: {
+          label: 'Sistema arterial sistémico',
+          stroke: '#f43f5e',
+          inner: '#fda4af',
+          inletColor: '#fda4af',
+          badgeClass: 'vasc-step-tag'
+        },
+        coronary: {
+          label: 'Circulación arterial coronaria',
+          stroke: '#fb7185',
+          inner: '#fecdd3',
+          inletColor: '#fecdd3',
+          badgeClass: 'vasc-step-tag'
+        },
+        pulmonary: {
+          label: 'Circulación arterial pulmonar',
+          stroke: '#38bdf8',
+          inner: '#bae6fd',
+          inletColor: '#7dd3fc',
+          badgeClass: 'vasc-step-tag is-cyan'
+        },
+        portal: {
+          label: 'Eje venoso porto-espleno-mesentérico',
+          stroke: '#818cf8',
+          inner: '#c7d2fe',
+          inletColor: '#a5b4fc',
+          badgeClass: 'vasc-step-tag is-indigo'
+        }
+      };
+
+      const CIRCUITS = [
         {
-          inlet: 'AORTA',
-          outlet: 'HÍGADO',
-          tiles: [
-            'straight', 'curve', 'tee', 'curve',
-            'curve', 'straight', 'curve', 'straight',
-            'curve', 'tee', 'straight', 'curve',
-            'straight', 'curve', 'curve', 'curve'
-          ]
+          id: 'arco_aortico',
+          shortTitle: 'Arco Aórtico',
+          title: 'Arco Aórtico Clásico y Variante Bovina',
+          modality: 'Angio-TC Tórax',
+          system: 'arterial',
+          inlet: 'AORTA ASCENDENTE',
+          outlet: 'AORTA DESCENDENTE',
+          path: [[0,0],[0,1],[0,2],[1,2],[2,2],[3,2],[3,3]],
+          clinicalContext: 'Varón de 58 años en planificación de endoprótesis torácica (TEVAR). La Angio-TC muestra un tronco compartido entre el tronco braquiocefálico y la arteria carótida común izquierda.',
+          targetPrompt: 'Selecciona el nodo correspondiente al origen común del arco bovino (sitio crítico para acceso carotídeo izquierdo y zona de anclaje proximal).',
+          options: [
+            { key: 'A', label: 'Tronco común (braquiocefálico + ACC izq.)', x: 142, y: 92 },
+            { key: 'B', label: 'Arteria subclavia derecha', x: 74, y: 60 },
+            { key: 'C', label: 'Arteria subclavia izquierda', x: 218, y: 68 },
+            { key: 'D', label: 'Istmo aórtico (zona 3)', x: 244, y: 152 }
+          ],
+          answerIndex: 0,
+          pearl: 'El llamado "arco bovino" ocurre en 10–25% de la población: la ACC izquierda nace del tronco braquiocefálico o comparte su ostium. Aumenta la dificultad técnica de cateterización carotídea izquierda por vía femoral.',
+          proj: 'AP · Angio-TC MIP',
+          diagram: `
+            <path d="M 118 226 L 118 128 C 118 76 244 76 244 128 L 244 226" fill="none" stroke="url(#vg)" stroke-width="24" stroke-linecap="round"/>
+            <path d="M 142 104 L 136 62 L 106 32" fill="none" stroke="url(#vg)" stroke-width="11" stroke-linecap="round"/>
+            <path d="M 106 32 L 96 18" fill="none" stroke="url(#vg)" stroke-width="7" stroke-linecap="round"/>
+            <path d="M 106 32 L 58 66" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 136 62 L 166 20" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 212 100 L 224 38 L 266 58" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 224 38 L 222 18" fill="none" stroke="url(#vg)" stroke-width="6" stroke-linecap="round"/>
+            <text x="118" y="242" text-anchor="middle" fill="#64748b" font-size="9">Asc.</text>
+            <text x="244" y="242" text-anchor="middle" fill="#64748b" font-size="9">Desc.</text>
+          `
         },
         {
-          inlet: 'AORTA',
-          outlet: 'RIÑÓN',
-          tiles: [
-            'curve', 'straight', 'curve', 'curve',
-            'tee', 'curve', 'straight', 'straight',
-            'curve', 'straight', 'curve', 'curve',
-            'straight', 'tee', 'curve', 'straight'
-          ]
-        },
-        {
-          inlet: 'CARÓTIDA',
+          id: 'willis',
+          shortTitle: 'Polígono Willis',
+          title: 'Polígono de Willis (Circulación Anterior)',
+          modality: 'Angio-TC Cerebro',
+          system: 'arterial',
+          inlet: 'ACI DERECHA',
           outlet: 'ACM CEREBRAL',
-          tiles: [
-            'straight', 'curve', 'straight', 'curve',
-            'straight', 'curve', 'straight', 'curve',
-            'curve', 'curve', 'tee', 'straight',
-            'curve', 'straight', 'curve', 'straight'
-          ]
+          path: [[0,0],[1,0],[1,1],[0,1],[0,2],[1,2],[2,2],[2,3],[3,3]],
+          clinicalContext: 'Mujer de 42 años con cefalea súbita en trueno y rigidez nucal. La TC simple evidencia hemorragia subaracnoidea en la cisterna interhemisférica anterior.',
+          targetPrompt: 'Identifica en el polígono de Willis la arteria comunicante anterior (AComA), sitio más frecuente de aneurismas saculares rotos (~30–35%).',
+          options: [
+            { key: 'A', label: 'Arteria comunicante anterior (AComA)', x: 180, y: 74 },
+            { key: 'B', label: 'Arteria cerebral media izquierda (M1)', x: 286, y: 118 },
+            { key: 'C', label: 'Arteria comunicante posterior izquierda', x: 237, y: 154 },
+            { key: 'D', label: 'Arteria cerebral posterior derecha (ACP)', x: 96, y: 194 }
+          ],
+          answerIndex: 0,
+          pearl: 'La AComA concentra ~30–35% de los aneurismas intracraneales rotos, seguida por la AComP y la bifurcación de la ACM. Valorar la simetría de los segmentos A1 predice la tolerancia a oclusión carotídea.',
+          proj: 'Axial · Base Cráneo',
+          diagram: `
+            <path d="M 180 226 L 180 176" fill="none" stroke="url(#vg)" stroke-width="11" stroke-linecap="round"/>
+            <path d="M 180 176 L 126 178 L 72 206" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 180 176 L 234 178 L 288 206" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 126 178 L 120 124" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 234 178 L 240 124" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 120 124 L 40 116" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 240 124 L 320 116" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 120 124 L 148 74 L 148 28" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 240 124 L 212 74 L 212 28" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 148 74 L 212 74" fill="none" stroke="url(#vg)" stroke-width="7" stroke-linecap="round"/>
+            <circle cx="120" cy="124" r="7" fill="#fecdd3" opacity="0.65"/>
+            <circle cx="240" cy="124" r="7" fill="#fecdd3" opacity="0.65"/>
+            <text x="180" y="20" text-anchor="middle" fill="#64748b" font-size="9">Anterior</text>
+            <text x="180" y="242" text-anchor="middle" fill="#64748b" font-size="9">Basilar</text>
+          `
+        },
+        {
+          id: 'celiaco',
+          shortTitle: 'Tronco Celíaco',
+          title: 'Tronco Celíaco y Variantes Hepáticas',
+          modality: 'Angio-TC Abdomen',
+          system: 'arterial',
+          inlet: 'AORTA ABDOMINAL',
+          outlet: 'HÍGADO / BAZO',
+          path: [[0,0],[1,0],[2,0],[2,1],[2,2],[3,2],[3,3]],
+          clinicalContext: 'Varón de 64 años con hepatocarcinoma candidato a quimioembolización (TACE). En el mapeo se describe una arteria hepática derecha accesoria desde la AMS (variante Michels tipo III).',
+          targetPrompt: 'En el trípode clásico del tronco celíaco, señala la arteria esplénica (rama de mayor calibre y trayecto tortuoso hacia el hipocondrio izquierdo).',
+          options: [
+            { key: 'A', label: 'Arteria gástrica izquierda', x: 222, y: 58 },
+            { key: 'B', label: 'Arteria esplénica (tortuosa)', x: 274, y: 106 },
+            { key: 'C', label: 'Arteria hepática común', x: 146, y: 106 },
+            { key: 'D', label: 'Arteria gastroduodenal (GDA)', x: 118, y: 156 }
+          ],
+          answerIndex: 1,
+          pearl: 'El trípode celíaco clásico ocurre en 70–85%. Reconocer una arteria hepática derecha reemplazada desde la AMS (Michels III, ~11%) es esencial antes de Whipple o TACE para evitar isquemia biliar o embolización incompleta.',
+          proj: 'Coronal · Fase Arterial',
+          diagram: `
+            <ellipse cx="322" cy="106" rx="22" ry="34" fill="#1e1b2e" stroke="#475569" stroke-width="1.2" opacity="0.7"/>
+            <path d="M 184 22 L 184 230" fill="none" stroke="url(#vg)" stroke-width="18" stroke-linecap="round" opacity="0.88"/>
+            <path d="M 184 106 C 204 106 218 68 236 36" fill="none" stroke="url(#vg)" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M 184 106 C 208 108 218 92 238 110 C 254 124 268 88 286 106 C 296 116 306 98 318 106" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 184 106 L 118 106" fill="none" stroke="url(#vg)" stroke-width="9.5" stroke-linecap="round"/>
+            <path d="M 118 106 L 78 66 L 54 56" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 78 66 L 54 88" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 118 106 L 118 178" fill="none" stroke="url(#vg)" stroke-width="7" stroke-linecap="round"/>
+            <path d="M 184 156 L 122 146" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.6"/>
+            <text x="58" y="42" text-anchor="middle" fill="#64748b" font-size="9">Hígado</text>
+            <text x="322" y="156" text-anchor="middle" fill="#64748b" font-size="9">Bazo</text>
+          `
+        },
+        {
+          id: 'coronarias',
+          shortTitle: 'Coronarias',
+          title: 'Arterias Coronarias y Dominancia',
+          modality: 'Angio-TC Coronaria',
+          system: 'coronary',
+          inlet: 'RAÍZ AÓRTICA',
+          outlet: 'MIOCARDIO',
+          path: [[0,0],[0,1],[0,2],[0,3],[1,3],[1,2],[2,2],[3,2],[3,3]],
+          clinicalContext: 'Varón de 61 años con dolor torácico opresivo y supradesnivel del ST en cara inferior (II, III, aVF). La coronariografía evidencia dominancia derecha (85% de la población).',
+          targetPrompt: 'Señala la arteria coronaria derecha (CD), vaso que origina la descendente posterior (DP) en la cruz cardíaca cuando hay dominancia derecha.',
+          options: [
+            { key: 'A', label: 'Tronco común izquierdo (TCI)', x: 212, y: 68 },
+            { key: 'B', label: 'Arteria descendente anterior (DA)', x: 234, y: 138 },
+            { key: 'C', label: 'Arteria circunfleja (CX)', x: 282, y: 126 },
+            { key: 'D', label: 'Arteria coronaria derecha (CD)', x: 106, y: 128 }
+          ],
+          answerIndex: 3,
+          pearl: 'La dominancia coronaria (derecha ~85%, izquierda ~8%, codominancia ~7%) se define por la arteria que da origen a la descendente posterior (DP). La CD suele irrigar el nodo sinusal (~60%) y el nodo AV (~85–90%).',
+          proj: 'AP · Raíz Aórtica',
+          diagram: `
+            <path d="M 184 52 C 132 54 90 96 102 152 C 114 202 178 228 214 222 C 258 214 298 168 292 114 C 288 76 244 50 184 52 Z" fill="#171220" stroke="#334155" stroke-width="1.4" opacity="0.8"/>
+            <ellipse cx="184" cy="56" rx="28" ry="12" fill="none" stroke="#94a3b8" stroke-width="2"/>
+            <path d="M 196 62 L 226 78" fill="none" stroke="url(#vg)" stroke-width="10" stroke-linecap="round"/>
+            <path d="M 226 78 C 242 122 232 168 214 214" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 234 114 L 258 128" fill="none" stroke="url(#vg)" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M 232 152 L 256 172" fill="none" stroke="url(#vg)" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 226 78 C 266 94 288 122 276 176" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 276 126 L 298 148" fill="none" stroke="url(#vg)" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 164 62 C 118 76 96 118 112 164 C 126 196 164 210 198 206" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 198 206 L 186 226" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="6 4"/>
+            <text x="184" y="34" text-anchor="middle" fill="#64748b" font-size="9">Aorta</text>
+            <text x="214" y="240" text-anchor="middle" fill="#64748b" font-size="9">Ápex</text>
+          `
+        },
+        {
+          id: 'renales',
+          shortTitle: 'Art. Renales',
+          title: 'Arterias Renales y Variantes Polares',
+          modality: 'Angio-TC Renal',
+          system: 'arterial',
+          inlet: 'AORTA INFRARRENAL',
+          outlet: 'CÓRTEX RENAL',
+          path: [[0,0],[1,0],[2,0],[3,0],[3,1],[2,1],[2,2],[2,3],[3,3]],
+          clinicalContext: 'Evaluación pre-donación renal en mujer de 36 años. La Angio-TC arterial muestra doble arteria renal derecha y una rama accesoria superior izquierda.',
+          targetPrompt: 'Identifica la arteria renal accesoria polar inferior derecha (crucial por su aporte al uréter proximal y posible cruce pieloureteral).',
+          options: [
+            { key: 'A', label: 'Arteria renal principal derecha', x: 142, y: 118 },
+            { key: 'B', label: 'Polar inferior accesoria derecha', x: 142, y: 164 },
+            { key: 'C', label: 'Arteria renal principal izquierda', x: 220, y: 110 },
+            { key: 'D', label: 'Polar superior accesoria izquierda', x: 220, y: 78 }
+          ],
+          answerIndex: 1,
+          pearl: 'Las arterias renales accesorias existen en 25–30% de la población. Las polares inferiores pueden cruzar por delante de la unión pieloureteral (causando hidronefrosis) y su lesión en trasplante condiciona necrosis ureteral.',
+          proj: 'Coronal · Angio-TC MIP',
+          diagram: `
+            <path d="M 86 84 C 48 84 44 182 86 184 C 110 184 114 156 104 134 C 116 112 110 84 86 84 Z" fill="#172033" stroke="#475569" stroke-width="1.3"/>
+            <path d="M 274 72 C 312 72 316 170 274 172 C 250 172 246 144 256 122 C 244 100 250 72 274 72 Z" fill="#172033" stroke="#475569" stroke-width="1.3"/>
+            <path d="M 180 24 L 180 228" fill="none" stroke="url(#vg)" stroke-width="18" stroke-linecap="round"/>
+            <path d="M 180 114 L 106 124" fill="none" stroke="url(#vg)" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M 180 162 L 102 166" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 180 106 L 254 114" fill="none" stroke="url(#vg)" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M 180 74 L 258 84" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <text x="74" y="206" text-anchor="middle" fill="#64748b" font-size="9">Riñón Der.</text>
+            <text x="286" y="196" text-anchor="middle" fill="#64748b" font-size="9">Riñón Izq.</text>
+          `
+        },
+        {
+          id: 'ams',
+          shortTitle: 'Mesentérica Sup.',
+          title: 'Arteria Mesentérica Superior (AMS) y Arcadas',
+          modality: 'Angio-TC Mesentérica',
+          system: 'arterial',
+          inlet: 'AORTA L1',
+          outlet: 'ÍLEON TERMINAL',
+          path: [[0,0],[0,1],[0,2],[0,3],[1,3],[1,2],[1,1],[1,0],[2,0],[2,1],[2,2],[2,3],[3,3]],
+          clinicalContext: 'Mujer de 73 años con fibrilación auricular y dolor abdominal intenso con abdomen blando (isquemia mesentérica aguda embólica). Se evalúa el sitio habitual de impactación.',
+          targetPrompt: 'Señala el tronco distal de la AMS inmediatamente distal al origen de la arteria cólica media (zona típica de émbolo mesentérico).',
+          options: [
+            { key: 'A', label: 'Arteria cólica media', x: 118, y: 54 },
+            { key: 'B', label: 'Tronco AMS distal a cólica media', x: 170, y: 116 },
+            { key: 'C', label: 'Arcadas yeyunales', x: 254, y: 128 },
+            { key: 'D', label: 'Arteria ileocólica', x: 108, y: 184 }
+          ],
+          answerIndex: 1,
+          pearl: 'Los émbolos suelen impactarse 3–6 cm tras el origen de la AMS (distal a la cólica media), respetando parcialmente el yeyuno proximal. En estenosis crónica, la arcada de Riolano y la arteria marginal de Drummond suplen flujo desde la AMI.',
+          proj: 'Coronal · Angio-TC',
+          diagram: `
+            <path d="M 164 24 C 160 88 174 146 198 212" fill="none" stroke="url(#vg)" stroke-width="14" stroke-linecap="round"/>
+            <path d="M 164 68 C 142 52 110 48 72 68" fill="none" stroke="url(#vg)" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M 170 118 L 96 126" fill="none" stroke="url(#vg)" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 180 162 L 94 190" fill="none" stroke="url(#vg)" stroke-width="7" stroke-linecap="round"/>
+            <path d="M 96 126 C 82 146 82 170 94 190" fill="none" stroke="url(#vg)" stroke-width="3.5" opacity="0.7"/>
+            <path d="M 168 96 C 210 92 240 100 258 122" fill="none" stroke="url(#vg)" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 174 128 C 216 128 242 136 262 156" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 184 162 C 218 164 240 176 254 196" fill="none" stroke="url(#vg)" stroke-width="5" stroke-linecap="round"/>
+            <path d="M 234 98 C 244 126 244 152 232 180" fill="none" stroke="#fda4af" stroke-width="3" opacity="0.7"/>
+            <path d="M 260 122 C 276 144 274 170 254 196" fill="none" stroke="#fda4af" stroke-width="2.5" opacity="0.65"/>
+            <text x="64" y="88" text-anchor="middle" fill="#64748b" font-size="9">Colon</text>
+            <text x="276" y="102" text-anchor="middle" fill="#64748b" font-size="9">Yeyuno</text>
+          `
+        },
+        {
+          id: 'iliacas',
+          shortTitle: 'Ilíacas / AFP',
+          title: 'Eje Iliofemoral y Arteria Femoral Profunda',
+          modality: 'Angio-TC MMII',
+          system: 'arterial',
+          inlet: 'BIFURCACIÓN AÓRTICA',
+          outlet: 'EXTREMIDAD INF.',
+          path: [[0,0],[1,0],[1,1],[2,1],[2,2],[3,2],[3,3]],
+          clinicalContext: 'Varón de 68 años con claudicación severa y oclusión crónica de la arteria femoral superficial derecha. Se evalúa la reserva colateral del muslo antes de revascularización.',
+          targetPrompt: 'Identifica la arteria femoral profunda (AFP), vaso colateral clave para mantener la viabilidad del miembro inferior si la AFS se ocluye.',
+          options: [
+            { key: 'A', label: 'Arteria ilíaca interna (hipogástrica)', x: 146, y: 126 },
+            { key: 'B', label: 'Arteria ilíaca externa derecha', x: 106, y: 112 },
+            { key: 'C', label: 'Arteria femoral profunda (AFP)', x: 56, y: 206 },
+            { key: 'D', label: 'Arteria femoral superficial (AFS)', x: 104, y: 214 }
+          ],
+          answerIndex: 2,
+          pearl: 'La arteria epigástrica inferior marca el límite entre ilíaca externa y femoral común (zona óptima de punción sobre la cabeza femoral). Si la AFS se ocluye, la femoral profunda reperfunde la poplítea vía colaterales geniculadas.',
+          proj: 'Coronal · Eje Der.',
+          diagram: `
+            <line x1="42" y1="146" x2="176" y2="146" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5 5"/>
+            <text x="174" y="140" text-anchor="end" fill="#64748b" font-size="8">Lig. inguinal</text>
+            <path d="M 180 22 L 180 62" fill="none" stroke="url(#vg)" stroke-width="18" stroke-linecap="round"/>
+            <path d="M 180 62 L 128 96" fill="none" stroke="url(#vg)" stroke-width="12" stroke-linecap="round"/>
+            <path d="M 180 62 L 246 102" fill="none" stroke="url(#vg)" stroke-width="11" stroke-linecap="round" opacity="0.45"/>
+            <path d="M 128 96 L 154 152" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 128 96 L 96 146 L 94 176" fill="none" stroke="url(#vg)" stroke-width="10.5" stroke-linecap="round"/>
+            <path d="M 94 176 L 46 226" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 68 202 L 42 204" fill="none" stroke="url(#vg)" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M 94 176 L 108 232" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <text x="256" y="118" text-anchor="middle" fill="#64748b" font-size="9">Contralat.</text>
+          `
+        },
+        {
+          id: 'carotida',
+          shortTitle: 'Carótida / Sifón',
+          title: 'Bifurcación Carotídea y Sifón Carotídeo',
+          modality: 'Angio-TC Cuello',
+          system: 'arterial',
+          inlet: 'ACC',
+          outlet: 'SIFÓN ACI',
+          path: [[0,0],[0,1],[0,2],[1,2],[1,1],[2,1],[2,0],[3,0],[3,1],[3,2],[3,3]],
+          clinicalContext: 'Varón de 70 años con episodio de amaurosis fugaz izquierda. El Doppler reporta velocidad pico sistólica de 260 cm/s compatible con estenosis ≥70% (criterio NASCET).',
+          targetPrompt: 'Identifica el bulbo / origen de la arteria carótida interna (ACI), vaso posterolateral carente de ramas extracraneales.',
+          options: [
+            { key: 'A', label: 'Arteria carótida común (ACC)', x: 168, y: 196 },
+            { key: 'B', label: 'Bulbo / ACI cervical', x: 148, y: 126 },
+            { key: 'C', label: 'Arteria carótida externa (ACE)', x: 206, y: 118 },
+            { key: 'D', label: 'Sifón carotídeo (ACI cavernosa)', x: 174, y: 58 }
+          ],
+          answerIndex: 1,
+          pearl: 'La ACI no emite ramas en el cuello y mantiene un espectro Doppler de baja resistencia; la ACE da ramas extracraneales (tiroidea superior, lingual, facial) y alta resistencia. En NASCET se mide contra la ACI distal normal, no el bulbo.',
+          proj: 'Lateral · Cuello/Base',
+          diagram: `
+            <path d="M 168 232 L 168 154" fill="none" stroke="url(#vg)" stroke-width="14" stroke-linecap="round"/>
+            <path d="M 168 154 C 146 142 142 114 148 88 C 154 76 186 76 182 60 C 178 44 148 52 152 38 C 156 26 196 26 208 26" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 168 154 C 194 142 212 116 218 76" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 200 132 L 246 146" fill="none" stroke="url(#vg)" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 210 110 L 254 106" fill="none" stroke="url(#vg)" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 216 90 L 252 68" fill="none" stroke="url(#vg)" stroke-width="4" stroke-linecap="round"/>
+            <text x="116" y="132" text-anchor="end" fill="#64748b" font-size="8.5">Posterior</text>
+            <text x="256" y="132" text-anchor="start" fill="#64748b" font-size="8.5">Anterior</text>
+          `
+        },
+        {
+          id: 'vertebrobasilar',
+          shortTitle: 'Vertebrobasilar',
+          title: 'Circulación Vertebrobasilar (PICA / AICA / SCA)',
+          modality: 'Angio-RM Cerebro',
+          system: 'arterial',
+          inlet: 'A. VERTEBRALES',
+          outlet: 'A. BASILAR',
+          path: [[0,0],[1,0],[1,1],[1,2],[0,2],[0,3],[1,3],[2,3],[3,3]],
+          clinicalContext: 'Varón de 54 años con vértigo agudo, disfagia, disfonía, ataxia ipsilateral y síndrome de Horner (síndrome de Wallenberg o infarto bulbar lateral).',
+          targetPrompt: 'Señala la arteria cerebelosa posteroinferior (PICA), rama de la arteria vertebral V4 típicamente implicada en el síndrome de Wallenberg.',
+          options: [
+            { key: 'A', label: 'Arteria cerebelosa posteroinferior (PICA)', x: 84, y: 188 },
+            { key: 'B', label: 'Arteria cerebelosa anteroinferior (AICA)', x: 236, y: 136 },
+            { key: 'C', label: 'Arteria cerebelosa superior (SCA)', x: 244, y: 92 },
+            { key: 'D', label: 'Arteria cerebral posterior (ACP)', x: 112, y: 56 }
+          ],
+          answerIndex: 0,
+          pearl: 'Regla anatómica: PICA nace de la vertebral V4 (síndrome bulbar lateral); AICA nace de la basilar proximal/media (compromete VII–VIII pares); SCA de la basilar distal, inmediatamente inferior a la ACP.',
+          proj: 'Coronal · Fosa Posterior',
+          diagram: `
+            <path d="M 116 230 L 180 166" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 244 230 L 180 166" fill="none" stroke="url(#vg)" stroke-width="9" stroke-linecap="round"/>
+            <path d="M 180 166 L 180 72" fill="none" stroke="url(#vg)" stroke-width="11" stroke-linecap="round"/>
+            <path d="M 142 204 C 118 184 82 178 58 202" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 218 204 C 242 184 278 178 302 202" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round" opacity="0.45"/>
+            <path d="M 180 138 L 266 134" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 180 138 L 94 134" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round" opacity="0.45"/>
+            <path d="M 180 90 C 218 88 250 92 278 106" fill="none" stroke="url(#vg)" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 180 90 C 142 88 110 92 82 106" fill="none" stroke="url(#vg)" stroke-width="6" stroke-linecap="round" opacity="0.45"/>
+            <path d="M 180 72 C 140 56 104 52 72 64" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round"/>
+            <path d="M 180 72 C 220 56 256 52 288 64" fill="none" stroke="url(#vg)" stroke-width="7.5" stroke-linecap="round" opacity="0.55"/>
+          `
+        },
+        {
+          id: 'portal',
+          shortTitle: 'Eje Portal',
+          title: 'Eje Porto-Espleno-Mesentérico',
+          modality: 'TC Fase Portal',
+          system: 'portal',
+          inlet: 'VMS / ESPLÉNICA',
+          outlet: 'HÍGADO (PORTA)',
+          path: [[0,0],[0,1],[1,1],[2,1],[3,1],[3,2],[2,2],[2,3],[3,3]],
+          clinicalContext: 'Paciente de 55 años con cirrosis Child-Pugh B evaluado en fase venosa portal (65–70 s) por sospecha de trombosis venosa aguda y planificación de TIPS.',
+          targetPrompt: 'Identifica la vena porta principal (tronco formado por la confluencia esplenomesentérica detrás del cuello del páncreas).',
+          options: [
+            { key: 'A', label: 'Vena esplénica', x: 274, y: 118 },
+            { key: 'B', label: 'Vena mesentérica superior (VMS)', x: 174, y: 186 },
+            { key: 'C', label: 'Vena mesentérica inferior (VMI)', x: 238, y: 178 },
+            { key: 'D', label: 'Vena porta principal', x: 136, y: 94 }
+          ],
+          answerIndex: 3,
+          pearl: 'La vena porta aporta ~75% del flujo sanguíneo hepático y ~50% de su oxigenación. Nace de la unión VMS + esplénica tras el cuello pancreático (la VMI drena habitualmente en la esplénica). Un trombo expansivo que realza sugiere invasión tumoral.',
+          proj: 'Coronal · Fase Venosa 70s',
+          diagram: `
+            <path d="M 32 48 C 30 98 62 128 118 112 C 138 106 146 58 118 36 C 84 22 36 28 32 48 Z" fill="#181c36" stroke="#475569" stroke-width="1.2" opacity="0.72"/>
+            <ellipse cx="320" cy="112" rx="19" ry="30" fill="#181c36" stroke="#475569" stroke-width="1.2" opacity="0.72"/>
+            <path d="M 312 114 L 176 126" fill="none" stroke="url(#vg)" stroke-width="10" stroke-linecap="round"/>
+            <path d="M 172 226 L 176 126" fill="none" stroke="url(#vg)" stroke-width="12" stroke-linecap="round"/>
+            <path d="M 242 220 L 234 122" fill="none" stroke="url(#vg)" stroke-width="7" stroke-linecap="round"/>
+            <path d="M 176 126 L 104 72" fill="none" stroke="url(#vg)" stroke-width="15" stroke-linecap="round"/>
+            <path d="M 104 72 L 64 52" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 104 72 L 68 94" fill="none" stroke="url(#vg)" stroke-width="7" stroke-linecap="round"/>
+            <text x="68" y="132" text-anchor="middle" fill="#64748b" font-size="9">Hígado</text>
+            <text x="320" y="156" text-anchor="middle" fill="#64748b" font-size="9">Bazo</text>
+          `
+        },
+        {
+          id: 'pulmonares',
+          shortTitle: 'Art. Pulmonares',
+          title: 'Arterias Pulmonares (TEP Lobar / Segmentario)',
+          modality: 'Angio-TC TEP',
+          system: 'pulmonary',
+          inlet: 'TRONCO PULMONAR',
+          outlet: 'LECHO PULMONAR',
+          path: [[0,0],[1,0],[2,0],[2,1],[1,1],[0,1],[0,2],[1,2],[2,2],[3,2],[3,3]],
+          clinicalContext: 'Mujer de 38 años posoperada de cadera con disnea súbita y taquicardia. La Angio-TC (≥180 UH en tronco pulmonar) demuestra defecto de llenado proximal derecho.',
+          targetPrompt: 'Señala la arteria interlobar / lobar inferior derecha, asiento frecuente de TEP agudo con repercusión hemodinámica.',
+          options: [
+            { key: 'A', label: 'Tronco pulmonar principal', x: 186, y: 162 },
+            { key: 'B', label: 'Arteria pulmonar principal derecha', x: 140, y: 118 },
+            { key: 'C', label: 'Arteria interlobar / lobar inf. derecha', x: 92, y: 174 },
+            { key: 'D', label: 'Arteria lobar superior izquierda', x: 258, y: 80 }
+          ],
+          answerIndex: 2,
+          pearl: 'El TEP agudo produce defectos centrales con ángulos agudos respecto a la pared y puede dilatar el vaso; el crónico muestra bandas, calcificación y ángulos obtusos. Revisa siempre el índice VD/VI (≥0.9–1.0 indica sobrecarga derecha).',
+          proj: 'Coronal · Angio-TC TEP',
+          diagram: `
+            <path d="M 196 208 L 178 122" fill="none" stroke="url(#vg)" stroke-width="20" stroke-linecap="round"/>
+            <path d="M 178 122 L 106 118" fill="none" stroke="url(#vg)" stroke-width="15" stroke-linecap="round"/>
+            <path d="M 106 118 L 70 64" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 106 118 L 94 166 L 76 218" fill="none" stroke="url(#vg)" stroke-width="11" stroke-linecap="round"/>
+            <path d="M 94 166 L 56 178" fill="none" stroke="url(#vg)" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M 178 122 L 236 108" fill="none" stroke="url(#vg)" stroke-width="14" stroke-linecap="round"/>
+            <path d="M 236 108 L 274 60" fill="none" stroke="url(#vg)" stroke-width="8" stroke-linecap="round"/>
+            <path d="M 236 108 L 266 168 L 284 218" fill="none" stroke="url(#vg)" stroke-width="10" stroke-linecap="round"/>
+            <path d="M 266 168 L 306 184" fill="none" stroke="url(#vg)" stroke-width="5" stroke-linecap="round"/>
+            <text x="64" y="238" text-anchor="middle" fill="#64748b" font-size="9">LID Der.</text>
+            <text x="292" y="238" text-anchor="middle" fill="#64748b" font-size="9">LII Izq.</text>
+          `
+        },
+        {
+          id: 'miembro_superior',
+          shortTitle: 'Miembro Sup.',
+          title: 'Circulación Arterial del Miembro Superior',
+          modality: 'Angio-TC / Acceso Radial',
+          system: 'arterial',
+          inlet: 'A. SUBCLAVIA',
+          outlet: 'ARCO PALMAR',
+          path: [[0,0],[0,1],[1,1],[1,2],[0,2],[0,3],[1,3],[2,3],[2,2],[3,2],[3,3]],
+          clinicalContext: 'Varón de 49 años programado para cateterismo diagnóstico por acceso radial derecho (prueba de Allen modificada positiva para colateralidad ulnar).',
+          targetPrompt: 'Señala la arteria radial en su trayecto lateral por el antebrazo hacia el canal del pulso y arco palmar profundo.',
+          options: [
+            { key: 'A', label: 'Arteria subclavia derecha', x: 96, y: 80 },
+            { key: 'B', label: 'Arteria axilar', x: 158, y: 94 },
+            { key: 'C', label: 'Arteria braquial (húmero)', x: 212, y: 128 },
+            { key: 'D', label: 'Arteria radial (lateral)', x: 286, y: 134 }
+          ],
+          answerIndex: 3,
+          pearl: 'La arteria subclavia cambia a axilar en el borde lateral de la primera costilla y a braquial en el borde inferior del redondo mayor. La ulnar suele ser dominante y forma el arco palmar superficial; confirmar colateralidad previene isquemia digital.',
+          proj: 'Coronal · MSD Der.',
+          diagram: `
+            <line x1="126" y1="54" x2="126" y2="108" stroke="#64748b" stroke-width="1.3" stroke-dasharray="4 4"/>
+            <text x="126" y="46" text-anchor="middle" fill="#64748b" font-size="8">1ª costilla</text>
+            <path d="M 42 86 C 72 78 100 76 126 78" fill="none" stroke="url(#vg)" stroke-width="11" stroke-linecap="round"/>
+            <path d="M 126 78 L 184 108" fill="none" stroke="url(#vg)" stroke-width="9.5" stroke-linecap="round"/>
+            <path d="M 184 108 L 236 146" fill="none" stroke="url(#vg)" stroke-width="8.5" stroke-linecap="round"/>
+            <path d="M 236 146 C 266 130 296 132 324 136" fill="none" stroke="url(#vg)" stroke-width="6.5" stroke-linecap="round"/>
+            <path d="M 236 146 C 266 172 296 178 324 172" fill="none" stroke="url(#vg)" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 324 136 C 336 148 336 160 324 172" fill="none" stroke="url(#vg)" stroke-width="4.5" stroke-linecap="round"/>
+            <text x="292" y="196" text-anchor="middle" fill="#64748b" font-size="8.5">Ulnar</text>
+            <text x="330" y="122" text-anchor="middle" fill="#64748b" font-size="8.5">Arco</text>
+          `
         }
       ];
 
-      let audioCtx = null;
-      let soundOn = true;
-      function tone(freq, dur = 0.06, type = 'sine', vol = 0.1, delay = 0) {
-        if (!soundOn) return;
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return;
-        if (!audioCtx) audioCtx = new AC();
-        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-        const t = audioCtx.currentTime + delay;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(t);
-        osc.stop(t + dur + 0.02);
+      function dirBetween(a, b) {
+        const dr = b[0] - a[0];
+        const dc = b[1] - a[1];
+        if (dr === -1 && dc === 0) return 0; // N
+        if (dr === 0 && dc === 1) return 1;  // E
+        if (dr === 1 && dc === 0) return 2;  // S
+        if (dr === 0 && dc === -1) return 3; // W
+        return 0;
       }
-
-      const sfx = {
-        rotate: () => tone(460, 0.04, 'triangle', 0.08),
-        win: () => [440, 554, 659, 880].forEach((f, i) => tone(f, 0.13, 'triangle', 0.13, i * 0.08))
-      };
-
-      let levelIdx = 0;
-      let board = [];
-      let moves = 0;
-      let solved = false;
-      let score = parseInt(localStorage.getItem('radplay_vascular_pts_v1') || '0', 10);
-
-      const pipeGrid = document.getElementById('pipeGrid');
-      const pipeStatus = document.getElementById('pipeStatus');
-      const pipeStatusBox = document.getElementById('pipeStatusBox');
-      const moveCount = document.getElementById('moveCount');
-      const scoreVal = document.getElementById('scoreVal');
-      const inletLabel = document.getElementById('inletLabel');
-      const outletLabel = document.getElementById('outletLabel');
-
-      scoreVal.textContent = score;
 
       function getConnections(type, rot) {
         const base = PIPE_TYPES[type];
         const res = [false, false, false, false];
-        for (let i = 0; i < 4; i++) res[(i + rot) % 4] = base[i];
+        for (let i = 0; i < 4; i += 1) res[(i + rot) % 4] = base[i];
         return res;
+      }
+
+      function solveTileForDirs(inDir, outDir) {
+        if ((inDir + 2) % 4 === outDir) {
+          return { type: 'straight', solutionRot: inDir % 2 === 0 ? 0 : 1 };
+        }
+        for (let rot = 0; rot < 4; rot += 1) {
+          const conns = getConnections('curve', rot);
+          if (conns[inDir] && conns[outDir]) {
+            return { type: 'curve', solutionRot: rot };
+          }
+        }
+        return { type: 'curve', solutionRot: 0 };
+      }
+
+      // Build deterministic, guaranteed-solvable 4x4 tile specs for each circuit
+      function buildCircuitTiles(path, seed) {
+        const pathMap = new Map();
+        path.forEach((coord, i) => {
+          const key = `${coord[0]},${coord[1]}`;
+          const inDir = i === 0 ? 0 : dirBetween(coord, path[i - 1]);
+          const outDir = i === path.length - 1 ? 2 : dirBetween(coord, path[i + 1]);
+          pathMap.set(key, solveTileForDirs(inDir, outDir));
+        });
+
+        const decoyTypes = ['curve', 'straight', 'tee', 'curve', 'tee', 'straight'];
+        const tiles = [];
+        for (let r = 0; r < 4; r += 1) {
+          for (let c = 0; c < 4; c += 1) {
+            const idx = r * 4 + c;
+            const key = `${r},${c}`;
+            if (pathMap.has(key)) {
+              const spec = pathMap.get(key);
+              tiles.push({ type: spec.type, solutionRot: spec.solutionRot, isPath: true });
+            } else {
+              tiles.push({
+                type: decoyTypes[(idx + seed) % decoyTypes.length],
+                solutionRot: (idx * 3 + seed) % 4,
+                isPath: false
+              });
+            }
+          }
+        }
+        return tiles;
       }
 
       function traceFlow(tiles) {
         const visited = new Set();
         let reached = false;
+        if (!tiles.length) return { visited, reached };
         const startConns = getConnections(tiles[0].type, tiles[0].rot);
         if (!startConns[0]) return { visited, reached };
 
@@ -229,111 +1302,667 @@
         return { visited, reached };
       }
 
-      function pipeSvgMarkup(type, perfused) {
-        const stroke = perfused ? '#f43f5e' : '#475569';
-        const inner = perfused ? '#fda4af' : '#64748b';
-        let paths = '';
-        if (type === 'straight') {
-          paths = `<line x1="32" y1="0" x2="32" y2="64" stroke="${stroke}" stroke-width="14" stroke-linecap="butt" />
-                   <line x1="32" y1="0" x2="32" y2="64" stroke="${inner}" stroke-width="3" stroke-dasharray="6 6" />`;
-        } else if (type === 'curve') {
-          paths = `<path d="M 32 0 A 32 32 0 0 0 64 32" fill="none" stroke="${stroke}" stroke-width="14" />
-                   <path d="M 32 0 A 32 32 0 0 0 64 32" fill="none" stroke="${inner}" stroke-width="3" stroke-dasharray="6 6" />`;
-        } else {
-          paths = `<line x1="0" y1="32" x2="64" y2="32" stroke="${stroke}" stroke-width="14" />
-                   <line x1="32" y1="0" x2="32" y2="32" stroke="${stroke}" stroke-width="14" />
-                   <circle cx="32" cy="32" r="7" fill="${stroke}" />`;
+      function safePlay(preset) {
+        try {
+          if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+            window.RadPlay.audio.play(preset);
+          }
+        } catch (_err) {
+          // Ignore audio errors in restricted environments.
         }
-        return `<svg viewBox="0 0 64 64" class="pipe-svg w-full h-full">${paths}</svg>`;
       }
 
-      function initLevel(idx) {
-        levelIdx = idx;
-        moves = 0;
-        solved = false;
-        moveCount.textContent = '0';
-        const lvl = LEVELS[levelIdx];
-        inletLabel.textContent = `▼ ENTRADA: ${lvl.inlet}`;
-        outletLabel.textContent = `SALIDA: ${lvl.outlet} ▼`;
+      function readStoredPts() {
+        try {
+          const raw = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+          return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+        } catch (_err) {
+          return 0;
+        }
+      }
 
-        // Scramble ensuring it doesn't start already solved
+      function writeStoredPts(val) {
+        try {
+          localStorage.setItem(STORAGE_KEY, String(val));
+        } catch (_err) {
+          // Ignore storage quota/privacy failures.
+        }
+      }
+
+      // Runtime state
+      let currentIdx = 0;
+      let totalPts = readStoredPts();
+      let hintTileIdx = -1;
+      let sessionRecorded = false;
+      const boards = {};
+      const circuitState = CIRCUITS.map((c, idx) => ({
+        id: c.id,
+        perfused: false,
+        moves: 0,
+        diagnosed: false,
+        chosenIndex: null,
+        correct: false,
+        seed: idx + 1
+      }));
+
+      // Mount RadPlay shared topbar
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        window.RadPlay.shell.mount({
+          gameId: GAME_ID,
+          title: 'Árbol Vascular Lab',
+          modality: 'Angio • Vascular',
+          showElo: false
+        });
+      }
+
+      // DOM elements
+      const elPerfCount = document.getElementById('perfCount');
+      const elDiagCount = document.getElementById('diagCount');
+      const elAccVal = document.getElementById('accVal');
+      const elScoreVal = document.getElementById('scoreVal');
+      const elCircuitCounter = document.getElementById('circuitCounter');
+      const elCircuitStrip = document.getElementById('circuitStrip');
+      const elPrevBtn = document.getElementById('prevBtn');
+      const elNextBtn = document.getElementById('nextBtn');
+      const elHintBtn = document.getElementById('hintBtn');
+      const elPipeResetBtn = document.getElementById('pipeResetBtn');
+      const elFinishBtn = document.getElementById('finishBtn');
+      const elAdvanceBtn = document.getElementById('advanceBtn');
+      const elPipeStepBadge = document.getElementById('pipeStepBadge');
+      const elPipeTitle = document.getElementById('pipeTitle');
+      const elMoveCount = document.getElementById('moveCount');
+      const elInletLabel = document.getElementById('inletLabel');
+      const elOutletLabel = document.getElementById('outletLabel');
+      const elPipeGrid = document.getElementById('pipeGrid');
+      const elPipeStatus = document.getElementById('pipeStatus');
+      const elSystemLegend = document.getElementById('systemLegend');
+      const elDiagModalityBadge = document.getElementById('diagModalityBadge');
+      const elDiagTitle = document.getElementById('diagTitle');
+      const elDiagStateBadge = document.getElementById('diagStateBadge');
+      const elClinicalContext = document.getElementById('clinicalContext');
+      const elTargetPrompt = document.getElementById('targetPrompt');
+      const elAngioContainer = document.getElementById('angioContainer');
+      const elOptionsGrid = document.getElementById('optionsGrid');
+      const elPearlBox = document.getElementById('pearlBox');
+
+      function scrambleBoard(idx) {
+        const circuit = CIRCUITS[idx];
+        const specs = buildCircuitTiles(circuit.path, idx * 3 + 1);
+        let tiles;
         let tries = 0;
         do {
-          board = lvl.tiles.map(type => ({ type, rot: Math.floor(Math.random() * 4) }));
-          tries++;
-        } while (traceFlow(board).reached && tries < 10);
-
-        pipeStatusBox.className = 'w-full max-w-md mt-5 px-4 py-3 rounded-xl border border-slate-800 bg-slate-900/80 text-center';
-        pipeStatus.className = 'text-xs sm:text-sm font-semibold text-slate-300';
-        pipeStatus.textContent = `Conecta el flujo arterial continuo desde ${lvl.inlet} hasta ${lvl.outlet}.`;
-
-        renderBoard();
+          tiles = specs.map((spec) => ({
+            type: spec.type,
+            solutionRot: spec.solutionRot,
+            isPath: spec.isPath,
+            rot: (spec.solutionRot + 1 + Math.floor(Math.random() * 3)) % 4
+          }));
+          // Guarantee straight tiles actually turn visibly on some segments
+          tries += 1;
+        } while (traceFlow(tiles).reached && tries < 20);
+        if (traceFlow(tiles).reached) {
+          tiles[0].rot = (tiles[0].solutionRot + 1) % 4;
+        }
+        boards[idx] = tiles;
+        circuitState[idx].moves = 0;
+        circuitState[idx].perfused = false;
+        hintTileIdx = -1;
       }
 
-      function renderBoard() {
-        const { visited, reached } = traceFlow(board);
-        pipeGrid.innerHTML = '';
+      function pipeSvgMarkup(type, perfused, sysKey, solved) {
+        const meta = SYSTEM_META[sysKey] || SYSTEM_META.arterial;
+        const stroke = solved ? '#34d399' : (perfused ? meta.stroke : '#475569');
+        const inner = solved ? '#a7f3d0' : (perfused ? meta.inner : '#64748b');
+        const animClass = perfused ? 'flow-active' : '';
+        let paths = '';
+        if (type === 'straight') {
+          paths =
+            `<line x1="32" y1="0" x2="32" y2="64" stroke="${stroke}" stroke-width="14" stroke-linecap="butt" />` +
+            `<line x1="32" y1="0" x2="32" y2="64" stroke="${inner}" stroke-width="3" stroke-dasharray="6 6" class="${animClass}" />`;
+        } else if (type === 'curve') {
+          paths =
+            `<path d="M 32 0 Q 32 32 64 32" fill="none" stroke="${stroke}" stroke-width="14" stroke-linecap="butt" />` +
+            `<path d="M 32 0 Q 32 32 64 32" fill="none" stroke="${inner}" stroke-width="3" stroke-dasharray="6 6" class="${animClass}" />`;
+        } else {
+          paths =
+            `<line x1="0" y1="32" x2="64" y2="32" stroke="${stroke}" stroke-width="14" />` +
+            `<line x1="32" y1="0" x2="32" y2="32" stroke="${stroke}" stroke-width="14" />` +
+            `<circle cx="32" cy="32" r="7" fill="${stroke}" />` +
+            `<line x1="0" y1="32" x2="64" y2="32" stroke="${inner}" stroke-width="2.5" stroke-dasharray="5 7" class="${animClass}" />`;
+        }
+        return `<svg viewBox="0 0 64 64" class="pipe-svg" aria-hidden="true">${paths}</svg>`;
+      }
 
-        board.forEach((tile, idx) => {
+      function renderStrip() {
+        elCircuitStrip.innerHTML = '';
+        CIRCUITS.forEach((circuit, idx) => {
+          const st = circuitState[idx];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'vasc-circuit-pill' + (idx === currentIdx ? ' is-active' : '');
+          btn.dataset.sys = circuit.system;
+          btn.setAttribute('aria-current', idx === currentIdx ? 'true' : 'false');
+
+          const num = document.createElement('span');
+          num.className = 'vasc-pill-num mono';
+          num.textContent = String(idx + 1);
+
+          const label = document.createElement('span');
+          label.className = 'vasc-pill-label';
+          label.textContent = circuit.shortTitle;
+
+          const dot = document.createElement('span');
+          dot.className = 'vasc-pill-dot';
+          if (st.diagnosed) {
+            dot.classList.add(st.correct ? 'is-ok' : 'is-err');
+          } else if (st.perfused) {
+            dot.classList.add('is-perf');
+          }
+
+          btn.appendChild(num);
+          btn.appendChild(label);
+          btn.appendChild(dot);
+          btn.addEventListener('click', () => {
+            safePlay('click');
+            selectCircuit(idx);
+          });
+          elCircuitStrip.appendChild(btn);
+        });
+      }
+
+      function updateStats() {
+        const perfCount = circuitState.filter((s) => s.perfused).length;
+        const diagDone = circuitState.filter((s) => s.diagnosed);
+        const correctCount = diagDone.filter((s) => s.correct).length;
+        elPerfCount.textContent = `${perfCount}/${CIRCUITS.length}`;
+        elDiagCount.textContent = `${diagDone.length}/${CIRCUITS.length}`;
+        elAccVal.textContent = diagDone.length
+          ? `${Math.round((correctCount / diagDone.length) * 100)}%`
+          : '--';
+        elScoreVal.textContent = String(totalPts);
+        elCircuitCounter.textContent = `Circuito ${currentIdx + 1} / ${CIRCUITS.length}`;
+        elPrevBtn.disabled = currentIdx === 0;
+        elNextBtn.disabled = currentIdx === CIRCUITS.length - 1;
+        elAdvanceBtn.textContent = currentIdx === CIRCUITS.length - 1
+          ? 'Ver resumen y perlas'
+          : 'Siguiente circuito →';
+      }
+
+      function renderPipeBoard() {
+        const circuit = CIRCUITS[currentIdx];
+        const st = circuitState[currentIdx];
+        const meta = SYSTEM_META[circuit.system] || SYSTEM_META.arterial;
+        if (!boards[currentIdx]) scrambleBoard(currentIdx);
+        const tiles = boards[currentIdx];
+        const { visited, reached } = traceFlow(tiles);
+
+        elPipeTitle.textContent = `${circuit.inlet} → ${circuit.outlet}`;
+        elInletLabel.textContent = `▼ ${circuit.inlet}`;
+        elInletLabel.style.color = meta.inletColor;
+        elOutletLabel.textContent = `${circuit.outlet} ▼`;
+        elMoveCount.textContent = String(st.moves);
+        elSystemLegend.textContent = meta.label;
+        elPipeStepBadge.className = st.perfused ? 'vasc-step-tag is-ok' : meta.badgeClass;
+        elPipeStepBadge.textContent = st.perfused ? 'Paso 1 · Perfundido' : 'Paso 1 · Perfusión';
+
+        elPipeGrid.innerHTML = '';
+        tiles.forEach((tile, idx) => {
           const perfused = visited.has(idx);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = `rounded-xl border overflow-hidden flex items-center justify-center transition ${
-            reached && perfused
-              ? 'border-emerald-500/80 bg-emerald-950/30'
-              : perfused
-                ? 'border-rose-500/60 bg-rose-950/20'
-                : 'border-slate-800 bg-slate-900 hover:border-slate-600'
-          }`;
-          btn.innerHTML = pipeSvgMarkup(tile.type, perfused);
+          btn.className = 'vasc-pipe-btn';
+          btn.dataset.sys = circuit.system;
+          btn.setAttribute('aria-label', `Segmento fila ${Math.floor(idx / 4) + 1} columna ${(idx % 4) + 1}`);
+          if (idx === 0) btn.classList.add('is-inlet');
+          if (idx === 15) btn.classList.add('is-outlet');
+          if (reached && perfused) {
+            btn.classList.add('is-solved');
+          } else if (perfused) {
+            btn.classList.add('is-perfused');
+          }
+          if (hintTileIdx === idx && !reached) {
+            btn.classList.add('is-hint');
+          }
+
+          btn.innerHTML = pipeSvgMarkup(tile.type, perfused, circuit.system, reached && perfused);
           const svg = btn.querySelector('svg');
-          svg.style.transform = `rotate(${tile.rot * 90}deg)`;
+          if (svg) svg.style.transform = `rotate(${tile.rot * 90}deg)`;
+
           btn.addEventListener('click', () => {
-            if (solved) return;
-            sfx.rotate();
+            if (st.perfused) return;
+            safePlay('click');
             tile.rot = (tile.rot + 1) % 4;
-            moves++;
-            moveCount.textContent = moves;
-            renderBoard();
+            st.moves += 1;
+            if (hintTileIdx === idx && isTileAligned(tile)) {
+              hintTileIdx = -1;
+            }
+            const after = traceFlow(tiles);
+            if (after.reached && !st.perfused) {
+              st.perfused = true;
+              hintTileIdx = -1;
+              const gained = Math.max(20, 60 - st.moves);
+              totalPts += gained;
+              writeStoredPts(totalPts);
+              safePlay('win');
+              elPipeStatus.className = 'vasc-status is-ok';
+              elPipeStatus.textContent = `Perfusión restaurada en ${st.moves} movimientos (+${gained} pts). Continúa con la identificación diagnóstica.`;
+            }
+            renderPipeBoard();
+            renderStrip();
+            updateStats();
           });
-          pipeGrid.appendChild(btn);
+
+          elPipeGrid.appendChild(btn);
         });
 
-        if (reached && !solved) {
-          solved = true;
-          const gained = Math.max(20, 60 - moves);
-          score += gained;
-          scoreVal.textContent = score;
-          try { localStorage.setItem('radplay_vascular_pts_v1', String(score)); } catch {}
-          sfx.win();
-          const lvl = LEVELS[levelIdx];
-          pipeStatusBox.className = 'w-full max-w-md mt-5 px-4 py-3 rounded-xl border border-emerald-500/60 bg-emerald-950/30 text-center';
-          pipeStatus.className = 'text-xs sm:text-sm font-bold text-emerald-300';
-          pipeStatus.textContent = `Perfusión restaurada (${lvl.inlet} → ${lvl.outlet}) en ${moves} movimientos (+${gained} pts).`;
+        if (st.perfused) {
+          if (!elPipeStatus.classList.contains('is-ok')) {
+            elPipeStatus.className = 'vasc-status is-ok';
+            elPipeStatus.textContent = `Flujo continuo verificado (${circuit.inlet} → ${circuit.outlet}).`;
+          }
+        } else if (hintTileIdx >= 0) {
+          elPipeStatus.className = 'vasc-status is-warn';
+          elPipeStatus.textContent = `Pista: rota el segmento resaltado en ámbar (fila ${Math.floor(hintTileIdx / 4) + 1}, col ${(hintTileIdx % 4) + 1}).`;
+        } else {
+          elPipeStatus.className = 'vasc-status';
+          elPipeStatus.textContent = `Conecta ${circuit.inlet} (arriba-izq.) con ${circuit.outlet} (abajo-der.).`;
         }
       }
 
-      document.querySelectorAll('.lvl-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.dataset.lvl);
-          document.querySelectorAll('.lvl-btn').forEach(b => {
-            const active = Number(b.dataset.lvl) === idx;
-            b.className = active
-              ? 'lvl-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white transition whitespace-nowrap'
-              : 'lvl-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap';
+      function isTileAligned(tile) {
+        if (tile.type === 'straight') {
+          return tile.rot % 2 === tile.solutionRot % 2;
+        }
+        return tile.rot === tile.solutionRot;
+      }
+
+      function renderAngioDiagram() {
+        const circuit = CIRCUITS[currentIdx];
+        const st = circuitState[currentIdx];
+        const meta = SYSTEM_META[circuit.system] || SYSTEM_META.arterial;
+
+        const nodesMarkup = circuit.options.map((opt, idx) => {
+          const isAnswer = idx === circuit.answerIndex;
+          const isChosen = st.diagnosed && st.chosenIndex === idx;
+          let fill = '#0b1222';
+          let stroke = meta.inner;
+          let textFill = '#f8fafc';
+          if (st.diagnosed) {
+            if (isAnswer) {
+              fill = '#065f46';
+              stroke = '#34d399';
+              textFill = '#ecfdf5';
+            } else if (isChosen) {
+              fill = '#9f1239';
+              stroke = '#fb7185';
+              textFill = '#fff1f2';
+            } else {
+              fill = '#0f172a';
+              stroke = '#475569';
+              textFill = '#94a3b8';
+            }
+          }
+          const halo = st.diagnosed && (isAnswer || isChosen)
+            ? `<circle cx="${opt.x}" cy="${opt.y}" r="16.5" fill="none" stroke="${isAnswer ? '#34d399' : '#fb7185'}" stroke-width="2" opacity="0.88" />`
+            : '';
+          const ariaSuffix = st.diagnosed ? `: ${escapeSvgText(opt.label)}` : '';
+          return `
+            <g class="vasc-node-hit" data-opt-idx="${idx}" role="button" tabindex="0" aria-label="Nodo ${opt.key}${ariaSuffix}">
+              <circle cx="${opt.x}" cy="${opt.y}" r="19" fill="transparent" />
+              ${halo}
+              <circle class="node-badge" cx="${opt.x}" cy="${opt.y}" r="12" fill="${fill}" stroke="${stroke}" stroke-width="2" />
+              <text x="${opt.x}" y="${opt.y + 4}" text-anchor="middle" fill="${textFill}" font-size="11" font-weight="800" font-family="ui-monospace, monospace">${opt.key}</text>
+            </g>`;
+        }).join('');
+
+        const orientLbl = circuit.id === 'carotida' ? 'P ← → A' : 'R ← → L';
+
+        elAngioContainer.innerHTML = `
+          <svg viewBox="0 0 360 250" role="img" aria-label="Esquema angiográfico de ${escapeSvgText(circuit.title)}">
+            <defs>
+              <linearGradient id="vg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="${meta.inner}" />
+                <stop offset="100%" stop-color="${meta.stroke}" />
+              </linearGradient>
+              <pattern id="angioGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="0.6" opacity="0.55" />
+              </pattern>
+            </defs>
+            <rect width="360" height="250" fill="#030712" />
+            <rect width="360" height="250" fill="url(#angioGrid)" />
+            <text x="10" y="16" fill="#64748b" font-size="9" font-weight="700" font-family="ui-monospace, monospace">${escapeSvgText(circuit.proj)}</text>
+            <text x="350" y="16" text-anchor="end" fill="#475569" font-size="9" font-family="ui-monospace, monospace">${orientLbl}</text>
+            ${circuit.diagram}
+            ${nodesMarkup}
+          </svg>
+        `;
+
+        elAngioContainer.querySelectorAll('.vasc-node-hit').forEach((node) => {
+          const idx = Number(node.getAttribute('data-opt-idx'));
+          node.addEventListener('click', () => handleDiagnosticChoice(idx));
+          node.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              handleDiagnosticChoice(idx);
+            }
           });
-          initLevel(idx);
         });
+      }
+
+      function escapeSvgText(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderDiagnosticCard() {
+        const circuit = CIRCUITS[currentIdx];
+        const st = circuitState[currentIdx];
+        const meta = SYSTEM_META[circuit.system] || SYSTEM_META.arterial;
+
+        elDiagModalityBadge.className = meta.badgeClass;
+        elDiagModalityBadge.textContent = `Paso 2 · ${circuit.modality}`;
+        elDiagTitle.textContent = circuit.title;
+
+        if (!st.diagnosed) {
+          elDiagStateBadge.textContent = 'Sin responder';
+          elDiagStateBadge.style.color = '#94a3b8';
+        } else if (st.correct) {
+          elDiagStateBadge.textContent = 'Correcto ✓';
+          elDiagStateBadge.style.color = '#34d399';
+        } else {
+          elDiagStateBadge.textContent = 'Revisar ✕';
+          elDiagStateBadge.style.color = '#fb7185';
+        }
+
+        elClinicalContext.textContent = circuit.clinicalContext;
+        elTargetPrompt.textContent = circuit.targetPrompt;
+
+        renderAngioDiagram();
+
+        elOptionsGrid.innerHTML = '';
+        circuit.options.forEach((opt, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'vasc-opt-btn';
+          btn.disabled = st.diagnosed;
+
+          if (st.diagnosed) {
+            if (idx === circuit.answerIndex) {
+              btn.classList.add('is-correct');
+            } else if (idx === st.chosenIndex) {
+              btn.classList.add('is-wrong');
+            }
+          }
+
+          const keyBadge = document.createElement('span');
+          keyBadge.className = 'vasc-opt-key mono';
+          keyBadge.textContent = opt.key;
+
+          const textSpan = document.createElement('span');
+          textSpan.textContent = st.diagnosed
+            ? opt.label
+            : `Nodo ${opt.key} en el mapa angiográfico`;
+
+          btn.appendChild(keyBadge);
+          btn.appendChild(textSpan);
+          btn.addEventListener('click', () => handleDiagnosticChoice(idx));
+          elOptionsGrid.appendChild(btn);
+        });
+
+        if (st.diagnosed) {
+          const correctOpt = circuit.options[circuit.answerIndex];
+          elPearlBox.hidden = false;
+          elPearlBox.className = st.correct ? 'vasc-pearl' : 'vasc-pearl is-err';
+          elPearlBox.innerHTML = '';
+          const heading = document.createElement('strong');
+          heading.textContent = st.correct
+            ? `Correcto (${correctOpt.key}: ${correctOpt.label}) · Perla radiológica`
+            : `Respuesta correcta: ${correctOpt.key} — ${correctOpt.label} · Perla radiológica`;
+          const body = document.createElement('span');
+          body.textContent = circuit.pearl;
+          elPearlBox.appendChild(heading);
+          elPearlBox.appendChild(body);
+        } else {
+          elPearlBox.hidden = true;
+          elPearlBox.textContent = '';
+        }
+      }
+
+      function handleDiagnosticChoice(idx) {
+        const circuit = CIRCUITS[currentIdx];
+        const st = circuitState[currentIdx];
+        if (st.diagnosed) return;
+        if (idx < 0 || idx >= circuit.options.length) return;
+
+        st.diagnosed = true;
+        st.chosenIndex = idx;
+        st.correct = idx === circuit.answerIndex;
+
+        if (st.correct) {
+          const ptsGain = st.perfused ? 45 : 30;
+          totalPts += ptsGain;
+          writeStoredPts(totalPts);
+          safePlay('correct');
+        } else {
+          safePlay('wrong');
+        }
+
+        renderDiagnosticCard();
+        renderStrip();
+        updateStats();
+
+        const allDone = circuitState.every((s) => s.diagnosed);
+        if (allDone && !sessionRecorded) {
+          setTimeout(openSessionReview, 650);
+        }
+      }
+
+      function selectCircuit(idx) {
+        currentIdx = Math.max(0, Math.min(CIRCUITS.length - 1, idx));
+        hintTileIdx = -1;
+        renderStrip();
+        renderPipeBoard();
+        renderDiagnosticCard();
+        updateStats();
+      }
+
+      function buildMissedItems() {
+        const items = [];
+        CIRCUITS.forEach((circuit, idx) => {
+          const st = circuitState[idx];
+          if (st.diagnosed && !st.correct) {
+            const chosen = circuit.options[st.chosenIndex];
+            const right = circuit.options[circuit.answerIndex];
+            items.push({
+              title: circuit.title,
+              yourAnswer: chosen ? `${chosen.key}: ${chosen.label}` : 'Sin respuesta',
+              correctAnswer: `${right.key}: ${right.label}`,
+              note: circuit.pearl
+            });
+          }
+        });
+        return items;
+      }
+
+      function resetAllSession() {
+        sessionRecorded = false;
+        circuitState.forEach((st, idx) => {
+          st.perfused = false;
+          st.moves = 0;
+          st.diagnosed = false;
+          st.chosenIndex = null;
+          st.correct = false;
+          scrambleBoard(idx);
+        });
+        selectCircuit(0);
+      }
+
+      function openFallbackModal(opts) {
+        const prev = document.getElementById('vascFallbackModal');
+        if (prev) prev.remove();
+
+        const backdrop = document.createElement('div');
+        backdrop.id = 'vascFallbackModal';
+        backdrop.className = 'rp-modal-backdrop';
+
+        const modal = document.createElement('div');
+        modal.className = 'rp-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+
+        const title = document.createElement('h2');
+        title.className = 'rp-modal-title';
+        title.textContent = opts.title;
+        modal.appendChild(title);
+
+        const stats = document.createElement('p');
+        stats.style.fontSize = '14px';
+        stats.style.color = '#cbd5e1';
+        stats.textContent = `Aciertos: ${opts.score}/${opts.total} (${Math.round(opts.accuracy * 100)}%)`;
+        modal.appendChild(stats);
+
+        const pearl = document.createElement('div');
+        pearl.className = 'rp-pearl-box';
+        pearl.textContent = opts.pearl;
+        modal.appendChild(pearl);
+
+        const actions = document.createElement('div');
+        actions.className = 'rp-modal-actions';
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'rp-btn rp-btn-primary';
+        closeBtn.textContent = 'Reiniciar 12 circuitos';
+        closeBtn.addEventListener('click', () => {
+          backdrop.remove();
+          opts.onReplay();
+        });
+        actions.appendChild(closeBtn);
+        modal.appendChild(actions);
+
+        backdrop.appendChild(modal);
+        backdrop.addEventListener('click', (ev) => {
+          if (ev.target === backdrop) backdrop.remove();
+        });
+        document.body.appendChild(backdrop);
+      }
+
+      function openSessionReview() {
+        const diagDone = circuitState.filter((s) => s.diagnosed);
+        const total = diagDone.length || CIRCUITS.length;
+        const correct = diagDone.filter((s) => s.correct).length;
+        const perfCount = circuitState.filter((s) => s.perfused).length;
+        const accuracy = total > 0 ? correct / total : 0;
+        const missedItems = buildMissedItems();
+
+        if (diagDone.length > 0 && !sessionRecorded) {
+          sessionRecorded = true;
+          try {
+            if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+              window.RadPlay.progress.recordSession(GAME_ID, {
+                score: correct,
+                total,
+                accuracy,
+                xpEarned: Math.min(220, correct * 14 + perfCount * 6)
+              });
+            }
+          } catch (_err) {
+            // Keep UI responsive even if progress persistence fails.
+          }
+          safePlay(accuracy >= 0.5 ? 'win' : 'lose');
+        }
+
+        const summaryPearl = missedItems.length === 0 && diagDone.length === CIRCUITS.length
+          ? 'Dominio completo de los 12 territorios vasculares. Recuerda correlacionar siempre variantes anatómicas (arco bovino, hepática derecha reemplazada, arterias renales polares) antes de procedimientos endovasculares o quirúrgicos.'
+          : 'Prioriza repasar los nodos fallados: en Angio-TC las variantes del arco aórtico, tronco celíaco y eje renal impactan directamente la seguridad quirúrgica y endovascular.';
+
+        const payload = {
+          title: 'Resumen · Árbol Vascular Lab',
+          score: correct,
+          total,
+          accuracy,
+          missedItems,
+          pearl: summaryPearl,
+          challengePayload: {
+            game: GAME_ID,
+            score: correct,
+            total,
+            perfused: perfCount,
+            pts: totalPts
+          },
+          onReplay: resetAllSession
+        };
+
+        if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+          window.RadPlay.shell.showReviewModal(payload);
+        } else {
+          openFallbackModal(payload);
+        }
+      }
+
+      // Wire controls
+      elPrevBtn.addEventListener('click', () => {
+        if (currentIdx > 0) {
+          safePlay('click');
+          selectCircuit(currentIdx - 1);
+        }
       });
 
-      document.getElementById('pipeResetBtn').addEventListener('click', () => { sfx.rotate(); initLevel(levelIdx); });
-      document.getElementById('soundToggle').addEventListener('click', () => {
-        soundOn = !soundOn;
-        document.getElementById('soundLabel').textContent = soundOn ? 'Sonido: On' : 'Sonido: Off';
-        if (soundOn) sfx.rotate();
+      elNextBtn.addEventListener('click', () => {
+        if (currentIdx < CIRCUITS.length - 1) {
+          safePlay('click');
+          selectCircuit(currentIdx + 1);
+        }
       });
 
-      initLevel(0);
+      elAdvanceBtn.addEventListener('click', () => {
+        safePlay('click');
+        if (currentIdx < CIRCUITS.length - 1) {
+          selectCircuit(currentIdx + 1);
+        } else {
+          openSessionReview();
+        }
+      });
+
+      elPipeResetBtn.addEventListener('click', () => {
+        safePlay('click');
+        scrambleBoard(currentIdx);
+        renderPipeBoard();
+        renderStrip();
+        updateStats();
+      });
+
+      elHintBtn.addEventListener('click', () => {
+        const tiles = boards[currentIdx];
+        if (!tiles || circuitState[currentIdx].perfused) return;
+        const firstMisaligned = tiles.findIndex((t) => t.isPath && !isTileAligned(t));
+        hintTileIdx = firstMisaligned;
+        safePlay('tick');
+        renderPipeBoard();
+      });
+
+      elFinishBtn.addEventListener('click', () => {
+        safePlay('click');
+        openSessionReview();
+      });
+
+      document.addEventListener('keydown', (ev) => {
+        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+        if (ev.key >= '1' && ev.key <= '4') {
+          const idx = Number(ev.key) - 1;
+          if (!circuitState[currentIdx].diagnosed) {
+            ev.preventDefault();
+            handleDiagnosticChoice(idx);
+          }
+        }
+      });
+
+      // Boot all 12 circuits
+      CIRCUITS.forEach((_, idx) => scrambleBoard(idx));
+      selectCircuit(0);
     })();
   </script>
 </body>

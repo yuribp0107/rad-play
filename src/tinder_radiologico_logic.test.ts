@@ -1,5 +1,7 @@
-import test from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   RAW_MRI_DATA,
   MRI_CARDS,
@@ -37,7 +39,9 @@ test('MRI_CARDS preserves all 38 entries and strips leading T1/T2 prefix', () =>
 
   for (const card of MRI_CARDS) {
     assert.ok(!/^T[12]\s/i.test(card.displayTitle), `displayTitle should not spoil type: ${card.displayTitle}`);
-    assert.ok(card.imageUrl.startsWith('https://mrimaster.com/'));
+    assert.ok(card.imageUrl.startsWith('./src/assets/images/mri/'), `Expected local MRI path: ${card.imageUrl}`);
+    const diskPath = path.resolve(process.cwd(), card.imageUrl.replace(/^\.\//, ''));
+    assert.ok(fs.existsSync(diskPath), `Missing localized MRI image file: ${diskPath}`);
   }
 });
 

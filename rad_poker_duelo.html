@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Rad-Poker: Duelo de Ateneo | Radiología Multijugador &amp; ELO</title>
   <meta name="description" content="Juego multijugador de radiología diagnóstica tipo poker clínico. Apuesta según tu certeza diagnóstica, compra pistas de imagen, compite por ranking ELO y reta a colegas con códigos sin servidor.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090e13'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23d9a036'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
     :root {
       --bg-base: #090e13;
@@ -81,10 +80,12 @@
       text-decoration: none;
     }
 
+    body > .rp-topbar { flex-shrink: 0; }
+
     /* HEADER */
     .app-header {
       position: sticky;
-      top: 0;
+      top: var(--rp-topbar-h, 44px);
       z-index: 40;
       background: rgba(9, 14, 19, 0.92);
       backdrop-filter: blur(10px);
@@ -1987,6 +1988,20 @@
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
+  <script>
+    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+      window.RadPlay.shell.mount({
+        gameId: 'rad_poker_duelo',
+        title: 'Rad-Poker: Duelo de Ateneo',
+        modality: 'Multijugador • ELO',
+        showElo: true
+      });
+    }
+  </script>
   <script>
     (() => {
       'use strict';
@@ -4351,6 +4366,7 @@
         // Guardar y actualizar ELO en localStorage para jugadores humanos
         const ranking = loadRanking();
         const eloChanges = new Map();
+        let primaryHumanSync = null;
 
         m.players.forEach((p, idx) => {
           if (p.isAi) {
@@ -4378,7 +4394,8 @@
           const oldElo = prof.elo;
           prof.elo = Math.max(600, prof.elo + delta);
           prof.matches += 1;
-          if (topWinners.some(tw => tw.name === p.name) && m.players.length > 1) {
+          const isMatchWinner = topWinners.some(tw => tw.name === p.name) && m.players.length > 1;
+          if (isMatchWinner) {
             prof.wins += 1;
           }
           prof.handsPlayed += p.handsPlayed;
@@ -4391,9 +4408,54 @@
             prof.areaStats[a].t += p.areaStats[a].t;
           });
           eloChanges.set(p.name, { oldElo, newElo: prof.elo, delta });
+
+          if (!primaryHumanSync) {
+            primaryHumanSync = {
+              correct: p.correct,
+              total: m.cases.length,
+              won: isMatchWinner,
+              score01: score,
+              oppElos
+            };
+          }
         });
 
         saveRanking(ranking);
+
+        // Sincronizar sesión y rating ELO con RadPlay.progress (conservando rad_poker_ranking_v1 intacto)
+        if (primaryHumanSync && window.RadPlay && window.RadPlay.progress) {
+          try {
+            const rp = window.RadPlay.progress;
+            const totalHands = primaryHumanSync.total || 0;
+            const accuracy = totalHands > 0 ? primaryHumanSync.correct / totalHands : 0;
+            if (typeof rp.recordSession === 'function') {
+              rp.recordSession('rad_poker_duelo', {
+                score: primaryHumanSync.correct,
+                total: totalHands,
+                accuracy,
+                won: primaryHumanSync.won
+              });
+            }
+            if (primaryHumanSync.oppElos.length > 0) {
+              const avgOppElo = Math.round(
+                primaryHumanSync.oppElos.reduce((a, b) => a + b, 0) / primaryHumanSync.oppElos.length
+              );
+              if (typeof rp.recordEloMatch === 'function') {
+                rp.recordEloMatch('rad_poker_duelo', avgOppElo, primaryHumanSync.score01, 32);
+              } else if (typeof rp.updateElo === 'function' && typeof rp.loadProfile === 'function' && typeof rp.saveProfile === 'function') {
+                const profile = rp.loadProfile();
+                profile.elo = rp.updateElo(profile.elo, avgOppElo, primaryHumanSync.score01, 32);
+                rp.saveProfile(profile);
+              }
+            }
+            if (window.RadPlay.shell && typeof window.RadPlay.shell.refresh === 'function') {
+              window.RadPlay.shell.refresh();
+            }
+          } catch (_rpErr) {
+            // No bloquear el resumen si el almacenamiento unificado falla.
+          }
+        }
+
         renderLobbyTop3();
 
         // Títulos de podio

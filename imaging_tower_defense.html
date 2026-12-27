@@ -3,935 +3,2721 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Imaging Defense | Tower Defense del Servicio de Radiología</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Imaging Defense (ALARA) | Tower Defense de Radioprotección y Protocolos</title>
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+        :root {
+            --td-bg: #030712;
+            --td-panel: #0b1120;
+            --td-card: #0f172a;
+            --td-border: #1e293b;
+            --td-border-strong: #334155;
+            --td-text: #f1f5f9;
+            --td-muted: #94a3b8;
+            --td-cyan: #38bdf8;
+            --td-emerald: #34d399;
+            --td-amber: #fbbf24;
+            --td-rose: #fb7185;
+            --td-violet: #c084fc;
+            --td-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            --td-sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+        }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--td-sans);
             user-select: none;
-            background-color: #030712;
+            background-color: var(--td-bg);
+            color: var(--td-text);
             overflow: hidden;
+            display: flex;
+            flex-direction: column;
         }
 
         .hud-font {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--td-mono);
         }
 
-        /* Lienzo del Hospital */
+        /* Header compacto del juego (debajo de .rp-topbar) */
+        .td-header {
+            min-height: 50px;
+            border-bottom: 1px solid var(--td-border);
+            background: rgba(6, 11, 24, 0.96);
+            padding: 6px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-shrink: 0;
+            z-index: 30;
+            flex-wrap: wrap;
+        }
+
+        .td-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .td-brand-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(14, 165, 233, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+        }
+
+        .td-brand-title {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: #f8fafc;
+        }
+
+        .td-badge-tag {
+            font-family: var(--td-mono);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 5px;
+            background: rgba(8, 47, 73, 0.95);
+            color: var(--td-cyan);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+
+        .td-brand-sub {
+            font-family: var(--td-mono);
+            font-size: 11px;
+            color: var(--td-muted);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 290px;
+        }
+
+        .td-stats {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--td-mono);
+            font-size: 12px;
+        }
+
+        .td-stat-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: var(--td-card);
+            border: 1px solid var(--td-border);
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .td-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .td-ctrl-btn {
+            height: 32px;
+            padding: 0 10px;
+            border-radius: 8px;
+            background: var(--td-card);
+            border: 1px solid var(--td-border-strong);
+            color: var(--td-text);
+            font-family: var(--td-mono);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .td-ctrl-btn:hover {
+            background: #1e293b;
+            border-color: var(--td-cyan);
+        }
+
+        .td-ctrl-btn:focus-visible,
+        .shop-tower-card:focus-visible,
+        .td-btn:focus-visible,
+        .td-quiz-option:focus-visible {
+            outline: 2px solid var(--td-cyan);
+            outline-offset: 2px;
+        }
+
+        /* Layout principal */
+        .td-main {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: row;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .td-stage {
+            flex: 1;
+            min-width: 0;
+            min-height: 0;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            background: radial-gradient(circle at 50% 45%, #0c1428 0%, #030712 85%);
+            overflow: hidden;
+        }
+
         #game-canvas {
-            background-color: #0b0f19;
-            box-shadow: 0 0 35px rgba(0, 0, 0, 0.8), inset 0 0 40px rgba(15, 23, 42, 0.8);
+            background-color: #090f1d;
+            border: 1px solid var(--td-border-strong);
+            border-radius: 14px;
+            box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72), inset 0 0 36px rgba(15, 23, 42, 0.85);
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            aspect-ratio: 860 / 560;
             cursor: default;
+            display: block;
         }
 
-        /* Botón de torre en la tienda */
+        /* Banner informativo de próxima ola */
+        .td-wave-banner {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            max-width: 340px;
+            background: rgba(10, 17, 34, 0.92);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 9px 12px;
+            z-index: 18;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            font-size: 11px;
+            line-height: 1.38;
+        }
+
+        .td-wave-banner-head {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 800;
+            font-size: 12px;
+            color: #f8fafc;
+            margin-bottom: 3px;
+        }
+
+        .td-wave-banner-sub {
+            color: #cbd5e1;
+            margin-bottom: 4px;
+        }
+
+        .td-wave-counters {
+            font-family: var(--td-mono);
+            font-size: 10px;
+            color: var(--td-emerald);
+            font-weight: 700;
+        }
+
+        /* Toast de perla clínica */
+        .td-pearl-toast {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            max-width: 410px;
+            background: rgba(8, 22, 42, 0.94);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            border-left: 4px solid var(--td-cyan);
+            border-radius: 10px;
+            padding: 8px 12px;
+            z-index: 22;
+            font-size: 11.5px;
+            line-height: 1.4;
+            color: #e2e8f0;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(6px);
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        .td-pearl-toast.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .td-pearl-toast.warn {
+            border-color: rgba(251, 113, 133, 0.55);
+            border-left-color: var(--td-rose);
+            background: rgba(38, 12, 22, 0.94);
+        }
+
+        .td-pearl-toast.ok {
+            border-color: rgba(52, 211, 153, 0.55);
+            border-left-color: var(--td-emerald);
+            background: rgba(8, 30, 26, 0.94);
+        }
+
+        .td-pearl-toast strong {
+            display: block;
+            font-family: var(--td-mono);
+            font-size: 10px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+            color: var(--td-cyan);
+        }
+
+        .td-pearl-toast.warn strong { color: var(--td-rose); }
+        .td-pearl-toast.ok strong { color: var(--td-emerald); }
+
+        /* Menú flotante de torre seleccionada */
+        .td-upgrade-menu {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 264px;
+            background: rgba(15, 23, 42, 0.96);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(56, 189, 248, 0.55);
+            border-radius: 14px;
+            padding: 13px;
+            z-index: 28;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+            font-size: 12px;
+        }
+
+        .td-upgrade-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--td-border);
+            padding-bottom: 7px;
+            margin-bottom: 8px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .td-upgrade-stats {
+            font-family: var(--td-mono);
+            font-size: 11px;
+            color: #cbd5e1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 8px;
+            margin-bottom: 8px;
+        }
+
+        .td-upgrade-note {
+            font-size: 11px;
+            line-height: 1.38;
+            color: #bae6fd;
+            background: rgba(14, 165, 233, 0.1);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 8px;
+            padding: 6px 8px;
+            margin-bottom: 9px;
+        }
+
+        .td-upgrade-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        /* Botón iniciar ola + reto pre-guardia */
+        .td-wave-controls {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 7px;
+            z-index: 24;
+        }
+
+        .td-btn {
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 12px;
+            padding: 10px 16px;
+            font-weight: 800;
+            font-size: 12px;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease;
+        }
+
+        .td-btn:hover:not(:disabled) {
+            filter: brightness(1.12);
+            transform: translateY(-1px);
+        }
+
+        .td-btn:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .td-btn:disabled {
+            opacity: 0.48;
+            cursor: not-allowed;
+        }
+
+        .td-btn-primary {
+            background: linear-gradient(90deg, #0284c7, #059669);
+            color: #ffffff;
+            text-transform: uppercase;
+            box-shadow: 0 10px 26px rgba(2, 132, 199, 0.35);
+        }
+
+        .td-btn-bonus {
+            background: rgba(120, 53, 15, 0.92);
+            border-color: rgba(251, 191, 36, 0.55);
+            color: #fef3c7;
+            padding: 7px 12px;
+            font-size: 11px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+        }
+
+        .td-btn-upgrade {
+            flex: 1;
+            background: linear-gradient(90deg, #059669, #0284c7);
+            color: #ffffff;
+            padding: 7px 10px;
+            font-size: 11px;
+            border-radius: 9px;
+        }
+
+        .td-btn-sell {
+            background: rgba(76, 5, 25, 0.9);
+            border-color: rgba(244, 63, 94, 0.5);
+            color: #fecdd3;
+            padding: 7px 10px;
+            font-size: 11px;
+            border-radius: 9px;
+        }
+
+        .td-btn-ghost {
+            background: #1e293b;
+            border-color: #334155;
+            color: #e2e8f0;
+            padding: 7px 12px;
+            font-size: 12px;
+            border-radius: 9px;
+        }
+
+        /* Sidebar / Tienda de defensas ALARA */
+        .td-aside {
+            width: 308px;
+            background: var(--td-panel);
+            border-left: 1px solid var(--td-border);
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .td-aside-title {
+            font-family: var(--td-mono);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--td-muted);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .td-shop-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }
+
         .shop-tower-card {
-            transition: all 0.15s ease;
+            background: var(--td-card);
+            border: 1px solid var(--td-border);
+            border-left: 3px solid var(--tower-accent, #38bdf8);
+            border-radius: 10px;
+            padding: 8px 10px;
+            cursor: pointer;
+            transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+            text-align: left;
+            width: 100%;
+            color: inherit;
         }
+
         .shop-tower-card:hover {
-            transform: translateY(-2px);
-            filter: brightness(1.15);
+            transform: translateY(-1px);
+            background: #162238;
+            border-color: var(--tower-accent, #38bdf8);
         }
+
         .shop-tower-card.selected {
+            background: #082f49;
             border-color: #38bdf8;
-            box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
-            background-color: #082f49;
+            box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5), 0 0 18px rgba(56, 189, 248, 0.28);
+        }
+
+        .shop-tower-card.unaffordable {
+            opacity: 0.56;
+        }
+
+        .td-card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 3px;
+        }
+
+        .td-card-name {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .td-card-cost {
+            font-family: var(--td-mono);
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--td-emerald);
+        }
+
+        .td-card-desc {
+            font-size: 10.5px;
+            line-height: 1.32;
+            color: #cbd5e1;
+            margin: 0 0 4px;
+        }
+
+        .td-card-tags {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            font-family: var(--td-mono);
+            font-size: 9.5px;
+        }
+
+        .td-card-spec {
+            color: #7dd3fc;
+            font-weight: 700;
+        }
+
+        .td-card-key {
+            color: #64748b;
+            border: 1px solid #334155;
+            border-radius: 4px;
+            padding: 0 4px;
+        }
+
+        .td-guide {
+            margin-top: auto;
+            padding-top: 9px;
+            border-top: 1px solid var(--td-border);
+            font-family: var(--td-mono);
+            font-size: 10px;
+            line-height: 1.5;
+            color: var(--td-muted);
+        }
+
+        /* Modales propios (Quiz Inter-Oleada, Manual ALARA, Fallback End Modal) */
+        .td-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 9995;
+            background: rgba(3, 7, 18, 0.84);
+            backdrop-filter: blur(7px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .td-modal-backdrop.hidden,
+        .hidden {
+            display: none !important;
+        }
+
+        .td-modal {
+            width: 100%;
+            max-width: 580px;
+            max-height: 88vh;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #0f172a 0%, #070d1b 100%);
+            border: 1px solid #334155;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+            color: var(--td-text);
+        }
+
+        .td-modal-wide {
+            max-width: 720px;
+        }
+
+        .td-modal-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            border-bottom: 1px solid var(--td-border);
+            padding-bottom: 12px;
+            margin-bottom: 14px;
+        }
+
+        .td-modal-kicker {
+            font-family: var(--td-mono);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--td-amber);
+            margin-bottom: 4px;
+        }
+
+        .td-modal-title {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 900;
+            color: #f8fafc;
+        }
+
+        .td-quiz-prompt {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #e2e8f0;
+            background: rgba(3, 7, 18, 0.55);
+            border: 1px solid var(--td-border);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+        }
+
+        .td-quiz-options {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .td-quiz-option {
+            width: 100%;
+            text-align: left;
+            background: #131e35;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 10px 12px;
+            color: #f1f5f9;
+            font-size: 13px;
+            line-height: 1.38;
+            cursor: pointer;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+
+        .td-quiz-option:hover:not(:disabled) {
+            background: #1c2d4c;
+            border-color: var(--td-cyan);
+        }
+
+        .td-quiz-option.correct {
+            background: rgba(6, 78, 59, 0.65);
+            border-color: var(--td-emerald);
+            color: #d1fae5;
+        }
+
+        .td-quiz-option.wrong {
+            background: rgba(136, 19, 55, 0.55);
+            border-color: var(--td-rose);
+            color: #ffe4e6;
+        }
+
+        .td-quiz-feedback {
+            border-radius: 12px;
+            padding: 11px 13px;
+            font-size: 12.5px;
+            line-height: 1.48;
+            margin-bottom: 14px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            background: rgba(14, 165, 233, 0.1);
+            color: #e2e8f0;
+        }
+
+        .td-quiz-feedback.is-ok {
+            border-color: rgba(52, 211, 153, 0.5);
+            background: rgba(6, 78, 59, 0.35);
+        }
+
+        .td-quiz-feedback.is-err {
+            border-color: rgba(251, 113, 133, 0.5);
+            background: rgba(136, 19, 55, 0.3);
+        }
+
+        .td-manual-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .td-manual-card {
+            background: rgba(3, 7, 18, 0.6);
+            border: 1px solid var(--td-border);
+            border-radius: 10px;
+            padding: 9px 10px;
+            font-size: 11.5px;
+            line-height: 1.4;
+        }
+
+        .td-manual-card strong {
+            display: block;
+            color: #f8fafc;
+            margin-bottom: 3px;
+        }
+
+        .td-manual-section-label {
+            font-family: var(--td-mono);
+            font-size: 10.5px;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--td-cyan);
+            margin: 12px 0 6px;
+        }
+
+        .td-manual-rules {
+            margin: 0;
+            padding-left: 18px;
+            font-size: 12px;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+
+        .td-fallback-missed {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            text-align: left;
+        }
+
+        .td-fallback-missed li {
+            font-size: 12px;
+            background: rgba(251, 113, 133, 0.08);
+            border: 1px solid rgba(251, 113, 133, 0.3);
+            border-radius: 8px;
+            padding: 7px 9px;
+            color: #f1f5f9;
+        }
+
+        @media (max-width: 900px) {
+            body {
+                overflow-y: auto;
+            }
+            .td-main {
+                flex-direction: column;
+                overflow: visible;
+            }
+            .td-aside {
+                width: 100%;
+                border-left: none;
+                border-top: 1px solid var(--td-border);
+                max-height: none;
+            }
+            .td-stage {
+                min-height: 360px;
+            }
+            .td-wave-banner {
+                max-width: 240px;
+                font-size: 10px;
+            }
         }
     </style>
 </head>
-<body class="text-slate-100 flex flex-col h-full w-full">
+<body class="h-full w-full">
 
-    <!-- HEADER / HUD DEL HOSPITAL -->
-    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
-        <!-- Logo y Hospital -->
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
-                🏥
-            </div>
+    <!-- HEADER / HUD ALARA -->
+    <header class="td-header">
+        <div class="td-brand">
+            <div class="td-brand-icon" aria-hidden="true">☢️</div>
             <div>
-                <div class="flex items-center gap-2">
-                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">IMAGING DEFENSE</span>
-                    <span class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded hud-font font-bold">PACS TD</span>
+                <div class="td-brand-title">
+                    <span>IMAGING DEFENSE</span>
+                    <span class="td-badge-tag">ALARA TD</span>
                 </div>
-                <div class="text-[11px] text-slate-400 hud-font">
-                    Servicio de Imagenología • <span id="hud-wave-text" class="text-amber-400 font-bold">Ola 1 / 8</span>
+                <div class="td-brand-sub">
+                    Radioprotección • <span id="hud-wave-text" style="color:#fbbf24;font-weight:700;">Ola 1 / 8</span>
                 </div>
             </div>
         </div>
 
-        <!-- Indicadores Centrales: Fondos Presupuestarios ($), Vidas/Pacientes, Score -->
-        <div class="flex items-center gap-4 sm:gap-6 hud-font text-xs sm:text-sm">
-            <!-- Presupuesto Hospitalario -->
-            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-emerald-400 font-bold text-base">$</span>
-                <span id="stat-money" class="text-emerald-300 font-black text-base">450</span>
+        <div class="td-stats">
+            <div class="td-stat-pill" title="Presupuesto de radioprotección">
+                <span style="color:#34d399;">$</span>
+                <span id="stat-money" style="color:#6ee7b7;">480</span>
             </div>
-
-            <!-- Vidas de Guardia (Pacientes sin diagnosticar permitidos) -->
-            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-rose-500 text-base">❤️</span>
-                <span id="stat-lives" class="text-rose-400 font-black text-base">20</span>
+            <div class="td-stat-pill" title="Integridad de seguridad (pacientes y personal protegidos)">
+                <span aria-hidden="true">🛡️</span>
+                <span id="stat-lives" style="color:#fb7185;">20</span>
             </div>
-
-            <!-- Prestigio / Puntos -->
-            <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-slate-400">SCORE:</span>
-                <span id="stat-score" class="text-cyan-400 font-bold">0 pts</span>
+            <div class="td-stat-pill" title="Puntaje acumulado">
+                <span style="color:#94a3b8;font-size:10px;">PTS</span>
+                <span id="stat-score" style="color:#38bdf8;">0</span>
+            </div>
+            <div class="td-stat-pill" title="Decisiones clínicas correctas">
+                <span aria-hidden="true">📋</span>
+                <span id="stat-quiz" style="color:#fbbf24;">0/0</span>
             </div>
         </div>
 
-        <!-- Controles de Utilidad -->
-        <div class="flex items-center gap-2">
-            <button id="btn-speed" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 text-xs font-mono transition font-bold" title="Velocidad del Juego">
+        <div class="td-controls">
+            <button id="btn-pause" type="button" class="td-ctrl-btn" title="Pausar / Reanudar (Espacio)" aria-label="Pausar o reanudar juego">
+                ⏸
+            </button>
+            <button id="btn-speed" type="button" class="td-ctrl-btn" style="color:#fbbf24;" title="Velocidad del juego" aria-label="Cambiar velocidad">
                 1x ⏩
             </button>
-            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
+            <button id="btn-sound" type="button" class="td-ctrl-btn" title="Sonido" aria-label="Activar o silenciar sonido">
                 🔊
             </button>
-            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Manual de Equipos">
-                ❓
+            <button id="btn-help" type="button" class="td-ctrl-btn" style="color:#38bdf8;" title="Manual ALARA y Guía de Equipos" aria-label="Abrir manual ALARA">
+                ❓ Manual
             </button>
         </div>
     </header>
 
-    <!-- ÁREA CENTRAL DE JUEGO (CANVAS + BANDEJA DE EQUIPOS) -->
-    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+    <!-- ÁREA PRINCIPAL: CANVAS + TIENDA DE DEFENSAS -->
+    <main class="td-main">
 
-        <!-- TABLERO HOSPITALARIO EN CANVAS -->
-        <section class="flex-1 relative flex items-center justify-center p-2 sm:p-4 bg-slate-950 overflow-hidden">
-            <canvas id="game-canvas" width="850" height="580" class="rounded-2xl border border-slate-800 max-w-full max-h-full"></canvas>
+        <section class="td-stage">
+            <canvas id="game-canvas" width="860" height="560"></canvas>
 
-            <!-- Menú Flotante de Torre Seleccionada (Mejorar / Vender) -->
-            <div id="tower-upgrade-menu" class="hidden absolute top-4 right-4 bg-slate-900/95 backdrop-blur border border-cyan-500/60 p-4 rounded-2xl shadow-2xl z-30 text-xs w-64">
-                <div class="flex justify-between items-center border-b border-slate-800 pb-2 mb-2">
-                    <span id="menu-tower-name" class="font-bold text-white text-sm">Tomógrafo TC 64</span>
-                    <button id="btn-close-upgrade-menu" class="text-slate-400 hover:text-white">✕</button>
+            <!-- Vista previa de la próxima ola -->
+            <div id="wave-preview-banner" class="td-wave-banner">
+                <div class="td-wave-banner-head">
+                    <span id="preview-icon">⚡</span>
+                    <span id="preview-title">Ola 1: Rayos X Primarios</span>
                 </div>
-                <div class="text-[11px] hud-font text-slate-300 space-y-1 mb-3">
-                    <div>Nivel: <span id="menu-tower-level" class="text-amber-400 font-bold">1</span></div>
-                    <div>Poder Diagnóstico (DPS): <span id="menu-tower-dps" class="text-emerald-400 font-bold">45</span></div>
-                    <div>Alcance: <span id="menu-tower-range" class="text-cyan-400 font-bold">120 px</span></div>
+                <div id="preview-desc" class="td-wave-banner-sub">
+                    Haz útil sin atenuar desde el foco. Prioriza blindaje de alto Z (Plomo) o contención de órganos.
                 </div>
-                <div class="flex gap-2">
-                    <button id="btn-upgrade-tower" class="flex-1 bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold py-2 rounded-xl text-xs transition">
-                        Mejorar ($<span id="menu-upgrade-cost">150</span>)
+                <div id="preview-counters" class="td-wave-counters">
+                    Óptimo: Barrera de Plomo • Blindaje Tiroideo
+                </div>
+            </div>
+
+            <!-- Toast de perla clínica -->
+            <div id="pearl-toast" class="td-pearl-toast" role="status" aria-live="polite">
+                <strong id="pearl-toast-label">Perla ALARA</strong>
+                <span id="pearl-toast-text"></span>
+            </div>
+
+            <!-- Menú flotante de torre colocada -->
+            <div id="tower-upgrade-menu" class="td-upgrade-menu hidden" role="dialog" aria-label="Configuración de defensa">
+                <div class="td-upgrade-head">
+                    <span id="menu-tower-name">Barrera de Plomo</span>
+                    <button id="btn-close-upgrade-menu" type="button" class="td-ctrl-btn" style="height:24px;padding:0 6px;" aria-label="Cerrar menú">✕</button>
+                </div>
+                <div class="td-upgrade-stats">
+                    <div>Nivel: <span id="menu-tower-level" style="color:#fbbf24;font-weight:700;">1/4</span></div>
+                    <div>DPS: <span id="menu-tower-dps" style="color:#34d399;font-weight:700;">45</span></div>
+                    <div>Alcance: <span id="menu-tower-range" style="color:#38bdf8;font-weight:700;">120 px</span></div>
+                    <div>Efecto: <span id="menu-tower-role" style="color:#c084fc;font-weight:700;">Atenúa</span></div>
+                </div>
+                <div id="menu-tower-note" class="td-upgrade-note"></div>
+                <div class="td-upgrade-actions">
+                    <button id="btn-upgrade-tower" type="button" class="td-btn td-btn-upgrade">
+                        Mejorar ($<span id="menu-upgrade-cost">75</span>)
                     </button>
-                    <button id="btn-sell-tower" class="bg-rose-950/80 hover:bg-rose-900 border border-rose-700 text-rose-300 font-bold px-3 py-2 rounded-xl text-xs transition">
-                        Vender ($<span id="menu-sell-val">75</span>)
+                    <button id="btn-sell-tower" type="button" class="td-btn td-btn-sell">
+                        Vender ($<span id="menu-sell-val">48</span>)
                     </button>
                 </div>
             </div>
 
-            <!-- Botón Grande Iniciar Próxima Ola -->
-            <div id="wave-control-container" class="absolute bottom-6 right-6 z-20">
-                <button id="btn-start-wave" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black px-6 py-3.5 rounded-2xl text-xs sm:text-sm tracking-wider uppercase shadow-xl flex items-center gap-2 active:scale-95 transition border border-white/20">
-                    <span>🔔</span> <span>INICIAR OLA DE URGENCIAS</span>
+            <!-- Controles de ola -->
+            <div id="wave-control-container" class="td-wave-controls">
+                <button id="btn-pre-quiz" type="button" class="td-btn td-btn-bonus">
+                    <span>📋</span> <span>Reto Pre-Guardia (+$80)</span>
+                </button>
+                <button id="btn-start-wave" type="button" class="td-btn td-btn-primary">
+                    <span>🔔</span> <span id="btn-start-wave-label">INICIAR OLA 1</span>
                 </button>
             </div>
         </section>
 
-        <!-- PANEL LATERAL: TIENDA DE EQUIPOS RADIOLÓGICOS (TORRES) -->
-        <aside class="w-full md:w-80 bg-slate-950 p-4 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col justify-between shrink-0 overflow-y-auto">
-            
-            <div class="space-y-3">
-                <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 hud-font block mb-1">
-                    EQUIPAMIENTO DIAGNÓSTICO
-                </span>
-
-                <!-- Tarjeta 1: Rayos X Portátil -->
-                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="XRAY">
-                    <div class="flex items-center justify-between mb-1">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xl">☢️</span>
-                            <span class="font-bold text-xs text-white">Rayos X Digital</span>
-                        </div>
-                        <span class="hud-font font-bold text-emerald-400 text-xs">$100</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 leading-tight">Cadencia rápida, costo bajo. Ideal para fracturas leves y tórax.</p>
-                </div>
-
-                <!-- Tarjeta 2: Ecógrafo POCUS -->
-                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="ULTRASOUND">
-                    <div class="flex items-center justify-between mb-1">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xl">📡</span>
-                            <span class="font-bold text-xs text-white">Ecógrafo POCUS</span>
-                        </div>
-                        <span class="hud-font font-bold text-emerald-400 text-xs">$175</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 leading-tight">Haz ultrasónico continuo sin radiación. Especializado en pediatría y abdomen.</p>
-                </div>
-
-                <!-- Tarjeta 3: Tomógrafo Multicorte (TC) -->
-                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="CT">
-                    <div class="flex items-center justify-between mb-1">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xl">🔄</span>
-                            <span class="font-bold text-xs text-white">Tomógrafo TC 64</span>
-                        </div>
-                        <span class="hud-font font-bold text-emerald-400 text-xs">$320</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 leading-tight">Escaneo helicoidal en área (AoE). Destroza la duda diagnóstica de politraumas.</p>
-                </div>
-
-                <!-- Tarjeta 4: Resonador Magnético 3T -->
-                <div class="shop-tower-card bg-slate-900 border border-slate-800 p-3 rounded-xl cursor-pointer" data-tower-type="MRI">
-                    <div class="flex items-center justify-between mb-1">
-                        <div class="flex items-center gap-2">
-                            <span class="text-xl">🧲</span>
-                            <span class="font-bold text-xs text-white">Resonador 3.0T</span>
-                        </div>
-                        <span class="hud-font font-bold text-emerald-400 text-xs">$500</span>
-                    </div>
-                    <p class="text-[11px] text-slate-400 leading-tight">Campo magnético potente. Ralentiza a los pacientes (-40% vel) y daño masivo.</p>
-                </div>
+        <!-- PANEL LATERAL: 6 DEFENSAS DE RADIOPROTECCIÓN Y PROTOCOLO -->
+        <aside class="td-aside">
+            <div class="td-aside-title">
+                <span>Defensas ALARA y Protocolos</span>
+                <span style="color:#38bdf8;">Teclas 1–6</span>
             </div>
 
-            <!-- Guía de Control Rápido -->
-            <div class="mt-4 pt-3 border-t border-slate-800/80 text-[11px] hud-font text-slate-400 space-y-1">
-                <div>• Haz clic en una torre para seleccionarla.</div>
-                <div>• Haz clic en una plataforma azul del mapa para colocarla.</div>
-                <div>• Haz clic en una torre colocada para mejorarla.</div>
-            </div>
+            <div id="shop-list" class="td-shop-list"></div>
 
+            <div class="td-guide">
+                <div>• Elige una defensa y haz clic en una ranura circular.</div>
+                <div>• Clic en una defensa instalada para mejorar (L1–L4) o vender.</div>
+                <div>• Responde el reto clínico entre olas para ganar créditos extra y dominar perlas ALARA.</div>
+                <div>• Las afinidades otorgan <strong style="color:#34d399;">×1.5–1.9</strong> daño; el plomo no frena misiles ferromagnéticos.</div>
+            </div>
         </aside>
-
     </main>
 
-    <!-- MODAL DE VICTORIA / DERROTA -->
-    <div id="modal-game-end" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
-            <div id="end-icon" class="text-6xl mb-2">🎖️</div>
-            <h2 id="end-title" class="text-2xl font-black text-white mb-1">¡Servicio de Radiología Exitoso!</h2>
-            <p id="end-subtitle" class="text-xs text-slate-400 hud-font mb-4">Has diagnosticado a todos los pacientes del turno</p>
+    <!-- MODAL: DECISIÓN CLÍNICA INTER-OLEADA -->
+    <div id="modal-quiz" class="td-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+        <div class="td-modal">
+            <div class="td-modal-header">
+                <div>
+                    <div id="quiz-kicker" class="td-modal-kicker">DECISIÓN CLÍNICA INTER-OLEADA</div>
+                    <h2 id="quiz-title" class="td-modal-title">Optimización ALARA</h2>
+                </div>
+                <span id="quiz-reward-badge" class="td-badge-tag" style="color:#34d399;border-color:rgba(52,211,153,0.4);">+$95</span>
+            </div>
 
-            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-xs hud-font space-y-2 mb-5 text-left">
-                <div class="flex justify-between">
-                    <span class="text-slate-400">Puntaje Final:</span>
-                    <span id="end-score" class="font-bold text-emerald-400 text-base">0 pts</span>
+            <div id="quiz-prompt" class="td-quiz-prompt"></div>
+            <div id="quiz-options" class="td-quiz-options"></div>
+            <div id="quiz-feedback" class="td-quiz-feedback hidden"></div>
+
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button id="btn-quiz-skip" type="button" class="td-btn td-btn-ghost">Omitir</button>
+                <button id="btn-quiz-continue" type="button" class="td-btn td-btn-primary hidden">Continuar Turno →</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: MANUAL ALARA Y GUÍA DE AMENAZAS -->
+    <div id="modal-help" class="td-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="td-modal td-modal-wide">
+            <div class="td-modal-header">
+                <div>
+                    <div class="td-modal-kicker">GUÍA RÁPIDA DEL SERVICIO</div>
+                    <h2 id="help-title" class="td-modal-title">Manual de Radioprotección ALARA y Seguridad RM</h2>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-400">Pacientes Atendidos:</span>
-                    <span id="end-patients-count" class="font-bold text-cyan-300">65</span>
+                <button id="btn-close-help" type="button" class="td-ctrl-btn" aria-label="Cerrar manual">✕</button>
+            </div>
+
+            <div class="td-manual-section-label">Defensas (Torres) y Fundamento Físico</div>
+            <div id="manual-towers-grid" class="td-manual-grid"></div>
+
+            <div class="td-manual-section-label">Amenazas, Artefactos y Contramedidas (8 Olas)</div>
+            <div id="manual-waves-grid" class="td-manual-grid"></div>
+
+            <div class="td-manual-section-label">Claves Esenciales de Examen y Guardia</div>
+            <ul class="td-manual-rules">
+                <li><strong>Tríada operativa:</strong> Tiempo mínimo, Distancia máxima (<strong>I ∝ 1/d²</strong>: duplicar distancia divide la dosis por 4) y Blindaje adecuado (HVL de plomo).</li>
+                <li><strong>Límite ocupacional ICRP:</strong> <strong>20 mSv/año</strong> promediado en 5 años (máximo 50 mSv en un solo año). En pacientes no existe límite rígido, sino <em>Justificación</em> y <em>Optimización</em>.</li>
+                <li><strong>Dosimetría y DRL:</strong> Monitoriza <strong>CTDIvol / DLP</strong> contra Niveles de Referencia Diagnóstica (DRL); con un solo dosímetro y delantal plomado, se porta bajo el delantal a la altura del tórax.</li>
+                <li><strong>Actualización en blindaje gonadal y embarazo:</strong> AAPM/SEPR desaconsejan el blindaje gonadal rutinario en abdomen/pelvis (puede ocultar hallazgos o elevar mAs por AEC). En gestantes prioriza ECO/RM sin gadolinio de rutina; no niegues urgencias vitales.</li>
+                <li><strong>Zonas ACR de RM:</strong> La Zona III filtra objetos ferromagnéticos e implantes; la Zona IV mantiene el imán siempre encendido. Ante un <em>Quench</em> (fuga de helio), evacua de inmediato por riesgo de asfixia y quemadura criogénica.</li>
+            </ul>
+
+            <div style="display:flex;justify-content:flex-end;margin-top:14px;">
+                <button id="btn-help-ok" type="button" class="td-btn td-btn-primary">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL FALLBACK DE FIN DE JUEGO (solo si RadPlay.shell.showReviewModal no estuviera disponible) -->
+    <div id="modal-game-end" class="td-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="end-title">
+        <div class="td-modal" style="text-align:center;">
+            <div id="end-icon" style="font-size:48px;margin-bottom:4px;">🏆</div>
+            <h2 id="end-title" class="td-modal-title">¡Guardia ALARA Completada!</h2>
+            <p id="end-subtitle" style="font-size:12px;color:#94a3b8;margin:4px 0 14px;"></p>
+
+            <div class="td-manual-grid" style="text-align:left;">
+                <div class="td-manual-card">
+                    <strong>Puntaje TD</strong>
+                    <span id="end-score" style="color:#34d399;font-family:var(--td-mono);font-size:16px;font-weight:800;">0</span>
                 </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-400">Presupuesto Remanente:</span>
-                    <span id="end-money-left" class="font-bold text-amber-300">$850</span>
+                <div class="td-manual-card">
+                    <strong>Precisión ALARA</strong>
+                    <span id="end-accuracy" style="color:#38bdf8;font-family:var(--td-mono);font-size:16px;font-weight:800;">0%</span>
                 </div>
             </div>
 
-            <button id="btn-restart-game" class="w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-3 rounded-xl text-sm transition">
-                Iniciar Nuevo Turno de Guardia 🔄
+            <div style="text-align:left;margin-top:8px;">
+                <div class="td-manual-section-label">Revisión de Errores</div>
+                <ul id="end-missed-list" class="td-fallback-missed"></ul>
+            </div>
+
+            <div id="end-pearl" class="td-quiz-feedback" style="text-align:left;margin-top:10px;"></div>
+
+            <button id="btn-restart-game" type="button" class="td-btn td-btn-primary" style="width:100%;">
+                Iniciar Nueva Guardia 🔄
             </button>
         </div>
     </div>
 
-    <!-- SCRIPT DE LÓGICA Y MOTOR DE TOWER DEFENSE -->
+    <!-- DEPENDENCIAS OFFLINE (NO ES MODULES) -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+
     <script>
-        // --- MOTOR DE SONIDO (WEB AUDIO SINTETIZADO) ---
-        class SoundFX {
-            constructor() {
-                this.ctx = null;
-                this.enabled = true;
-            }
+        (function () {
+            'use strict';
 
-            init() {
-                if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
+            // --- INTEGRACIÓN SEGURA CON RADPLAY-KIT ---
+            const GAME_ID = 'imaging_tower_defense';
+
+            function playKitAudio(preset) {
+                try {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                        window.RadPlay.audio.play(preset);
+                    }
+                } catch (_err) {
+                    // Ignorar errores de audio en entornos sin soporte.
                 }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+            }
+
+            function isSoundMuted() {
+                try {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.isMuted === 'function') {
+                        return Boolean(window.RadPlay.audio.isMuted());
+                    }
+                } catch (_err) {
+                    // Fallback local.
+                }
+                return localMutedFallback;
+            }
+
+            let localMutedFallback = false;
+
+            // Efecto corto sutil para disparos (evita saturar ZzFX en ráfagas continuas)
+            class ShotAudio {
+                constructor() {
+                    this.ctx = null;
+                    this.lastShotMs = 0;
+                }
+                unlock() {
+                    if (isSoundMuted()) return;
+                    const Ctor = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctor) return;
+                    try {
+                        if (!this.ctx) this.ctx = new Ctor();
+                        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+                    } catch (_err) {
+                        // Sin WebAudio.
+                    }
+                }
+                playShot(type) {
+                    if (isSoundMuted()) return;
+                    const nowMs = performance.now();
+                    if (nowMs - this.lastShotMs < 75) return;
+                    this.lastShotMs = nowMs;
+                    this.unlock();
+                    if (!this.ctx) return;
+                    try {
+                        const now = this.ctx.currentTime;
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+                        const map = {
+                            LEAD:       { t: 'triangle', f1: 240, f2: 110, d: 0.06, g: 0.04 },
+                            COLLIMATOR: { t: 'sine',     f1: 980, f2: 640, d: 0.045, g: 0.028 },
+                            LOW_DOSE:   { t: 'sine',     f1: 660, f2: 490, d: 0.07, g: 0.032 },
+                            SHIELD:     { t: 'triangle', f1: 520, f2: 340, d: 0.065, g: 0.03 },
+                            ZONE3:      { t: 'square',   f1: 420, f2: 190, d: 0.075, g: 0.022 },
+                            FARADAY:    { t: 'sawtooth', f1: 185, f2: 95,  d: 0.09, g: 0.03 }
+                        };
+                        const cfg = map[type] || map.COLLIMATOR;
+                        osc.type = cfg.t;
+                        osc.frequency.setValueAtTime(cfg.f1, now);
+                        osc.frequency.exponentialRampToValueAtTime(cfg.f2, now + cfg.d);
+                        gain.gain.setValueAtTime(cfg.g, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + cfg.d);
+                        osc.connect(gain);
+                        gain.connect(this.ctx.destination);
+                        osc.start(now);
+                        osc.stop(now + cfg.d + 0.01);
+                    } catch (_err) {
+                        // Ignorar.
+                    }
                 }
             }
 
-            playShoot(type) {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
+            const shotAudio = new ShotAudio();
 
-                if (type === 'XRAY') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(800, now);
-                    osc.frequency.exponentialRampToValueAtTime(300, now + 0.08);
-                    gain.gain.setValueAtTime(0.08, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-                } else if (type === 'ULTRASOUND') {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(1200, now);
-                    osc.frequency.exponentialRampToValueAtTime(900, now + 0.12);
-                    gain.gain.setValueAtTime(0.05, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-                } else if (type === 'CT') {
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(220, now);
-                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.2);
-                    gain.gain.setValueAtTime(0.12, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-                } else if (type === 'MRI') {
-                    osc.type = 'square';
-                    osc.frequency.setValueAtTime(140, now);
-                    osc.frequency.exponentialRampToValueAtTime(60, now + 0.25);
-                    gain.gain.setValueAtTime(0.1, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+            // --- CONCEPTO 1..6: DEFENSAS ALARA Y PROTOCOLOS (TORRES) ---
+            const TOWER_SPECS = {
+                LEAD: {
+                    name: 'Barrera de Plomo',
+                    icon: '🧱',
+                    hotkey: '1',
+                    cost: 95,
+                    range: 122,
+                    damage: 28,
+                    fireRate: 28,
+                    color: '#60a5fa',
+                    bulletSpeed: 9.5,
+                    role: 'Alto Z (82)',
+                    shortSpec: 'vs Primarios / Haz',
+                    desc: 'Atenúa haces primarios y dispersos por efecto fotoeléctrico (alto Z). Ineficaz ante misiles ferromagnéticos.',
+                    pearl: 'El plomo (Z=82) absorbe fotones X por efecto fotoeléctrico (probabilidad ∝ Z³/E³); su espesor se mide en capas hemirreductoras (HVL).',
+                    bonusVs: { primario: 1.55, compton: 1.25, beam_hardening: 1.25 },
+                    resistVs: { ferro: 0.45, rf_zipper: 0.6 }
+                },
+                COLLIMATOR: {
+                    name: 'Colimador Ajustable',
+                    icon: '🎯',
+                    hotkey: '2',
+                    cost: 125,
+                    range: 148,
+                    damage: 16,
+                    fireRate: 14,
+                    color: '#34d399',
+                    bulletSpeed: 12,
+                    role: 'Haz Acotado',
+                    shortSpec: 'vs Compton / Mov.',
+                    desc: 'Restringe el campo al volumen útil: reduce dispersión Compton, dosis integral y mejora el contraste.',
+                    pearl: 'Colimar siempre ANTES de exponer: menos tejido irradiado significa menor dosis al paciente y menor radiación dispersa hacia el equipo.',
+                    bonusVs: { compton: 1.65, pediatric: 1.35, motion: 1.4 },
+                    resistVs: { rf_zipper: 0.75 }
+                },
+                SHIELD: {
+                    name: 'Blindaje Tiroideo/Gonadal',
+                    icon: '🦺',
+                    hotkey: '3',
+                    cost: 160,
+                    range: 128,
+                    damage: 17,
+                    fireRate: 22,
+                    color: '#38bdf8',
+                    bulletSpeed: 9.5,
+                    slowFactor: 0.52,
+                    slowFrames: 82,
+                    role: 'Ralentiza 48%',
+                    shortSpec: 'Frena + Órganos',
+                    desc: 'Protege órganos radiosensibles (tiroides/cristalino) y frena amenazas en su ruta.',
+                    pearl: 'Protección de tiroides y cristalino sigue siendo clave en fluoroscopía; el blindaje gonadal rutinario ya NO se recomienda en abdomen/pelvis (AAPM/SEPR).',
+                    bonusVs: { primario: 1.35, pediatric: 1.3, motion: 1.25 },
+                    resistVs: { ferro: 0.55 }
+                },
+                LOW_DOSE: {
+                    name: 'Protocolo kVp / mAs',
+                    icon: '📉',
+                    hotkey: '4',
+                    cost: 195,
+                    range: 140,
+                    damage: 42,
+                    fireRate: 40,
+                    splashRange: 50,
+                    color: '#fbbf24',
+                    bulletSpeed: 8.5,
+                    role: 'Área (AoE)',
+                    shortSpec: 'vs Pediatría / TC',
+                    desc: 'Optimiza mAs, kVp (regla del 15%) y reconstrucción iterativa en área. Destaca en pediatría y TC.',
+                    pearl: 'La dosis escala linealmente con mAs. En TC usa reconstrucción iterativa/DLIR y compara CTDIvol y DLP frente a los DRL institucionales.',
+                    bonusVs: { pediatric: 1.75, beam_hardening: 1.65, boss: 1.2 },
+                    resistVs: { ferro: 0.7 }
+                },
+                ZONE3: {
+                    name: 'Filtro Zona III RM',
+                    icon: '🛂',
+                    hotkey: '5',
+                    cost: 240,
+                    range: 175,
+                    damage: 66,
+                    fireRate: 36,
+                    color: '#f472b6',
+                    bulletSpeed: 10.5,
+                    role: 'Tamizaje RM',
+                    shortSpec: 'vs Ferromagnético',
+                    desc: 'Control de acceso ACR previo al imán: detecta implantes, marcapasos y balas metálicas con largo alcance.',
+                    pearl: 'Nadie cruza de Zona III a Zona IV sin tamizaje doble (paciente y acompañantes), pues el campo magnético estático permanece SIEMPRE encendido.',
+                    bonusVs: { ferro: 1.9, rf_zipper: 1.35, boss: 1.3 },
+                    resistVs: {}
+                },
+                FARADAY: {
+                    name: 'Jaula de Faraday RM',
+                    icon: '🧲',
+                    hotkey: '6',
+                    cost: 360,
+                    range: 162,
+                    damage: 86,
+                    fireRate: 48,
+                    splashRange: 60,
+                    slowFactor: 0.68,
+                    slowFrames: 55,
+                    color: '#a855f7',
+                    bulletSpeed: 7.5,
+                    role: 'AoE + RF',
+                    shortSpec: 'vs Zipper / Crisis',
+                    desc: 'Blindaje de cobre que bloquea interferencia RF (zipper), mitiga artefactos y daña en gran área.',
+                    pearl: 'Una puerta mal cerrada en la jaula de Faraday deja entrar ondas RF externas y produce líneas brillantes paralelas (artefacto zipper) en RM.',
+                    bonusVs: { rf_zipper: 1.85, ferro: 1.55, motion: 1.25, boss: 1.45 },
+                    resistVs: {}
                 }
+            };
 
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.25);
+            const TOWER_ORDER = ['LEAD', 'COLLIMATOR', 'SHIELD', 'LOW_DOSE', 'ZONE3', 'FARADAY'];
+
+            // --- CONCEPTO 7..14: AMENAZAS RADIOLÓGICAS / ARTEFACTOS (ENEMIGOS) ---
+            const HAZARD_TYPES = {
+                primario: {
+                    key: 'primario',
+                    name: 'Rayos X Primarios',
+                    hp: 68,
+                    speed: 1.35,
+                    reward: 24,
+                    color: '#60a5fa',
+                    icon: '⚡',
+                    recommended: 'Barrera de Plomo • Blindaje Tiroideo',
+                    desc: 'Haz útil directo desde el tubo sin atenuar; riesgo de exposición si falla el blindaje primario.',
+                    pearl: 'Nunca te sitúes en la trayectoria del haz primario; emplea distancia, disparador a distancia y barreras estructurales con plomo.'
+                },
+                compton: {
+                    key: 'compton',
+                    name: 'Dispersión Compton',
+                    hp: 86,
+                    speed: 1.55,
+                    reward: 30,
+                    color: '#38bdf8',
+                    icon: '💥',
+                    recommended: 'Colimador Ajustable • Barrera de Plomo',
+                    desc: 'Fotones desviados desde el paciente: principal fuente de dosis ocupacional en la sala.',
+                    pearl: 'Reducir el campo con el colimador baja drásticamente la dispersión Compton y mejora la nitidez de la imagen diagnóstica.'
+                },
+                pediatric: {
+                    key: 'pediatric',
+                    name: 'Exposición Pediátrica Injustificada',
+                    hp: 112,
+                    speed: 1.45,
+                    reward: 36,
+                    color: '#fbbf24',
+                    icon: '🧒',
+                    recommended: 'Protocolo kVp/mAs • Colimador Ajustable',
+                    desc: 'Pacientes pediátricos presentan mayor radiosensibilidad y más años de vida para efectos estocásticos.',
+                    pearl: 'Campaña Image Gently: justifica toda indicación, prioriza ECO/RM cuando sean equivalentes y ajusta kVp/mAs por peso o diámetro corporal.'
+                },
+                motion: {
+                    key: 'motion',
+                    name: 'Artefacto de Movimiento',
+                    hp: 120,
+                    speed: 1.88,
+                    reward: 38,
+                    color: '#34d399',
+                    icon: '〰️',
+                    recommended: 'Blindaje (freno) • Colimador • Faraday',
+                    desc: 'Emborronamiento por respiración o agitación; obliga a repetir estudios y duplica la dosis.',
+                    pearl: 'Evita repeticiones inmovilizando con suavidad, instruyendo la apnea y usando tiempos de exposición/adquisición más cortos.'
+                },
+                beam_hardening: {
+                    key: 'beam_hardening',
+                    name: 'Endurecimiento del Haz',
+                    hp: 225,
+                    speed: 1.05,
+                    reward: 56,
+                    color: '#f59e0b',
+                    icon: '🦴',
+                    recommended: 'Protocolo kVp/mAs • Barrera de Plomo',
+                    desc: 'Fotones blandos absorbidos en hueso denso o metal crean bandas oscuras (ej. fosa posterior en TC).',
+                    pearl: 'Para mitigar beam hardening en TC se emplea mayor kVp, filtración de aluminio/cobre, calibración y software de corrección metálica (MAR).'
+                },
+                rf_zipper: {
+                    key: 'rf_zipper',
+                    name: 'Interferencia RF (Zipper)',
+                    hp: 265,
+                    speed: 1.28,
+                    reward: 66,
+                    color: '#c084fc',
+                    icon: '📶',
+                    recommended: 'Jaula de Faraday RM • Filtro Zona III',
+                    desc: 'Ruido de radiofrecuencia externo por puerta abierta o fuga de sellado en la sala de RM.',
+                    pearl: 'Las líneas brillantes paralelas cruzando el eje de codificación de fase (artefacto zipper) exigen verificar cierre y junta de la jaula de Faraday.'
+                },
+                ferro: {
+                    key: 'ferro',
+                    name: 'Proyectil Ferromagnético',
+                    hp: 360,
+                    speed: 1.38,
+                    reward: 82,
+                    color: '#fb7185',
+                    icon: '🧲',
+                    recommended: 'Filtro Zona III RM • Jaula de Faraday',
+                    desc: 'Objeto metálico atraído a gran velocidad al isocentro del imán (efecto misil). Resiste el plomo.',
+                    pearl: 'El delantal plomado NO detiene un cilindro de oxígeno ni tijeras ferromagnéticas; solo el tamizaje estricto en Zona III previene el accidente.'
+                },
+                boss: {
+                    key: 'boss',
+                    name: 'Sobreexposición Crítica / Quench RM',
+                    hp: 1750,
+                    speed: 0.78,
+                    reward: 260,
+                    color: '#ef4444',
+                    icon: '❄️',
+                    recommended: 'Todas las defensas (Faraday + Zona III + kVp/mAs)',
+                    desc: 'Crisis final: fallo simultáneo de dosimetría y pérdida brusca de helio líquido criogénico en RM.',
+                    pearl: 'Ante un Quench espontáneo (nube blanca fría y caída súbita del campo), evacua de inmediato para prevenir asfixia por desplazamiento de O₂.'
+                }
+            };
+
+            const WAVE_DEFS = [
+                {
+                    num: 1,
+                    primary: 'primario',
+                    title: 'Ola 1: Rayos X Primarios',
+                    spawns: Array(8).fill('primario'),
+                    hpScale: 1.0,
+                    intervalFrames: 42
+                },
+                {
+                    num: 2,
+                    primary: 'compton',
+                    title: 'Ola 2: Dispersión Compton',
+                    spawns: ['primario', 'compton', 'primario', 'compton', 'compton', 'primario', 'compton', 'compton', 'compton', 'primario', 'compton'],
+                    hpScale: 1.06,
+                    intervalFrames: 38
+                },
+                {
+                    num: 3,
+                    primary: 'pediatric',
+                    title: 'Ola 3: Exposición Pediátrica',
+                    spawns: ['compton', 'pediatric', 'compton', 'pediatric', 'pediatric', 'primario', 'pediatric', 'compton', 'pediatric', 'pediatric', 'compton', 'pediatric', 'pediatric'],
+                    hpScale: 1.12,
+                    intervalFrames: 36
+                },
+                {
+                    num: 4,
+                    primary: 'motion',
+                    title: 'Ola 4: Artefacto de Movimiento',
+                    spawns: ['motion', 'pediatric', 'motion', 'compton', 'motion', 'motion', 'pediatric', 'motion', 'motion', 'compton', 'motion', 'pediatric', 'motion', 'motion'],
+                    hpScale: 1.16,
+                    intervalFrames: 32
+                },
+                {
+                    num: 5,
+                    primary: 'beam_hardening',
+                    title: 'Ola 5: Endurecimiento del Haz',
+                    spawns: ['compton', 'beam_hardening', 'motion', 'beam_hardening', 'pediatric', 'beam_hardening', 'beam_hardening', 'motion', 'beam_hardening', 'pediatric', 'beam_hardening', 'beam_hardening', 'motion', 'beam_hardening', 'beam_hardening'],
+                    hpScale: 1.18,
+                    intervalFrames: 36
+                },
+                {
+                    num: 6,
+                    primary: 'rf_zipper',
+                    title: 'Ola 6: Interferencia RF (Zipper)',
+                    spawns: ['beam_hardening', 'rf_zipper', 'rf_zipper', 'motion', 'rf_zipper', 'beam_hardening', 'rf_zipper', 'rf_zipper', 'pediatric', 'rf_zipper', 'beam_hardening', 'rf_zipper', 'rf_zipper', 'motion', 'rf_zipper'],
+                    hpScale: 1.24,
+                    intervalFrames: 34
+                },
+                {
+                    num: 7,
+                    primary: 'ferro',
+                    title: 'Ola 7: Proyectil Ferromagnético',
+                    spawns: ['rf_zipper', 'ferro', 'ferro', 'beam_hardening', 'ferro', 'rf_zipper', 'ferro', 'ferro', 'motion', 'ferro', 'rf_zipper', 'ferro', 'ferro', 'ferro'],
+                    hpScale: 1.26,
+                    intervalFrames: 35
+                },
+                {
+                    num: 8,
+                    primary: 'boss',
+                    title: 'Ola 8: Crisis ALARA y Quench RM',
+                    spawns: ['ferro', 'rf_zipper', 'pediatric', 'ferro', 'beam_hardening', 'rf_zipper', 'ferro', 'motion', 'rf_zipper', 'ferro', 'beam_hardening', 'ferro', 'rf_zipper', 'boss'],
+                    hpScale: 1.32,
+                    intervalFrames: 34
+                }
+            ];
+
+            // --- CONCEPTO 15..22: DECISIONES CLÍNICAS INTER-OLEADA ---
+            const CLINICAL_QUESTIONS = {
+                pre: {
+                    id: 'q_pre',
+                    kicker: 'RETO PRE-GUARDIA (OPCIONAL)',
+                    title: 'Ley del Cuadrado Inverso',
+                    reward: 80,
+                    prompt: 'Durante una radiografía portátil de tórax en UCI, decides dar un paso atrás y duplicar tu distancia respecto al paciente (fuente de radiación dispersa). ¿Cómo cambia tu tasa de exposición?',
+                    options: [
+                        'Se reduce a la mitad (1/2).',
+                        'Se reduce a la cuarta parte (1/4).',
+                        'Aumenta si no hay barrera móvil.',
+                        'No varía porque los rayos X son divergentes.'
+                    ],
+                    correctIdx: 1,
+                    pearl: 'Por la ley del cuadrado inverso (I ∝ 1/d²), duplicar la distancia divide la intensidad a 1/4 y triplicarla la reduce a 1/9. ¡La distancia es tu blindaje más barato!'
+                },
+                1: {
+                    id: 'q_w1',
+                    kicker: 'DECISIÓN CLÍNICA TRAS OLA 1',
+                    title: 'Principios ICRP en Pacientes',
+                    reward: 95,
+                    prompt: 'En un paciente con sospecha de disección aórtica aguda ya se realizó un TC este año. ¿Qué establece el sistema ICRP respecto a la exposición médica del paciente?',
+                    options: [
+                        'Está prohibida si ya superó 20 mSv anuales.',
+                        'No aplica un límite numérico rígido, sino Justificación y Optimización (ALARA).',
+                        'Solo aplica el principio de Limitación de dosis.',
+                        'Requiere autorización del fabricante del tomógrafo.'
+                    ],
+                    correctIdx: 1,
+                    pearl: 'El límite de 20 mSv/año aplica al personal ocupacionalmente expuesto. En el paciente rigen Justificación (beneficio > riesgo) y Optimización (dosis mínima diagnóstica).'
+                },
+                2: {
+                    id: 'q_w2',
+                    kicker: 'DECISIÓN CLÍNICA TRAS OLA 2',
+                    title: 'Radiación Ocupacional en Sala',
+                    reward: 95,
+                    prompt: 'En un procedimiento de fluoroscopía intervencionista, ¿cuál es la fuente PRINCIPAL de radiación que recibe el radiólogo o técnico al lado de la camilla?',
+                    options: [
+                        'La fuga directa a través de la carcasa del tubo.',
+                        'La radiación dispersa (efecto Compton) producida por el paciente.',
+                        'La radiación de fondo cósmica de la sala.',
+                        'El brillo emitido por el monitor del equipo.'
+                    ],
+                    correctIdx: 1,
+                    pearl: 'La dispersión Compton desde el paciente domina la dosis ocupacional. Colimar el haz, usar faldillas plomadas y situarse en el lado del detector (no del tubo) reduce drásticamente la dosis.'
+                },
+                3: {
+                    id: 'q_w3',
+                    kicker: 'DECISIÓN CLÍNICA TRAS OLA 3',
+                    title: 'Ubicación del Dosímetro Personal',
+                    reward: 95,
+                    prompt: 'Un residente trabaja con delantal plomado de 0.5 mm y solo dispone de un dosímetro personal de cuerpo entero. ¿Dónde debe llevarlo?',
+                    options: [
+                        'En el bolsillo del pantalón fuera del delantal.',
+                        'Colgado en la puerta de la sala de mando.',
+                        'A la altura del pecho/tórax, DEBAJO del delantal plomado.',
+                        'Sobre el gorro quirúrgico para estimar dosis abdominal.'
+                    ],
+                    correctIdx: 2,
+                    pearl: 'Con un único dosímetro, se lleva en el tórax debajo del delantal para estimar la dosis efectiva. Si se dispone de doble dosímetro, el segundo va en el cuello sobre el delantal (cristalino/tiroides).'
+                },
+                4: {
+                    id: 'q_w4',
+                    kicker: 'DECISIÓN CLÍNICA TRAS OLA 4',
+                    title: 'Optimización kVp / mAs (Regla del 15%)',
+                    reward: 100,
+                    prompt: 'Al ajustar un protocolo de RX digital de abdomen adulto para disminuir la dosis sin degradar drásticamente la exposición en el detector, ¿qué representa la clásica regla del 15%?',
+                    options: [
+                        'Aumentar el kVp un 15% y reducir el mAs a la mitad.',
+                        'Reducir el kVp un 15% y duplicar el mAs.',
+                        'Aumentar el mAs un 15% y quitar el colimador.',
+                        'Alejar el detector 15 cm para bajar la resolución.'
+                    ],
+                    correctIdx: 0,
+                    pearl: 'Subir kVp ~15% aumenta la penetración del haz de forma equivalente a duplicar mAs; al reducir mAs a la mitad se conserva la señal en el receptor con menor dosis cutánea (a costa de algo menos de contraste).'
+                },
+                5: {
+                    id: 'q_w5',
+                    kicker: 'DECISIÓN CLÍNICA TRAS OLA 5',
+                    title: 'Artefacto de Endurecimiento del Haz',
+                    reward: 105,
+                    prompt: 'En una TC cerebral sin contraste se observan bandas oscuras horizontales atravesando el tronco encefálico entre ambos peñascos temporales. ¿Cuál es la causa física?',
+                    options: [
+                        'Interferencia de radiofrecuencia (artefacto zipper).',
+                        'Endurecimiento del haz por absorción preferencial de fotones de baja energía en hueso denso.',
+                        'Quench parcial del imán superconductor.',
+                        'Ausencia de contraste yodado intravenoso.'
+                    ],
+                    correctIdx: 1,
+                    pearl: 'El beam hardening aparece entre estructuras muy densas (peñascos, hombros, amalgamas o prótesis). Se reduce usando mayor kVp, filtros de haz, cortes finos reconstruidos o algoritmos MAR.'
+                },
+                6: {
+                    id: 'q_w6',
+                    kicker: 'DECISIÓN CLÍNICA TRAS OLA 6',
+                    title: 'Efectos Estocásticos vs Deterministas',
+                    reward: 105,
+                    prompt: 'Un paciente pregunta por qué se evita repetir TC innecesarias en jóvenes aunque la dosis individual no produzca quemaduras cutáneas. ¿Qué define a un efecto estocástico (ej. carcinogénesis)?',
+                    options: [
+                        'Solo ocurre por encima de un umbral fijo de 2 Gy.',
+                        'Aumenta su gravedad con la dosis, pero nunca su probabilidad.',
+                        'No tiene umbral estricto: la probabilidad aumenta con la dosis, no la gravedad.',
+                        'Afecta únicamente a pacientes mayores de 70 años.'
+                    ],
+                    correctIdx: 2,
+                    pearl: 'Los efectos deterministas (eritema cutáneo, cataratas) tienen umbral y su severidad crece con la dosis. Los estocásticos (cáncer radioinducido) siguen el modelo lineal sin umbral (LNT) en protección radiológica.'
+                },
+                7: {
+                    id: 'q_w7',
+                    kicker: 'DECISIÓN CLÍNICA FINAL (TRAS OLA 7)',
+                    title: 'Seguridad RM: Zona IV y Quench',
+                    reward: 120,
+                    prompt: 'Un tubo metálico de oxígeno queda atraído en Zona IV y, tras el impacto, el resonador sufre un Quench con salida ruidosa de nube blanca fría (helio gasificado). ¿Cuál es la prioridad inmediata?',
+                    options: [
+                        'Intentar jalar el cilindro entre tres personas antes de salir.',
+                        'Permanecer dentro cerrando la puerta para evitar el ruido.',
+                        'Evacuar de inmediato al paciente y al personal para evitar asfixia y lesiones criogénicas.',
+                        'Colocar delantales de plomo sobre el gantry para frenar el helio.'
+                    ],
+                    correctIdx: 2,
+                    pearl: 'El helio líquido se expande ~750 veces al gasificarse, desplaza el oxígeno y congela al contacto. Evacua Zona IV primero y activa ventilación de emergencia / protocolo de bomberos.'
+                }
+            };
+
+            // --- GEOMETRÍA DEL MAPA (860 x 560) ---
+            const WAYPOINTS = [
+                { x: 0, y: 128 },
+                { x: 250, y: 128 },
+                { x: 250, y: 388 },
+                { x: 545, y: 388 },
+                { x: 545, y: 165 },
+                { x: 860, y: 165 }
+            ];
+
+            const TOWER_SLOTS = [
+                { x: 112, y: 66, tower: null },
+                { x: 168, y: 212, tower: null },
+                { x: 155, y: 355, tower: null },
+                { x: 332, y: 210, tower: null },
+                { x: 335, y: 308, tower: null },
+                { x: 398, y: 472, tower: null },
+                { x: 462, y: 292, tower: null },
+                { x: 462, y: 92, tower: null },
+                { x: 632, y: 270, tower: null },
+                { x: 695, y: 88, tower: null },
+                { x: 742, y: 268, tower: null }
+            ];
+
+            // --- ESTADO GENERAL ---
+            const state = {
+                money: 480,
+                lives: 20,
+                maxLives: 20,
+                score: 0,
+                wave: 1,
+                maxWaves: WAVE_DEFS.length,
+                wavesCleared: 0,
+                gameSpeed: 1,
+                paused: false,
+                isWaveActive: false,
+                gameEnded: false,
+                selectedShopTower: null,
+                selectedPlacedTower: null,
+                selectedSlot: null,
+                hoveredSlot: null,
+                hazards: [],
+                projectiles: [],
+                floatingTexts: [],
+                particles: [],
+                spawnQueue: [],
+                spawnIntervalFrames: 40,
+                spawnTimer: 0,
+                totalSpawned: 0,
+                totalNeutralized: 0,
+                totalLeaks: 0,
+                questionsAnswered: 0,
+                questionsCorrect: 0,
+                preQuizDone: false,
+                activeQuiz: null,
+                quizAnswered: false,
+                missedMap: new Map(),
+                leakedPearlShown: new Set(),
+                lastFrameTime: 0,
+                toastTimer: null,
+                loopStarted: false
+            };
+
+            // --- REFERENCIAS DOM ---
+            const canvas = document.getElementById('game-canvas');
+            const ctx = canvas.getContext('2d');
+            const dom = {
+                statMoney: document.getElementById('stat-money'),
+                statLives: document.getElementById('stat-lives'),
+                statScore: document.getElementById('stat-score'),
+                statQuiz: document.getElementById('stat-quiz'),
+                hudWaveText: document.getElementById('hud-wave-text'),
+                btnPause: document.getElementById('btn-pause'),
+                btnSpeed: document.getElementById('btn-speed'),
+                btnSound: document.getElementById('btn-sound'),
+                btnHelp: document.getElementById('btn-help'),
+                btnStartWave: document.getElementById('btn-start-wave'),
+                btnStartWaveLabel: document.getElementById('btn-start-wave-label'),
+                btnPreQuiz: document.getElementById('btn-pre-quiz'),
+                wavePreviewBanner: document.getElementById('wave-preview-banner'),
+                previewIcon: document.getElementById('preview-icon'),
+                previewTitle: document.getElementById('preview-title'),
+                previewDesc: document.getElementById('preview-desc'),
+                previewCounters: document.getElementById('preview-counters'),
+                pearlToast: document.getElementById('pearl-toast'),
+                pearlToastLabel: document.getElementById('pearl-toast-label'),
+                pearlToastText: document.getElementById('pearl-toast-text'),
+                shopList: document.getElementById('shop-list'),
+                towerUpgradeMenu: document.getElementById('tower-upgrade-menu'),
+                menuTowerName: document.getElementById('menu-tower-name'),
+                menuTowerLevel: document.getElementById('menu-tower-level'),
+                menuTowerDps: document.getElementById('menu-tower-dps'),
+                menuTowerRange: document.getElementById('menu-tower-range'),
+                menuTowerRole: document.getElementById('menu-tower-role'),
+                menuTowerNote: document.getElementById('menu-tower-note'),
+                menuSellVal: document.getElementById('menu-sell-val'),
+                btnUpgradeTower: document.getElementById('btn-upgrade-tower'),
+                btnSellTower: document.getElementById('btn-sell-tower'),
+                btnCloseUpgradeMenu: document.getElementById('btn-close-upgrade-menu'),
+                modalQuiz: document.getElementById('modal-quiz'),
+                quizKicker: document.getElementById('quiz-kicker'),
+                quizTitle: document.getElementById('quiz-title'),
+                quizRewardBadge: document.getElementById('quiz-reward-badge'),
+                quizPrompt: document.getElementById('quiz-prompt'),
+                quizOptions: document.getElementById('quiz-options'),
+                quizFeedback: document.getElementById('quiz-feedback'),
+                btnQuizSkip: document.getElementById('btn-quiz-skip'),
+                btnQuizContinue: document.getElementById('btn-quiz-continue'),
+                modalHelp: document.getElementById('modal-help'),
+                btnCloseHelp: document.getElementById('btn-close-help'),
+                btnHelpOk: document.getElementById('btn-help-ok'),
+                manualTowersGrid: document.getElementById('manual-towers-grid'),
+                manualWavesGrid: document.getElementById('manual-waves-grid'),
+                modalGameEnd: document.getElementById('modal-game-end'),
+                endIcon: document.getElementById('end-icon'),
+                endTitle: document.getElementById('end-title'),
+                endSubtitle: document.getElementById('end-subtitle'),
+                endScore: document.getElementById('end-score'),
+                endAccuracy: document.getElementById('end-accuracy'),
+                endMissedList: document.getElementById('end-missed-list'),
+                endPearl: document.getElementById('end-pearl'),
+                btnRestartGame: document.getElementById('btn-restart-game')
+            };
+
+            // --- RENDER DE TIENDA Y MANUAL ---
+            function buildShop() {
+                dom.shopList.innerHTML = '';
+                TOWER_ORDER.forEach(type => {
+                    const spec = TOWER_SPECS[type];
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'shop-tower-card';
+                    btn.dataset.towerType = type;
+                    btn.style.setProperty('--tower-accent', spec.color);
+                    btn.innerHTML = `
+                        <div class="td-card-top">
+                            <span class="td-card-name"><span>${spec.icon}</span><span>${spec.name}</span></span>
+                            <span class="td-card-cost">$${spec.cost}</span>
+                        </div>
+                        <p class="td-card-desc">${spec.desc}</p>
+                        <div class="td-card-tags">
+                            <span class="td-card-spec">${spec.shortSpec}</span>
+                            <span class="td-card-key">[${spec.hotkey}]</span>
+                        </div>
+                    `;
+                    btn.addEventListener('click', () => selectShopTower(type));
+                    dom.shopList.appendChild(btn);
+                });
+                updateShopAffordability();
             }
 
-            playCoin() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(987.77, now); // B5
-                osc.frequency.setValueAtTime(1318.51, now + 0.07); // E6
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.25);
-            }
+            function buildManual() {
+                dom.manualTowersGrid.innerHTML = '';
+                TOWER_ORDER.forEach(type => {
+                    const spec = TOWER_SPECS[type];
+                    const card = document.createElement('div');
+                    card.className = 'td-manual-card';
+                    card.style.borderLeft = `3px solid ${spec.color}`;
+                    card.innerHTML = `<strong>${spec.icon} ${spec.name} ($${spec.cost})</strong><div>${spec.pearl}</div>`;
+                    dom.manualTowersGrid.appendChild(card);
+                });
 
-            playAlarm() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(350, now);
-                osc.frequency.linearRampToValueAtTime(150, now + 0.18);
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.2);
-            }
-        }
-
-        const sound = new SoundFX();
-
-        // --- DEFINICIÓN DE TORRES (EQUIPOS DE RADIOLOGÍA) ---
-        const TOWER_SPECS = {
-            XRAY: {
-                name: "Rayos X Digital",
-                icon: "☢️",
-                cost: 100,
-                range: 120,
-                damage: 22,
-                fireRate: 28, // disparos cada 28 frames
-                color: "#38bdf8",
-                bulletSpeed: 9
-            },
-            ULTRASOUND: {
-                name: "Ecógrafo POCUS",
-                icon: "📡",
-                cost: 175,
-                range: 100,
-                damage: 10,
-                fireRate: 10, // disparo casi continuo
-                color: "#10b981",
-                bulletSpeed: 12
-            },
-            CT: {
-                name: "Tomógrafo TC 64",
-                icon: "🔄",
-                cost: 320,
-                range: 140,
-                damage: 65,
-                fireRate: 48,
-                color: "#f59e0b",
-                bulletSpeed: 7,
-                splashRange: 45 // Daño de área
-            },
-            MRI: {
-                name: "Resonador 3.0T",
-                icon: "🧲",
-                cost: 500,
-                range: 160,
-                damage: 110,
-                fireRate: 60,
-                color: "#a855f7",
-                bulletSpeed: 6,
-                slowFactor: 0.55 // Ralentiza al 55% de velocidad
-            }
-        };
-
-        // Camino del Pasillo del Hospital (Waypoints)
-        const WAYPOINTS = [
-            { x: 0, y: 140 },
-            { x: 260, y: 140 },
-            { x: 260, y: 380 },
-            { x: 550, y: 380 },
-            { x: 550, y: 180 },
-            { x: 850, y: 180 }
-        ];
-
-        // Posiciones fijas de salas/plataformas para colocar equipos
-        const TOWER_SLOTS = [
-            { x: 120, y: 70, tower: null },
-            { x: 180, y: 220, tower: null },
-            { x: 120, y: 380, tower: null },
-            { x: 340, y: 220, tower: null },
-            { x: 420, y: 460, tower: null },
-            { x: 420, y: 280, tower: null },
-            { x: 460, y: 100, tower: null },
-            { x: 640, y: 280, tower: null },
-            { x: 720, y: 100, tower: null },
-            { x: 700, y: 380, tower: null }
-        ];
-
-        // Tipos de Pacientes
-        const ENEMY_TYPES = [
-            { name: "Esguince / Trauma Leve", hp: 70, speed: 1.4, reward: 25, color: "#94a3b8", icon: "🤕" },
-            { name: "Apendicitis Pediátrica", hp: 130, speed: 1.7, reward: 35, color: "#38bdf8", icon: "🧒" },
-            { name: "Politrauma de Alta Energía", hp: 320, speed: 1.0, reward: 65, color: "#ef4444", icon: "🚑" },
-            { name: "Sospecha ACV (Código Ictus)", hp: 550, speed: 1.25, reward: 90, color: "#f59e0b", icon: "🧠" },
-            { name: "Aneurisma Disecante Masivo (Jefe)", hp: 1400, speed: 0.85, reward: 220, color: "#a855f7", icon: "💔" }
-        ];
-
-        // --- ESTADO GENERAL DEL JUEGO ---
-        const state = {
-            money: 450,
-            lives: 20,
-            score: 0,
-            wave: 1,
-            maxWaves: 8,
-            gameSpeed: 1,
-            isWaveActive: false,
-            selectedShopTower: null,
-            selectedPlacedTower: null,
-            selectedSlot: null,
-            patients: [],
-            projectiles: [],
-            patientsToSpawn: [],
-            spawnTimer: 0,
-            totalPatientsAttended: 0
-        };
-
-        // --- REFERENCIAS AL DOM ---
-        const canvas = document.getElementById('game-canvas');
-        const ctx = canvas.getContext('2d');
-        const dom = {
-            statMoney: document.getElementById('stat-money'),
-            statLives: document.getElementById('stat-lives'),
-            statScore: document.getElementById('stat-score'),
-            hudWaveText: document.getElementById('hud-wave-text'),
-            btnStartWave: document.getElementById('btn-start-wave'),
-            btnSpeed: document.getElementById('btn-speed'),
-            btnSound: document.getElementById('btn-sound'),
-            btnHelp: document.getElementById('btn-help'),
-            towerUpgradeMenu: document.getElementById('tower-upgrade-menu'),
-            menuTowerName: document.getElementById('menu-tower-name'),
-            menuTowerLevel: document.getElementById('menu-tower-level'),
-            menuTowerDps: document.getElementById('menu-tower-dps'),
-            menuTowerRange: document.getElementById('menu-tower-range'),
-            menuUpgradeCost: document.getElementById('menu-upgrade-cost'),
-            menuSellVal: document.getElementById('menu-sell-val'),
-            btnUpgradeTower: document.getElementById('btn-upgrade-tower'),
-            btnSellTower: document.getElementById('btn-sell-tower'),
-            btnCloseUpgradeMenu: document.getElementById('btn-close-upgrade-menu'),
-            modalGameEnd: document.getElementById('modal-game-end'),
-            endTitle: document.getElementById('end-title'),
-            endIcon: document.getElementById('end-icon'),
-            endScore: document.getElementById('end-score'),
-            endPatientsCount: document.getElementById('end-patients-count'),
-            endMoneyLeft: document.getElementById('end-money-left'),
-            btnRestartGame: document.getElementById('btn-restart-game')
-        };
-
-        // Generar lista de pacientes según la ola
-        function prepareWave(waveNum) {
-            state.patientsToSpawn = [];
-            const count = 6 + waveNum * 4;
-            for (let i = 0; i < count; i++) {
-                let enemyType = ENEMY_TYPES[0];
-                if (waveNum >= 2 && Math.random() > 0.4) enemyType = ENEMY_TYPES[1];
-                if (waveNum >= 4 && Math.random() > 0.5) enemyType = ENEMY_TYPES[2];
-                if (waveNum >= 6 && Math.random() > 0.6) enemyType = ENEMY_TYPES[3];
-                if (waveNum === 8 && i === count - 1) enemyType = ENEMY_TYPES[4]; // Jefe final
-
-                state.patientsToSpawn.push({
-                    ...enemyType,
-                    hp: enemyType.hp * (1 + (waveNum - 1) * 0.25),
-                    maxHp: enemyType.hp * (1 + (waveNum - 1) * 0.25),
-                    x: WAYPOINTS[0].x,
-                    y: WAYPOINTS[0].y,
-                    wpIdx: 0,
-                    slowDuration: 0
+                dom.manualWavesGrid.innerHTML = '';
+                WAVE_DEFS.forEach(w => {
+                    const h = HAZARD_TYPES[w.primary];
+                    const card = document.createElement('div');
+                    card.className = 'td-manual-card';
+                    card.style.borderLeft = `3px solid ${h.color}`;
+                    card.innerHTML = `<strong>${h.icon} Ola ${w.num}: ${h.name}</strong><div>${h.pearl}</div><div style="margin-top:4px;color:#34d399;font-family:var(--td-mono);font-size:10px;">Óptimo: ${h.recommended}</div>`;
+                    dom.manualWavesGrid.appendChild(card);
                 });
             }
-        }
 
-        // --- SISTEMA DE ACTUALIZACIÓN DEL JUEGO (TICKS) ---
-        function updateGame() {
-            // Generador de pacientes de la ola
-            if (state.isWaveActive && state.patientsToSpawn.length > 0) {
-                state.spawnTimer++;
-                if (state.spawnTimer >= 40 / state.gameSpeed) {
-                    state.spawnTimer = 0;
-                    state.patients.push(state.patientsToSpawn.shift());
-                }
+            // --- UTILIDADES DE HUD Y FEEDBACK ---
+            function updateHud() {
+                dom.statMoney.textContent = String(state.money);
+                dom.statLives.textContent = String(Math.max(0, state.lives));
+                dom.statScore.textContent = String(state.score);
+                dom.statQuiz.textContent = `${state.questionsCorrect}/${state.questionsAnswered}`;
+                dom.hudWaveText.textContent = `Ola ${Math.min(state.wave, state.maxWaves)} / ${state.maxWaves}`;
+                dom.btnStartWaveLabel.textContent = `INICIAR OLA ${Math.min(state.wave, state.maxWaves)}`;
+                dom.btnPreQuiz.classList.toggle('hidden', state.wave !== 1 || state.isWaveActive || state.preQuizDone || state.gameEnded);
+                dom.btnPause.textContent = state.paused ? '▶' : '⏸';
+                dom.btnSpeed.textContent = `${state.gameSpeed}x ⏩`;
+                updateShopAffordability();
+                updateWavePreview();
             }
 
-            // Mover pacientes a lo largo del pasillo
-            for (let i = state.patients.length - 1; i >= 0; i--) {
-                const p = state.patients[i];
-                const currentWp = WAYPOINTS[p.wpIdx];
-                const nextWp = WAYPOINTS[p.wpIdx + 1];
-
-                if (!nextWp) {
-                    // Paciente llegó al final sin diagnóstico -> Fuga / Pérdida de vida
-                    state.patients.splice(i, 1);
-                    state.lives--;
-                    sound.playAlarm();
-                    dom.statLives.innerText = state.lives;
-                    if (state.lives <= 0) {
-                        handleGameOver(false);
-                        return;
-                    }
-                    continue;
-                }
-
-                // Cálculo de velocidad con posible ralentización por RM
-                let currentSpeed = p.speed * state.gameSpeed;
-                if (p.slowDuration > 0) {
-                    currentSpeed *= 0.55;
-                    p.slowDuration--;
-                }
-
-                const dx = nextWp.x - p.x;
-                const dy = nextWp.y - p.y;
-                const dist = Math.hypot(dx, dy);
-
-                if (dist < currentSpeed) {
-                    p.x = nextWp.x;
-                    p.y = nextWp.y;
-                    p.wpIdx++;
-                } else {
-                    p.x += (dx / dist) * currentSpeed;
-                    p.y += (dy / dist) * currentSpeed;
-                }
+            function syncSoundButton() {
+                const muted = isSoundMuted();
+                dom.btnSound.textContent = muted ? '🔇' : '🔊';
+                dom.btnSound.setAttribute('aria-pressed', muted ? 'true' : 'false');
             }
 
-            // Lógica de Torres (Adquisición de objetivos y disparo)
-            TOWER_SLOTS.forEach(slot => {
-                if (!slot.tower) return;
-                const t = slot.tower;
-                t.cooldown = Math.max(0, t.cooldown - state.gameSpeed);
-
-                // Buscar paciente más adelantado dentro de su rango
-                let target = null;
-                let maxProgress = -1;
-
-                state.patients.forEach(p => {
-                    const d = Math.hypot(p.x - slot.x, p.y - slot.y);
-                    if (d <= t.range) {
-                        const progress = p.wpIdx * 1000 + (p.x + p.y);
-                        if (progress > maxProgress) {
-                            maxProgress = progress;
-                            target = p;
-                        }
-                    }
+            function updateShopAffordability() {
+                const cards = dom.shopList.querySelectorAll('.shop-tower-card');
+                cards.forEach(card => {
+                    const type = card.dataset.towerType;
+                    const spec = TOWER_SPECS[type];
+                    card.classList.toggle('unaffordable', state.money < spec.cost);
+                    card.classList.toggle('selected', state.selectedShopTower === type);
                 });
+            }
 
-                if (target && t.cooldown <= 0) {
-                    t.cooldown = t.fireRate;
-                    sound.playShoot(t.type);
+            function updateWavePreview() {
+                if (state.isWaveActive || state.gameEnded || state.wave > state.maxWaves) {
+                    dom.wavePreviewBanner.classList.add('hidden');
+                    return;
+                }
+                const def = WAVE_DEFS[state.wave - 1];
+                const h = HAZARD_TYPES[def.primary];
+                dom.wavePreviewBanner.classList.remove('hidden');
+                dom.previewIcon.textContent = h.icon;
+                dom.previewTitle.textContent = def.title;
+                dom.previewDesc.textContent = h.desc;
+                dom.previewCounters.textContent = `Óptimo: ${h.recommended}`;
+            }
 
-                    state.projectiles.push({
-                        x: slot.x,
-                        y: slot.y,
-                        target: target,
-                        towerType: t.type,
-                        damage: t.damage,
-                        color: t.color,
-                        speed: t.bulletSpeed,
-                        splashRange: t.splashRange || 0,
-                        slowFactor: t.slowFactor || null
+            function showToast(label, text, tone) {
+                dom.pearlToastLabel.textContent = label;
+                dom.pearlToastText.textContent = text;
+                dom.pearlToast.className = 'td-pearl-toast visible' + (tone ? ' ' + tone : '');
+                if (state.toastTimer) clearTimeout(state.toastTimer);
+                state.toastTimer = setTimeout(() => {
+                    dom.pearlToast.classList.remove('visible');
+                }, 4600);
+            }
+
+            function selectShopTower(type) {
+                if (state.gameEnded) return;
+                playKitAudio('click');
+                closeTowerMenu();
+                state.selectedShopTower = state.selectedShopTower === type ? null : type;
+                if (state.selectedShopTower) {
+                    const spec = TOWER_SPECS[type];
+                    showToast(`Seleccionado: ${spec.name}`, spec.pearl, '');
+                }
+                updateShopAffordability();
+            }
+
+            function spawnFloatingText(x, y, text, color, lifeFrames) {
+                if (state.floatingTexts.length > 48) state.floatingTexts.shift();
+                state.floatingTexts.push({
+                    x,
+                    y,
+                    text,
+                    color,
+                    vy: -0.65,
+                    life: lifeFrames || 46,
+                    maxLife: lifeFrames || 46
+                });
+            }
+
+            function spawnBurst(x, y, color, count) {
+                for (let i = 0; i < count; i += 1) {
+                    if (state.particles.length > 90) state.particles.shift();
+                    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                    const speed = 1.0 + Math.random() * 2.2;
+                    state.particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        color,
+                        life: 22 + Math.floor(Math.random() * 12),
+                        maxLife: 34,
+                        r: 2 + Math.random() * 2
                     });
                 }
-            });
+            }
 
-            // Mover Proyectiles
-            for (let i = state.projectiles.length - 1; i >= 0; i--) {
-                const proj = state.projectiles[i];
-                const dx = proj.target.x - proj.x;
-                const dy = proj.target.y - proj.y;
-                const dist = Math.hypot(dx, dy);
-
-                if (dist < proj.speed * state.gameSpeed || !state.patients.includes(proj.target)) {
-                    // Impacto en paciente
-                    applyDamage(proj);
-                    state.projectiles.splice(i, 1);
+            function recordMissedHazard(h) {
+                const key = `hazard:${h.key}`;
+                if (state.missedMap.has(key)) {
+                    const existing = state.missedMap.get(key);
+                    existing.count += 1;
+                    existing.yourAnswer = `Filtró ${existing.count}× sin contención`;
                 } else {
-                    proj.x += (dx / dist) * proj.speed * state.gameSpeed;
-                    proj.y += (dy / dist) * proj.speed * state.gameSpeed;
+                    state.missedMap.set(key, {
+                        title: `${h.icon} Amenaza: ${h.name}`,
+                        yourAnswer: 'Filtró 1× sin contención',
+                        correctAnswer: h.recommended,
+                        note: h.pearl,
+                        count: 1
+                    });
                 }
             }
 
-            // Comprobar Fin de la Ola
-            if (state.isWaveActive && state.patientsToSpawn.length === 0 && state.patients.length === 0) {
-                state.isWaveActive = false;
-                dom.btnStartWave.classList.remove('hidden');
-                state.money += 120 + state.wave * 25; // Bono por finalizar la ola
-                dom.statMoney.innerText = state.money;
-                sound.playCoin();
-
-                if (state.wave >= state.maxWaves) {
-                    handleGameOver(true);
-                } else {
-                    state.wave++;
-                    dom.hudWaveText.innerText = `Ola ${state.wave} / ${state.maxWaves}`;
-                }
+            function recordMissedQuestion(q, chosenText) {
+                state.missedMap.set(`quiz:${q.id}`, {
+                    title: `📋 ${q.title}`,
+                    yourAnswer: chosenText,
+                    correctAnswer: q.options[q.correctIdx],
+                    note: q.pearl
+                });
             }
-        }
 
-        // Aplicar Daño Diagnóstico al Paciente
-        function applyDamage(proj) {
-            if (proj.splashRange > 0) {
-                // Daño en área (TC)
-                state.patients.forEach(p => {
-                    const d = Math.hypot(p.x - proj.target.x, p.y - proj.target.y);
-                    if (d <= proj.splashRange) {
-                        p.hp -= proj.damage * 0.75;
+            // --- PREPARAR OLEADA ---
+            function prepareWave(waveNum) {
+                const def = WAVE_DEFS[waveNum - 1];
+                state.spawnQueue = [];
+                state.spawnIntervalFrames = def.intervalFrames;
+                state.spawnTimer = def.intervalFrames; // Primer enemigo rápido
+
+                def.spawns.forEach(key => {
+                    const tpl = HAZARD_TYPES[key];
+                    const scaledHp = Math.round(tpl.hp * def.hpScale);
+                    state.spawnQueue.push({
+                        ...tpl,
+                        hp: scaledHp,
+                        maxHp: scaledHp,
+                        x: WAYPOINTS[0].x,
+                        y: WAYPOINTS[0].y,
+                        wpIdx: 0,
+                        slowFrames: 0,
+                        slowFactor: 1
+                    });
+                });
+                state.totalSpawned += state.spawnQueue.length;
+                showToast(`Iniciando ${def.title}`, HAZARD_TYPES[def.primary].pearl, '');
+            }
+
+            // --- MODAL DE PREGUNTA CLÍNICA ---
+            function openQuizModal(quizObj) {
+                if (!quizObj || state.gameEnded) return;
+                state.activeQuiz = quizObj;
+                state.quizAnswered = false;
+                state.paused = true;
+                updateHud();
+
+                dom.quizKicker.textContent = quizObj.kicker;
+                dom.quizTitle.textContent = quizObj.title;
+                dom.quizRewardBadge.textContent = `+$${quizObj.reward} si aciertas`;
+                dom.quizPrompt.textContent = quizObj.prompt;
+                dom.quizFeedback.classList.add('hidden');
+                dom.btnQuizContinue.classList.add('hidden');
+                dom.btnQuizSkip.classList.remove('hidden');
+
+                dom.quizOptions.innerHTML = '';
+                quizObj.options.forEach((optText, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'td-quiz-option';
+                    btn.textContent = `${String.fromCharCode(65 + idx)}. ${optText}`;
+                    btn.addEventListener('click', () => handleQuizAnswer(idx, btn));
+                    dom.quizOptions.appendChild(btn);
+                });
+
+                dom.modalQuiz.classList.remove('hidden');
+            }
+
+            function handleQuizAnswer(chosenIdx, clickedBtn) {
+                if (state.quizAnswered || !state.activeQuiz) return;
+                state.quizAnswered = true;
+                const q = state.activeQuiz;
+                const isCorrect = chosenIdx === q.correctIdx;
+
+                state.questionsAnswered += 1;
+                if (q.id === 'q_pre') state.preQuizDone = true;
+
+                const optionBtns = dom.quizOptions.querySelectorAll('.td-quiz-option');
+                optionBtns.forEach((b, idx) => {
+                    b.disabled = true;
+                    if (idx === q.correctIdx) b.classList.add('correct');
+                });
+
+                if (isCorrect) {
+                    state.questionsCorrect += 1;
+                    state.money += q.reward;
+                    state.score += 120;
+                    playKitAudio('correct');
+                    dom.quizFeedback.className = 'td-quiz-feedback is-ok';
+                    dom.quizFeedback.innerHTML = `<strong>✅ ¡Decisión Correcta! (+$${q.reward} y +120 pts)</strong><br>${q.pearl}`;
+                } else {
+                    clickedBtn.classList.add('wrong');
+                    const consolation = 35;
+                    state.money += consolation;
+                    recordMissedQuestion(q, q.options[chosenIdx]);
+                    playKitAudio('wrong');
+                    dom.quizFeedback.className = 'td-quiz-feedback is-err';
+                    dom.quizFeedback.innerHTML = `<strong>❌ Requiere repaso (+$${consolation} de ajuste)</strong><br>Respuesta óptima: <em>${q.options[q.correctIdx]}</em>.<br>${q.pearl}`;
+                }
+
+                dom.quizFeedback.classList.remove('hidden');
+                dom.btnQuizSkip.classList.add('hidden');
+                dom.btnQuizContinue.classList.remove('hidden');
+                updateHud();
+            }
+
+            function closeQuizModal() {
+                dom.modalQuiz.classList.add('hidden');
+                if (state.activeQuiz && state.activeQuiz.id === 'q_pre' && !state.quizAnswered) {
+                    state.preQuizDone = true;
+                }
+                state.activeQuiz = null;
+                state.paused = false;
+                updateHud();
+            }
+
+            // --- MOTOR DE SIMULACIÓN ---
+            function computeAffinity(tower, hazard) {
+                if (tower.bonusVs && tower.bonusVs[hazard.key]) {
+                    return { mult: tower.bonusVs[hazard.key], kind: 'bonus' };
+                }
+                if (tower.resistVs && tower.resistVs[hazard.key]) {
+                    return { mult: tower.resistVs[hazard.key], kind: 'resist' };
+                }
+                return { mult: 1.0, kind: 'normal' };
+            }
+
+            function updateGame(dtFactor) {
+                if (state.paused || state.gameEnded) return;
+                const step = dtFactor * state.gameSpeed;
+
+                // Spawn de amenazas
+                if (state.isWaveActive && state.spawnQueue.length > 0) {
+                    state.spawnTimer += step;
+                    if (state.spawnTimer >= state.spawnIntervalFrames) {
+                        state.spawnTimer = 0;
+                        state.hazards.push(state.spawnQueue.shift());
+                    }
+                }
+
+                // Movimiento de amenazas
+                for (let i = state.hazards.length - 1; i >= 0; i -= 1) {
+                    const h = state.hazards[i];
+                    const nextWp = WAYPOINTS[h.wpIdx + 1];
+                    if (!nextWp) {
+                        state.hazards.splice(i, 1);
+                        state.lives = Math.max(0, state.lives - 1);
+                        state.totalLeaks += 1;
+                        recordMissedHazard(h);
+                        playKitAudio('alarm');
+                        spawnBurst(WAYPOINTS[WAYPOINTS.length - 1].x - 16, WAYPOINTS[WAYPOINTS.length - 1].y, '#fb7185', 10);
+                        if (!state.leakedPearlShown.has(h.key)) {
+                            state.leakedPearlShown.add(h.key);
+                            showToast(`¡Fuga: ${h.name}!`, `Óptimo: ${h.recommended}. ${h.pearl}`, 'warn');
+                        }
+                        updateHud();
+                        if (state.lives <= 0) {
+                            handleGameOver(false);
+                            return;
+                        }
+                        continue;
+                    }
+
+                    let spd = h.speed * step;
+                    if (h.slowFrames > 0) {
+                        spd *= h.slowFactor;
+                        h.slowFrames = Math.max(0, h.slowFrames - step);
+                    }
+
+                    const dx = nextWp.x - h.x;
+                    const dy = nextWp.y - h.y;
+                    const dist = Math.hypot(dx, dy);
+
+                    if (dist <= spd) {
+                        h.x = nextWp.x;
+                        h.y = nextWp.y;
+                        h.wpIdx += 1;
+                    } else {
+                        h.x += (dx / dist) * spd;
+                        h.y += (dy / dist) * spd;
+                    }
+                }
+
+                // Lógica de torres
+                TOWER_SLOTS.forEach(slot => {
+                    if (!slot.tower) return;
+                    const t = slot.tower;
+                    t.cooldown = Math.max(0, t.cooldown - step);
+
+                    let target = null;
+                    let bestProgress = -Infinity;
+                    for (let i = 0; i < state.hazards.length; i += 1) {
+                        const h = state.hazards[i];
+                        const d = Math.hypot(h.x - slot.x, h.y - slot.y);
+                        if (d <= t.range) {
+                            const nextWp = WAYPOINTS[h.wpIdx + 1];
+                            const remDist = nextWp ? Math.hypot(nextWp.x - h.x, nextWp.y - h.y) : 0;
+                            const progress = h.wpIdx * 2000 - remDist;
+                            if (progress > bestProgress) {
+                                bestProgress = progress;
+                                target = h;
+                            }
+                        }
+                    }
+
+                    if (target && t.cooldown <= 0) {
+                        t.cooldown = t.fireRate;
+                        shotAudio.playShot(t.type);
+                        state.projectiles.push({
+                            x: slot.x,
+                            y: slot.y,
+                            target,
+                            tower: t,
+                            color: t.color,
+                            speed: t.bulletSpeed
+                        });
                     }
                 });
-            } else {
-                proj.target.hp -= proj.damage;
-            }
 
-            if (proj.slowFactor) {
-                proj.target.slowDuration = 60; // Ralentizado por RM
-            }
+                // Movimiento de proyectiles
+                for (let i = state.projectiles.length - 1; i >= 0; i -= 1) {
+                    const pr = state.projectiles[i];
+                    if (!state.hazards.includes(pr.target)) {
+                        state.projectiles.splice(i, 1);
+                        continue;
+                    }
+                    const dx = pr.target.x - pr.x;
+                    const dy = pr.target.y - pr.y;
+                    const dist = Math.hypot(dx, dy);
+                    const move = pr.speed * step;
 
-            // Comprobar si se diagnosticó / curó el paciente
-            for (let i = state.patients.length - 1; i >= 0; i--) {
-                const p = state.patients[i];
-                if (p.hp <= 0) {
-                    state.patients.splice(i, 1);
-                    state.money += p.reward;
-                    state.score += p.reward * 2;
-                    state.totalPatientsAttended++;
-                    sound.playCoin();
-                    dom.statMoney.innerText = state.money;
-                    dom.statScore.innerText = `${state.score} pts`;
+                    if (dist <= move) {
+                        applyDamage(pr);
+                        state.projectiles.splice(i, 1);
+                    } else {
+                        pr.x += (dx / dist) * move;
+                        pr.y += (dy / dist) * move;
+                    }
+                }
+
+                // Texto flotante y partículas
+                for (let i = state.floatingTexts.length - 1; i >= 0; i -= 1) {
+                    const ft = state.floatingTexts[i];
+                    ft.y += ft.vy * dtFactor;
+                    ft.life -= dtFactor;
+                    if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+                }
+                for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+                    const p = state.particles[i];
+                    p.x += p.vx * dtFactor;
+                    p.y += p.vy * dtFactor;
+                    p.life -= dtFactor;
+                    if (p.life <= 0) state.particles.splice(i, 1);
+                }
+
+                // Fin de ola
+                if (state.isWaveActive && state.spawnQueue.length === 0 && state.hazards.length === 0) {
+                    state.isWaveActive = false;
+                    state.wavesCleared += 1;
+                    const waveBonus = 110 + state.wave * 25;
+                    state.money += waveBonus;
+                    state.score += 180 + state.wave * 40;
+                    playKitAudio('correct');
+                    showToast(`Ola ${state.wave} contenida (+$${waveBonus})`, 'Excelente aplicación de protocolos ALARA.', 'ok');
+
+                    if (state.wave >= state.maxWaves) {
+                        updateHud();
+                        handleGameOver(true);
+                    } else {
+                        const completedWave = state.wave;
+                        state.wave += 1;
+                        dom.btnStartWave.classList.remove('hidden');
+                        updateHud();
+                        const q = CLINICAL_QUESTIONS[completedWave];
+                        if (q) {
+                            setTimeout(() => {
+                                if (!state.gameEnded && !state.isWaveActive) {
+                                    openQuizModal(q);
+                                }
+                            }, 350);
+                        }
+                    }
                 }
             }
-        }
 
-        // --- RENDERIZADO EN CANVAS ---
-        function draw() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            function applyDamage(proj) {
+                const t = proj.tower;
+                const impactX = proj.target.x;
+                const impactY = proj.target.y;
 
-            // 1. DIBUJAR PISO HOSPITALARIO (CUADRÍCULA DE BALDOSAS CLÍNICAS)
-            ctx.strokeStyle = '#1e293b';
-            ctx.lineWidth = 1;
-            for (let x = 0; x < canvas.width; x += 40) {
-                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+                const targets = t.splashRange > 0
+                    ? state.hazards.filter(h => Math.hypot(h.x - impactX, h.y - impactY) <= t.splashRange)
+                    : [proj.target];
+
+                if (t.splashRange > 0) {
+                    spawnBurst(impactX, impactY, t.color, 6);
+                }
+
+                targets.forEach(h => {
+                    const aff = computeAffinity(t, h);
+                    const splashScale = t.splashRange > 0 && h !== proj.target ? 0.72 : 1.0;
+                    const dmg = Math.max(1, Math.round(t.damage * aff.mult * splashScale));
+                    h.hp -= dmg;
+
+                    if (t.slowFactor) {
+                        h.slowFactor = Math.min(h.slowFrames > 0 ? h.slowFactor : 1, t.slowFactor);
+                        h.slowFrames = Math.max(h.slowFrames, t.slowFrames || 65);
+                    }
+
+                    if (h === proj.target && aff.kind === 'bonus' && Math.random() < 0.45) {
+                        spawnFloatingText(h.x, h.y - 22, `×${aff.mult.toFixed(1)}`, '#34d399', 30);
+                    } else if (h === proj.target && aff.kind === 'resist' && Math.random() < 0.55) {
+                        spawnFloatingText(h.x, h.y - 22, 'RESIST', '#fb7185', 34);
+                    }
+                });
+
+                for (let i = state.hazards.length - 1; i >= 0; i -= 1) {
+                    const h = state.hazards[i];
+                    if (h.hp <= 0) {
+                        state.hazards.splice(i, 1);
+                        state.money += h.reward;
+                        state.score += h.reward * 2;
+                        state.totalNeutralized += 1;
+                        spawnBurst(h.x, h.y, h.color, 8);
+                        spawnFloatingText(h.x, h.y - 12, `+$${h.reward}`, '#fbbf24', 36);
+                    }
+                }
+                updateHud();
             }
-            for (let y = 0; y < canvas.height; y += 40) {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-            }
 
-            // 2. DIBUJAR EL PASILLO DE URGENCIAS
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 48;
-            ctx.beginPath();
-            ctx.moveTo(WAYPOINTS[0].x, WAYPOINTS[0].y);
-            for (let i = 1; i < WAYPOINTS.length; i++) {
-                ctx.lineTo(WAYPOINTS[i].x, WAYPOINTS[i].y);
-            }
-            ctx.stroke();
+            // --- RENDERIZADO DEL CANVAS ---
+            function draw() {
+                const W = canvas.width;
+                const H = canvas.height;
+                ctx.clearRect(0, 0, W, H);
 
-            // Línea central de guía del pasillo
-            ctx.strokeStyle = '#0284c7';
-            ctx.lineWidth = 3;
-            ctx.setLineDash([8, 8]);
-            ctx.stroke();
-            ctx.setLineDash([]);
+                // Zonas clínicas del servicio (RX / TC-Pediatría / RM Zona III-IV)
+                ctx.fillStyle = 'rgba(14, 165, 233, 0.04)';
+                ctx.fillRect(0, 0, 290, H);
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.035)';
+                ctx.fillRect(290, 0, 310, H);
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.06)';
+                ctx.fillRect(600, 0, W - 600, H);
 
-            // Cartel de Entrada y Salida
-            ctx.fillStyle = '#10b981';
-            ctx.font = 'bold 11px monospace';
-            ctx.fillText("ENTRADA URGENCIAS ➔", 10, 110);
-            ctx.fillStyle = '#ef4444';
-            ctx.fillText("SALIDA / UCI ➔", 740, 150);
+                // Cuadrícula hospitalaria
+                ctx.strokeStyle = 'rgba(30, 41, 59, 0.72)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x <= W; x += 40) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+                }
+                for (let y = 0; y <= H; y += 40) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+                }
 
-            // 3. DIBUJAR PLATAFORMAS DE INSTALACIÓN DE EQUIPOS (SLOTS)
-            TOWER_SLOTS.forEach(slot => {
-                const isSelected = state.selectedSlot === slot;
-                ctx.fillStyle = isSelected ? '#0369a1' : '#0f172a';
-                ctx.strokeStyle = isSelected ? '#38bdf8' : '#334155';
+                // Línea de seguridad ACR Zona III -> Zona IV RM
+                ctx.strokeStyle = 'rgba(192, 132, 252, 0.45)';
                 ctx.lineWidth = 2;
+                ctx.setLineDash([7, 7]);
                 ctx.beginPath();
-                ctx.arc(slot.x, slot.y, 22, 0, Math.PI * 2);
-                ctx.fill();
+                ctx.moveTo(600, 0);
+                ctx.lineTo(600, H);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.font = 'bold 10px monospace';
+                ctx.textAlign = 'left';
+                ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+                ctx.fillText('SALA RX / FLUORO', 12, H - 14);
+                ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+                ctx.fillText('TC / PEDIATRÍA ALARA', 310, H - 14);
+                ctx.fillStyle = 'rgba(216, 180, 254, 0.75)';
+                ctx.fillText('ZONA III → IV (RM 3.0T)', 612, H - 14);
+
+                // Pasillo de radiación / artefactos
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 54;
+                ctx.beginPath();
+                ctx.moveTo(WAYPOINTS[0].x, WAYPOINTS[0].y);
+                for (let i = 1; i < WAYPOINTS.length; i += 1) {
+                    ctx.lineTo(WAYPOINTS[i].x, WAYPOINTS[i].y);
+                }
                 ctx.stroke();
 
-                if (slot.tower) {
-                    // Dibujar Torre colocada
-                    ctx.font = '20px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(slot.tower.icon, slot.x, slot.y);
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 44;
+                ctx.stroke();
 
-                    // Indicador de nivel
-                    if (slot.tower.level > 1) {
-                        ctx.fillStyle = '#f59e0b';
-                        ctx.font = 'bold 10px monospace';
-                        ctx.fillText(`L${slot.tower.level}`, slot.x + 12, slot.y - 12);
-                    }
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([10, 10]);
+                ctx.stroke();
+                ctx.setLineDash([]);
 
-                    // Si está seleccionada, dibujar círculo de alcance (Rango)
-                    if (state.selectedPlacedTower === slot.tower) {
-                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
-                        ctx.lineWidth = 2;
+                // Etiquetas entrada / salida
+                ctx.font = 'bold 11px monospace';
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#34d399';
+                ctx.fillText('FOCO / ORIGEN ➜', 10, 96);
+                ctx.fillStyle = '#fb7185';
+                ctx.textAlign = 'right';
+                ctx.fillText('PACIENTE / PERSONAL ➜', W - 10, 132);
+
+                // Previsualización de rango (hover en tienda o torre seleccionada)
+                TOWER_SLOTS.forEach(slot => {
+                    const isHovered = state.hoveredSlot === slot;
+                    if (slot.tower && (state.selectedPlacedTower === slot.tower || isHovered)) {
+                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                        ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+                        ctx.lineWidth = 1.8;
                         ctx.beginPath();
                         ctx.arc(slot.x, slot.y, slot.tower.range, 0, Math.PI * 2);
-                        ctx.stroke();
-                        ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
                         ctx.fill();
+                        ctx.stroke();
+                    } else if (!slot.tower && isHovered && state.selectedShopTower) {
+                        const spec = TOWER_SPECS[state.selectedShopTower];
+                        ctx.strokeStyle = state.money >= spec.cost ? spec.color : '#fb7185';
+                        ctx.fillStyle = state.money >= spec.cost ? 'rgba(56, 189, 248, 0.09)' : 'rgba(251, 113, 133, 0.1)';
+                        ctx.lineWidth = 1.8;
+                        ctx.beginPath();
+                        ctx.arc(slot.x, slot.y, spec.range, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
                     }
-                } else {
-                    // Ranura vacía disponible
-                    ctx.fillStyle = '#475569';
-                    ctx.font = '12px monospace';
+                });
+
+                // Ranuras y torres
+                TOWER_SLOTS.forEach(slot => {
+                    const isSelected = state.selectedSlot === slot;
+                    const isHovered = state.hoveredSlot === slot;
+                    ctx.beginPath();
+                    ctx.arc(slot.x, slot.y, 23, 0, Math.PI * 2);
+                    ctx.fillStyle = slot.tower
+                        ? (isSelected ? '#082f49' : '#0f172a')
+                        : (isHovered && state.selectedShopTower ? 'rgba(14, 165, 233, 0.25)' : '#0f172a');
+                    ctx.strokeStyle = slot.tower
+                        ? (isSelected ? '#38bdf8' : slot.tower.color)
+                        : (isHovered && state.selectedShopTower ? '#38bdf8' : '#475569');
+                    ctx.lineWidth = isSelected || isHovered ? 3 : 2;
+                    ctx.fill();
+                    ctx.stroke();
+
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
-                    ctx.fillText("+", slot.x, slot.y);
-                }
-            });
+                    if (slot.tower) {
+                        ctx.font = '20px sans-serif';
+                        ctx.fillText(slot.tower.icon, slot.x, slot.y + 1);
+                        if (slot.tower.level > 1) {
+                            ctx.fillStyle = '#0f172a';
+                            ctx.beginPath();
+                            ctx.arc(slot.x + 15, slot.y - 14, 9, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.fillStyle = '#fbbf24';
+                            ctx.font = 'bold 9.5px monospace';
+                            ctx.fillText(`L${slot.tower.level}`, slot.x + 15, slot.y - 13.5);
+                        }
+                    } else if (isHovered && state.selectedShopTower) {
+                        ctx.globalAlpha = 0.65;
+                        ctx.font = '18px sans-serif';
+                        ctx.fillText(TOWER_SPECS[state.selectedShopTower].icon, slot.x, slot.y + 1);
+                        ctx.globalAlpha = 1;
+                    } else {
+                        ctx.fillStyle = '#64748b';
+                        ctx.font = 'bold 14px monospace';
+                        ctx.fillText('+', slot.x, slot.y + 0.5);
+                    }
+                });
 
-            // 4. DIBUJAR PACIENTES
-            state.patients.forEach(p => {
-                // Icono del Paciente
-                ctx.font = '22px sans-serif';
+                // Amenazas
+                state.hazards.forEach(h => {
+                    // Halo si está ralentizado o es jefe
+                    if (h.key === 'boss') {
+                        ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(h.x, h.y, 20, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else if (h.slowFrames > 0) {
+                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(h.x, h.y, 16, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+
+                    ctx.font = h.key === 'boss' ? '26px sans-serif' : '21px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(h.icon, h.x, h.y + 1);
+
+                    // Barra de vida
+                    const barW = h.key === 'boss' ? 46 : 32;
+                    const pct = Math.max(0, h.hp / h.maxHp);
+                    ctx.fillStyle = 'rgba(0,0,0,0.85)';
+                    ctx.fillRect(h.x - barW / 2, h.y - (h.key === 'boss' ? 27 : 20), barW, 4.5);
+                    ctx.fillStyle = pct > 0.5 ? '#10b981' : (pct > 0.25 ? '#f59e0b' : '#ef4444');
+                    ctx.fillRect(h.x - barW / 2, h.y - (h.key === 'boss' ? 27 : 20), barW * pct, 4.5);
+                });
+
+                // Proyectiles
+                state.projectiles.forEach(pr => {
+                    ctx.fillStyle = pr.color;
+                    ctx.beginPath();
+                    ctx.arc(pr.x, pr.y, pr.tower.splashRange ? 5.2 : 3.8, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Partículas
+                state.particles.forEach(p => {
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+
+                // Texto flotante
+                ctx.font = 'bold 11px monospace';
                 ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(p.icon, p.x, p.y);
+                state.floatingTexts.forEach(ft => {
+                    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                });
+                ctx.globalAlpha = 1;
 
-                // Barra de Duda Diagnóstica (Vida / HP)
-                const barWidth = 32;
-                const hpPct = Math.max(0, p.hp / p.maxHp);
-                ctx.fillStyle = '#000000';
-                ctx.fillRect(p.x - barWidth / 2, p.y - 20, barWidth, 4);
-
-                ctx.fillStyle = hpPct > 0.5 ? '#10b981' : (hpPct > 0.25 ? '#f59e0b' : '#ef4444');
-                ctx.fillRect(p.x - barWidth / 2, p.y - 20, barWidth * hpPct, 4);
-            });
-
-            // 5. DIBUJAR DISPAROS / HACES RADIOLÓGICOS (PROYECTILES)
-            state.projectiles.forEach(pr => {
-                ctx.fillStyle = pr.color;
-                ctx.beginPath();
-                ctx.arc(pr.x, pr.y, 4, 0, Math.PI * 2);
-                ctx.fill();
-            });
-        }
-
-        // Bucle del Juego
-        function mainLoop() {
-            updateGame();
-            draw();
-            requestAnimationFrame(mainLoop);
-        }
-
-        // --- INTERACCIÓN Y MANEJO DE CLICS ---
-
-        // Selección de torre en la tienda
-        document.querySelectorAll('.shop-tower-card').forEach(card => {
-            card.addEventListener('click', () => {
-                document.querySelectorAll('.shop-tower-card').forEach(c => c.classList.remove('selected'));
-                const type = card.dataset.towerType;
-                if (state.selectedShopTower === type) {
-                    state.selectedShopTower = null;
-                } else {
-                    state.selectedShopTower = type;
-                    card.classList.add('selected');
+                // Overlay de pausa
+                if (state.paused && dom.modalQuiz.classList.contains('hidden') && dom.modalHelp.classList.contains('hidden') && !state.gameEnded) {
+                    ctx.fillStyle = 'rgba(3, 7, 18, 0.52)';
+                    ctx.fillRect(0, 0, W, H);
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = 'bold 28px monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('PAUSA', W / 2, H / 2 - 8);
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.font = '13px sans-serif';
+                    ctx.fillText('Pulsa Espacio o ▶ para continuar', W / 2, H / 2 + 20);
                 }
-            });
-        });
+            }
 
-        // Clic en el Canvas (Colocar torre o seleccionar torre existente)
-        canvas.addEventListener('click', (e) => {
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const clickX = (e.clientX - rect.left) * scaleX;
-            const clickY = (e.clientY - rect.top) * scaleY;
+            // --- LOOP PRINCIPAL (con delta-time acotado) ---
+            function mainLoop(timestamp) {
+                if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+                const elapsedMs = Math.min(50, Math.max(0, timestamp - state.lastFrameTime));
+                state.lastFrameTime = timestamp;
+                const dtFactor = elapsedMs / 16.6667;
 
-            let clickedSlot = null;
-            TOWER_SLOTS.forEach(slot => {
-                if (Math.hypot(clickX - slot.x, clickY - slot.y) <= 25) {
-                    clickedSlot = slot;
+                updateGame(dtFactor);
+                draw();
+                requestAnimationFrame(mainLoop);
+            }
+
+            // --- COORDENADAS CANVAS ---
+            function getCanvasCoords(ev) {
+                const rect = canvas.getBoundingClientRect();
+                const scaleX = canvas.width / rect.width;
+                const scaleY = canvas.height / rect.height;
+                return {
+                    x: (ev.clientX - rect.left) * scaleX,
+                    y: (ev.clientY - rect.top) * scaleY
+                };
+            }
+
+            function findSlotAt(x, y) {
+                for (let i = 0; i < TOWER_SLOTS.length; i += 1) {
+                    if (Math.hypot(x - TOWER_SLOTS[i].x, y - TOWER_SLOTS[i].y) <= 27) {
+                        return TOWER_SLOTS[i];
+                    }
                 }
+                return null;
+            }
+
+            // --- MENÚ DE TORRE ---
+            function openTowerMenu(slot) {
+                state.selectedSlot = slot;
+                state.selectedPlacedTower = slot.tower;
+                state.selectedShopTower = null;
+                updateShopAffordability();
+
+                const t = slot.tower;
+                const maxLevel = 4;
+                dom.menuTowerName.textContent = `${t.icon} ${t.name}`;
+                dom.menuTowerLevel.textContent = `${t.level}/${maxLevel}`;
+                dom.menuTowerDps.textContent = String(Math.round(t.damage * (60 / t.fireRate)));
+                dom.menuTowerRange.textContent = `${t.range} px`;
+                dom.menuTowerRole.textContent = t.role;
+                dom.menuTowerNote.textContent = t.pearl;
+
+                const upgradeCost = Math.round(t.cost * 0.75 * t.level);
+                const sellValue = Math.round(t.cost * 0.55 * t.level);
+                dom.menuSellVal.textContent = String(sellValue);
+                dom.btnUpgradeTower.disabled = t.level >= maxLevel;
+                dom.btnUpgradeTower.textContent = t.level >= maxLevel
+                    ? 'Nivel Máx.'
+                    : `Mejorar ($${upgradeCost})`;
+
+                dom.towerUpgradeMenu.classList.remove('hidden');
+            }
+
+            function closeTowerMenu() {
+                dom.towerUpgradeMenu.classList.add('hidden');
+                state.selectedSlot = null;
+                state.selectedPlacedTower = null;
+            }
+
+            // --- FIN DEL JUEGO Y REVISIÓN DE ERRORES ---
+            function computeAccuracyPct(won) {
+                const defenseDenom = state.totalNeutralized + state.totalLeaks;
+                const defenseAcc = defenseDenom > 0 ? (state.totalNeutralized / defenseDenom) : (won ? 1 : 0);
+                if (state.questionsAnswered > 0) {
+                    const quizAcc = state.questionsCorrect / state.questionsAnswered;
+                    return Math.round((defenseAcc * 0.5 + quizAcc * 0.5) * 100);
+                }
+                return Math.round(defenseAcc * 100);
+            }
+
+            function handleGameOver(won) {
+                if (state.gameEnded) return;
+                state.gameEnded = true;
+                state.isWaveActive = false;
+                state.paused = true;
+                closeTowerMenu();
+                dom.modalQuiz.classList.add('hidden');
+                dom.btnStartWave.classList.add('hidden');
+                dom.btnPreQuiz.classList.add('hidden');
+                updateWavePreview();
+
+                const accuracyPct = computeAccuracyPct(won);
+                const missedItems = Array.from(state.missedMap.values()).map(item => ({
+                    title: item.title,
+                    yourAnswer: item.yourAnswer,
+                    correctAnswer: item.correctAnswer,
+                    note: item.note
+                }));
+
+                const corePearl = won
+                    ? `Guardia superada (${state.wavesCleared}/${state.maxWaves} olas, ${state.questionsCorrect}/${state.questionsAnswered} decisiones clínicas). Recuerda la tríada ALARA: Tiempo mínimo, Distancia máxima (1/d²) y Blindaje adecuado; en RM, jamás confíes en el plomo frente a proyectiles ferromagnéticos.`
+                    : `Guardia interrumpida en la ola ${state.wave}/${state.maxWaves} (${state.totalNeutralized} amenazas contenidas, ${state.totalLeaks} fugas). Clave ALARA: adapta cada barrera al tipo físico de peligro (plomo/colimador para fotones X, kVp/mAs para dosis pediátrica y TC, Zona III + jaula de Faraday para RM).`;
+
+                playKitAudio(won ? 'win' : 'lose');
+
+                try {
+                    if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+                        window.RadPlay.progress.recordSession(GAME_ID, {
+                            score: state.score,
+                            total: state.maxWaves,
+                            accuracy: accuracyPct / 100,
+                            won
+                        });
+                    }
+                } catch (_err) {
+                    // Continuar aunque falle almacenamiento.
+                }
+
+                const modalTitle = won
+                    ? '¡Guardia ALARA Superada!'
+                    : 'Servicio Comprometido — Revisión ALARA';
+
+                let shownViaShell = false;
+                try {
+                    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                        window.RadPlay.shell.showReviewModal({
+                            title: modalTitle,
+                            score: state.score,
+                            accuracy: accuracyPct / 100,
+                            missedItems,
+                            pearl: corePearl,
+                            challengePayload: {
+                                game: GAME_ID,
+                                score: state.score,
+                                waves: state.wavesCleared,
+                                accuracy: accuracyPct
+                            },
+                            onReplay: resetGame
+                        });
+                        shownViaShell = true;
+                    }
+                } catch (_err) {
+                    shownViaShell = false;
+                }
+
+                if (!shownViaShell) {
+                    dom.endIcon.textContent = won ? '🏆' : '🚨';
+                    dom.endTitle.textContent = modalTitle;
+                    dom.endSubtitle.textContent = `Olas superadas: ${state.wavesCleared}/${state.maxWaves} • Decisiones clínicas: ${state.questionsCorrect}/${state.questionsAnswered}`;
+                    dom.endScore.textContent = String(state.score);
+                    dom.endAccuracy.textContent = `${accuracyPct}%`;
+                    dom.endMissedList.innerHTML = '';
+                    if (missedItems.length === 0) {
+                        const li = document.createElement('li');
+                        li.style.background = 'rgba(52,211,153,0.12)';
+                        li.style.borderColor = 'rgba(52,211,153,0.4)';
+                        li.textContent = 'Ronda limpia: no hubo errores ni fugas registradas.';
+                        dom.endMissedList.appendChild(li);
+                    } else {
+                        missedItems.forEach(item => {
+                            const li = document.createElement('li');
+                            li.innerHTML = `<strong>${item.title}</strong><br><span style="color:#fda4af;">${item.yourAnswer}</span> · <span style="color:#6ee7b7;">${item.correctAnswer}</span><br><span style="color:#cbd5e1;">${item.note}</span>`;
+                            dom.endMissedList.appendChild(li);
+                        });
+                    }
+                    dom.endPearl.textContent = corePearl;
+                    dom.modalGameEnd.classList.remove('hidden');
+                }
+            }
+
+            function resetGame() {
+                dom.modalGameEnd.classList.add('hidden');
+                dom.modalQuiz.classList.add('hidden');
+                state.money = 480;
+                state.lives = state.maxLives;
+                state.score = 0;
+                state.wave = 1;
+                state.wavesCleared = 0;
+                state.paused = false;
+                state.isWaveActive = false;
+                state.gameEnded = false;
+                state.selectedShopTower = null;
+                state.hazards = [];
+                state.projectiles = [];
+                state.floatingTexts = [];
+                state.particles = [];
+                state.spawnQueue = [];
+                state.spawnTimer = 0;
+                state.totalSpawned = 0;
+                state.totalNeutralized = 0;
+                state.totalLeaks = 0;
+                state.questionsAnswered = 0;
+                state.questionsCorrect = 0;
+                state.preQuizDone = false;
+                state.activeQuiz = null;
+                state.quizAnswered = false;
+                state.missedMap.clear();
+                state.leakedPearlShown.clear();
+                TOWER_SLOTS.forEach(s => { s.tower = null; });
+                closeTowerMenu();
+                dom.btnStartWave.classList.remove('hidden');
+                updateHud();
+                showToast('Nuevo Turno ALARA', 'Coloca barreras estratégicamente antes de iniciar la Ola 1.', '');
+            }
+
+            function startNextWave() {
+                if (state.isWaveActive || state.gameEnded || !dom.modalQuiz.classList.contains('hidden')) return;
+                shotAudio.unlock();
+                playKitAudio('tick');
+                state.paused = false;
+                state.isWaveActive = true;
+                dom.btnStartWave.classList.add('hidden');
+                dom.btnPreQuiz.classList.add('hidden');
+                prepareWave(state.wave);
+                updateHud();
+            }
+
+            // --- EVENTOS DE INTERACCIÓN ---
+            canvas.addEventListener('mousemove', ev => {
+                const pt = getCanvasCoords(ev);
+                state.hoveredSlot = findSlotAt(pt.x, pt.y);
+                canvas.style.cursor = state.hoveredSlot ? 'pointer' : 'default';
             });
 
-            if (clickedSlot) {
-                if (clickedSlot.tower) {
-                    // Seleccionar torre para ver mejoras
-                    openTowerMenu(clickedSlot);
-                } else if (state.selectedShopTower) {
-                    // Comprar e instalar torre en la ranura vacía
-                    const spec = TOWER_SPECS[state.selectedShopTower];
+            canvas.addEventListener('mouseleave', () => {
+                state.hoveredSlot = null;
+            });
+
+            canvas.addEventListener('click', ev => {
+                if (state.gameEnded) return;
+                const pt = getCanvasCoords(ev);
+                const slot = findSlotAt(pt.x, pt.y);
+                if (!slot) {
+                    closeTowerMenu();
+                    return;
+                }
+                if (slot.tower) {
+                    playKitAudio('click');
+                    openTowerMenu(slot);
+                    return;
+                }
+                if (state.selectedShopTower) {
+                    const type = state.selectedShopTower;
+                    const spec = TOWER_SPECS[type];
                     if (state.money >= spec.cost) {
                         state.money -= spec.cost;
-                        dom.statMoney.innerText = state.money;
-                        clickedSlot.tower = {
+                        slot.tower = {
                             ...spec,
-                            type: state.selectedShopTower,
+                            type,
                             level: 1,
                             cooldown: 0
                         };
-                        sound.playCoin();
-                        // Deseleccionar tienda
-                        document.querySelectorAll('.shop-tower-card').forEach(c => c.classList.remove('selected'));
+                        playKitAudio('bet');
+                        spawnBurst(slot.x, slot.y, spec.color, 10);
+                        showToast(`${spec.icon} ${spec.name} activa`, spec.pearl, 'ok');
                         state.selectedShopTower = null;
+                        updateHud();
                     } else {
-                        sound.playAlarm();
+                        playKitAudio('alarm');
+                        showToast('Presupuesto insuficiente', `Necesitas $${spec.cost} para instalar ${spec.name}.`, 'warn');
                     }
                 }
-            } else {
+            });
+
+            dom.btnCloseUpgradeMenu.addEventListener('click', closeTowerMenu);
+
+            dom.btnUpgradeTower.addEventListener('click', () => {
+                if (!state.selectedPlacedTower || !state.selectedSlot) return;
+                const t = state.selectedPlacedTower;
+                if (t.level >= 4) return;
+                const cost = Math.round(t.cost * 0.75 * t.level);
+                if (state.money >= cost) {
+                    state.money -= cost;
+                    t.level += 1;
+                    t.damage = Math.round(t.damage * 1.38);
+                    t.range += 14;
+                    playKitAudio('bet');
+                    spawnBurst(state.selectedSlot.x, state.selectedSlot.y, '#fbbf24', 10);
+                    openTowerMenu(state.selectedSlot);
+                    updateHud();
+                } else {
+                    playKitAudio('alarm');
+                    showToast('Presupuesto insuficiente', `Necesitas $${cost} para mejorar ${t.name}.`, 'warn');
+                }
+            });
+
+            dom.btnSellTower.addEventListener('click', () => {
+                if (!state.selectedSlot || !state.selectedPlacedTower) return;
+                const t = state.selectedPlacedTower;
+                const val = Math.round(t.cost * 0.55 * t.level);
+                state.money += val;
+                state.selectedSlot.tower = null;
+                playKitAudio('click');
+                spawnFloatingText(state.selectedSlot.x, state.selectedSlot.y - 8, `+$${val}`, '#34d399', 36);
                 closeTowerMenu();
+                updateHud();
+            });
+
+            dom.btnStartWave.addEventListener('click', startNextWave);
+            dom.btnPreQuiz.addEventListener('click', () => {
+                playKitAudio('click');
+                openQuizModal(CLINICAL_QUESTIONS.pre);
+            });
+            dom.btnQuizSkip.addEventListener('click', () => {
+                playKitAudio('click');
+                closeQuizModal();
+            });
+            dom.btnQuizContinue.addEventListener('click', () => {
+                playKitAudio('click');
+                closeQuizModal();
+            });
+
+            dom.btnPause.addEventListener('click', () => {
+                if (state.gameEnded) return;
+                state.paused = !state.paused;
+                playKitAudio('click');
+                updateHud();
+            });
+
+            dom.btnSpeed.addEventListener('click', () => {
+                state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
+                playKitAudio('click');
+                updateHud();
+            });
+
+            dom.btnSound.addEventListener('click', () => {
+                try {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.toggleMute === 'function') {
+                        const nowMuted = window.RadPlay.audio.toggleMute();
+                        if (!nowMuted) playKitAudio('click');
+                    } else {
+                        localMutedFallback = !localMutedFallback;
+                    }
+                } catch (_err) {
+                    localMutedFallback = !localMutedFallback;
+                }
+                syncSoundButton();
+            });
+
+            function openHelpModal() {
+                playKitAudio('click');
+                state.paused = true;
+                dom.modalHelp.classList.remove('hidden');
+                updateHud();
             }
-        });
 
-        // Abrir Menú de Mejora / Venta
-        function openTowerMenu(slot) {
-            state.selectedSlot = slot;
-            state.selectedPlacedTower = slot.tower;
-            const t = slot.tower;
-
-            dom.menuTowerName.innerText = t.name;
-            dom.menuTowerLevel.innerText = t.level;
-            dom.menuTowerDps.innerText = Math.round(t.damage * (60 / t.fireRate));
-            dom.menuTowerRange.innerText = `${t.range} px`;
-            
-            const upgradeCost = Math.round(t.cost * 0.8 * t.level);
-            const sellValue = Math.round(t.cost * 0.5 * t.level);
-            dom.menuUpgradeCost.innerText = upgradeCost;
-            dom.menuSellVal.innerText = sellValue;
-
-            dom.towerUpgradeMenu.classList.remove('hidden');
-        }
-
-        function closeTowerMenu() {
-            dom.towerUpgradeMenu.classList.add('hidden');
-            state.selectedSlot = null;
-            state.selectedPlacedTower = null;
-        }
-
-        dom.btnCloseUpgradeMenu.addEventListener('click', closeTowerMenu);
-
-        // Mejorar Torre
-        dom.btnUpgradeTower.addEventListener('click', () => {
-            if (!state.selectedPlacedTower) return;
-            const t = state.selectedPlacedTower;
-            const cost = Math.round(t.cost * 0.8 * t.level);
-
-            if (state.money >= cost) {
-                state.money -= cost;
-                dom.statMoney.innerText = state.money;
-                t.level++;
-                t.damage = Math.round(t.damage * 1.4);
-                t.range += 15;
-                sound.playCoin();
-                openTowerMenu(state.selectedSlot);
-            } else {
-                sound.playAlarm();
+            function closeHelpModal() {
+                dom.modalHelp.classList.add('hidden');
+                if (dom.modalQuiz.classList.contains('hidden')) {
+                    state.paused = false;
+                }
+                updateHud();
             }
-        });
 
-        // Vender Torre
-        dom.btnSellTower.addEventListener('click', () => {
-            if (!state.selectedSlot || !state.selectedPlacedTower) return;
-            const t = state.selectedPlacedTower;
-            const val = Math.round(t.cost * 0.5 * t.level);
-            state.money += val;
-            dom.statMoney.innerText = state.money;
-            state.selectedSlot.tower = null;
-            sound.playCoin();
-            closeTowerMenu();
-        });
+            dom.btnHelp.addEventListener('click', openHelpModal);
+            dom.btnCloseHelp.addEventListener('click', closeHelpModal);
+            dom.btnHelpOk.addEventListener('click', closeHelpModal);
+            dom.btnRestartGame.addEventListener('click', () => {
+                playKitAudio('click');
+                resetGame();
+            });
 
-        // Iniciar Ola
-        dom.btnStartWave.addEventListener('click', () => {
-            if (state.isWaveActive) return;
-            sound.init();
-            state.isWaveActive = true;
-            dom.btnStartWave.classList.add('hidden');
-            prepareWave(state.wave);
-        });
+            window.addEventListener('keydown', ev => {
+                if (ev.key === 'Escape') {
+                    if (!dom.modalHelp.classList.contains('hidden')) {
+                        closeHelpModal();
+                    } else {
+                        state.selectedShopTower = null;
+                        closeTowerMenu();
+                        updateShopAffordability();
+                    }
+                    return;
+                }
+                if (ev.key === ' ' && dom.modalQuiz.classList.contains('hidden') && dom.modalHelp.classList.contains('hidden') && !state.gameEnded) {
+                    ev.preventDefault();
+                    if (state.isWaveActive) {
+                        state.paused = !state.paused;
+                        updateHud();
+                    } else {
+                        startNextWave();
+                    }
+                    return;
+                }
+                const idx = Number(ev.key) - 1;
+                if (idx >= 0 && idx < TOWER_ORDER.length && dom.modalQuiz.classList.contains('hidden') && dom.modalHelp.classList.contains('hidden')) {
+                    selectShopTower(TOWER_ORDER[idx]);
+                }
+            });
 
-        // Velocidad 1x / 2x
-        dom.btnSpeed.addEventListener('click', () => {
-            state.gameSpeed = state.gameSpeed === 1 ? 2 : 1;
-            dom.btnSpeed.innerText = `${state.gameSpeed}x ⏩`;
-        });
+            window.addEventListener('radplay:profile-updated', syncSoundButton);
 
-        // Toggle Sonido
-        dom.btnSound.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
-            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
-        });
-
-        // Fin del Juego (Victoria / Derrota)
-        function handleGameOver(won) {
-            dom.modalGameEnd.classList.remove('hidden');
-            if (won) {
-                dom.endIcon.innerText = '🏆';
-                dom.endTitle.innerText = '¡Guardia Exitosa! Servicio en Orden';
-                dom.endTitle.className = 'text-2xl font-black text-emerald-400 mb-1';
-            } else {
-                dom.endIcon.innerText = '🚨';
-                dom.endTitle.innerText = '¡Colapso del Servicio de Urgencias!';
-                dom.endTitle.className = 'text-2xl font-black text-rose-500 mb-1';
-            }
-            dom.endScore.innerText = `${state.score} pts`;
-            dom.endPatientsCount.innerText = state.totalPatientsAttended;
-            dom.endMoneyLeft.innerText = `$${state.money}`;
-        }
-
-        // Reiniciar
-        dom.btnRestartGame.addEventListener('click', () => {
-            dom.modalGameEnd.classList.add('hidden');
-            state.money = 450;
-            state.lives = 20;
-            state.score = 0;
-            state.wave = 1;
-            state.totalPatientsAttended = 0;
-            state.patients = [];
-            state.projectiles = [];
-            state.isWaveActive = false;
-            TOWER_SLOTS.forEach(s => s.tower = null);
-            dom.statMoney.innerText = state.money;
-            dom.statLives.innerText = state.lives;
-            dom.statScore.innerText = "0 pts";
-            dom.hudWaveText.innerText = "Ola 1 / 8";
-            dom.btnStartWave.classList.remove('hidden');
-            closeTowerMenu();
-        });
-
-        // Inicialización
-        window.addEventListener('DOMContentLoaded', () => {
-            mainLoop();
-        });
+            // --- INICIALIZACIÓN ---
+            window.addEventListener('DOMContentLoaded', () => {
+                try {
+                    window.RadPlay?.shell?.mount({
+                        gameId: GAME_ID,
+                        title: 'Imaging Tower Defense (ALARA)',
+                        modality: 'ALARA • Física • RM',
+                        showElo: false
+                    });
+                } catch (_err) {
+                    // Continuar si shell no está disponible.
+                }
+                buildShop();
+                buildManual();
+                syncSoundButton();
+                updateHud();
+                showToast('Turno de Radioprotección', 'Instala defensas (teclas 1–6) o pulsa Reto Pre-Guardia (+$80).', '');
+                if (!state.loopStarted) {
+                    state.loopStarted = true;
+                    requestAnimationFrame(mainLoop);
+                }
+            });
+        })();
     </script>
 </body>
 </html>

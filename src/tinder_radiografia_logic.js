@@ -10,7 +10,7 @@ export const RX_ITEMS = [
     centralRay: 'RC perpendicular a T7 · DFRI 180 cm',
     axisType: 'frontal',
     protocolType: 'standard',
-    imageUrl: '/src/assets/images/rx_torax_pa_1797550908198.jpg',
+    imageUrl: './src/assets/images/rx_torax_pa_1797550908198.jpg',
     distractors: [
       { label: 'Tórax Lateral Izq.', detail: 'Lateral estricto · espacio retroesternal' },
       { label: 'Abdomen Simple AP', detail: 'Supino · crestas ilíacas (L4)' },
@@ -24,7 +24,7 @@ export const RX_ITEMS = [
     centralRay: 'RC perpendicular a 3.ª articulación MCF',
     axisType: 'frontal',
     protocolType: 'standard',
-    imageUrl: '/src/assets/images/rx_mano_pa_1797550907919.jpg',
+    imageUrl: './src/assets/images/rx_mano_pa_1797550907919.jpg',
     distractors: [
       { label: 'Mano Oblicua 45°', detail: 'PA Oblicua 45° (en abanico)' },
       { label: 'Tobillo Mortaja', detail: 'AP Rot. Interna 15°–20°' },
@@ -38,7 +38,7 @@ export const RX_ITEMS = [
     centralRay: 'RC 5 cm superior al CAE',
     axisType: 'lateral_oblique',
     protocolType: 'standard',
-    imageUrl: '/src/assets/images/rx_craneo_lat_1797550908114.jpg',
+    imageUrl: './src/assets/images/rx_craneo_lat_1797550908114.jpg',
     distractors: [
       { label: 'Proyección de Towne', detail: 'AP Axial · 30° Caudal' },
       { label: 'Proyección de Waters', detail: 'Occipitomentoniana · LOM 37°' },
@@ -52,7 +52,7 @@ export const RX_ITEMS = [
     centralRay: 'RC perpendicular a crestas ilíacas (L4)',
     axisType: 'frontal',
     protocolType: 'standard',
-    imageUrl: '/src/assets/images/rx_abdomen_ap_1797550908837.jpg',
+    imageUrl: './src/assets/images/rx_abdomen_ap_1797550908837.jpg',
     distractors: [
       { label: 'Tórax PA', detail: 'Posteroanterior · DFRI 180 cm' },
       { label: 'Col. Cervical Lateral', detail: 'Lateral bipedestación · C1–T1' },
@@ -66,7 +66,7 @@ export const RX_ITEMS = [
     centralRay: 'RC emergiendo en acantión · LOM 37°',
     axisType: 'frontal',
     protocolType: 'special',
-    imageUrl: '/src/assets/images/rx_waters_spn_1797550908648.jpg',
+    imageUrl: './src/assets/images/rx_waters_spn_1797550908648.jpg',
     distractors: [
       { label: 'Proyección de Towne', detail: 'AP Axial · 30° Caudal' },
       { label: 'Cráneo Lateral', detail: 'Lateral estricto · silla turca' },
@@ -80,7 +80,7 @@ export const RX_ITEMS = [
     centralRay: 'RC 2,5 cm bajo apófisis coracoides',
     axisType: 'frontal',
     protocolType: 'special',
-    imageUrl: '/src/assets/images/rx_hombro_ap_1797550910400.jpg',
+    imageUrl: './src/assets/images/rx_hombro_ap_1797550910400.jpg',
     distractors: [
       { label: 'Hombro en Y Escapular', detail: 'Lateral escapular · Neer 45°–60° OAA' },
       { label: 'Tobillo Mortaja', detail: 'AP Rot. Interna 15°–20°' },
@@ -94,7 +94,7 @@ export const RX_ITEMS = [
     centralRay: 'RC 30° caudal a LOM · 6 cm sobre glabela',
     axisType: 'frontal',
     protocolType: 'special',
-    imageUrl: '/src/assets/images/proj_towne.jpg',
+    imageUrl: './src/assets/images/proj_towne.jpg',
     distractors: [
       { label: 'Proyección de Waters', detail: 'Occipitomentoniana · senos maxilares' },
       { label: 'Cráneo Lateral', detail: 'Perfil estricto · silla turca' },
@@ -108,7 +108,7 @@ export const RX_ITEMS = [
     centralRay: 'RC perpendicular a T7 en línea medioaxilar',
     axisType: 'lateral_oblique',
     protocolType: 'standard',
-    imageUrl: '/src/assets/images/proj_torax_lat.jpg',
+    imageUrl: './src/assets/images/proj_torax_lat.jpg',
     distractors: [
       { label: 'Tórax PA', detail: 'Posteroanterior · clavículas equidistantes' },
       { label: 'Col. Cervical Lateral', detail: 'Lateral bipedestación · RC a C4' },
@@ -122,7 +122,7 @@ export const RX_ITEMS = [
     centralRay: 'RC perpendicular a 3.ª articulación MCF',
     axisType: 'lateral_oblique',
     protocolType: 'special',
-    imageUrl: '/src/assets/images/proj_mano_oblicua.jpg',
+    imageUrl: './src/assets/images/proj_mano_oblicua.jpg',
     distractors: [
       { label: 'Mano PA', detail: 'Posteroanterior plana sin rotación' },
       { label: 'Hombro AP (Rot. Ext.)', detail: 'Troquíter de perfil lateral' },
@@ -136,7 +136,7 @@ export const RX_ITEMS = [
     centralRay: 'RC horizontal dirigido a C4',
     axisType: 'lateral_oblique',
     protocolType: 'standard',
-    imageUrl: '/src/assets/images/proj_cervical_lat.jpg',
+    imageUrl: './src/assets/images/proj_cervical_lat.jpg',
     distractors: [
       { label: 'Cráneo Lateral', detail: 'RC 5 cm superior al CAE' },
       { label: 'Tórax Lateral Izq.', detail: 'RC a T7 · espacio retroesternal' },
@@ -150,7 +150,7 @@ export const RX_ITEMS = [
     centralRay: 'RC equidistante entre ambos maléolos',
     axisType: 'lateral_oblique',
     protocolType: 'special',
-    imageUrl: '/src/assets/images/proj_tobillo_mortaja.jpg',
+    imageUrl: './src/assets/images/proj_tobillo_mortaja.jpg',
     distractors: [
       { label: 'Mano Oblicua 45°', detail: 'PA Oblicua 45° · metacarpianos' },
       { label: 'Hombro AP (Rot. Ext.)', detail: 'Cabeza humeral despejada' },
@@ -164,7 +164,7 @@ export const RX_ITEMS = [
     centralRay: 'RC tangencial al cuerpo escapular (45°–60° OAA)',
     axisType: 'lateral_oblique',
     protocolType: 'special',
-    imageUrl: '/src/assets/images/proj_hombro_y.jpg',
+    imageUrl: './src/assets/images/proj_hombro_y.jpg',
     distractors: [
       { label: 'Hombro AP (Rot. Ext.)', detail: 'AP Rotación Externa · troquíter' },
       { label: 'Tórax Lateral Izq.', detail: 'Esternón de perfil · DFRI 180 cm' },

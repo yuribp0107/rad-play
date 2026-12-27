@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Angry Photons: Catapulta Radiológica</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020617'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23f97316'/%3E%3Cpath d='M11 13l4 2M21 13l-4 2' stroke='%23020617' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M12 20h8' stroke='%23020617' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
         body {
             font-family: 'Nunito', sans-serif;
@@ -22,7 +23,8 @@
         .wood-pattern {
             background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
         }
-    </style>
+        body > .rp-topbar { flex-shrink: 0; }
+</style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between select-none">
 
@@ -135,6 +137,15 @@
     </main>
 
     <!-- MOTOR DEL JUEGO COMPLETO -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script>
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        window.RadPlay.shell.mount({"gameId": "angry_photons_catapult", "title": "Angry Photons", "modality": "Física • Arcade", "showElo": false});
+      }
+    </script>
     <script>
     /* ==========================================================================
        ANGRY PHOTONS: RADIOLOGICAL CATAPULT

@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Pediatric Rad Patrol | Urgencias Pediátricas & Cuerpos Extraños</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='none' stroke='%23fb7185' stroke-width='3'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Monitor Pediátrico PACS */
@@ -82,7 +81,7 @@
         <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">CASO:</span>
-                <span id="stat-case-idx" class="text-blue-400 font-bold">1 / 8</span>
+                <span id="stat-case-idx" class="text-blue-400 font-bold">1 / 10</span>
             </div>
 
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
@@ -108,7 +107,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (VISOR RX BIPROYECCIÓN + CONSOLA DE TRIAGE VITAL) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: VISOR RADIOLÓGICO PEDIÁTRICO BIPROYECCIÓN (AP & LATERAL) -->
         <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -185,29 +184,45 @@
                         1. Signo Radiológico / Hallazgo Principal
                     </label>
                     <div class="grid grid-cols-2 gap-1.5">
-                        <button data-sign="double_halo" class="btn-sign py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition btn-sign-active bg-blue-950 border-blue-500 text-blue-300 font-bold">
+                        <button data-sign="double_halo" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition btn-sign-active bg-blue-950 border-blue-500 text-blue-300 font-bold">
                             <span class="font-bold block text-red-400">Signo Doble Halo / Escalón</span>
                             <span class="text-[10px] text-slate-400">Pila de Botón en Esófago</span>
                         </button>
-                        <button data-sign="coin_coronal" class="btn-sign py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                        <button data-sign="coin_coronal" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
                             <span class="font-bold block text-emerald-400">Moneda en Plano Coronal</span>
                             <span class="text-[10px] text-slate-400">Cara plana en AP (Esófago)</span>
                         </button>
-                        <button data-sign="air_trapping" class="btn-sign py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                        <button data-sign="air_trapping" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
                             <span class="font-bold block text-amber-400">Atrapamiento Aéreo Unilateral</span>
                             <span class="text-[10px] text-slate-400">Cuerpo Extraño Bronquial</span>
                         </button>
-                        <button data-sign="doughnut_target" class="btn-sign py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                        <button data-sign="doughnut_target" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
                             <span class="font-bold block text-purple-400">Signo del Donut / Diana</span>
                             <span class="text-[10px] text-slate-400">Intususcepción / Invaginación</span>
                         </button>
-                        <button data-sign="torus_buckle" class="btn-sign py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                        <button data-sign="torus_buckle" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
                             <span class="font-bold block text-cyan-400">Fractura en Rodete (Torus)</span>
                             <span class="text-[10px] text-slate-400">Abombamiento de Cortical</span>
                         </button>
-                        <button data-sign="multiple_magnets" class="btn-sign py-2.5 px-3 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                        <button data-sign="multiple_magnets" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
                             <span class="font-bold block text-rose-400">Múltiples Imanes Adheridos</span>
                             <span class="text-[10px] text-slate-400">Riesgo Perforación Asas</span>
+                        </button>
+                        <button data-sign="epiglottitis_thumb" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-orange-400">Signo del Pulgar</span>
+                            <span class="text-[10px] text-slate-400">Epiglotitis en Lateral</span>
+                        </button>
+                        <button data-sign="croup_steeple" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-sky-400">Signo del Campanario (Steeple)</span>
+                            <span class="text-[10px] text-slate-400">Estrechamiento Subglótico</span>
+                        </button>
+                        <button data-sign="greenstick_fx" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-teal-400">Fractura en Tallo Verde</span>
+                            <span class="text-[10px] text-slate-400">Cortical rota + opuesta curva</span>
+                        </button>
+                        <button data-sign="double_bubble" class="btn-sign py-2 px-2.5 rounded-lg bg-slate-900 border border-slate-800 text-left text-xs text-slate-300 hover:bg-slate-800 transition">
+                            <span class="font-bold block text-yellow-400">Signo de la Doble Burbuja</span>
+                            <span class="text-[10px] text-slate-400">Atresia Duodenal Neonatal</span>
                         </button>
                     </div>
                 </div>
@@ -217,15 +232,18 @@
                     <label class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5 mono-console">
                         2. Localización Anatómica Confirmada
                     </label>
-                    <div class="grid grid-cols-3 gap-1.5 text-center">
+                    <div class="grid grid-cols-2 gap-1.5 text-center">
                         <button data-loc="esophagus" class="btn-loc py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800 btn-loc-active bg-blue-950 border-blue-500 text-blue-300">
                             Esófago Proximal
                         </button>
                         <button data-loc="trachea" class="btn-loc py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800">
-                            Tráquea / Bronquio
+                            Vía Aérea / Tráquea
                         </button>
                         <button data-loc="intestine" class="btn-loc py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800">
-                            Tracto Intestinal / Fosa
+                            Tracto Intestinal / Abdomen
+                        </button>
+                        <button data-loc="extremity" class="btn-loc py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300 hover:bg-slate-800">
+                            Extremidad / Hueso
                         </button>
                     </div>
                 </div>
@@ -241,6 +259,9 @@
                         <option value="rigid_bronchoscopy">🩺 BRONCOSCOPÍA RÍGIDA URGENTE BAJO ANESTESIA GENERAL</option>
                         <option value="ortho_splint">🦴 INMOVILIZACIÓN CON VALVA / YESO ANTEBRAQUIAL (4 SEMANAS)</option>
                         <option value="laparotomy_stat">🔪 LAPAROTOMÍA EXPLORADORA DE URGENCIA POR RIESGO DE PERFORACIÓN</option>
+                        <option value="airway_secure">🫁 ASEGURAR VÍA AÉREA EN PABELLÓN + ANTIBIOTERAPIA IV (NO ABATELENGUAS)</option>
+                        <option value="medical_croup">💨 DEXAMETASONA + ADRENALINA NEBULIZADA Y OBSERVACIÓN RESPIRATORIA</option>
+                        <option value="ng_surgery">🛠️ SONDA NASOGÁSTRICA, REHIDRATACIÓN Y CIRUGÍA PEDIÁTRICA (DUODENODUODENOSTOMÍA)</option>
                         <option value="spontaneous_passage">⏳ OBSERVACIÓN Y CONTROL RADIOLÓGICO AMBULATORIO (TRÁNSITO ESPONTÁNEO)</option>
                     </select>
                 </div>
@@ -342,6 +363,20 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-blue-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Guardia Pediátrica Finalizada</h3>
+            <p id="summary-stats" class="text-xs text-cyan-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-wider">Nueva Guardia</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
     <!-- SCRIPT DE AUDIO Y LÓGICA DE JUEGO -->
     <script>
@@ -483,7 +518,7 @@
                 title: "Caída de su altura sobre mano extendida (FOOSH)",
                 desc: "Dolor e inflamación moderada en muñeca derecha tras caída en el patio escolar. Cortical metafisaria radial con leve abombamiento.",
                 correctSign: "torus_buckle",
-                correctLoc: "intestine", // fosa/extremidad
+                correctLoc: "extremity",
                 correctAction: "ortho_splint",
                 vitalTime: "MANEJO ORTOPÉDICO ESTÁNDAR",
                 pearl: "La fractura en rodete o Torus (buckle fracture) es una lesión por compresión axial exclusiva de la infancia debido a la plasticidad del hueso inmaduro. El tratamiento es conservador mediante inmovilización con férula o valva antebraquial durante 3 a 4 semanas, con excelente pronóstico.",
@@ -503,6 +538,62 @@
                 pearl: "La ingesta de dos o más imanes es una emergencia quirúrgica catastrófica. Los imanes se atraen magnéticamente a través de paredes de asas intestinales distintas, atrapando la mucosa entre ellos. La compresión genera necrosis por isquemia, perforación intestinal, fístula entérica y sepsis.",
                 apType: "magnets_ap",
                 latType: "magnets_lat"
+            },
+            {
+                id: "PED-707",
+                badgeCategory: "VÍA AÉREA CRÍTICA",
+                age: "5 años",
+                title: "Epiglotitis Aguda (Posición en Trípode)",
+                desc: "Fiebre alta brusca, odinofagia intensa, voz apagada y babeo. En la radiografía lateral de cuello de partes blandas se evidencia marcado engrosamiento edematoso de la epiglotis.",
+                correctSign: "epiglottitis_thumb",
+                correctLoc: "trachea",
+                correctAction: "airway_secure",
+                vitalTime: "EMERGENCIA VÍA AÉREA: NO AGITAR",
+                pearl: "El signo del pulgar en la RX lateral de cuello traduce edema supraglótico grave (clásicamente H. influenzae tipo b o estreptococo). Nunca uses bajalenguas ni acuestes al niño; se debe asegurar la vía aérea en pabellón con equipo entrenado.",
+                apType: "epiglottitis_ap",
+                latType: "epiglottitis_lat"
+            },
+            {
+                id: "PED-708",
+                badgeCategory: "VÍA AÉREA SUPERIOR",
+                age: "18 meses",
+                title: "Crup Viral (Laringotraqueobronquitis)",
+                desc: "Tos perruna metálica, disfonía y estridor inspiratorio leve de predominio nocturno tras cuadro catarral de 48 horas. En la RX AP cervical destaca afinamiento cónico simétrico bajo la glotis.",
+                correctSign: "croup_steeple",
+                correctLoc: "trachea",
+                correctAction: "medical_croup",
+                vitalTime: "URGENCIA MÉDICA: DEXAMETASONA",
+                pearl: "El signo del campanario o de la torre (steeple sign) en RX AP cervical refleja el edema de la mucosa subglótica que estrecha la tráquea en forma de lápiz afilado. El manejo es médico con corticoides sistémicos y adrenalina nebulizada si hay estridor en reposo.",
+                apType: "croup_ap",
+                latType: "croup_lat"
+            },
+            {
+                id: "PED-709",
+                badgeCategory: "TRAUMATOLOGÍA INFANTIL",
+                age: "7 años",
+                title: "Fractura de Antebrazo en Tallo Verde",
+                desc: "Caída desde bicicleta con deformidad angular del radio distal. En el estudio radiográfico se aprecia rotura de la cortical convexa y curvatura plástica intacta en la cortical opuesta.",
+                correctSign: "greenstick_fx",
+                correctLoc: "extremity",
+                correctAction: "ortho_splint",
+                vitalTime: "REDUCCIÓN + INMOVILIZACIÓN",
+                pearl: "En la fractura en tallo verde una cortical falla por tensión mientras la cortical opuesta permanece íntegra con deformación plástica. Por su inestabilidad angular suele requerir moldeado cuidadoso bajo analgesia y yeso antebraquial.",
+                apType: "greenstick_ap",
+                latType: "greenstick_lat"
+            },
+            {
+                id: "PED-710",
+                badgeCategory: "CIRUGÍA NEONATAL",
+                age: "Recién nacido (2 días)",
+                title: "Atresia Duodenal Neonatal (Vómitos Biliosos)",
+                desc: "Neonato con vómitos biliosos precoces y antecedente de polihidramnios materno (trisomía 21). La RX toracoabdominal muestra dos grandes colecciones gaseosas con ausencia de aire distal.",
+                correctSign: "double_bubble",
+                correctLoc: "intestine",
+                correctAction: "ng_surgery",
+                vitalTime: "URGENCIA NEONATAL: DESCOMPRIMIR",
+                pearl: "El signo de la doble burbuja corresponde a la cámara gástrica y el bulbo duodenal dilatados por obstrucción completa, sin gas intestinal distal. Ante sospecha, descomprime con sonda nasogástrica y deriva a cirugía pediátrica.",
+                apType: "double_bubble_ap",
+                latType: "double_bubble_lat"
             }
         ];
 
@@ -511,6 +602,8 @@
         let score = 0;
         let correctCount = 0;
         let totalCount = 0;
+        let missedItems = [];
+        let sessionRecorded = false;
 
         let activeProjection = "AP";
         let isInverted = false;
@@ -562,6 +655,14 @@
                 drawWristPediatric(w, h, activeProjection);
             } else if (c.apType.includes("magnets")) {
                 drawAbdomenMagnets(w, h);
+            } else if (c.apType.includes("epiglottitis")) {
+                drawEpiglottitis(w, h, activeProjection);
+            } else if (c.apType.includes("croup")) {
+                drawCroup(w, h, activeProjection);
+            } else if (c.apType.includes("greenstick")) {
+                drawGreenstick(w, h, activeProjection);
+            } else if (c.apType.includes("double_bubble")) {
+                drawDoubleBubble(w, h);
             }
             ctx.restore();
 
@@ -747,6 +848,122 @@
             }
         }
 
+        // Epiglotitis aguda (Signo del pulgar en lateral)
+        function drawEpiglottitis(w, h, proj) {
+            const cx = w / 2, cy = h / 2;
+            ctx.fillStyle = isInverted ? "#cbd5e1" : "#1e293b";
+            ctx.fillRect(cx - w * 0.3, cy - h * 0.38, w * 0.6, h * 0.76);
+            // Columna cervical
+            ctx.fillStyle = isInverted ? "#475569" : "#94a3b8";
+            for (let i = 0; i < 6; i++) {
+                ctx.fillRect(cx + 15, cy - 120 + i * 42, 46, 32);
+            }
+            // Columna aérea faríngea/traqueal
+            ctx.fillStyle = isInverted ? "#f8fafc" : "#020408";
+            if (proj === "LAT") {
+                ctx.fillRect(cx - 35, cy - 130, 34, 270);
+                // Epiglotis tumefacta en forma de pulgar
+                ctx.fillStyle = isInverted ? "#0f172a" : "#e2e8f0";
+                ctx.beginPath();
+                ctx.ellipse(cx - 28, cy - 20, 22, 36, 0.25, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isInverted ? "#334155" : "#94a3b8";
+                ctx.font = "bold 11px monospace";
+                ctx.fillText("SIGNO DEL PULGAR", cx - 105, cy - 68);
+            } else {
+                ctx.fillRect(cx - 16, cy - 130, 32, 260);
+                ctx.fillStyle = isInverted ? "#334155" : "#cbd5e1";
+                ctx.font = "bold 10px monospace";
+                ctx.fillText("CAMBIA A LATERAL (PERFIL)", cx - 72, cy + 165);
+            }
+        }
+
+        // Crup viral (Signo del campanario en AP)
+        function drawCroup(w, h, proj) {
+            const cx = w / 2, cy = h / 2;
+            ctx.fillStyle = isInverted ? "#cbd5e1" : "#1e293b";
+            ctx.fillRect(cx - w * 0.34, cy - h * 0.38, w * 0.68, h * 0.76);
+            ctx.fillStyle = isInverted ? "#f8fafc" : "#020408";
+            if (proj === "AP") {
+                // Tráquea inferior normal
+                ctx.fillRect(cx - 18, cy + 10, 36, 140);
+                // Afinamiento cónico subglótico (campanario)
+                ctx.beginPath();
+                ctx.moveTo(cx - 18, cy + 12);
+                ctx.lineTo(cx - 4, cy - 78);
+                ctx.lineTo(cx + 4, cy - 78);
+                ctx.lineTo(cx + 18, cy + 12);
+                ctx.closePath();
+                ctx.fill();
+                // Orofaringe normal superior
+                ctx.fillRect(cx - 26, cy - 135, 52, 42);
+                ctx.fillStyle = isInverted ? "#334155" : "#38bdf8";
+                ctx.font = "bold 11px monospace";
+                ctx.fillText("CAMPANARIO / STEEPLE", cx - 64, cy - 148);
+            } else {
+                ctx.fillRect(cx - 22, cy - 125, 44, 250);
+                ctx.fillStyle = isInverted ? "#334155" : "#cbd5e1";
+                ctx.font = "bold 10px monospace";
+                ctx.fillText("CAMBIA A AP PARA VER STEEPLE", cx - 80, cy + 155);
+            }
+        }
+
+        // Fractura en tallo verde de radio
+        function drawGreenstick(w, h, proj) {
+            const cx = w / 2, cy = h / 2;
+            ctx.strokeStyle = isInverted ? "#0f172a" : "#f8fafc";
+            ctx.lineWidth = 18;
+            ctx.lineCap = "round";
+            // Cúbito íntegro paralelo
+            ctx.beginPath();
+            ctx.moveTo(cx + 35, cy + 145);
+            ctx.quadraticCurveTo(cx + 30, cy, cx + 28, cy - 110);
+            ctx.stroke();
+            // Radio angulado con cortical convexa rota
+            ctx.beginPath();
+            ctx.moveTo(cx - 32, cy + 145);
+            ctx.quadraticCurveTo(cx - 60, cy, cx - 22, cy - 110);
+            ctx.stroke();
+            // Discontinuidad cortical en el lado convexo
+            ctx.strokeStyle = isInverted ? "#f8fafc" : "#020408";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(cx - 62, cy - 6);
+            ctx.lineTo(cx - 42, cy - 4);
+            ctx.stroke();
+            if (proj === "LAT") {
+                ctx.fillStyle = isInverted ? "#334155" : "#38bdf8";
+                ctx.font = "bold 10px monospace";
+                ctx.fillText("ANGULACIÓN CORTICAL UNILATERAL", cx - 88, cy + 178);
+            }
+        }
+
+        // Atresia duodenal neonatal (Doble burbuja sin aire distal)
+        function drawDoubleBubble(w, h) {
+            const cx = w / 2, cy = h / 2;
+            // Silueta abdomen neonatal opaco sin gas distal
+            ctx.fillStyle = isInverted ? "#cbd5e1" : "#334155";
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + 10, w * 0.42, h * 0.36, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Burbuja 1: Estómago (izquierda del paciente -> derecha en pantalla)
+            ctx.fillStyle = isInverted ? "#f8fafc" : "#020408";
+            ctx.strokeStyle = isInverted ? "#0f172a" : "#e2e8f0";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.ellipse(cx + 42, cy - 35, 58, 46, -0.15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            // Burbuja 2: Bulbo duodenal (más pequeño, a la derecha del paciente)
+            ctx.beginPath();
+            ctx.ellipse(cx - 42, cy - 18, 36, 30, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = isInverted ? "#334155" : "#94a3b8";
+            ctx.font = "bold 10px monospace";
+            ctx.fillText("SIN GAS DISTAL", cx - 42, cy + 85);
+        }
+
         // --- SISTEMA DE LUPA PEDIÁTRICA ---
         let lastMouseX = null;
         let lastMouseY = null;
@@ -900,16 +1117,62 @@
             if (isLocCorrect) points += 40;
             if (isActionCorrect) points += 50;
 
+            const signLabels = {
+                "double_halo": "Signo Doble Halo / Escalón",
+                "coin_coronal": "Moneda en Plano Coronal",
+                "air_trapping": "Atrapamiento Aéreo Unilateral",
+                "doughnut_target": "Signo del Donut / Diana",
+                "torus_buckle": "Fractura en Rodete (Torus)",
+                "multiple_magnets": "Múltiples Imanes Adheridos",
+                "epiglottitis_thumb": "Signo del Pulgar (Epiglotitis)",
+                "croup_steeple": "Signo del Campanario (Crup)",
+                "greenstick_fx": "Fractura en Tallo Verde",
+                "double_bubble": "Signo de la Doble Burbuja"
+            };
+            const locLabels = {
+                "esophagus": "Esófago Proximal",
+                "trachea": "Vía Aérea / Tráquea",
+                "intestine": "Tracto Intestinal / Abdomen",
+                "extremity": "Extremidad / Hueso"
+            };
+            const actionLabels = {
+                "endoscopy_stat": "Extracción Endoscópica Inmediata (<2h)",
+                "pneumatic_reduction": "Reducción Neumática / Hidrostática",
+                "rigid_bronchoscopy": "Broncoscopía Rígida Urgente",
+                "ortho_splint": "Inmovilización con Valva Ortopédica",
+                "laparotomy_stat": "Laparotomía Exploradora Urgente",
+                "airway_secure": "Asegurar Vía Aérea en Pabellón + ATB IV",
+                "medical_croup": "Dexametasona + Adrenalina Nebulizada",
+                "ng_surgery": "SNG + Cirugía Neonatal (Duodenoduodenostomía)",
+                "spontaneous_passage": "Observación y Tránsito Espontáneo"
+            };
+
             if (isAllPerfect) {
                 correctCount++;
-                soundEngine.playSuccess();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                    else soundEngine.playSuccess();
+                }
                 document.getElementById('feedback-result-title').textContent = "¡Triage Pediátrico que Salva Vidas!";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
                 document.getElementById('feedback-icon').textContent = "✓";
                 document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
                 document.getElementById('feedback-points').textContent = "+150 PUNTOS DE RADIOLOGÍA PEDIÁTRICA";
             } else {
-                soundEngine.playAlarm();
+                const diffs = [];
+                if (!isSignCorrect) diffs.push(`signo (${signLabels[selectedSign] || selectedSign})`);
+                if (!isLocCorrect) diffs.push(`ubicación (${locLabels[selectedLoc] || selectedLoc})`);
+                if (!isActionCorrect) diffs.push(`conducta (${actionLabels[chosenAction] || chosenAction})`);
+                missedItems.push({
+                    title: `${c.id}: ${c.title}`,
+                    yourAnswer: diffs.join(', '),
+                    correctAnswer: `${signLabels[c.correctSign]} · ${locLabels[c.correctLoc]} · ${actionLabels[c.correctAction]}`,
+                    note: c.pearl
+                });
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                    else soundEngine.playAlarm();
+                }
                 document.getElementById('feedback-result-title').textContent = "Error de Triage en Paciente Infantil";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
                 document.getElementById('feedback-icon').textContent = "⚠";
@@ -922,36 +1185,59 @@
             document.getElementById('stat-score').textContent = `${score} pts`;
             document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
 
-            const signLabels = {
-                "double_halo": "Signo Doble Halo / Escalón",
-                "coin_coronal": "Moneda en Plano Coronal",
-                "air_trapping": "Atrapamiento Aéreo Unilateral",
-                "doughnut_target": "Signo del Donut / Diana",
-                "torus_buckle": "Fractura en Rodete (Torus)",
-                "multiple_magnets": "Múltiples Imanes Adheridos"
-            };
             document.getElementById('feedback-sign-status').textContent = signLabels[c.correctSign];
-            
-            const locLabels = {
-                "esophagus": "Esófago Proximal",
-                "trachea": "Tráquea / Bronquio",
-                "intestine": "Tracto Intestinal / Fosa"
-            };
             document.getElementById('feedback-loc-status').textContent = locLabels[c.correctLoc];
-
-            const actionLabels = {
-                "endoscopy_stat": "Extracción Endoscópica Inmediata (<2h)",
-                "pneumatic_reduction": "Reducción Neumática / Hidrostática",
-                "rigid_bronchoscopy": "Broncoscopía Rígida Urgente",
-                "ortho_splint": "Inmovilización con Valva Ortopédica",
-                "laparotomy_stat": "Laparotomía Exploradora Urgente",
-                "spontaneous_passage": "Observación y Tránsito Espontáneo"
-            };
             document.getElementById('feedback-action-status').textContent = actionLabels[c.correctAction];
             document.getElementById('feedback-pearl').textContent = c.pearl;
 
             document.getElementById('modal-feedback').classList.remove('hidden');
         });
+
+        function resetShift() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            score = 0;
+            correctCount = 0;
+            totalCount = 0;
+            missedItems = [];
+            sessionRecorded = false;
+            document.getElementById('stat-score').textContent = '0 pts';
+            document.getElementById('stat-accuracy').textContent = '100%';
+            loadCase(0);
+        }
+
+        function finishShift() {
+            const total = CASES.length;
+            const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!sessionRecorded) {
+                sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('pediatric_rad_patrol', {
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Guardia Pediátrica Finalizada',
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: missedItems,
+                    pearl: 'Recuerda Image Gently: en urgencias pediátricas prioriza la mínima dosis y la proyección correcta (AP + lateral en cuerpos extraños para distinguir doble halo / escalón en pila de botón vs moneda).',
+                    onReplay: resetShift
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${score} pts • Precisión: ${accuracy}% (${correctCount}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetShift);
 
         // Siguiente caso
         document.getElementById('btn-next-case').addEventListener('click', () => {
@@ -959,14 +1245,18 @@
             if (currentCaseIdx < CASES.length - 1) {
                 loadCase(currentCaseIdx + 1);
             } else {
-                alert(`🎉 ¡Completaste todos los Casos de Urgencias Pediátricas!\nPuntaje Total: ${score} pts\nPrecisión de Triage: ${Math.round((correctCount / totalCount) * 100)}%`);
-                loadCase(0);
+                finishShift();
             }
         });
 
         // Utilidades: Sonido & Manual
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEngine.enabled = !soundEngine.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                soundEngine.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                soundEngine.enabled = !soundEngine.enabled;
+            }
             document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
         });
         document.getElementById('btn-pediatric-manual').addEventListener('click', () => {
@@ -978,6 +1268,14 @@
 
         // Iniciar
         setTimeout(() => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'pediatric_rad_patrol',
+                title: 'Pediatric Rad Patrol',
+                modality: 'Pediatría • RX/US',
+                showElo: false
+            });
+            soundEngine.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
             resizeCanvas();
             loadCase(0);
         }, 100);

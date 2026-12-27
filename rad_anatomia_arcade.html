@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RadAnatomía Arcade - Mini Juegos de Imagenología</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23030712'/%3E%3Crect x='9' y='7' width='14' height='18' rx='3' fill='none' stroke='%2306b6d4' stroke-width='2.2'/%3E%3Cpath d='M12 13h8M12 17h8M12 21h5' stroke='%2338bdf8' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
+    body > .rp-topbar { flex-shrink: 0; }
     .game-tab {
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -118,8 +121,9 @@
     }
   </style>
 </head>
-<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+<body class="bg-transparent text-[var(--foreground)] antialiased select-none font-sans min-h-screen flex flex-col">
 
+  <main class="p-2 flex-1">
   <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
     
     <!-- Header PACS Estilo Médico -->
@@ -408,7 +412,22 @@
     </footer>
 
   </div>
+  </main>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
+  <script>
+    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+      window.RadPlay.shell.mount({
+        gameId: 'rad_anatomia_arcade',
+        title: 'RadAnatomía Arcade',
+        modality: 'Anatomía • RX',
+        showElo: false
+      });
+    }
+  </script>
   <script>
     // Theme Fallback para visualización directa en navegador externo
     (function checkThemeFallback() {

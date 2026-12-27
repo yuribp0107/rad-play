@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PET-CT SUV Blaster | Fusión Metabólica 18F-FDG & Oncología Molecular</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2394a3b8' stroke-width='3'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23f59e0b'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fef08a'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Monitor PET-CT Fusion */
@@ -81,7 +80,7 @@
         <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">CASO:</span>
-                <span id="stat-case-idx" class="text-purple-400 font-bold">1 / 8</span>
+                <span id="stat-case-idx" class="text-purple-400 font-bold">1 / 10</span>
             </div>
 
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
@@ -107,7 +106,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (VISOR DE FUSIÓN TC + PET + CONSOLA DE MEDICIÓN SUV) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: PANTALLA DE FUSIÓN MULTIMODALIDAD (TC ANATÓMICO + PET METABÓLICO) -->
         <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -330,7 +329,7 @@
                 <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
                     <span class="font-bold text-purple-400 block mb-1">¿QUÉ ES EL SUV (Standardized Uptake Value)?:</span>
                     <p class="text-slate-400 mb-1">
-                        Es la concentración de radiactividad en el tejido ($\text{kBq/mL}$) corregida por la dosis inyectada y el peso del paciente:
+                        Es la concentración de radiactividad en el tejido (kBq/mL) corregida por la dosis inyectada y el peso del paciente:
                     </p>
                     <p class="font-mono text-purple-300">SUV = (Actividad tisular / Dosis inyectada) × Peso corporal</p>
                 </div>
@@ -339,8 +338,8 @@
                     <span class="font-bold text-purple-400 block mb-1">ESCALA INTERNACIONAL DE DEAUVILLE (Linfoma):</span>
                     <ul class="list-disc pl-4 space-y-1.5 text-slate-400">
                         <li><strong class="text-emerald-400">Puntaje 1:</strong> Sin captación de FDG.</li>
-                        <li><strong class="text-emerald-300">Puntaje 2:</strong> Captación $\le$ al pool sanguíneo mediastínico (Aorta). Negativo.</li>
-                        <li><strong class="text-amber-400">Puntaje 3:</strong> Captación $>$ pool sanguíneo pero $\le$ parénquima hepático. Respuesta favorable.</li>
+                        <li><strong class="text-emerald-300">Puntaje 2:</strong> Captación ≤ al pool sanguíneo mediastínico (Aorta). Negativo.</li>
+                        <li><strong class="text-amber-400">Puntaje 3:</strong> Captación &gt; pool sanguíneo pero ≤ parénquima hepático. Respuesta favorable.</li>
                         <li><strong class="text-orange-400">Puntaje 4:</strong> Captación moderadamente mayor que el hígado. Positivo (enfermedad activa).</li>
                         <li><strong class="text-rose-500">Puntaje 5:</strong> Captación marcadamente superior al hígado (o nuevas lesiones). Positivo / Progresión.</li>
                     </ul>
@@ -350,13 +349,27 @@
                     <span class="font-bold text-purple-400 block mb-1">PITFALLS Y CAPTACIONES FISIOLÓGICAS:</span>
                     <ul class="list-disc pl-4 space-y-1 text-slate-400">
                         <li><strong>Cerebro y Miocardio:</strong> Consumo ávido fisiológico de glucosa.</li>
-                        <li><strong>Riñones y Vejiga:</strong> Eliminación normal por filtración urinaria ($SUV > 20$).</li>
+                        <li><strong>Riñones y Vejiga:</strong> Eliminación normal por filtración urinaria (SUV &gt; 20).</li>
                         <li><strong>Grasa Parda (Brown Fat):</strong> Captación supraclavicular/paravertebral simétrica en días fríos (termogénesis).</li>
                     </ul>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-purple-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Sesión PET/CT Finalizada</h3>
+            <p id="summary-stats" class="text-xs text-purple-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs uppercase tracking-wider">Nueva Sesión</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
     <!-- SCRIPT DE AUDIO Y LÓGICA DE FUSIÓN -->
     <script>
@@ -547,6 +560,82 @@
                 lesionY: 0.72,
                 lesionR: 14,
                 graphicType: "surgical_scar"
+            },
+            {
+                id: "PET-307",
+                badgeType: "RESPUESTA INTERMEDIA",
+                ageSex: "38a • Femenino",
+                title: "Linfoma en Evaluación Intermedia (Deauville 2)",
+                history: "PET/CT intermedio tras 2 ciclos de ABVD. Pequeña adenopatía mediastínica residual con captación muy discreta, igual o inferior al pool sanguíneo aórtico.",
+                organ: "Mediastino (Ganglio Residual)",
+                liverSuv: 2.6,
+                bloodSuv: 1.9,
+                lesionSuv: 1.7,
+                correctNature: "complete_response",
+                correctDeauville: "2",
+                correctConduct: "complete_remission",
+                pearl: "Deauville 2 (captación ≤ pool sanguíneo mediastínico) se considera PET negativo y confirma respuesta metabólica completa en la mayoría de protocolos adaptados al riesgo en linfoma.",
+                lesionX: 0.48,
+                lesionY: 0.40,
+                lesionR: 16,
+                graphicType: "fibrotic_residual"
+            },
+            {
+                id: "PET-308",
+                badgeType: "CAPTACIÓN EQUÍVOCA",
+                ageSex: "51a • Masculino",
+                title: "Linfoma Difuso de Células Grandes B (Deauville 3)",
+                history: "Control post-quimioterapia. Masa residual de 2 cm con captación ligeramente mayor que la aorta (1.8) pero claramente menor o igual que el hígado sano (2.7).",
+                organ: "Mediastino / Región Hiliar",
+                liverSuv: 2.7,
+                bloodSuv: 1.8,
+                lesionSuv: 2.4,
+                correctNature: "complete_response",
+                correctDeauville: "3",
+                correctConduct: "complete_remission",
+                pearl: "Según los criterios de Lugano, Deauville 3 (por encima del mediastino pero ≤ hígado) suele interpretarse como respuesta metabólica completa en terapia estándar de linfoma de Hodgkin y DLBCL.",
+                lesionX: 0.56,
+                lesionY: 0.46,
+                lesionR: 18,
+                graphicType: "fibrotic_residual"
+            },
+            {
+                id: "PET-309",
+                badgeType: "INFLAMACIÓN / INFECCIÓN",
+                ageSex: "49a • Masculino",
+                title: "Adenopatía Hiliar Post-Neumonía",
+                history: "Paciente en recuperación de neumonía bacteriana reciente hace 2 semanas. Presenta ganglio hiliar derecho reactivo con hipermetabolismo leve-moderado.",
+                organ: "Hilio Pulmonar Derecho",
+                liverSuv: 2.6,
+                bloodSuv: 1.8,
+                lesionSuv: 3.9,
+                correctNature: "inflammatory",
+                correctDeauville: "4",
+                correctConduct: "benign_observe",
+                pearl: "Las infecciones activas o recientes (neumonía, tuberculosis, sarcoidosis) elevan el SUV por activación de macrófagos. No todo foco con SUV > 2.5 es maligno; correlaciona siempre con la clínica e historia reciente.",
+                lesionX: 0.40,
+                lesionY: 0.48,
+                lesionR: 16,
+                graphicType: "lung_nodule"
+            },
+            {
+                id: "PET-310",
+                badgeType: "PROGRESIÓN / REFRACTARIEDAD",
+                ageSex: "61a • Femenino",
+                title: "Nueva Lesión Hepática Hipermetabólica (Deauville 5)",
+                history: "Evaluación de respuesta al final de la quimioterapia por linfoma agresivo. Aparece un nuevo foco intensamente ávido de FDG en el lóbulo hepático derecho (SUVmax 16.4).",
+                organ: "Lóbulo Hepático Derecho",
+                liverSuv: 2.5,
+                bloodSuv: 1.8,
+                lesionSuv: 16.4,
+                correctNature: "malignant",
+                correctDeauville: "5",
+                correctConduct: "salvage_therapy",
+                pearl: "La aparición de nuevas lesiones hipermetabólicas o un aumento marcado sobre el fondo hepático clasifica como Deauville 5 (enfermedad progresiva / refractaria) y obliga a cambiar a terapia de rescate o radioterapia.",
+                lesionX: 0.67,
+                lesionY: 0.52,
+                lesionR: 25,
+                graphicType: "liver_metastasis"
             }
         ];
 
@@ -555,6 +644,8 @@
         let score = 0;
         let correctCount = 0;
         let totalCount = 0;
+        let missedItems = [];
+        let sessionRecorded = false;
 
         let fusionLevel = 60; // 0% TC puro, 100% PET puro
         let activePalette = "hot"; // "hot", "rainbow", "gray"
@@ -862,16 +953,46 @@
             if (isDeauvilleCorrect) points += 50;
             if (isConductCorrect) points += 40;
 
+            const natureLabels = {
+                "malignant": "Patológica Maligna",
+                "physiological": "Fisiológica Normal",
+                "inflammatory": "Proceso Inflamatorio",
+                "complete_response": "Respuesta Metabólica Completa"
+            };
+            const conductLabels = {
+                "chemo_induction": "Inducción (ABVD / R-CHOP)",
+                "complete_remission": "Vigilancia / Remisión Completa",
+                "biopsy_target": "Biopsia Guiada",
+                "benign_observe": "Observar (Fisiológica / Benigna)",
+                "salvage_therapy": "Terapia de Rescate / RT"
+            };
+
             if (isAllPerfect) {
                 correctCount++;
-                soundEngine.playSuccess();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                    else soundEngine.playSuccess();
+                }
                 document.getElementById('feedback-result-title').textContent = "¡Informe PET/CT Impecable!";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
                 document.getElementById('feedback-icon').textContent = "✓";
                 document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
                 document.getElementById('feedback-points').textContent = "+150 PUNTOS DE MEDICINA NUCLEAR";
             } else {
-                soundEngine.playWarning();
+                const diffs = [];
+                if (!isNatureCorrect) diffs.push(`naturaleza (${natureLabels[selectedNature] || selectedNature})`);
+                if (!isDeauvilleCorrect) diffs.push(`Deauville ${selectedDeauville}`);
+                if (!isConductCorrect) diffs.push(`conducta (${conductLabels[chosenConduct] || chosenConduct})`);
+                missedItems.push({
+                    title: `${c.id}: ${c.title}`,
+                    yourAnswer: diffs.join(', '),
+                    correctAnswer: `${natureLabels[c.correctNature]} · Deauville ${c.correctDeauville} · ${conductLabels[c.correctConduct]}`,
+                    note: c.pearl
+                });
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                    else soundEngine.playWarning();
+                }
                 document.getElementById('feedback-result-title').textContent = "Discordancia en Interpretación PET";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
                 document.getElementById('feedback-icon').textContent = "⚠";
@@ -887,18 +1008,57 @@
             // Textos del modal
             document.getElementById('feedback-suv-measured').textContent = `SUVmax: ${c.lesionSuv.toFixed(1)} (Hígado: ${c.liverSuv})`;
             document.getElementById('feedback-deauville-status').textContent = `Deauville ${c.correctDeauville}`;
-            
-            const natureLabels = {
-                "malignant": "Patológica Maligna",
-                "physiological": "Fisiológica Normal",
-                "inflammatory": "Proceso Inflamatorio",
-                "complete_response": "Respuesta Metabólica Completa"
-            };
             document.getElementById('feedback-nature-status').textContent = natureLabels[c.correctNature];
             document.getElementById('feedback-pearl').textContent = c.pearl;
 
             document.getElementById('modal-feedback').classList.remove('hidden');
         });
+
+        function resetShift() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            score = 0;
+            correctCount = 0;
+            totalCount = 0;
+            missedItems = [];
+            sessionRecorded = false;
+            document.getElementById('stat-score').textContent = '0 pts';
+            document.getElementById('stat-accuracy').textContent = '100%';
+            loadCase(0);
+        }
+
+        function finishShift() {
+            const total = CASES.length;
+            const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!sessionRecorded) {
+                sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('pet_ct_suv_blaster', {
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Sesión PET/CT Finalizada',
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: missedItems,
+                    pearl: 'En 18F-FDG interpreta siempre el SUVmax frente al pool mediastínico (Deauville 2) e hígado (Deauville 3), descartando variantes fisiológicas (grasa parda) e inflamatorias recientes.',
+                    onReplay: resetShift
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${score} pts • Precisión: ${accuracy}% (${correctCount}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetShift);
 
         // Siguiente caso
         document.getElementById('btn-next-case').addEventListener('click', () => {
@@ -906,14 +1066,18 @@
             if (currentCaseIdx < CASES.length - 1) {
                 loadCase(currentCaseIdx + 1);
             } else {
-                alert(`🎉 ¡Completaste todos los Casos de PET-CT Oncológico!\nPuntaje Total: ${score} pts\nPrecisión: ${Math.round((correctCount / totalCount) * 100)}%`);
-                loadCase(0);
+                finishShift();
             }
         });
 
         // Utilidades: Sonido & Guía
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEngine.enabled = !soundEngine.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                soundEngine.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                soundEngine.enabled = !soundEngine.enabled;
+            }
             document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
         });
         document.getElementById('btn-pet-guide').addEventListener('click', () => {
@@ -925,6 +1089,14 @@
 
         // Iniciar
         setTimeout(() => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'pet_ct_suv_blaster',
+                title: 'PET-CT SUV Blaster',
+                modality: 'PET/TC • Oncología',
+                showElo: false
+            });
+            soundEngine.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
             resizeCanvas();
             loadCase(0);
         }, 100);

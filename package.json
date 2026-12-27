@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "node --check server.js",
+    "test": "bun test src/",
+    "audit": "node scripts/audit_catalog.mjs",
+    "build:css": "node scripts/build_tailwind_offline.mjs",
+    "build": "node --check server.js && node scripts/build_tailwind_offline.mjs",
     "lint": "node --check server.js"
   },
   "dependencies": {
@@ -14,6 +17,7 @@
   },
   "devDependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
-    "eslint": "^10.17.0"
+    "eslint": "^10.17.0",
+    "tailwindcss": "3.4.17"
   }
 }

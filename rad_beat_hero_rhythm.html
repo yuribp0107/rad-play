@@ -5,11 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>RAD-BEAT HERO: Resonance Rock</title>
     <!-- Tailwind CSS para diseño responsivo y utilidades -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23040914'/%3E%3Ccircle cx='12' cy='21' r='4' fill='%23a855f7'/%3E%3Cpath d='M16 21V9l8-2v11' fill='none' stroke='%2338bdf8' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='21' cy='19' r='3' fill='%2338bdf8'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <!-- Fuentes futuristas de Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 
     <style>
         /* Configuración de fuentes y tema base oscuro estilo resonancia sci-fi */
@@ -132,7 +131,8 @@
             width: 100%;
             height: 100%;
         }
-    </style>
+        body > .rp-topbar { flex-shrink: 0; }
+</style>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden select-none">
 
@@ -643,6 +643,15 @@
     <!-- ========================================================= -->
     <!-- LÓGICA COMPLETA DEL JUEGO (AUDIO, CHART, K-SPACE, CANVAS) -->
     <!-- ========================================================= -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script>
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        window.RadPlay.shell.mount({"gameId": "rad_beat_hero_rhythm", "title": "Rad-Beat Hero", "modality": "Ritmo • RM", "showElo": false});
+      }
+    </script>
     <script>
     (function() {
         'use strict';

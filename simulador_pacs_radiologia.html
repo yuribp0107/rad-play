@@ -3,434 +3,1326 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Simulador PACS - Maestro de Ventanas TAC</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>Simulador PACS WW/WL — Rad-Play</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23020617'/%3E%3Crect x='8' y='8' width='48' height='48' rx='10' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%230ea5e9' fill-opacity='0.25' stroke='%23e2e8f0' stroke-width='3'/%3E%3Cline x1='20' y1='32' x2='44' y2='32' stroke='%2338bdf8' stroke-width='3'/%3E%3Cline x1='32' y1='20' x2='32' y2='44' stroke='%2338bdf8' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
-    /* Estilos estilo PACS (Sistema de Archivo y Comunicación de Imágenes) */
-    .pacs-container {
-      background-color: #000000;
-      color: #00ff00;
-      font-family: 'Courier New', Courier, monospace;
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(circle at 90% 10%, rgba(52, 211, 153, 0.08), transparent 36%),
+        var(--rp-bg, #030712);
+      color: var(--rp-text, #f1f5f9);
+      font-family: var(--rp-font-sans, Inter, system-ui, -apple-system, sans-serif);
     }
-    .slider-custom {
-      -webkit-appearance: none;
-      width: 100%;
-      height: 6px;
-      background: #334155;
-      border-radius: 4px;
-      outline: none;
+
+    .pacs-app {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-    .slider-custom::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #0ea5e9;
+
+    .pacs-panel {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--rp-border-strong, #334155);
+      border-radius: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .pacs-toolbar {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pacs-filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pacs-filter-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: var(--rp-surface-2, #162238);
+      color: var(--rp-muted, #94a3b8);
+      font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
-      transition: transform 0.1s;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
     }
-    .slider-custom::-webkit-slider-thumb:active {
-      transform: scale(1.3);
+
+    .pacs-filter-btn:hover {
+      border-color: var(--rp-accent, #38bdf8);
+      color: var(--rp-text, #f1f5f9);
     }
-    canvas {
-      image-rendering: pixelated;
+
+    .pacs-filter-btn.is-active {
+      background: var(--rp-accent, #38bdf8);
+      border-color: var(--rp-accent, #38bdf8);
+      color: #030712;
     }
-    @keyframes pulseSuccess {
-      0%, 100% { box-shadow: 0 0 10px rgba(16, 185, 129, 0.4); border-color: rgba(16, 185, 129, 0.5); }
-      50% { box-shadow: 0 0 25px rgba(16, 185, 129, 0.9); border-color: rgba(16, 185, 129, 1); }
+
+    .pacs-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 11px;
     }
-    .success-glow {
-      animation: pulseSuccess 2s infinite;
+
+    .pacs-metric {
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--rp-border, #1e293b);
+      background: rgba(3, 7, 18, 0.72);
+      color: var(--rp-muted, #94a3b8);
+      white-space: nowrap;
+    }
+
+    .pacs-metric strong {
+      color: var(--rp-text, #f1f5f9);
+      margin-left: 4px;
+    }
+
+    .pacs-metric.is-ok strong { color: var(--rp-ok, #34d399); }
+    .pacs-metric.is-accent strong { color: var(--rp-accent, #38bdf8); }
+
+    .pacs-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 1.05fr) minmax(320px, 0.95fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .pacs-viewer-card {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pacs-viewer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pacs-case-select {
+      flex: 1;
+      min-width: 200px;
+      background: #020617;
+      border: 1px solid var(--rp-border-strong, #334155);
+      color: var(--rp-text, #f1f5f9);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .pacs-case-select:focus-visible,
+    .pacs-slider:focus-visible,
+    .pacs-option:focus-visible,
+    .pacs-filter-btn:focus-visible,
+    .pacs-action-btn:focus-visible {
+      outline: 2px solid var(--rp-accent, #38bdf8);
+      outline-offset: 2px;
+    }
+
+    .pacs-viewer-host {
+      width: 100%;
+    }
+
+    .pacs-viewer-host .rp-dicom-viewport {
+      max-height: 440px;
+    }
+
+    .pacs-controls-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--rp-border, #1e293b);
+      background: rgba(2, 6, 23, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pacs-slider-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .pacs-slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      color: var(--rp-muted, #94a3b8);
+      margin-bottom: 4px;
+    }
+
+    .pacs-slider-val {
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      color: var(--rp-accent, #38bdf8);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .pacs-slider {
+      width: 100%;
+      accent-color: var(--rp-accent, #38bdf8);
+      cursor: pointer;
+    }
+
+    .pacs-ramp-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .pacs-ramp-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 11px;
+      color: var(--rp-muted, #94a3b8);
+    }
+
+    .pacs-ramp-meta strong {
+      color: #e2e8f0;
+    }
+
+    .pacs-ramp-bar {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #000000 0%, #64748b 50%, #ffffff 100%);
+      border: 1px solid var(--rp-border-strong, #334155);
+      overflow: hidden;
+    }
+
+    .pacs-ramp-window {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 2px solid var(--rp-accent, #38bdf8);
+      border-right: 2px solid var(--rp-accent, #38bdf8);
+      background: rgba(56, 189, 248, 0.25);
+      pointer-events: none;
+    }
+
+    .pacs-hint {
+      font-size: 11px;
+      color: var(--rp-muted, #94a3b8);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .pacs-clinical-card {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pacs-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pacs-badge-mod {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--rp-accent, #38bdf8);
+    }
+
+    .pacs-badge-mod.is-rx {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(251, 191, 36, 0.12);
+      color: var(--rp-warn, #fbbf24);
+    }
+
+    .pacs-badge-region {
+      font-size: 11px;
+      color: var(--rp-muted, #94a3b8);
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+    }
+
+    .pacs-badge-done {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+    }
+
+    .pacs-badge-done.is-pass {
+      background: var(--rp-ok-soft, rgba(52, 211, 153, 0.14));
+      color: var(--rp-ok, #34d399);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+
+    .pacs-badge-done.is-fail {
+      background: var(--rp-warn-soft, rgba(251, 191, 36, 0.14));
+      color: var(--rp-warn, #fbbf24);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+
+    .pacs-case-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.25;
+      color: var(--rp-text, #f1f5f9);
+    }
+
+    .pacs-history {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .pacs-mission {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(14, 165, 233, 0.08);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #e0f2fe;
+    }
+
+    .pacs-mission-label {
+      display: block;
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rp-accent, #38bdf8);
+      margin-bottom: 3px;
+    }
+
+    .pacs-question {
+      margin: 2px 0 0;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--rp-text, #f1f5f9);
+    }
+
+    .pacs-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pacs-option {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: rgba(2, 6, 23, 0.65);
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.4;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .pacs-option:hover:not(:disabled) {
+      border-color: var(--rp-accent, #38bdf8);
+      background: rgba(56, 189, 248, 0.09);
+    }
+
+    .pacs-option:disabled {
+      cursor: default;
+    }
+
+    .pacs-option.is-selected {
+      border-color: var(--rp-accent, #38bdf8);
+      background: rgba(14, 165, 233, 0.18);
+      color: #ffffff;
+    }
+
+    .pacs-option.is-correct {
+      border-color: var(--rp-ok, #34d399);
+      background: rgba(52, 211, 153, 0.16);
+      color: #ecfdf5;
+    }
+
+    .pacs-option.is-wrong {
+      border-color: var(--rp-err, #fb7185);
+      background: rgba(251, 113, 133, 0.14);
+      color: #fff1f2;
+    }
+
+    .pacs-opt-key {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: var(--rp-surface, #0f172a);
+      color: var(--rp-muted, #94a3b8);
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pacs-option.is-selected .pacs-opt-key {
+      border-color: var(--rp-accent, #38bdf8);
+      color: var(--rp-accent, #38bdf8);
+    }
+
+    .pacs-option.is-correct .pacs-opt-key {
+      border-color: var(--rp-ok, #34d399);
+      color: var(--rp-ok, #34d399);
+    }
+
+    .pacs-option.is-wrong .pacs-opt-key {
+      border-color: var(--rp-err, #fb7185);
+      color: var(--rp-err, #fb7185);
+    }
+
+    .pacs-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .pacs-action-btn {
+      padding: 10px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: var(--rp-surface-2, #162238);
+      color: var(--rp-text, #f1f5f9);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .pacs-action-btn:hover:not(:disabled) {
+      border-color: var(--rp-accent, #38bdf8);
+      background: #1e293b;
+    }
+
+    .pacs-action-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .pacs-action-primary {
+      flex: 1;
+      border-color: var(--rp-accent, #38bdf8);
+      background: var(--rp-accent-strong, #0284c7);
+      color: #ffffff;
+    }
+
+    .pacs-action-primary:hover:not(:disabled) {
+      background: #0369a1;
+      border-color: #7dd3fc;
+    }
+
+    .pacs-feedback {
+      padding: 12px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: rgba(2, 6, 23, 0.85);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pacs-feedback.is-pass {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .pacs-feedback.is-partial {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.08);
+    }
+
+    .pacs-feedback.is-fail {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(251, 113, 133, 0.08);
+    }
+
+    .pacs-feedback-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 13.5px;
+    }
+
+    .pacs-feedback-stats {
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .pacs-pearl {
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(14, 165, 233, 0.09);
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: #e2e8f0;
+    }
+
+    .pacs-dots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px;
+      border-top: 1px solid var(--rp-border, #1e293b);
+    }
+
+    .pacs-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: rgba(2, 6, 23, 0.7);
+      color: var(--rp-muted, #94a3b8);
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pacs-dot.is-current {
+      border-color: var(--rp-accent, #38bdf8);
+      color: #ffffff;
+      background: rgba(14, 165, 233, 0.28);
+    }
+
+    .pacs-dot.is-pass {
+      border-color: var(--rp-ok, #34d399);
+      background: rgba(52, 211, 153, 0.18);
+      color: var(--rp-ok, #34d399);
+    }
+
+    .pacs-dot.is-partial {
+      border-color: var(--rp-warn, #fbbf24);
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--rp-warn, #fbbf24);
+    }
+
+    .pacs-dot.is-fail {
+      border-color: var(--rp-err, #fb7185);
+      background: rgba(251, 113, 133, 0.16);
+      color: var(--rp-err, #fb7185);
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    .pacs-fallback-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10010;
+      background: rgba(3, 7, 18, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .pacs-fallback-modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      color: #f1f5f9;
+    }
+
+    @media (max-width: 900px) {
+      .pacs-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .pacs-slider-group {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
-<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none">
-  
-  <div class="max-w-2xl mx-auto bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-    
-    <!-- Cabecera estilo Estación Médica -->
-    <header class="flex items-center justify-between px-4 py-3 border-b border-slate-700 bg-slate-950 text-slate-100">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded bg-blue-600 text-white flex items-center justify-center font-black text-xl shadow">
-          🩻
-        </div>
-        <div>
-          <h1 class="font-bold text-sm sm:text-base leading-tight tracking-wide">
-            SIMULADOR PACS <span class="text-blue-400 font-mono text-xs ml-1 border border-blue-500/30 px-1 rounded">v1.0</span>
-          </h1>
-          <p class="text-[11px] text-slate-400 font-mono">Entrenamiento en Unidades Hounsfield (UH)</p>
-        </div>
+<body>
+  <main class="pacs-app" aria-label="Estación de Simulación PACS">
+    <!-- Barra superior de lista de trabajo y telemetría -->
+    <section class="pacs-panel pacs-toolbar">
+      <div class="pacs-filters" role="tablist" aria-label="Filtrar casos por modalidad">
+        <button type="button" class="pacs-filter-btn is-active" data-filter="ALL">Todos (12)</button>
+        <button type="button" class="pacs-filter-btn" data-filter="TC">TC (6)</button>
+        <button type="button" class="pacs-filter-btn" data-filter="RX">RX (6)</button>
       </div>
-      <div class="text-right">
-        <div class="text-[10px] text-slate-400 uppercase tracking-widest">Paciente Oculto</div>
-        <div class="text-xs font-mono text-slate-200">ID: SIM-8472-X</div>
+      <div class="pacs-metrics">
+        <span class="pacs-metric is-accent">Caso<strong id="statProgress">1/12</strong></span>
+        <span class="pacs-metric is-ok">Superados<strong id="statPassed">0/12</strong></span>
+        <span class="pacs-metric">Ventana OK<strong id="statWindows">0</strong></span>
+        <span class="pacs-metric">Diagnóstico<strong id="statMcq">0</strong></span>
+        <button type="button" id="btnFinishTop" class="pacs-filter-btn" title="Ver revisión final de la sesión">Revisar sesión</button>
       </div>
-    </header>
+    </section>
 
-    <div class="flex flex-col sm:flex-row h-full">
-      
-      <!-- Panel Principal del Visor DICOM (Canvas) -->
-      <main class="relative flex-1 pacs-container flex flex-col items-center justify-center p-4 border-b sm:border-b-0 sm:border-r border-slate-700 min-h-[340px]">
-        
-        <!-- Indicadores OSD (On-Screen Display) -->
-        <div class="absolute top-2 left-2 text-[10px] text-cyan-500/80 pointer-events-none">
-          Corte Axial<br>Espesor: 5.0 mm
-        </div>
-        <div class="absolute top-2 right-2 text-[10px] text-cyan-500/80 text-right pointer-events-none">
-          WL: <span id="osdWl">40</span><br>
-          WW: <span id="osdWw">80</span>
-        </div>
-        
-        <canvas id="dicomCanvas" width="256" height="256" class="w-full max-w-[320px] aspect-square rounded-lg border border-slate-800 shadow-2xl transition-all duration-300 cursor-crosshair"></canvas>
-        
-        <!-- Alerta de Diagnóstico Superpuesto -->
-        <div id="diagnosisAlert" class="absolute bottom-6 left-1/2 transform -translate-x-1/2 bg-emerald-900/90 border border-emerald-500 text-emerald-100 px-4 py-2 rounded-lg text-xs font-bold shadow-lg hidden flex-col items-center gap-1 z-10 w-3/4 max-w-[280px] text-center">
-          <span class="text-xl">✅</span>
-          <span id="diagnosisText">¡Hematoma Detectado!</span>
+    <!-- Estación principal de 2 columnas -->
+    <div class="pacs-grid">
+      <!-- Visor DICOM WW/WL -->
+      <section class="pacs-panel pacs-viewer-card" aria-label="Visor DICOM interactivo">
+        <div class="pacs-viewer-head">
+          <select id="caseSelector" class="pacs-case-select" aria-label="Seleccionar caso clínico"></select>
+          <button type="button" id="btnResetWindow" class="pacs-filter-btn">Restaurar inicio</button>
         </div>
 
-      </main>
+        <div id="dicomViewerHost" class="pacs-viewer-host"></div>
 
-      <!-- Panel Lateral de Control y Misiones -->
-      <aside class="w-full sm:w-64 bg-slate-900 flex flex-col p-4 font-sans h-full">
-        
-        <!-- Selección de Caso -->
-        <div class="mb-5">
-          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">Caso Clínico</h3>
-          <select id="caseSelector" class="w-full bg-slate-800 border border-slate-600 text-slate-200 text-sm rounded-lg p-1.5 outline-none focus:border-blue-500 transition">
-            <option value="head">Cráneo: Trauma Craneoencefálico</option>
-            <option value="thorax">Tórax: Nódulo Sospechoso</option>
-          </select>
-        </div>
-
-        <!-- Objetivo / Misión -->
-        <div class="bg-blue-950/40 border border-blue-900/50 rounded-lg p-2.5 mb-5">
-          <div class="flex items-center gap-1.5 text-blue-400 mb-1">
-            <span class="text-sm">🎯</span>
-            <span class="text-xs font-bold uppercase tracking-wide">Misión</span>
-          </div>
-          <p id="missionText" class="text-[11px] text-slate-300 leading-snug">
-            Encuentra el <strong>Hematoma Subdural Agudo</strong>. Modifica la ventana (WL/WW) hasta que la sangre resalte claramente contra el tejido cerebral.
-          </p>
-        </div>
-
-        <!-- Controles de Ventana (Windowing) -->
-        <div class="flex-1">
-          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-3">Controles de Ventana</h3>
-          
-          <div class="mb-4">
-            <div class="flex justify-between text-xs mb-1">
-              <label class="text-slate-300">Window Level (WL)</label>
-              <span id="valWl" class="font-mono text-blue-400 font-bold">40</span>
+        <div class="pacs-controls-box">
+          <div class="pacs-slider-group">
+            <div>
+              <div class="pacs-slider-label">
+                <label for="sliderWw">Ancho de Ventana (WW)</label>
+                <span id="valWw" class="pacs-slider-val">350</span>
+              </div>
+              <input id="sliderWw" class="pacs-slider" type="range" min="20" max="2600" step="5" value="350">
             </div>
-            <input type="range" id="sliderWl" min="-1000" max="1000" value="40" class="slider-custom">
-            <div class="flex justify-between text-[9px] text-slate-500 mt-0.5">
-              <span>-1000 (Aire)</span>
-              <span>+1000 (Hueso)</span>
+            <div>
+              <div class="pacs-slider-label">
+                <label for="sliderWl">Nivel / Centro (WL)</label>
+                <span id="valWl" class="pacs-slider-val">50</span>
+              </div>
+              <input id="sliderWl" class="pacs-slider" type="range" min="-1000" max="1200" step="5" value="50">
             </div>
           </div>
 
-          <div class="mb-5">
-            <div class="flex justify-between text-xs mb-1">
-              <label class="text-slate-300">Window Width (WW)</label>
-              <span id="valWw" class="font-mono text-blue-400 font-bold">80</span>
+          <div class="pacs-ramp-wrap">
+            <div class="pacs-ramp-meta">
+              <span>Rango visible: <strong id="windowRangeText">[-125, +225] UH</strong></span>
+              <span id="activePresetLabel">Preset: Mediastino</span>
             </div>
-            <input type="range" id="sliderWw" min="1" max="2000" value="80" class="slider-custom">
-            <div class="flex justify-between text-[9px] text-slate-500 mt-0.5">
-              <span>1 (Alto Contraste)</span>
-              <span>2000 (Amplia)</span>
+            <div class="pacs-ramp-bar" aria-hidden="true">
+              <div id="rampWindowBand" class="pacs-ramp-window"></div>
             </div>
           </div>
 
-          <!-- Presets -->
-          <h3 class="text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-2">Preajustes Rápidos (Presets)</h3>
-          <div class="grid grid-cols-2 gap-1.5">
-            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="40" data-ww="80">Cerebro</button>
-            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="400" data-ww="1500">Hueso</button>
-            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="-600" data-ww="1500">Pulmón</button>
-            <button class="preset-btn bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] py-1.5 rounded transition text-slate-300" data-wl="40" data-ww="400">Mediastino</button>
-          </div>
+          <p id="huHintText" class="pacs-hint"></p>
+          <p class="pacs-hint">Tip PACS: clic derecho + arrastrar (o Shift + arrastrar) ajusta WW/WL sobre la imagen. Rueda del mouse hace zoom. Teclas 1–4 eligen opción.</p>
+        </div>
+      </section>
+
+      <!-- Historia Clínica, Misión y Pregunta Diagnóstica -->
+      <section class="pacs-panel pacs-clinical-card" aria-label="Evaluación clínica del caso">
+        <div class="pacs-badges">
+          <span id="modalityBadge" class="pacs-badge-mod">TC</span>
+          <span id="regionBadge" class="pacs-badge-region">Tórax · Parénquima</span>
+          <span id="caseStatusBadge" class="pacs-badge-done is-hidden"></span>
         </div>
 
-      </aside>
+        <h1 id="caseTitle" class="pacs-case-title">Cargando caso…</h1>
+        <p id="clinicalHistory" class="pacs-history"></p>
+
+        <div class="pacs-mission">
+          <span class="pacs-mission-label">Misión WW / WL</span>
+          <span id="missionText"></span>
+        </div>
+
+        <p id="questionText" class="pacs-question"></p>
+        <div id="optionsContainer" class="pacs-options" role="radiogroup" aria-label="Opciones diagnósticas"></div>
+
+        <div class="pacs-actions">
+          <button type="button" id="btnPrevCase" class="pacs-action-btn">← Anterior</button>
+          <button type="button" id="btnEvaluate" class="pacs-action-btn pacs-action-primary" disabled>Evaluar ventana y respuesta</button>
+          <button type="button" id="btnNextCase" class="pacs-action-btn is-hidden">Siguiente caso →</button>
+        </div>
+
+        <div id="feedbackBox" class="pacs-feedback is-hidden" role="status" aria-live="polite">
+          <div class="pacs-feedback-head">
+            <span id="feedbackTitle"></span>
+            <span id="feedbackScore"></span>
+          </div>
+          <div id="feedbackStats" class="pacs-feedback-stats"></div>
+          <div id="feedbackPearl" class="pacs-pearl"></div>
+        </div>
+      </section>
     </div>
-  </div>
 
+    <!-- Navegador rápido por casos -->
+    <nav class="pacs-panel" aria-label="Mapa de progreso de casos">
+      <div id="caseDots" class="pacs-dots"></div>
+    </nav>
+  </main>
+
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
+  <script src="./src/radplay-kit/dicom-canvas.js"></script>
+  <script src="./src/pacs_window_logic.js"></script>
   <script>
-    // Theme Fallback
-    (function checkThemeFallback() {
-      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
-      if (!cardVar) {
-        document.body.classList.add('bg-slate-950');
+    (function () {
+      'use strict';
+
+      var GAME_ID = 'simulador_pacs_radiologia';
+      var logic = window.PacsWindowLogic;
+      var radPlay = window.RadPlay || {};
+
+      if (!logic || !Array.isArray(logic.PACS_CASES) || logic.PACS_CASES.length === 0) {
+        return;
       }
-    })();
 
-    // Sistema de Audio Web API
-    let audioCtx = null;
-    function playSuccessSound() {
-      if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (AudioContext) audioCtx = new AudioContext();
+      if (radPlay.shell && typeof radPlay.shell.mount === 'function') {
+        radPlay.shell.mount({
+          gameId: GAME_ID,
+          title: 'Simulador PACS WW/WL',
+          modality: 'TC • RX',
+          showElo: false
+        });
       }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-      
-      try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
-        osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); // E5
-        osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); // G5
-        gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.5);
-      } catch(e) {}
-    }
 
-    // Lógica del Canvas y Generación Sintética de TAC
-    const canvas = document.getElementById('dicomCanvas');
-    const ctx = canvas.getContext('2d');
-    const width = 256;
-    const height = 256;
-    
-    // UI Elements
-    const sliderWl = document.getElementById('sliderWl');
-    const sliderWw = document.getElementById('sliderWw');
-    const valWl = document.getElementById('valWl');
-    const valWw = document.getElementById('valWw');
-    const osdWl = document.getElementById('osdWl');
-    const osdWw = document.getElementById('osdWw');
-    const caseSelector = document.getElementById('caseSelector');
-    const missionText = document.getElementById('missionText');
-    const diagnosisAlert = document.getElementById('diagnosisAlert');
-    const diagnosisText = document.getElementById('diagnosisText');
-    const presetBtns = document.querySelectorAll('.preset-btn');
-
-    let currentCase = 'head';
-    let pixelDataHU = new Float32Array(width * height);
-    let diagnosisMade = false;
-
-    // Generador de Ruido Simple
-    function randNoise(min, max) {
-      return Math.random() * (max - min) + min;
-    }
-
-    // Generar TAC de Cráneo Sintético
-    function generateHeadCT() {
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          let cx = 128, cy = 128;
-          let dx = x - cx;
-          let dy = y - cy;
-          let r = Math.sqrt(dx*dx + dy*dy);
-          
-          let hu = -1000; // Aire
-          
-          if (r < 100 && r > 92) {
-            // Hueso Craneal (+1000 HU)
-            hu = 1000 + randNoise(-100, 100);
-          } else if (r <= 92) {
-            // Parénquima Cerebral (+35 HU)
-            hu = 35 + randNoise(-6, 6);
-            
-            // Ventrículos Laterales (Líquido Cefalorraquídeo +15 HU)
-            if (Math.abs(dx) < 12 && Math.abs(dy) < 25 && r < 35) {
-              hu = 15 + randNoise(-2, 2);
-            }
-            
-            // PATOLOGÍA: Hematoma Subdural Agudo (Sangre +75 HU)
-            // Forma de luna creciente en el borde derecho
-            if (dx > 70 && r <= 92 && dy > -40 && dy < 40) {
-              let crescentDepth = 92 - r; // Profundidad desde el cráneo
-              if (crescentDepth < 14) {
-                hu = 75 + randNoise(-4, 4); 
-              }
-            }
-          }
-          pixelDataHU[y * width + x] = hu;
-        }
-      }
-    }
-
-    // Generar TAC de Tórax Sintético
-    function generateThoraxCT() {
-      for (let y = 0; y < height; y++) {
-        for (let x = 0; x < width; x++) {
-          let cx = 128, cy = 128;
-          let dx = x - cx;
-          let dy = y - cy;
-          
-          // Elipse para el tórax
-          let r = Math.sqrt((dx*dx)/1.5 + (dy*dy)/0.8);
-          
-          let hu = -1000; // Aire exterior
-          
-          if (r < 95 && r > 85) {
-            // Pared Torácica / Músculo (+40 HU)
-            hu = 40 + randNoise(-10, 10);
-            // Costillas (+800 HU)
-            if ((Math.abs(dx) > 60 && Math.abs(dy) < 60 && Math.sin(y/4) > 0.8)) {
-                hu = 800 + randNoise(-100, 100);
-            }
-          } else if (r <= 85) {
-            // Pulmones (Aire atrapado -850 HU)
-            hu = -850 + randNoise(-40, 40);
-            
-            // Mediastino y Corazón en el centro
-            if (Math.sqrt(dx*dx + dy*dy) < 35 || (dx > -20 && dx < 40 && dy > -10 && dy < 50)) {
-              hu = 45 + randNoise(-5, 5); // Tejido blando mediastinal
-            }
-            
-            // Columna Vertebral (Hueso +800)
-            if (Math.abs(dx) < 15 && dy > 60 && dy < 85) {
-              hu = 800 + randNoise(-50, 100);
-            }
-
-            // PATOLOGÍA: Nódulo Pulmonar Solitario (+40 HU) en pulmón izquierdo (derecha de la imagen)
-            if (dx > 50 && dx < 75 && dy > -30 && dy < -5) {
-              let distNodule = Math.sqrt((dx - 62)**2 + (dy + 18)**2);
-              if (distNodule < 6) {
-                hu = 40 + randNoise(-5, 5); // Densidad tejido blando
-              }
-            }
-          }
-          pixelDataHU[y * width + x] = hu;
-        }
-      }
-    }
-
-    // Aplicar Transformación de Ventana (Windowing) a los píxeles
-    function renderCT() {
-      const wl = parseInt(sliderWl.value);
-      const ww = parseInt(sliderWw.value);
-      
-      const imgData = ctx.createImageData(width, height);
-      const data = imgData.data;
-      
-      const lower_bound = wl - (ww / 2);
-      const upper_bound = wl + (ww / 2);
-      
-      for (let i = 0; i < pixelDataHU.length; i++) {
-        let hu = pixelDataHU[i];
-        let color = 0;
-        
-        if (hu <= lower_bound) {
-          color = 0; // Negro
-        } else if (hu >= upper_bound) {
-          color = 255; // Blanco
-        } else {
-          // Transformación Lineal
-          color = Math.round(((hu - lower_bound) / ww) * 255);
-        }
-        
-        const idx = i * 4;
-        data[idx] = color;     // R
-        data[idx+1] = color;   // G
-        data[idx+2] = color;   // B
-        data[idx+3] = 255;     // Alpha
-      }
-      
-      ctx.putImageData(imgData, 0, 0);
-      
-      // Actualizar UI OSD
-      valWl.textContent = wl;
-      valWw.textContent = ww;
-      osdWl.textContent = wl;
-      osdWw.textContent = ww;
-
-      checkDiagnosis(wl, ww);
-    }
-
-    // Evaluar si la ventana elegida revela la patología
-    function checkDiagnosis(wl, ww) {
-      if (diagnosisMade) return;
-
-      const lower_bound = wl - (ww / 2);
-      const upper_bound = wl + (ww / 2);
-      
-      const transform = (hu) => {
-        if (hu <= lower_bound) return 0;
-        if (hu >= upper_bound) return 255;
-        return ((hu - lower_bound) / ww) * 255;
+      var state = {
+        filter: 'ALL',
+        cases: logic.PACS_CASES.slice(),
+        currentIndex: 0,
+        selectedOption: null,
+        resultsById: {},
+        sessionRecorded: false,
+        viewer: null,
+        viewerModality: null
       };
 
-      if (currentCase === 'head') {
-        // Sangre (+75) vs Cerebro (+35)
-        let colorBlood = transform(75);
-        let colorBrain = transform(35);
-        let contrast = colorBlood - colorBrain;
-        
-        // Ventana correcta aprox WL 40, WW 80 -> contraste alto
-        if (contrast > 100 && colorBlood < 254 && colorBrain > 5) {
-          triggerSuccess("¡Hematoma Subdural Detectado!");
-        }
-      } else if (currentCase === 'thorax') {
-        // Nódulo (+40) vs Pulmón (-850)
-        let colorNodule = transform(40);
-        let colorLung = transform(-850);
-        let contrast = colorNodule - colorLung;
-        
-        // Ventana Pulmonar correcta aprox WL -600, WW 1500
-        if (contrast > 120 && colorNodule > 150 && colorLung < 80) {
-          triggerSuccess("¡Nódulo Pulmonar Detectado!");
+      var els = {
+        filterBtns: Array.prototype.slice.call(document.querySelectorAll('.pacs-filter-btn[data-filter]')),
+        statProgress: document.getElementById('statProgress'),
+        statPassed: document.getElementById('statPassed'),
+        statWindows: document.getElementById('statWindows'),
+        statMcq: document.getElementById('statMcq'),
+        btnFinishTop: document.getElementById('btnFinishTop'),
+        caseSelector: document.getElementById('caseSelector'),
+        btnResetWindow: document.getElementById('btnResetWindow'),
+        dicomViewerHost: document.getElementById('dicomViewerHost'),
+        sliderWw: document.getElementById('sliderWw'),
+        sliderWl: document.getElementById('sliderWl'),
+        valWw: document.getElementById('valWw'),
+        valWl: document.getElementById('valWl'),
+        windowRangeText: document.getElementById('windowRangeText'),
+        activePresetLabel: document.getElementById('activePresetLabel'),
+        rampWindowBand: document.getElementById('rampWindowBand'),
+        huHintText: document.getElementById('huHintText'),
+        modalityBadge: document.getElementById('modalityBadge'),
+        regionBadge: document.getElementById('regionBadge'),
+        caseStatusBadge: document.getElementById('caseStatusBadge'),
+        caseTitle: document.getElementById('caseTitle'),
+        clinicalHistory: document.getElementById('clinicalHistory'),
+        missionText: document.getElementById('missionText'),
+        questionText: document.getElementById('questionText'),
+        optionsContainer: document.getElementById('optionsContainer'),
+        btnPrevCase: document.getElementById('btnPrevCase'),
+        btnEvaluate: document.getElementById('btnEvaluate'),
+        btnNextCase: document.getElementById('btnNextCase'),
+        feedbackBox: document.getElementById('feedbackBox'),
+        feedbackTitle: document.getElementById('feedbackTitle'),
+        feedbackScore: document.getElementById('feedbackScore'),
+        feedbackStats: document.getElementById('feedbackStats'),
+        feedbackPearl: document.getElementById('feedbackPearl'),
+        caseDots: document.getElementById('caseDots')
+      };
+
+      function playSound(preset) {
+        if (radPlay.audio && typeof radPlay.audio.play === 'function') {
+          try {
+            radPlay.audio.play(preset);
+          } catch (_err) {}
         }
       }
-    }
 
-    function triggerSuccess(msg) {
-      diagnosisMade = true;
-      playSuccessSound();
-      diagnosisText.textContent = msg;
-      diagnosisAlert.classList.remove('hidden');
-      canvas.classList.add('success-glow');
-    }
-
-    // Inicializar Caso
-    function loadCase(caseId) {
-      currentCase = caseId;
-      diagnosisMade = false;
-      diagnosisAlert.classList.add('hidden');
-      canvas.classList.remove('success-glow');
-
-      if (caseId === 'head') {
-        generateHeadCT();
-        missionText.innerHTML = "Encuentra el <strong>Hematoma Subdural Agudo</strong>. Modifica la ventana hasta que la sangre (hiperdensa) resalte contra el parénquima cerebral.";
-        // Reset a una ventana mala para forzar al usuario a buscar
-        sliderWl.value = 400;
-        sliderWw.value = 1500;
-      } else if (caseId === 'thorax') {
-        generateThoraxCT();
-        missionText.innerHTML = "Encuentra el <strong>Nódulo Pulmonar Solitario</strong>. Cambia a una ventana que te permita evaluar el parénquima pulmonar lleno de aire.";
-        sliderWl.value = 40;
-        sliderWw.value = 400; // Ventana mediastino (nódulo no se ve)
+      function getCurrentCase() {
+        return state.cases[state.currentIndex] || state.cases[0];
       }
-      
-      renderCT();
-    }
 
-    // Listeners
-    sliderWl.addEventListener('input', renderCT);
-    sliderWw.addEventListener('input', renderCT);
-    
-    caseSelector.addEventListener('change', (e) => {
-      loadCase(e.target.value);
-    });
+      function getFilteredResults() {
+        var out = [];
+        for (var i = 0; i < state.cases.length; i += 1) {
+          var res = state.resultsById[state.cases[i].id];
+          if (res) out.push(res);
+        }
+        return out;
+      }
 
-    presetBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        sliderWl.value = btn.dataset.wl;
-        sliderWw.value = btn.dataset.ww;
-        renderCT();
+      function formatSigned(num) {
+        var n = Math.round(num);
+        return n > 0 ? '+' + n : String(n);
+      }
+
+      function updateWindowReadout(ww, wl, presetKey) {
+        var safeWw = Math.round(Number.isFinite(ww) ? ww : 350);
+        var safeWl = Math.round(Number.isFinite(wl) ? wl : 50);
+        var c = getCurrentCase();
+        var unit = c && c.modality === 'TC' ? ' UH' : ' (rel.)';
+
+        els.valWw.textContent = String(safeWw);
+        els.valWl.textContent = formatSigned(safeWl);
+        els.sliderWw.value = String(Math.max(Number(els.sliderWw.min), Math.min(Number(els.sliderWw.max), safeWw)));
+        els.sliderWl.value = String(Math.max(Number(els.sliderWl.min), Math.min(Number(els.sliderWl.max), safeWl)));
+
+        var low = safeWl - safeWw * 0.5;
+        var high = safeWl + safeWw * 0.5;
+        els.windowRangeText.textContent = '[' + formatSigned(low) + ', ' + formatSigned(high) + ']' + unit;
+
+        var presets = logic.getPresetsForModality(c ? c.modality : 'TC');
+        var label = 'Personalizada';
+        if (presetKey && presets[presetKey]) {
+          label = presets[presetKey].label;
+        } else {
+          var keys = Object.keys(presets);
+          for (var i = 0; i < keys.length; i += 1) {
+            if (Math.abs(presets[keys[i]].ww - safeWw) <= 2 && Math.abs(presets[keys[i]].wl - safeWl) <= 2) {
+              label = presets[keys[i]].label;
+              break;
+            }
+          }
+        }
+        els.activePresetLabel.textContent = 'Preset: ' + label;
+
+        // Visual indicator on [-1000, +1200] span
+        var spanMin = -1000;
+        var spanMax = 1200;
+        var leftPct = Math.max(0, Math.min(100, ((low - spanMin) / (spanMax - spanMin)) * 100));
+        var rightPct = Math.max(leftPct + 2, Math.min(100, ((high - spanMin) / (spanMax - spanMin)) * 100));
+        els.rampWindowBand.style.left = leftPct + '%';
+        els.rampWindowBand.style.width = (rightPct - leftPct) + '%';
+      }
+
+      function mountViewerForCase(c, restoreResult) {
+        if (state.viewer && typeof state.viewer.destroy === 'function') {
+          state.viewer.destroy();
+          state.viewer = null;
+        }
+
+        var presets = logic.getPresetsForModality(c.modality);
+        var initWw = restoreResult && restoreResult.windowEval ? restoreResult.windowEval.ww : c.startWW;
+        var initWl = restoreResult && restoreResult.windowEval ? restoreResult.windowEval.wl : c.startWL;
+        var initPreset = restoreResult ? null : c.startPreset;
+
+        if (radPlay.dicom && typeof radPlay.dicom.createViewer === 'function') {
+          state.viewer = radPlay.dicom.createViewer(els.dicomViewerHost, {
+            slices: [
+              {
+                src: c.imageUrl,
+                label: c.sliceLabel || c.title,
+                modality: c.modality,
+                refPreset: c.targetPreset,
+                ww: c.idealWW,
+                wl: c.idealWL
+              }
+            ],
+            presets: presets,
+            preset: initPreset && presets[initPreset] ? initPreset : c.targetPreset,
+            ww: initWw,
+            wl: initWl,
+            width: 512,
+            height: 512,
+            showControls: true,
+            onWWWLChange: function (ww, wl, presetKey) {
+              updateWindowReadout(ww, wl, presetKey);
+            }
+          });
+          // Sync toolbar Reset button click so sliders stay aligned
+          var resetBtn = els.dicomViewerHost.querySelector('.rp-dicom-toolbar button:last-child');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+              if (!state.viewer) return;
+              var st = state.viewer.getState();
+              updateWindowReadout(st.ww, st.wl, st.preset);
+            });
+          }
+          state.viewerModality = c.modality;
+        } else {
+          // Minimal fallback if dicom-canvas failed to load
+          els.dicomViewerHost.innerHTML = '';
+          var img = document.createElement('img');
+          img.src = c.imageUrl;
+          img.alt = c.title;
+          img.style.width = '100%';
+          img.style.borderRadius = '8px';
+          els.dicomViewerHost.appendChild(img);
+        }
+
+        updateWindowReadout(initWw, initWl, initPreset);
+      }
+
+      function renderMetrics() {
+        var results = getFilteredResults();
+        var passed = 0;
+        var winOk = 0;
+        var mcqOk = 0;
+        for (var i = 0; i < results.length; i += 1) {
+          if (results[i].passed) passed += 1;
+          if (results[i].windowInTolerance) winOk += 1;
+          if (results[i].answerCorrect) mcqOk += 1;
+        }
+        els.statProgress.textContent = (state.currentIndex + 1) + '/' + state.cases.length;
+        els.statPassed.textContent = passed + '/' + state.cases.length;
+        els.statWindows.textContent = String(winOk);
+        els.statMcq.textContent = String(mcqOk);
+      }
+
+      function renderCaseSelectorAndDots() {
+        els.caseSelector.innerHTML = '';
+        els.caseDots.innerHTML = '';
+        for (var i = 0; i < state.cases.length; i += 1) {
+          (function (idx, c) {
+            var res = state.resultsById[c.id];
+            var mark = res ? (res.passed ? '✓ ' : (res.answerCorrect || res.windowInTolerance ? '◐ ' : '✕ ')) : '';
+            var opt = document.createElement('option');
+            opt.value = String(idx);
+            opt.textContent = mark + (idx + 1) + '. [' + c.modality + '] ' + c.title;
+            if (idx === state.currentIndex) opt.selected = true;
+            els.caseSelector.appendChild(opt);
+
+            var dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'pacs-dot';
+            dot.textContent = String(idx + 1);
+            dot.title = c.title;
+            if (idx === state.currentIndex) dot.classList.add('is-current');
+            if (res) {
+              if (res.passed) dot.classList.add('is-pass');
+              else if (res.answerCorrect || res.windowInTolerance) dot.classList.add('is-partial');
+              else dot.classList.add('is-fail');
+            }
+            dot.addEventListener('click', function () {
+              playSound('click');
+              loadCase(idx);
+            });
+            els.caseDots.appendChild(dot);
+          })(i, state.cases[i]);
+        }
+      }
+
+      function renderOptions(c, existingResult) {
+        els.optionsContainer.innerHTML = '';
+        var letters = ['A', 'B', 'C', 'D'];
+        for (var i = 0; i < c.options.length; i += 1) {
+          (function (idx, text) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'pacs-option';
+            btn.setAttribute('role', 'radio');
+            btn.setAttribute('aria-checked', state.selectedOption === idx ? 'true' : 'false');
+
+            var key = document.createElement('span');
+            key.className = 'pacs-opt-key';
+            key.textContent = letters[idx] || String(idx + 1);
+
+            var label = document.createElement('span');
+            label.textContent = text;
+
+            btn.appendChild(key);
+            btn.appendChild(label);
+
+            if (existingResult) {
+              btn.disabled = true;
+              if (idx === c.answerIndex) {
+                btn.classList.add('is-correct');
+              } else if (idx === existingResult.selectedIndex) {
+                btn.classList.add('is-wrong');
+              }
+            } else {
+              if (state.selectedOption === idx) {
+                btn.classList.add('is-selected');
+              }
+              btn.addEventListener('click', function () {
+                playSound('click');
+                state.selectedOption = idx;
+                renderOptions(c, null);
+                els.btnEvaluate.disabled = false;
+              });
+            }
+
+            els.optionsContainer.appendChild(btn);
+          })(i, c.options[i]);
+        }
+      }
+
+      function renderFeedback(res) {
+        if (!res) {
+          els.feedbackBox.classList.add('is-hidden');
+          els.feedbackBox.classList.remove('is-pass', 'is-partial', 'is-fail');
+          els.caseStatusBadge.classList.add('is-hidden');
+          els.btnEvaluate.classList.remove('is-hidden');
+          els.btnEvaluate.disabled = state.selectedOption === null;
+          els.btnNextCase.classList.add('is-hidden');
+          return;
+        }
+
+        els.feedbackBox.classList.remove('is-hidden', 'is-pass', 'is-partial', 'is-fail');
+        els.caseStatusBadge.classList.remove('is-hidden', 'is-pass', 'is-fail');
+
+        if (res.passed) {
+          els.feedbackBox.classList.add('is-pass');
+          els.feedbackTitle.textContent = 'Caso superado: ventana y diagnóstico correctos';
+          els.caseStatusBadge.classList.add('is-pass');
+          els.caseStatusBadge.textContent = 'SUPERADO';
+        } else if (res.answerCorrect || res.windowInTolerance) {
+          els.feedbackBox.classList.add('is-partial');
+          els.feedbackTitle.textContent = res.answerCorrect
+            ? 'Diagnóstico correcto · Ajusta mejor WW/WL'
+            : 'Ventana correcta · Revisa el diagnóstico';
+          els.caseStatusBadge.classList.add('is-fail');
+          els.caseStatusBadge.textContent = 'PARCIAL';
+        } else {
+          els.feedbackBox.classList.add('is-fail');
+          els.feedbackTitle.textContent = 'Caso por reforzar: revisa ventana y pregunta';
+          els.caseStatusBadge.classList.add('is-fail');
+          els.caseStatusBadge.textContent = 'REVISAR';
+        }
+
+        els.feedbackScore.textContent = res.totalScore + '/100 pts';
+        var w = res.windowEval;
+        els.feedbackStats.textContent =
+          'Tu ventana: WW ' + w.ww + ' / WL ' + formatSigned(w.wl) +
+          ' · Objetivo: WW ' + w.idealWW + ' / WL ' + formatSigned(w.idealWL) +
+          ' · Precisión ventana: ' + w.windowScore + '% (' + (w.inTolerance ? 'en tolerancia' : w.feedback) + ')';
+        els.feedbackPearl.textContent = 'Perla clínica: ' + res.pearl;
+
+        els.btnEvaluate.classList.add('is-hidden');
+        els.btnNextCase.classList.remove('is-hidden');
+
+        var allDone = getFilteredResults().length >= state.cases.length;
+        var isLast = state.currentIndex >= state.cases.length - 1;
+        els.btnNextCase.textContent = (allDone || isLast) ? 'Ver revisión final →' : 'Siguiente caso →';
+      }
+
+      function loadCase(index) {
+        if (index < 0 || index >= state.cases.length) return;
+        state.currentIndex = index;
+        var c = getCurrentCase();
+        var existing = state.resultsById[c.id] || null;
+        state.selectedOption = existing ? existing.selectedIndex : null;
+
+        els.modalityBadge.textContent = c.modality;
+        els.modalityBadge.classList.toggle('is-rx', c.modality === 'RX');
+        els.regionBadge.textContent = c.region;
+        els.caseTitle.textContent = c.title;
+        els.clinicalHistory.textContent = c.clinicalHistory;
+        els.missionText.textContent = c.mission;
+        els.questionText.textContent = c.question;
+        els.huHintText.textContent = c.huHint || '';
+
+        els.btnPrevCase.disabled = index === 0;
+
+        mountViewerForCase(c, existing);
+        renderOptions(c, existing);
+        renderFeedback(existing);
+        renderMetrics();
+        renderCaseSelectorAndDots();
+      }
+
+      function getCurrentWWWL() {
+        if (state.viewer && typeof state.viewer.getState === 'function') {
+          var st = state.viewer.getState();
+          return { ww: st.ww, wl: st.wl };
+        }
+        return {
+          ww: Number(els.sliderWw.value),
+          wl: Number(els.sliderWl.value)
+        };
+      }
+
+      function evaluateCurrentCase() {
+        var c = getCurrentCase();
+        if (!c || state.resultsById[c.id] || state.selectedOption === null) return;
+
+        var vals = getCurrentWWWL();
+        var res = logic.evaluateCaseAnswer(c, state.selectedOption, vals.ww, vals.wl);
+        state.resultsById[c.id] = res;
+
+        playSound(res.passed ? 'correct' : 'wrong');
+
+        // Snap viewer subtly to reveal comparison? Keep user's exact setting visible while showing target in feedback.
+        renderOptions(c, res);
+        renderFeedback(res);
+        renderMetrics();
+        renderCaseSelectorAndDots();
+
+        if (getFilteredResults().length >= state.cases.length) {
+          recordSessionOnce();
+        }
+      }
+
+      function recordSessionOnce() {
+        if (state.sessionRecorded) return null;
+        var results = getFilteredResults();
+        if (results.length === 0) return null;
+        var summary = logic.computePacsSummary(results);
+        state.sessionRecorded = true;
+        if (radPlay.progress && typeof radPlay.progress.recordSession === 'function') {
+          try {
+            radPlay.progress.recordSession(GAME_ID, {
+              score: summary.passedCases,
+              total: summary.totalCases,
+              accuracy: summary.accuracyPct,
+              xpEarned: summary.xpEarned
+            });
+          } catch (_err) {}
+        }
+        if (radPlay.shell && typeof radPlay.shell.refresh === 'function') {
+          radPlay.shell.refresh();
+        }
+        return summary;
+      }
+
+      function showFallbackReviewModal(summary) {
+        var old = document.getElementById('pacsFallbackModal');
+        if (old && old.parentNode) old.parentNode.removeChild(old);
+
+        var backdrop = document.createElement('div');
+        backdrop.id = 'pacsFallbackModal';
+        backdrop.className = 'pacs-fallback-backdrop';
+
+        var box = document.createElement('div');
+        box.className = 'pacs-fallback-modal';
+        box.setAttribute('role', 'dialog');
+        box.setAttribute('aria-modal', 'true');
+
+        var h2 = document.createElement('h2');
+        h2.style.margin = '0';
+        h2.textContent = 'Revisión de Estación PACS';
+        box.appendChild(h2);
+
+        var stats = document.createElement('p');
+        stats.style.margin = '0';
+        stats.textContent =
+          'Casos superados: ' + summary.passedCases + '/' + summary.totalCases +
+          ' · Precisión diagnóstica: ' + summary.accuracyPct + '%' +
+          ' · Ventanas en tolerancia: ' + summary.windowAccuracyPct + '%';
+        box.appendChild(stats);
+
+        if (summary.missedItems.length > 0) {
+          var ul = document.createElement('ul');
+          ul.style.margin = '0';
+          ul.style.paddingLeft = '18px';
+          for (var i = 0; i < summary.missedItems.length; i += 1) {
+            var li = document.createElement('li');
+            li.style.marginBottom = '8px';
+            li.textContent = summary.missedItems[i].title + ' — ' + summary.missedItems[i].correctAnswer + ' (' + summary.missedItems[i].note + ')';
+            ul.appendChild(li);
+          }
+          box.appendChild(ul);
+        }
+
+        var pearl = document.createElement('div');
+        pearl.className = 'pacs-pearl';
+        pearl.textContent = 'Perla: ' + summary.pearl;
+        box.appendChild(pearl);
+
+        var actions = document.createElement('div');
+        actions.className = 'pacs-actions';
+        var closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'pacs-action-btn';
+        closeBtn.textContent = 'Cerrar';
+        closeBtn.addEventListener('click', function () {
+          if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        });
+        var replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'pacs-action-btn pacs-action-primary';
+        replayBtn.textContent = 'Nueva sesión';
+        replayBtn.addEventListener('click', function () {
+          if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+          resetSession();
+        });
+        actions.appendChild(closeBtn);
+        actions.appendChild(replayBtn);
+        box.appendChild(actions);
+
+        backdrop.appendChild(box);
+        document.body.appendChild(backdrop);
+      }
+
+      function openReviewModal() {
+        var results = getFilteredResults();
+        var summary = logic.computePacsSummary(results);
+        if (results.length > 0) {
+          recordSessionOnce();
+          playSound(summary.accuracyPct >= 70 ? 'win' : 'lose');
+        } else {
+          playSound('click');
+        }
+
+        if (radPlay.shell && typeof radPlay.shell.showReviewModal === 'function') {
+          radPlay.shell.showReviewModal({
+            title: 'Revisión de Estación PACS WW/WL',
+            score: summary.passedCases,
+            total: summary.totalCases,
+            accuracy: summary.accuracyPct,
+            missedItems: summary.missedItems,
+            pearl: summary.pearl,
+            challengePayload: {
+              game: GAME_ID,
+              score: summary.passedCases,
+              total: summary.totalCases,
+              acc: summary.accuracyPct,
+              winAcc: summary.windowAccuracyPct
+            },
+            onReplay: resetSession
+          });
+        } else {
+          showFallbackReviewModal(summary);
+        }
+      }
+
+      function resetSession() {
+        state.resultsById = {};
+        state.sessionRecorded = false;
+        state.selectedOption = null;
+        loadCase(0);
+      }
+
+      function applyFilter(filterKey) {
+        state.filter = filterKey;
+        state.cases = filterKey === 'ALL'
+          ? logic.PACS_CASES.slice()
+          : logic.PACS_CASES.filter(function (c) { return c.modality === filterKey; });
+        state.sessionRecorded = false;
+        for (var i = 0; i < els.filterBtns.length; i += 1) {
+          els.filterBtns[i].classList.toggle('is-active', els.filterBtns[i].getAttribute('data-filter') === filterKey);
+        }
+        loadCase(0);
+      }
+
+      function handleSliderInput() {
+        var ww = Number(els.sliderWw.value);
+        var wl = Number(els.sliderWl.value);
+        if (state.viewer && typeof state.viewer.applyWWWL === 'function') {
+          state.viewer.applyWWWL(ww, wl);
+        } else {
+          updateWindowReadout(ww, wl, null);
+        }
+      }
+
+      // Wire listeners
+      els.filterBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          playSound('click');
+          applyFilter(btn.getAttribute('data-filter') || 'ALL');
+        });
       });
-    });
 
-    // Arrancar el simulador
-    loadCase('head');
+      els.caseSelector.addEventListener('change', function (ev) {
+        playSound('click');
+        var idx = parseInt(ev.target.value, 10);
+        if (Number.isFinite(idx)) loadCase(idx);
+      });
 
+      els.btnResetWindow.addEventListener('click', function () {
+        playSound('click');
+        var c = getCurrentCase();
+        if (!c) return;
+        if (state.viewer && typeof state.viewer.setPreset === 'function') {
+          state.viewer.setPreset(c.startPreset);
+          state.viewer.applyWWWL(c.startWW, c.startWL);
+        } else {
+          updateWindowReadout(c.startWW, c.startWL, c.startPreset);
+        }
+      });
+
+      els.sliderWw.addEventListener('input', handleSliderInput);
+      els.sliderWl.addEventListener('input', handleSliderInput);
+
+      els.btnEvaluate.addEventListener('click', evaluateCurrentCase);
+
+      els.btnPrevCase.addEventListener('click', function () {
+        if (state.currentIndex > 0) {
+          playSound('click');
+          loadCase(state.currentIndex - 1);
+        }
+      });
+
+      els.btnNextCase.addEventListener('click', function () {
+        var allDone = getFilteredResults().length >= state.cases.length;
+        if (allDone || state.currentIndex >= state.cases.length - 1) {
+          openReviewModal();
+        } else {
+          playSound('click');
+          loadCase(state.currentIndex + 1);
+        }
+      });
+
+      els.btnFinishTop.addEventListener('click', openReviewModal);
+
+      document.addEventListener('keydown', function (ev) {
+        var tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (document.querySelector('[data-rp-review-modal="true"]') || document.getElementById('pacsFallbackModal')) return;
+
+        var c = getCurrentCase();
+        var existing = c ? state.resultsById[c.id] : null;
+        if (!existing && (ev.key === '1' || ev.key === '2' || ev.key === '3' || ev.key === '4')) {
+          var idx = parseInt(ev.key, 10) - 1;
+          if (idx >= 0 && idx < c.options.length) {
+            playSound('click');
+            state.selectedOption = idx;
+            renderOptions(c, null);
+            els.btnEvaluate.disabled = false;
+          }
+        } else if (ev.key === 'Enter' && !existing && state.selectedOption !== null) {
+          evaluateCurrentCase();
+        }
+      });
+
+      loadCase(0);
+    })();
   </script>
 </body>
 </html>

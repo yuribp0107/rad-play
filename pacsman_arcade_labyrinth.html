@@ -4,8 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>PACS-MAN: RADIOLOGY MAZE — Simulador Clínico Arcade | Rad-Play</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050510'/%3E%3Cpath d='M16 5a11 11 0 1 0 9.5 16.5L16 16l9.5-5.5A11 11 0 0 0 16 5z' fill='%23facc15'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
         :root {
             --bg-void: #050510;
@@ -56,7 +57,10 @@
         .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
         .thin-scroll::-webkit-scrollbar-track { background: #050510; }
         .thin-scroll::-webkit-scrollbar-thumb { background: #1e3a5f; border-radius: 3px; }
-    </style>
+        body > .rp-topbar { flex-shrink: 0; }
+    .bg-\[\#040611\]\/88 { background-color: rgba(4, 6, 17, 0.88); }
+    .bg-\[\#040611\]\/94 { background-color: rgba(4, 6, 17, 0.94); }
+</style>
 </head>
 <body class="h-screen w-screen flex flex-col bg-[#050510] text-slate-100 overflow-hidden relative">
 
@@ -463,6 +467,15 @@
         </div>
     </main>
 
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script>
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        window.RadPlay.shell.mount({"gameId": "pacsman_arcade_labyrinth", "title": "PACS-Man: Radiology Maze", "modality": "ALARA • DICOM", "showElo": false});
+      }
+    </script>
     <script>
     /* ==========================================================================
        PACS-MAN: RADIOLOGY MAZE — Simulador Clínico Basado en el Juego (Rad-Play)

@@ -3,27 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Cardio CT: Rhythm & Gating Master | Sincronización Cardíaca</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Cardio CT: Rhythm &amp; Gating Master | Sincronización Cardíaca</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Cpath d='M6 34h14l6-16 8 30 6-14h18' fill='none' stroke='%2322d3ee' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             user-select: none;
             background-color: #030712;
-            overflow: hidden;
+            color: #f1f5f9;
+            margin: 0;
+            min-height: 100vh;
+            overflow-x: hidden;
         }
 
         .hud-font {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .app-header {
+            background-color: #020617;
+            border-bottom: 1px solid #1e293b;
         }
 
         /* Monitor ECG con cuadrícula médica */
         .ecg-grid {
             background-color: #050b14;
-            background-image: 
+            background-image:
                 linear-gradient(rgba(14, 165, 233, 0.08) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(14, 165, 233, 0.08) 1px, transparent 1px),
                 linear-gradient(rgba(14, 165, 233, 0.2) 1px, transparent 1px),
@@ -34,686 +41,1887 @@
         /* Botón de Disparo de Haz de Rayos X */
         .trigger-btn {
             background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-            box-shadow: 0 0 25px rgba(2, 132, 199, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.3);
-            transition: all 0.1s ease;
+            box-shadow: 0 0 24px rgba(2, 132, 199, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+            transition: transform 0.1s ease, filter 0.12s ease, opacity 0.15s ease;
+            border: 1px solid #38bdf8;
         }
-        .trigger-btn:hover {
-            filter: brightness(1.15);
+        .trigger-btn:hover:not(:disabled) {
+            filter: brightness(1.12);
             transform: scale(1.02);
         }
-        .trigger-btn:active {
-            transform: scale(0.96);
+        .trigger-btn:active:not(:disabled) {
+            transform: scale(0.97);
             box-shadow: 0 0 10px rgba(2, 132, 199, 0.8);
+        }
+        .trigger-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .protocol-card {
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 10px 12px;
+            color: #cbd5e1;
+            font-size: 12px;
+            line-height: 1.3;
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+        }
+        .protocol-card:hover:not(:disabled) {
+            border-color: #38bdf8;
+            background: #162238;
+            color: #f8fafc;
+        }
+        .protocol-card.is-correct {
+            border-color: #10b981;
+            background: rgba(6, 78, 59, 0.65);
+            color: #d1fae5;
+        }
+        .protocol-card.is-wrong {
+            border-color: #f43f5e;
+            background: rgba(136, 19, 55, 0.55);
+            color: #ffe4e6;
+        }
+        .protocol-card:disabled {
+            cursor: default;
+        }
+
+        .case-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .case-dot.is-current {
+            border-color: #38bdf8;
+            background: rgba(2, 132, 199, 0.35);
+            color: #e0f2fe;
+        }
+        .case-dot.is-ok {
+            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.25);
+            color: #6ee7b7;
+        }
+        .case-dot.is-warn {
+            border-color: #f59e0b;
+            background: rgba(245, 158, 11, 0.22);
+            color: #fcd34d;
+        }
+
+        .tool-btn {
+            padding: 8px 12px;
+            border-radius: 10px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            font-size: 12px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: background-color 0.14s ease, border-color 0.14s ease;
+        }
+        .tool-btn:hover:not(:disabled) {
+            background: #1e293b;
+            border-color: #38bdf8;
+        }
+        .tool-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .tool-btn.is-active-apnea {
+            background: #451a03;
+            border-color: #fbbf24;
+            color: #fef3c7;
+        }
+
+        .info-panel {
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid #1e293b;
+            border-radius: 14px;
+        }
+
+        .pearl-inline {
+            border-radius: 10px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            background: rgba(12, 74, 110, 0.28);
+            color: #e0f2fe;
+            padding: 8px 10px;
+            font-size: 11px;
+            line-height: 1.45;
+        }
+
+        .console-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .console-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Layout principal adaptable debajo de .rp-topbar */
+        .game-shell {
+            display: flex;
+            flex-direction: column;
+            min-height: calc(100vh - var(--rp-topbar-h, 44px));
+        }
+
+        .game-main {
+            flex: 1;
+            display: flex;
+            flex-direction: row;
+            min-height: 0;
+        }
+
+        .monitor-pane {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px;
+            position: relative;
+            border-right: 1px solid #1e293b;
+        }
+
+        .side-pane {
+            width: 370px;
+            max-width: 100%;
+            flex-shrink: 0;
+            background: #020617;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        @media (max-width: 1024px) {
+            .game-main {
+                flex-direction: column;
+            }
+            .monitor-pane {
+                border-right: none;
+                border-bottom: 1px solid #1e293b;
+            }
+            .side-pane {
+                width: 100%;
+            }
+        }
+
+        .ecg-stage {
+            position: relative;
+            width: 100%;
+            height: 250px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            border-radius: 12px;
+            border: 1px solid #1e293b;
+            background: rgba(2, 6, 23, 0.35);
+        }
+
+        .overlay-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 9995;
+            background: rgba(2, 6, 23, 0.84);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .overlay-backdrop.hidden {
+            display: none;
+        }
+
+        .overlay-card {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 20px;
+            max-width: 560px;
+            width: 100%;
+            max-height: 88vh;
+            overflow-y: auto;
+            padding: 22px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
         }
 
         /* Efecto de destello de disparo de Rayos X */
         @keyframes xrayFlash {
-            0% { opacity: 0.8; }
+            0% { opacity: 0.75; }
             100% { opacity: 0; }
         }
-
         .xray-flash-screen {
-            animation: xrayFlash 0.35s ease-out forwards;
+            animation: xrayFlash 0.32s ease-out forwards;
             pointer-events: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(103, 232, 249, 0.28);
+            z-index: 30;
+        }
+        .xray-flash-screen.hidden {
+            display: none;
         }
     </style>
 </head>
-<body class="text-slate-100 flex flex-col h-full w-full">
+<body class="text-slate-100">
 
-    <!-- HEADER: CONSOLA DE CARDIO-TC & ANGIOTC CORONARIA -->
-    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
-                🫀
-            </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">CARDIO CT GATING MASTER</span>
-                    <span id="protocol-badge" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded hud-font font-bold">ANGIOTC 256 CORTES</span>
+    <div class="game-shell">
+        <!-- SUB-HEADER: TELEMETRÍA Y PROGRESO DE LOS 10 CASOS -->
+        <header class="app-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500 flex items-center justify-center text-cyan-400 font-bold text-lg shrink-0">
+                    🫀
                 </div>
-                <div class="text-[11px] text-slate-400 hud-font">
-                    Paciente: <span id="patient-code" class="text-amber-400 font-bold">#CCT-104</span> • <span id="patient-task">Evaluación de Arteria Coronaria Descendente Anterior</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Indicadores Centrales: FC, Combo, Precisión, Score -->
-        <div class="flex items-center gap-4 sm:gap-6 hud-font text-xs sm:text-sm">
-            <!-- Frecuencia Cardíaca en Tiempo Real -->
-            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-rose-500 animate-pulse text-base">♥</span>
-                <span class="text-slate-400">FC:</span>
-                <span id="stat-bpm" class="text-emerald-400 font-bold text-base">62 LPM</span>
-            </div>
-
-            <!-- Multiplicador Combo -->
-            <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-800">
-                <span class="text-slate-400">COMBO:</span>
-                <span id="stat-combo" class="text-amber-400 font-bold text-base">x1</span>
-            </div>
-
-            <!-- Score -->
-            <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1 rounded-lg border border-slate-800">
-                <span class="text-slate-400">SCORE:</span>
-                <span id="stat-score" class="text-cyan-400 font-bold">0 pts</span>
-            </div>
-        </div>
-
-        <!-- Controles de Utilidad -->
-        <div class="flex items-center gap-2">
-            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
-                🔊
-            </button>
-            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Guía de Gatillado">
-                📖
-            </button>
-        </div>
-    </header>
-
-    <!-- ÁREA PRINCIPAL: MONITOR DE ECG EN TIEMPO REAL & VISOR CORONARIO -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
-
-        <!-- LADO IZQUIERDO: MONITOR DE RITMO ECG Y DISPARADOR -->
-        <section class="flex-1 ecg-grid relative flex flex-col justify-between p-4 overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
-            
-            <!-- Destello de Rayos X al disparar -->
-            <div id="xray-flash" class="hidden absolute inset-0 bg-cyan-300/30 z-30 xray-flash-screen"></div>
-
-            <!-- Barra Superior del Monitor ECG -->
-            <div class="flex justify-between items-center text-xs hud-font z-20 bg-slate-950/80 backdrop-blur p-2.5 rounded-xl border border-slate-800">
-                <div class="flex items-center gap-3">
-                    <span class="text-emerald-400 font-bold">DERIVACIÓN II</span>
-                    <span class="text-slate-400">FILTRO: <span>0.5 - 40 Hz</span></span>
-                    <span class="text-amber-300">FASE ÓPTIMA: <strong>70% - 75% R-R (Diástole)</strong></span>
-                </div>
-                <div class="text-slate-400">
-                    VELOCIDAD: <span>25 mm/s</span>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-black text-sm tracking-wider uppercase text-slate-100">CARDIO CT GATING MASTER</span>
+                        <span id="protocol-badge" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded hud-font font-bold">ANGIOTC 256 CORTES</span>
+                        <span id="case-counter-badge" class="text-[10px] bg-slate-900 text-amber-300 border border-slate-700 px-1.5 py-0.5 rounded hud-font font-bold">CASO 1 / 10</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 hud-font truncate">
+                        Paciente: <span id="patient-code" class="text-amber-400 font-bold">#CCT-101</span> • <span id="patient-task">Evaluación coronaria</span>
+                    </div>
                 </div>
             </div>
 
-            <!-- LIENZO DE TRAZADO ECG DINÁMICO (60 FPS) -->
-            <div class="relative flex-1 flex items-center justify-center my-2 overflow-hidden">
-                <canvas id="ecg-canvas" width="750" height="280" class="w-full h-full block z-10"></canvas>
-
-                <!-- Feedback Flotante (PERFECT / MOTION BLUR) -->
-                <div id="timing-feedback" class="hidden absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-xl text-xs hud-font font-black tracking-wider uppercase z-30 shadow-2xl">
-                    ¡GATILLADO PERFECTO! (+200 pts)
-                </div>
-            </div>
-
-            <!-- PANEL DE PREPARACIÓN FARMACOLÓGICA & BOTÓN DE DISPARO -->
-            <div class="z-20 bg-slate-950/90 border border-slate-800 p-3.5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
-                
-                <!-- Acciones Técnicas del Tecnólogo -->
-                <div class="flex flex-wrap gap-2 text-xs hud-font">
-                    <!-- Betabloqueante Metoprolol -->
-                    <button id="btn-beta-blocker" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-300 font-bold flex items-center gap-1.5 transition active:scale-95" title="Administra Metoprolol para bajar la frecuencia a 60 lpm">
-                        <span>💊</span> <span>Betabloqueante EV</span>
-                        <span id="badge-bb-count" class="text-[10px] bg-cyan-950 text-cyan-400 px-1 rounded">2</span>
-                    </button>
-
-                    <!-- Comando de Apnea -->
-                    <button id="btn-breath-hold" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold flex items-center gap-1.5 transition active:scale-95" title="Ordena al paciente mantener el aire para evitar arritmia respiratoria">
-                        <span>🫁</span> <span>Apnea: "¡No respire!"</span>
-                    </button>
+            <!-- Indicadores Centrales: FC, Combo, Puntos -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 hud-font text-xs">
+                <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-rose-400 animate-pulse">♥</span>
+                    <span class="text-slate-400">FC:</span>
+                    <span id="stat-bpm" class="text-emerald-400 font-bold">56 LPM</span>
                 </div>
 
-                <!-- BOTÓN PRINCIPAL DE DISPARO DE RAYOS X (X-RAY BEAM TRIGGER) -->
-                <button id="btn-trigger-xray" class="trigger-btn w-full sm:w-auto px-8 py-3.5 rounded-2xl text-white font-black text-sm tracking-wider uppercase flex items-center justify-center gap-2 active:scale-95">
-                    <span>⚡</span> <span>DISPARO CT (EN DIÁSTOLE)</span>
-                    <span class="text-xs hud-font font-normal opacity-80">[Espacio]</span>
+                <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-slate-400">COMBO:</span>
+                    <span id="stat-combo" class="text-amber-400 font-bold">x1</span>
+                </div>
+
+                <div class="flex items-center gap-1.5 bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-800">
+                    <span class="text-slate-400">SCORE:</span>
+                    <span id="stat-score" class="text-cyan-400 font-bold">0 pts</span>
+                </div>
+
+                <button id="btn-finish-early" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold transition" title="Ver resumen y errores de la sesión">
+                    Resumen
                 </button>
-
+                <button id="btn-help" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-cyan-400 text-xs font-bold transition" title="Guía de Gatillado ECG">
+                    📖 Guía
+                </button>
             </div>
+        </header>
 
-        </section>
+        <!-- BARRA DE PROGRESO DE 10 ESCENARIOS -->
+        <div class="px-4 py-1.5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div id="case-strip" class="flex flex-wrap items-center gap-1.5 hud-font" aria-label="Progreso de casos"></div>
+            <div class="text-[11px] hud-font text-slate-400">
+                Aciertos protocolo: <span id="stat-protocol-ok" class="text-emerald-400 font-bold">0</span>/10 •
+                Errores registrados: <span id="stat-errors" class="text-rose-400 font-bold">0</span>
+            </div>
+        </div>
 
-        <!-- LADO DERECHO: RECONSTRUCCIÓN CORONARIA EN TIEMPO REAL -->
-        <aside class="w-full lg:w-96 bg-slate-950 p-4 border-t lg:border-t-0 border-slate-800 flex flex-col justify-between shrink-0 overflow-y-auto">
-            
-            <div class="space-y-4">
-                
-                <!-- Tarjeta de Desafío Coronario -->
-                <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl p-3.5 shadow-md">
-                    <span class="text-[10px] uppercase font-bold tracking-widest text-cyan-400 hud-font block mb-1">
-                        OBJETIVO DIAGNÓSTICO
-                    </span>
-                    <h3 id="panel-mission-title" class="text-sm font-bold text-white mb-1">
-                        Reconstrucción Nítida de Arteria Descendente Anterior (LAD)
-                    </h3>
-                    <p id="panel-mission-desc" class="text-xs text-slate-300 font-sans leading-relaxed">
-                        Sincroniza el disparo de rayos X exactamente cuando la señal del ECG entre en la zona verde de diástole (70-75% del ciclo R-R).
-                    </p>
-                </div>
+        <!-- ÁREA PRINCIPAL: MONITOR ECG + RECONSTRUCCIÓN MPR -->
+        <main class="game-main">
 
-                <!-- Visor de la Arteria Reconstruida (Canvas Coronario) -->
-                <div class="bg-black rounded-2xl border border-slate-800 p-3 flex flex-col items-center justify-center relative overflow-hidden shadow-inner">
-                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-500 hud-font mb-2 self-start">
-                        RECONSTRUCCIÓN CORONARIA MULTIPLANAR (MPR):
-                    </span>
-                    
-                    <div id="vessel-preview-container" class="relative w-full h-48 flex items-center justify-center">
-                        <canvas id="vessel-canvas" width="320" height="190" class="w-full h-full block rounded-lg"></canvas>
+            <!-- LADO IZQUIERDO: MONITOR DE RITMO ECG, DECISIÓN DE PROTOCOLO Y DISPARO -->
+            <section class="monitor-pane ecg-grid">
+
+                <!-- Destello de Rayos X al disparar -->
+                <div id="xray-flash" class="hidden xray-flash-screen"></div>
+
+                <!-- Barra Superior del Monitor ECG -->
+                <div class="info-panel p-2.5 flex flex-wrap justify-between items-center gap-2 text-xs hud-font">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="text-emerald-400 font-bold">DERIVACIÓN II</span>
+                        <span id="beat-badge" class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 font-bold text-[10px]">SINUSAL</span>
+                        <span class="text-amber-300">FASE ÓPTIMA: <strong id="hud-phase-label">68–80% R-R (Diástole)</strong></span>
                     </div>
-
-                    <!-- Estado de Calidad de la Arteria -->
-                    <div id="vessel-status-text" class="mt-2 text-xs hud-font text-slate-400 text-center">
-                        Esperando disparo de adquisición...
-                    </div>
-                </div>
-
-                <!-- Telemetría del Paciente -->
-                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 text-xs hud-font space-y-1.5">
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Variabilidad R-R:</span>
-                        <span id="disp-rr-var" class="text-emerald-400 font-bold">Estable (&plusmn;2%)</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Tiempo de Rotación:</span>
-                        <span class="text-cyan-400">0.28 seg / 360°</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-400">Disparos Exitosos:</span>
-                        <span id="disp-scans-ok" class="text-amber-300 font-bold">0 / 3</span>
+                    <div class="flex items-center gap-3 text-slate-400 text-[11px]">
+                        <span>FILTRO: 0.5–40 Hz</span>
+                        <span>25 mm/s</span>
                     </div>
                 </div>
 
-            </div>
+                <!-- LIENZO DE TRAZADO ECG DINÁMICO (60 FPS) -->
+                <div class="ecg-stage">
+                    <canvas id="ecg-canvas" width="760" height="250" class="w-full h-full block"></canvas>
 
-            <!-- Ayuda Rápida -->
-            <div class="pt-3 border-t border-slate-800/80 text-[10px] hud-font text-slate-500 flex justify-between">
-                <span>Disparo: Barra Espaciadora</span>
-                <span>Fase Diastólica = Mayor quietud</span>
-            </div>
+                    <!-- Feedback Flotante -->
+                    <div id="timing-feedback" class="hidden absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-xl text-xs hud-font font-black tracking-wider uppercase z-30 shadow-xl border"></div>
+                </div>
 
-        </aside>
+                <!-- PASO 1: SELECCIÓN DE PROTOCOLO / MODO DE RECONSTRUCCIÓN -->
+                <div class="info-panel p-3 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] hud-font font-bold uppercase tracking-wider text-cyan-400">
+                            1. Selecciona el protocolo / estrategia de gatillado ECG
+                        </span>
+                        <span id="protocol-step-status" class="text-[11px] hud-font text-amber-300 font-bold">
+                            Pendiente de selección
+                        </span>
+                    </div>
+                    <div id="protocol-options" class="console-grid"></div>
+                    <div id="protocol-feedback-box" class="hidden pearl-inline"></div>
+                </div>
 
-    </main>
+                <!-- PASO 2: HERRAMIENTAS DEL TECNÓLOGO Y BOTÓN DE DISPARO -->
+                <div class="info-panel p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2 hud-font">
+                        <button id="btn-beta-blocker" type="button" class="tool-btn text-cyan-300" title="Administra Metoprolol EV para reducir la frecuencia cardíaca">
+                            <span>💊</span> <span>Betabloqueante EV</span>
+                            <span id="badge-bb-count" class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 rounded">2</span>
+                        </button>
 
-    <!-- MODAL DE CASO COMPLETADO -->
-    <div id="modal-success" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-emerald-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative">
-            <div class="text-5xl mb-2">🫀</div>
-            <h2 class="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 mb-1">
-                ¡ANGIOTC CORONARIA IMPECABLE!
+                        <button id="btn-breath-hold" type="button" class="tool-btn text-amber-300" title="Ordena apnea para eliminar artefacto respiratorio y estabilizar el trazado">
+                            <span>🫁</span> <span id="apnea-label">Apnea: "¡No respire!"</span>
+                        </button>
+                    </div>
+
+                    <button id="btn-trigger-xray" type="button" class="trigger-btn px-6 py-3 rounded-xl text-white font-black text-xs sm:text-sm tracking-wider uppercase flex items-center justify-center gap-2">
+                        <span>⚡</span> <span id="trigger-btn-label">DISPARO CT EN FASE DIANA</span>
+                        <span class="text-[11px] hud-font font-normal opacity-90">[Espacio]</span>
+                    </button>
+                </div>
+
+            </section>
+
+            <!-- LADO DERECHO: RECONSTRUCCIÓN CORONARIA / CARDÍACA Y TELEMETRÍA -->
+            <aside class="side-pane">
+
+                <div class="space-y-3">
+
+                    <!-- Tarjeta de Escenario Clínico -->
+                    <div class="bg-slate-900 border border-cyan-500 rounded-2xl p-3.5 shadow-md">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-[10px] uppercase font-bold tracking-widest text-cyan-400 hud-font">
+                                ESCENARIO CLÍNICO
+                            </span>
+                            <span id="panel-difficulty-tag" class="text-[10px] hud-font px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-slate-300">
+                                PROSPECTIVO
+                            </span>
+                        </div>
+                        <h2 id="panel-mission-title" class="text-sm font-bold text-white mb-1">
+                            Bradicardia sinusal estable
+                        </h2>
+                        <p id="panel-mission-desc" class="text-xs text-slate-300 leading-relaxed">
+                            Cargando caso...
+                        </p>
+                    </div>
+
+                    <!-- Visor de Reconstrucción MPR / Corte Cardíaco -->
+                    <div class="bg-black rounded-2xl border border-slate-800 p-3 flex flex-col items-center justify-center relative overflow-hidden">
+                        <span id="vessel-view-label" class="text-[10px] uppercase font-bold tracking-widest text-slate-400 hud-font mb-2 self-start">
+                            RECONSTRUCCIÓN MPR CORONARIA:
+                        </span>
+
+                        <div class="relative w-full flex items-center justify-center" style="height: 185px;">
+                            <canvas id="vessel-canvas" width="320" height="185" class="w-full h-full block rounded-lg"></canvas>
+                        </div>
+
+                        <div id="vessel-status-text" class="mt-2 text-[11px] hud-font text-slate-400 text-center">
+                            Esperando disparo de adquisición...
+                        </div>
+                    </div>
+
+                    <!-- Telemetría del Paciente -->
+                    <div class="bg-slate-900 p-3 rounded-xl border border-slate-800 text-[11px] hud-font space-y-1.5">
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Regularidad R-R:</span>
+                            <span id="disp-rr-var" class="text-emerald-400 font-bold text-right">Regular (±1%)</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Modo Reconstrucción:</span>
+                            <span id="disp-recon-mode" class="text-cyan-300 font-bold text-right">Prospectivo axial</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Fase de Disparo:</span>
+                            <span id="disp-target-phase" class="text-amber-300 font-bold text-right">68–80% R-R</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Tiempo de Rotación:</span>
+                            <span class="text-slate-200">0.28 s / 360°</span>
+                        </div>
+                        <div class="flex justify-between gap-2">
+                            <span class="text-slate-400">Disparos Limpios:</span>
+                            <span id="disp-scans-ok" class="text-emerald-400 font-bold">0 / 2</span>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Ayuda Rápida -->
+                <div class="pt-2 border-t border-slate-800 text-[10px] hud-font text-slate-400 flex flex-wrap justify-between gap-1">
+                    <span>Tecla Espacio: Disparo</span>
+                    <span>R-R = ciclo entre ondas R</span>
+                </div>
+
+            </aside>
+
+        </main>
+    </div>
+
+    <!-- MODAL DE CASO COMPLETADO CON PERLA CLÍNICA -->
+    <div id="modal-success" class="hidden overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-success-title">
+        <div class="overlay-card text-center" style="border-color: rgba(16, 185, 129, 0.55);">
+            <div class="text-4xl mb-2">🫀</div>
+            <h2 id="modal-success-title" class="text-xl font-black text-emerald-400 mb-1">
+                ¡ESTUDIO ADQUIRIDO!
             </h2>
-            <div id="modal-points-text" class="text-xs text-emerald-400 hud-font font-bold mb-4">
-                Calidad Diagnóstica: 100% (+300 Puntos)
+            <div id="modal-points-text" class="text-xs text-cyan-300 hud-font font-bold mb-4">
+                Calidad Diagnóstica Óptima
             </div>
 
-            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs space-y-2 mb-5">
-                <span class="text-[10px] text-cyan-400 font-bold uppercase hud-font block">Correlato Cardíaco & Fisiológico:</span>
-                <p id="modal-case-explanation" class="text-slate-300 leading-relaxed font-sans"></p>
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-left text-xs space-y-2 mb-4">
+                <div class="flex justify-between gap-2 text-[11px] hud-font text-slate-400">
+                    <span id="modal-meta-mode">Modo: Prospectivo</span>
+                    <span id="modal-meta-status" class="text-emerald-400 font-bold">Sin errores</span>
+                </div>
+                <span class="text-[10px] text-cyan-400 font-bold uppercase hud-font block">Perla Clínica de Gatillado ECG:</span>
+                <p id="modal-case-explanation" class="text-slate-200 leading-relaxed"></p>
             </div>
 
-            <button id="btn-next-patient" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
+            <button id="btn-next-patient" type="button" class="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-500 border border-emerald-400 text-white font-black text-sm transition">
                 Siguiente Paciente de Cardio-TC ➔
             </button>
         </div>
     </div>
 
-    <!-- SCRIPT DE ECG Y FÍSICA DE GATILLADO -->
+    <!-- MODAL GUÍA DE GATILLADO ECG -->
+    <div id="modal-help" class="hidden overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-help-title">
+        <div class="overlay-card text-left space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                <h2 id="modal-help-title" class="text-base font-black text-cyan-400">
+                    Guía Rápida de Gatillado ECG en Cardio-TC
+                </h2>
+                <button id="btn-close-help" type="button" class="rp-icon-btn" aria-label="Cerrar guía">✕</button>
+            </div>
+            <div class="text-xs text-slate-300 space-y-2.5 leading-relaxed">
+                <p><strong class="text-emerald-400">1. Prospectivo axial (70–78% R-R):</strong> Elección en ritmo sinusal regular con FC &lt;65 LPM. Mínima dosis de radiación y máxima quietud coronaria (diástasis).</p>
+                <p><strong class="text-amber-300">2. Fase sistólica (38–45% R-R) y betabloqueo:</strong> Con taquicardia (&gt;75 LPM), la diástole se estrecha. Usar Metoprolol EV amplía la diástole o reconstruir en sístole tardía.</p>
+                <p><strong class="text-rose-400">3. Arritmias (FA, PVC, Bloqueo AV):</strong> Retrospectivo con edición ECG excluye latidos ectópicos y usa ventanas sistólicas absolutas. <strong>Nunca</strong> dar betabloqueante en bradicardia o bloqueo AV.</p>
+                <p><strong class="text-cyan-300">4. Protocolos especiales:</strong> Score de calcio (sin contraste, 120 kVp); TAVR (retrospectivo multifase, anillo en sístole 30–40%); Triple Rule-Out (apnea estricta); Aorta ascendente (gatillado para evitar falso flap); Stents/CABG (alta resolución temporal y kernel duro).</p>
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex justify-end">
+                <button id="btn-help-ok" type="button" class="rp-btn rp-btn-primary">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIBRERÍAS OFFLINE Y RADPLAY KIT (CLÁSICAS, SIN ES MODULES) -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+
+    <!-- MOTOR DEL SIMULADOR CARDIO-CT -->
     <script>
-        // --- MOTOR DE AUDIO SINTETIZADO ---
-        class CardioAudio {
-            constructor() {
-                this.ctx = null;
-                this.enabled = true;
-            }
+        (function () {
+            'use strict';
 
-            init() {
-                if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
-                }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
-            }
+            var GAME_ID = 'cardio_ct_rhythm';
+            var STORAGE_LABEL = 'Cardio-CT Rhythm';
 
-            // Pitido de onda R del monitor cardíaco
-            playQRSBeep(bpm) {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                // Tono más agudo si FC es rápida
-                const freq = bpm > 75 ? 850 : 700;
-                osc.frequency.setValueAtTime(freq, now);
-                gain.gain.setValueAtTime(0.08, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.08);
-            }
-
-            // Disparo de Rayos X (Gantry spin + chirp)
-            playXRayShot() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(400, now);
-                osc.frequency.exponentialRampToValueAtTime(150, now + 0.18);
-                gain.gain.setValueAtTime(0.18, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.2);
-            }
-
-            // Éxito / Sincronización perfecta
-            playPerfectTiming() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(987.77, now);
-                gain.gain.setValueAtTime(0.2, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.25);
-            }
-
-            // Fallo / Borrosidad por movimiento
-            playBlurMiss() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(130, now);
-                gain.gain.setValueAtTime(0.15, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.25);
-            }
-        }
-
-        const sound = new CardioAudio();
-
-        // --- BANCO DE CASOS DE ANGIOTC CORONARIA ---
-        const CASES_DB = [
-            {
-                id: "CCT-104",
-                patientName: "Paciente #CCT-104",
-                bpm: 62,
-                title: "Arteria Coronaria Descendente Anterior (LAD)",
-                desc: "Ritmo sinusal regular óptimo. Sincroniza el disparo de rayos X exactamente cuando la señal del ECG entre en la zona verde de diástole (70-75% del ciclo R-R).",
-                explanation: "¡Gatillado prospectivo impecable! Al adquirir exactamente en la diástole ventricular tardía (75% R-R), las arterias coronarias permanecen estacionarias sin artefacto de movimiento, permitiendo evaluar la luz de la arteria descendente anterior y descartar placas blandas vulnerables con dosis mínima de radiación.",
-                scansNeeded: 3
-            },
-            {
-                id: "CCT-105",
-                patientName: "Paciente #CCT-105",
-                bpm: 84, // Taquicardia relativa -> Requiere betabloqueante
-                title: "Sospecha de Estenosis Coronaria con FC Elevada",
-                desc: "El paciente está ansioso y taquicárdico (84 LPM). La ventana diastólica es muy estrecha. ¡Administra Metoprolol EV para reducir la FC a <65 LPM antes de disparar!",
-                explanation: "Excelente manejo farmacológico previo. El betabloqueante EV prolongó significativamente la fase diastólica (diastasis), convirtiendo una adquisición imposible con borrosidad en un estudio coronario nítido de alta resolución espacial.",
-                scansNeeded: 3
-            }
-        ];
-
-        // --- ESTADO DEL JUEGO ---
-        const state = {
-            currentCaseIndex: 0,
-            bpm: 62,
-            targetBpm: 62,
-            ecgPhase: 0, // 0.0 a 1.0 a lo largo del intervalo R-R
-            isDiastoleWindow: false,
-            combo: 1,
-            score: 0,
-            scansCompleted: 0,
-            betaBlockersAvailable: 2,
-            isBreathHeld: false,
-            breathHoldTimer: 0,
-            vesselQuality: "NONE" // NONE, PERFECT, BLURRED
-        };
-
-        // --- REFERENCIAS AL DOM ---
-        const ecgCanvas = document.getElementById('ecg-canvas');
-        const ecgCtx = ecgCanvas.getContext('2d');
-        const vesselCanvas = document.getElementById('vessel-canvas');
-        const vesselCtx = vesselCanvas.getContext('2d');
-
-        const dom = {
-            patientCode: document.getElementById('patient-code'),
-            statBpm: document.getElementById('stat-bpm'),
-            statCombo: document.getElementById('stat-combo'),
-            statScore: document.getElementById('stat-score'),
-            dispScansOk: document.getElementById('disp-scans-ok'),
-            dispRrVar: document.getElementById('disp-rr-var'),
-            panelMissionTitle: document.getElementById('panel-mission-title'),
-            panelMissionDesc: document.getElementById('panel-mission-desc'),
-            vesselStatusText: document.getElementById('vessel-status-text'),
-            timingFeedback: document.getElementById('timing-feedback'),
-            xrayFlash: document.getElementById('xray-flash'),
-            btnBetaBlocker: document.getElementById('btn-beta-blocker'),
-            badgeBbCount: document.getElementById('badge-bb-count'),
-            btnBreathHold: document.getElementById('btn-breath-hold'),
-            btnTriggerXray: document.getElementById('btn-trigger-xray'),
-            btnSound: document.getElementById('btn-sound'),
-            modalSuccess: document.getElementById('modal-success'),
-            modalPointsText: document.getElementById('modal-points-text'),
-            modalCaseExplanation: document.getElementById('modal-case-explanation'),
-            btnNextPatient: document.getElementById('btn-next-patient')
-        };
-
-        // Cargar Caso
-        function loadCase(index) {
-            state.currentCaseIndex = index % CASES_DB.length;
-            const c = CASES_DB[state.currentCaseIndex];
-            state.bpm = c.bpm;
-            state.targetBpm = c.bpm;
-            state.scansCompleted = 0;
-            state.combo = 1;
-            state.betaBlockersAvailable = 2;
-            state.isBreathHeld = false;
-            state.vesselQuality = "NONE";
-
-            dom.patientCode.innerText = c.patientName;
-            dom.panelMissionTitle.innerText = c.title;
-            dom.panelMissionDesc.innerText = c.desc;
-            dom.badgeBbCount.innerText = state.betaBlockersAvailable;
-            dom.dispScansOk.innerText = `0 / ${c.scansNeeded}`;
-            dom.modalSuccess.classList.add('hidden');
-
-            updateVesselPreview("NONE");
-        }
-
-        // Trazado del ECG y Detección de Diástole (60 FPS)
-        let lastTime = performance.now();
-        const ecgPoints = [];
-
-        function updateECG(timestamp) {
-            const dt = (timestamp - lastTime) / 1000;
-            lastTime = timestamp;
-
-            // Transición suave de FC (efecto del betabloqueante)
-            if (state.bpm > state.targetBpm) {
-                state.bpm = Math.max(state.targetBpm, state.bpm - dt * 6);
-                dom.statBpm.innerText = `${Math.round(state.bpm)} LPM`;
-            }
-
-            // Duración del intervalo R-R en segundos
-            const rrInterval = 60 / state.bpm;
-            const prevPhase = state.ecgPhase;
-            state.ecgPhase = (state.ecgPhase + (dt / rrInterval)) % 1.0;
-
-            // Detección de la onda R (comienzo de ciclo)
-            if (prevPhase > 0.85 && state.ecgPhase < 0.15) {
-                sound.playQRSBeep(state.bpm);
-            }
-
-            // VENTANA DIANA DIASTÓLICA: 70% A 78% DEL CICLO R-R
-            state.isDiastoleWindow = (state.ecgPhase >= 0.70 && state.ecgPhase <= 0.78);
-
-            // Manejar Apnea
-            if (state.isBreathHeld) {
-                state.breathHoldTimer -= dt;
-                if (state.breathHoldTimer <= 0) {
-                    state.isBreathHeld = false;
-                    dom.btnBreathHold.className = 'px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-300 font-bold flex items-center gap-1.5 transition active:scale-95';
-                    dom.dispRrVar.innerText = 'Fluctuación respiratoria';
-                    dom.dispRrVar.className = 'text-amber-400 font-bold';
+            // Audio unificado a través de RadPlay.audio (sincronizado con el botón mute de shell.js)
+            function playSound(preset) {
+                if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                    try {
+                        window.RadPlay.audio.play(preset);
+                    } catch (_err) {
+                        // Sin audio disponible en este entorno.
+                    }
                 }
             }
 
-            // Renderizado del ECG en Canvas
-            renderECGScreen();
-
-            requestAnimationFrame(updateECG);
-        }
-
-        // Renderizado del ECG en Pantalla
-        function renderECGScreen() {
-            const w = ecgCanvas.width;
-            const h = ecgCanvas.height;
-            const midY = h / 2;
-
-            ecgCtx.clearRect(0, 0, w, h);
-
-            // ZONA VERDE DE ADQUISICIÓN DIASTÓLICA (70% - 78%)
-            const zoneStartX = w * 0.70;
-            const zoneEndX = w * 0.78;
-            ecgCtx.fillStyle = 'rgba(16, 185, 129, 0.2)';
-            ecgCtx.fillRect(zoneStartX, 20, zoneEndX - zoneStartX, h - 40);
-
-            ecgCtx.strokeStyle = '#10b981';
-            ecgCtx.lineWidth = 1.5;
-            ecgCtx.setLineDash([4, 4]);
-            ecgCtx.strokeRect(zoneStartX, 20, zoneEndX - zoneStartX, h - 40);
-            ecgCtx.setLineDash([]);
-
-            ecgCtx.fillStyle = '#10b981';
-            ecgCtx.font = 'bold 10px monospace';
-            ecgCtx.fillText("ZONA DIANA (70-78% DIÁSTOLE)", zoneStartX - 10, 16);
-
-            // DIBUJAR ONDA ECG COMPLETA (P-QRS-T)
-            ecgCtx.strokeStyle = '#22d3ee';
-            ecgCtx.lineWidth = 2.5;
-            ecgCtx.beginPath();
-
-            for (let x = 0; x < w; x += 2) {
-                const phase = x / w;
-                let yOffset = 0;
-
-                // Onda P (0.15 a 0.25)
-                if (phase >= 0.15 && phase <= 0.25) {
-                    yOffset = -Math.sin((phase - 0.15) / 0.10 * Math.PI) * 18;
+            // Banco completo de 10 escenarios clínicos distintos de ECG-gating y Cardio-TC
+            var CASES_DB = [
+                {
+                    id: 'CCT-101',
+                    shortLabel: 'Bradic.',
+                    patientName: '#CCT-101 (58 años, M)',
+                    indication: 'Descartar enfermedad coronaria en DA',
+                    bpm: 56,
+                    regularityLabel: 'Regular (±1%)',
+                    jitterAmp: 0.01,
+                    rhythmType: 'sinus',
+                    triggerStart: 0.68,
+                    triggerEnd: 0.80,
+                    phaseLabel: '68–80% R-R (Diástole)',
+                    reconBadge: 'PROSPECTIVO',
+                    reconMode: 'Prospectivo axial (Step-and-Shoot)',
+                    vesselType: 'coronary_lad',
+                    vesselLabel: 'MPR ARTERIA DESCENDENTE ANTERIOR (DA):',
+                    triggerLabel: 'DISPARO EN DIÁSTOLE',
+                    scansNeeded: 2,
+                    contraindicatedBB: true,
+                    bbWarning: 'FC basal 56 LPM: el betabloqueante EV está contraindicado (riesgo de bradicardia sintomática).',
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Bradicardia sinusal estable (56 LPM)',
+                    desc: 'Ritmo sinusal lento y regular sin ectopia. Selecciona el protocolo de baja dosis y sincroniza el disparo en la diástasis coronaria (68–80% R-R).',
+                    options: [
+                        { id: 'prosp_75', label: 'Prospectivo axial 75% R-R (baja dosis)', correct: true },
+                        { id: 'retro_multi', label: 'Retrospectivo multifase 0–90% R-R', correct: false },
+                        { id: 'syst_30', label: 'Sístole temprana 30% R-R fija', correct: false }
+                    ],
+                    correctLabel: 'Prospectivo axial 75% R-R',
+                    pearl: 'Con ritmo sinusal regular y FC <65 LPM, la diástasis coronaria (70–78% R-R) ofrece máxima quietud arterial. El gatillado prospectivo reduce la dosis efectiva hasta un 70–80% frente al retrospectivo, manteniendo resolución diagnóstica para evaluar la DA.'
+                },
+                {
+                    id: 'CCT-102',
+                    shortLabel: 'Taquic.',
+                    patientName: '#CCT-102 (49 años, F)',
+                    indication: 'Dolor atípico + ansiedad (FC 92 LPM)',
+                    bpm: 92,
+                    regularityLabel: 'Regular rápido (±2%)',
+                    jitterAmp: 0.02,
+                    rhythmType: 'tachy',
+                    triggerStart: 0.37,
+                    triggerEnd: 0.45,
+                    postBbBpm: 58,
+                    postBbStart: 0.68,
+                    postBbEnd: 0.80,
+                    postBbPhaseLabel: '68–80% R-R (Diástole tras BB EV)',
+                    phaseLabel: '37–45% R-R (Sístole) o BB EV → 75%',
+                    reconBadge: 'SÍSTOLE / BB',
+                    reconMode: 'Fase sistólica 40% o betabloqueo EV',
+                    vesselType: 'coronary_rca',
+                    vesselLabel: 'MPR ARTERIA CORONARIA DERECHA (RCA):',
+                    triggerLabel: 'DISPARO EN FASE ÓPTIMA',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: true,
+                    requiresBreathHold: false,
+                    title: 'Taquicardia sinusal (92 LPM)',
+                    desc: 'La ventana diastólica casi desaparece a 92 LPM. Puedes disparar en sístole tardía (37–45% R-R) o administrar Betabloqueante EV para abrir una diástole amplia.',
+                    options: [
+                        { id: 'syst_bb', label: 'Fase sistólica 40% / Betabloqueante EV', correct: true },
+                        { id: 'prosp_no_prep', label: 'Prospectivo 75% R-R sin preparación', correct: false },
+                        { id: 'no_gating', label: 'TC tórax helicoidal sin gatillado', correct: false }
+                    ],
+                    correctLabel: 'Fase sistólica 40% / Betabloqueante EV',
+                    pearl: 'Por encima de 75–80 LPM la diástole se acorta de manera crítica y el periodo de menor movimiento relativo pasa a sístole tardía (~40% R-R). Administrar metoprolol EV reduce la FC y recupera una ventana diastólica amplia (70–78% R-R) para evaluar la coronaria derecha.'
+                },
+                {
+                    id: 'CCT-103',
+                    shortLabel: 'Fib. Aur.',
+                    patientName: '#CCT-103 (71 años, M)',
+                    indication: 'Evaluación coronaria en FA crónica',
+                    bpm: 84,
+                    regularityLabel: 'Irregularmente irregular (±28%)',
+                    jitterAmp: 0.24,
+                    rhythmType: 'afib',
+                    triggerStart: 0.36,
+                    triggerEnd: 0.45,
+                    phaseLabel: '36–45% R-R (Sístole + Edición ECG)',
+                    reconBadge: 'RETROSPECTIVO',
+                    reconMode: 'Retrospectivo + Edición ECG',
+                    vesselType: 'coronary_lcx',
+                    vesselLabel: 'MPR ARTERIA CIRCUNFLEJA (LCx):',
+                    triggerLabel: 'DISPARO EN SÍSTOLE ABSOLUTA',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Fibrilación auricular irregular',
+                    desc: 'Ausencia de ondas P, línea base fibrilatoria e intervalos R-R impredecibles. Elige la estrategia de reconstrucción tolerante a arritmia y captura en sístole tardía.',
+                    options: [
+                        { id: 'retro_edit', label: 'Retrospectivo con edición ECG (ms)', correct: true },
+                        { id: 'rigid_prosp', label: 'Prospectivo estricto 75% sin padding', correct: false },
+                        { id: 'calcium_only', label: 'Score de calcio sin contraste', correct: false }
+                    ],
+                    correctLabel: 'Retrospectivo con edición ECG',
+                    pearl: 'En la fibrilación auricular, la variabilidad R-R hace poco fiable el disparo diastólico prospectivo porcentual. La adquisición retrospectiva (o con amplio padding) permite edición ECG y reconstrucción en retardo absoluto en milisegundos tras la onda R (sístole tardía), más constante entre latidos.'
+                },
+                {
+                    id: 'CCT-104',
+                    shortLabel: 'PVC',
+                    patientName: '#CCT-104 (63 años, F)',
+                    indication: 'Dolor precordial + extrasístoles aisladas',
+                    bpm: 66,
+                    regularityLabel: 'Ocasional PVC (±18%)',
+                    jitterAmp: 0.04,
+                    rhythmType: 'pvc',
+                    triggerStart: 0.70,
+                    triggerEnd: 0.82,
+                    phaseLabel: '70–82% R-R (Pausa post-PVC)',
+                    reconBadge: 'EDICIÓN PVC',
+                    reconMode: 'Exclusión de PVC + Diástole tardía',
+                    vesselType: 'coronary_lad',
+                    vesselLabel: 'MPR TRONCO IZQUIERDO Y DA:',
+                    triggerLabel: 'DISPARO EN DIÁSTOLE (EVITA PVC)',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Extrasístole ventricular aislada (PVC)',
+                    desc: 'Observa los complejos QRS anchos prematuros cada tercer ciclo (etiqueta PVC). Espera un latido sinusal o la pausa compensadora en diástole tardía para disparar.',
+                    options: [
+                        { id: 'pvc_edit', label: 'Edición PVC / diástole tardía en pausa', correct: true },
+                        { id: 'fire_pvc', label: 'Reconstruir directamente sobre la PVC', correct: false },
+                        { id: 'no_edit', label: 'Ignorar la ectopia sin padding extra', correct: false }
+                    ],
+                    correctLabel: 'Edición PVC / diástole tardía en pausa',
+                    pearl: 'Las extrasístoles ventriculares (PVC) provocan artefactos en escalón (stair-step) y doble contorno arterial. Excluir el complejo prematuro mediante edición ECG y reconstruir en la diástole tardía de la pausa compensadora garantiza continuidad luminal coronaria.'
+                },
+                {
+                    id: 'CCT-105',
+                    shortLabel: 'Bloq. AV',
+                    patientName: '#CCT-105 (68 años, M)',
+                    indication: 'Estudio preoperatorio con bloqueo AV 2°',
+                    bpm: 54,
+                    regularityLabel: 'PR variable / Pausa leve (±10%)',
+                    jitterAmp: 0.09,
+                    rhythmType: 'avblock',
+                    triggerStart: 0.67,
+                    triggerEnd: 0.80,
+                    phaseLabel: '67–80% R-R (Sin betabloqueo)',
+                    reconBadge: 'PADDING / NO BB',
+                    reconMode: 'Prospectivo con padding (sin BB)',
+                    vesselType: 'coronary_rca',
+                    vesselLabel: 'MPR CORONARIA DERECHA (RCA):',
+                    triggerLabel: 'DISPARO CON PADDING',
+                    scansNeeded: 2,
+                    contraindicatedBB: true,
+                    bbWarning: '¡ALERTA! Betabloqueante EV contraindicado en bloqueo AV de 2° grado: riesgo de bloqueo AV completo.',
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Bloqueo AV 2° grado / irregularidad leve',
+                    desc: 'Alargamiento progresivo del PR y conducción irregular con FC 54 LPM. Evita frenar farmacológicamente y adquiere en diástole con padding temporal moderado.',
+                    options: [
+                        { id: 'pad_no_bb', label: 'Prospectivo con padding (evitar BB EV)', correct: true },
+                        { id: 'bb_high', label: 'Administrar betabloqueante EV dosis alta', correct: false },
+                        { id: 'syst_no_pad', label: 'Sístole 25% R-R sin tolerancia', correct: false }
+                    ],
+                    correctLabel: 'Prospectivo con padding (evitar BB EV)',
+                    pearl: 'Los betabloqueantes están contraindicados en bloqueos AV de 2° o 3° grado y bradicardia significativa porque pueden precipitar bloqueo completo. El protocolo seguro usa adquisición prospectiva con padding (p. ej. 65–82% R-R) para compensar la leve variabilidad del intervalo.'
+                },
+                {
+                    id: 'CCT-106',
+                    shortLabel: 'Triple RO',
+                    patientName: '#CCT-106 (44 años, M)',
+                    indication: 'Dolor torácico agudo en Urgencias',
+                    bpm: 76,
+                    regularityLabel: 'Regular leve (±4%) + apnea',
+                    jitterAmp: 0.03,
+                    rhythmType: 'sinus',
+                    triggerStart: 0.68,
+                    triggerEnd: 0.78,
+                    phaseLabel: '68–78% R-R (Cobertura torácica)',
+                    reconBadge: 'TRIPLE RULE-OUT',
+                    reconMode: 'Triple Rule-Out (Aorta + TEP + Cor)',
+                    vesselType: 'triple_rule_out',
+                    vesselLabel: 'VISTA TRIPLE RULE-OUT (AORTA/TP/COR):',
+                    triggerLabel: 'DISPARO EN APNEA',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: false,
+                    requiresBreathHold: true,
+                    title: 'Triple Rule-Out urgente',
+                    desc: 'Sospecha simultánea de síndrome coronario, TEP y disección aórtica. Ordena apnea estricta ("¡No respire!") para eliminar deriva diafragmática antes del disparo.',
+                    options: [
+                        { id: 'tro_biphasic', label: 'Triple Rule-Out gatillado + bolo bifásico', correct: true },
+                        { id: 'tep_nongated', label: 'AngioTC pulmonar estándar sin gatillado', correct: false },
+                        { id: 'calcium_tro', label: 'Score de calcio simple urgente', correct: false }
+                    ],
+                    correctLabel: 'Triple Rule-Out gatillado + bolo bifásico',
+                    pearl: 'El protocolo Triple Rule-Out está reservado para urgencias seleccionadas de bajo-intermedio riesgo. Exige cobertura torácica amplia, apnea sostenida (evita falsos defectos de llenado en ramas pulmonares y salto en coronarias) y bolo multifásico para opacificar TP, aorta y coronarias simultáneamente.'
+                },
+                {
+                    id: 'CCT-107',
+                    shortLabel: 'Calcio',
+                    patientName: '#CCT-107 (55 años, F)',
+                    indication: 'Cribado de riesgo cardiovascular (Agatston)',
+                    bpm: 64,
+                    regularityLabel: 'Regular (±2%)',
+                    jitterAmp: 0.02,
+                    rhythmType: 'sinus',
+                    triggerStart: 0.69,
+                    triggerEnd: 0.80,
+                    phaseLabel: '69–80% R-R (120 kVp, sin contraste)',
+                    reconBadge: 'AGATSTON',
+                    reconMode: 'Prospectivo sin contraste (120 kVp)',
+                    vesselType: 'calcium_score',
+                    vesselLabel: 'AXIAL SCORE DE CALCIO (SIN CONTRASTE):',
+                    triggerLabel: 'DISPARO SIN CONTRASTE',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Score de Calcio coronario (Agatston)',
+                    desc: 'Cuantificación de placa calcificada (>130 UH) sin contraste IV. Sincroniza en diástole estable para evitar sobrestimar el área de calcio por emborronamiento.',
+                    options: [
+                        { id: 'agatston_nc', label: 'Prospectivo sin contraste IV (120 kVp)', correct: true },
+                        { id: 'cta_contrast', label: 'AngioTC con contraste IV y multifase', correct: false },
+                        { id: 'retro_high', label: 'Retrospectivo continuo de alta dosis', correct: false }
+                    ],
+                    correctLabel: 'Prospectivo sin contraste IV (120 kVp)',
+                    pearl: 'El score de Agatston se realiza estrictamente sin contraste IV a 120 kVp (cortes reconstruidos de 2.5–3 mm), midiendo focos ≥130 UH. Capturar en fase diastólica estacionaria (70–75% R-R) impide que el artefacto de movimiento agrande artificialmente las calcificaciones coronarias.'
+                },
+                {
+                    id: 'CCT-108',
+                    shortLabel: 'TAVR',
+                    patientName: '#CCT-108 (79 años, F)',
+                    indication: 'Estenosis aórtica grave: planificación TAVR',
+                    bpm: 72,
+                    regularityLabel: 'Regular (±3%)',
+                    jitterAmp: 0.02,
+                    rhythmType: 'sinus',
+                    triggerStart: 0.30,
+                    triggerEnd: 0.42,
+                    phaseLabel: '30–42% R-R (Sístole máxima + Multifase)',
+                    reconBadge: 'MULTIFASE TAVR',
+                    reconMode: 'Retrospectivo multifase 0–90% R-R',
+                    vesselType: 'tavr_valve',
+                    vesselLabel: 'PLANO ANULAR VALVULAR AÓRTICO (TAVR):',
+                    triggerLabel: 'DISPARO EN SÍSTOLE (30–42%)',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Evaluación valvular TAVR / función ventricular',
+                    desc: 'La medición del anillo aórtico para prótesis TAVR requiere su expansión sistólica máxima (30–42% R-R) y cobertura multifase del ciclo completo.',
+                    options: [
+                        { id: 'tavr_multi', label: 'Retrospectivo multifase (sístole TAVR)', correct: true },
+                        { id: 'single_75', label: 'Prospectivo único 75% R-R solamente', correct: false },
+                        { id: 'no_ecg_tavr', label: 'Barrido sin ECG (fase aleatoria)', correct: false }
+                    ],
+                    correctLabel: 'Retrospectivo multifase (sístole TAVR)',
+                    pearl: 'Durante la sístole (30–40% R-R) el anillo aórtico adopta su conformación más circular y de área máxima; medir solo en diástole puede subdimensionar la prótesis TAVR y causar fuga paravalvular. El modo retrospectivo multifase añade además valoración de FEVI y cine valvular.'
+                },
+                {
+                    id: 'CCT-109',
+                    shortLabel: 'Aorta',
+                    patientName: '#CCT-109 (61 años, M)',
+                    indication: 'Sospecha de aneurisma / disección ascendente',
+                    bpm: 70,
+                    regularityLabel: 'Regular (±3%)',
+                    jitterAmp: 0.02,
+                    rhythmType: 'sinus',
+                    triggerStart: 0.68,
+                    triggerEnd: 0.79,
+                    phaseLabel: '68–79% R-R (Raíz aórtica quieta)',
+                    reconBadge: 'RAÍZ AÓRTICA',
+                    reconMode: 'AngioTC aórtico gatillado ECG',
+                    vesselType: 'aorta_dissection',
+                    vesselLabel: 'RAÍZ Y AORTA ASCENDENTE (SAGITAL/OBLICUA):',
+                    triggerLabel: 'DISPARO EN DIÁSTOLE AÓRTICA',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: false,
+                    requiresBreathHold: false,
+                    title: 'Aneurisma / Disección de aorta ascendente',
+                    desc: 'La pulsación de la raíz aórtica imita un flap intimal si no se gatilla. Adquiere en reposo diastólico para medir con precisión los senos de Valsalva.',
+                    options: [
+                        { id: 'aorta_gated', label: 'AngioTC aórtico gatillado ECG', correct: true },
+                        { id: 'aorta_ungated', label: 'TC de tórax estándar sin gatillar', correct: false },
+                        { id: 'noncontrast_only', label: 'Solo TC simple sin contraste ni ECG', correct: false }
+                    ],
+                    correctLabel: 'AngioTC aórtico gatillado ECG',
+                    pearl: 'Hasta un tercio de los angioTC torácicos no gatillados presentan artefacto de pulsación en la raíz aórtica ("doble pared" o falso flap), simulando una disección tipo A. El gatillado ECG inmoviliza los senos de Valsalva, la unión sinotubular y la relación del flap con los ostia coronarios.'
+                },
+                {
+                    id: 'CCT-110',
+                    shortLabel: 'Stent',
+                    patientName: '#CCT-110 (67 años, M)',
+                    indication: 'Sospecha de reestenosis en stent DA / injertos',
+                    bpm: 66,
+                    regularityLabel: 'Regular (±2%)',
+                    jitterAmp: 0.02,
+                    rhythmType: 'sinus',
+                    triggerStart: 0.69,
+                    triggerEnd: 0.78,
+                    postBbBpm: 56,
+                    postBbStart: 0.67,
+                    postBbEnd: 0.80,
+                    postBbPhaseLabel: '67–80% R-R (Res. temporal óptima)',
+                    phaseLabel: '69–78% R-R (Kernel duro / Alta res. temp.)',
+                    reconBadge: 'STENT / CABG',
+                    reconMode: 'Alta res. temporal + Reducción metal',
+                    vesselType: 'stent_cabg',
+                    vesselLabel: 'MPR LUZ INTRASTENT METÁLICO (DA):',
+                    triggerLabel: 'DISPARO ALTA RESOLUCIÓN',
+                    scansNeeded: 2,
+                    contraindicatedBB: false,
+                    bbRecommended: true,
+                    requiresBreathHold: false,
+                    title: 'Sospecha de stent / injertos coronarios',
+                    desc: 'Los stents metálicos producen artefacto de blooming. Elige alta resolución temporal con kernel anti-blooming y dispara en reposo diastólico estricto (BB EV opcional).',
+                    options: [
+                        { id: 'stent_mar', label: 'Alta res. temporal + reducción blooming', correct: true },
+                        { id: 'soft_kernel', label: 'Kernel suave de partes blandas estándar', correct: false },
+                        { id: 'ungated_stent', label: 'Barrido no gatillado con baja dosis', correct: false }
+                    ],
+                    correctLabel: 'Alta res. temporal + reducción blooming',
+                    pearl: 'El blooming metálico de los struts del stent y clips de puentes coronarios (CABG) engrosa artificialmente la pared y sobreestima la estenosis. Combinar alta resolución temporal (idealmente FC <60 LPM) con kernel de borde agudo y algoritmos de reducción de artefacto metálico mejora la valoración luminal.'
                 }
-                // Complejo QRS (0.35 a 0.45)
-                else if (phase >= 0.36 && phase <= 0.44) {
-                    if (phase < 0.38) yOffset = 12; // Onda Q
-                    else if (phase < 0.42) yOffset = -90; // Onda R alta
-                    else yOffset = 25; // Onda S
-                }
-                // Onda T (0.50 a 0.65)
-                else if (phase >= 0.50 && phase <= 0.65) {
-                    yOffset = -Math.sin((phase - 0.50) / 0.15 * Math.PI) * 32;
-                }
+            ];
 
-                const y = midY + yOffset;
-                if (x === 0) ecgCtx.moveTo(x, y);
-                else ecgCtx.lineTo(x, y);
+            // --- ESTADO DE LA SESIÓN ---
+            var state = {
+                currentCaseIndex: 0,
+                bpm: 56,
+                targetBpm: 56,
+                ecgPhase: 0,
+                beatIndex: 0,
+                beatType: 'SINUSAL',
+                currentBeatIsPvc: false,
+                currentBeatIsPause: false,
+                rrMultiplier: 1.0,
+                activeWindowStart: 0.68,
+                activeWindowEnd: 0.80,
+                isTargetWindow: false,
+                combo: 1,
+                points: 0,
+                scansCompleted: 0,
+                betaBlockersAvailable: 2,
+                bbUsedInCase: false,
+                isBreathHeld: false,
+                breathHoldTimer: 0,
+                protocolSolved: false,
+                protocolFirstTry: true,
+                caseHadError: false,
+                caseBlurRecorded: false,
+                caseBbErrorRecorded: false,
+                caseNoApneaWarned: false,
+                results: [],        // Array de 'OK' | 'WARN' | null por caso
+                missedItems: [],    // Lista curada para showReviewModal
+                protocolFirstTryOkCount: 0,
+                vesselQuality: 'NONE',
+                modalOpen: false,
+                sessionFinished: false,
+                fallbackReplay: false,
+                rrDriftSeed: 0
+            };
+
+            // Referencias al DOM
+            var ecgCanvas = document.getElementById('ecg-canvas');
+            var ecgCtx = ecgCanvas.getContext('2d');
+            var vesselCanvas = document.getElementById('vessel-canvas');
+            var vesselCtx = vesselCanvas.getContext('2d');
+
+            var dom = {
+                protocolBadge: document.getElementById('protocol-badge'),
+                caseCounterBadge: document.getElementById('case-counter-badge'),
+                patientCode: document.getElementById('patient-code'),
+                patientTask: document.getElementById('patient-task'),
+                statBpm: document.getElementById('stat-bpm'),
+                statCombo: document.getElementById('stat-combo'),
+                statScore: document.getElementById('stat-score'),
+                statProtocolOk: document.getElementById('stat-protocol-ok'),
+                statErrors: document.getElementById('stat-errors'),
+                caseStrip: document.getElementById('case-strip'),
+                beatBadge: document.getElementById('beat-badge'),
+                hudPhaseLabel: document.getElementById('hud-phase-label'),
+                timingFeedback: document.getElementById('timing-feedback'),
+                xrayFlash: document.getElementById('xray-flash'),
+                protocolOptions: document.getElementById('protocol-options'),
+                protocolStepStatus: document.getElementById('protocol-step-status'),
+                protocolFeedbackBox: document.getElementById('protocol-feedback-box'),
+                btnBetaBlocker: document.getElementById('btn-beta-blocker'),
+                badgeBbCount: document.getElementById('badge-bb-count'),
+                btnBreathHold: document.getElementById('btn-breath-hold'),
+                apneaLabel: document.getElementById('apnea-label'),
+                btnTriggerXray: document.getElementById('btn-trigger-xray'),
+                triggerBtnLabel: document.getElementById('trigger-btn-label'),
+                panelDifficultyTag: document.getElementById('panel-difficulty-tag'),
+                panelMissionTitle: document.getElementById('panel-mission-title'),
+                panelMissionDesc: document.getElementById('panel-mission-desc'),
+                vesselViewLabel: document.getElementById('vessel-view-label'),
+                vesselStatusText: document.getElementById('vessel-status-text'),
+                dispRrVar: document.getElementById('disp-rr-var'),
+                dispReconMode: document.getElementById('disp-recon-mode'),
+                dispTargetPhase: document.getElementById('disp-target-phase'),
+                dispScansOk: document.getElementById('disp-scans-ok'),
+                modalSuccess: document.getElementById('modal-success'),
+                modalSuccessTitle: document.getElementById('modal-success-title'),
+                modalPointsText: document.getElementById('modal-points-text'),
+                modalMetaMode: document.getElementById('modal-meta-mode'),
+                modalMetaStatus: document.getElementById('modal-meta-status'),
+                modalCaseExplanation: document.getElementById('modal-case-explanation'),
+                btnNextPatient: document.getElementById('btn-next-patient'),
+                btnFinishEarly: document.getElementById('btn-finish-early'),
+                btnHelp: document.getElementById('btn-help'),
+                modalHelp: document.getElementById('modal-help'),
+                btnCloseHelp: document.getElementById('btn-close-help'),
+                btnHelpOk: document.getElementById('btn-help-ok')
+            };
+
+            function getCurrentCase() {
+                return CASES_DB[state.currentCaseIndex];
             }
-            ecgCtx.stroke();
 
-            // CURSOR MÓVIL EN TIEMPO REAL DEL CICLO ACTUAL
-            const cursorX = state.ecgPhase * w;
-            ecgCtx.strokeStyle = state.isDiastoleWindow ? '#10b981' : '#f59e0b';
-            ecgCtx.lineWidth = 3;
-            ecgCtx.beginPath();
-            ecgCtx.moveTo(cursorX, 10);
-            ecgCtx.lineTo(cursorX, h - 10);
-            ecgCtx.stroke();
+            // Mezcla determinística por índice para variar la posición de la opción correcta
+            function getShuffledOptions(c, seedIndex) {
+                var arr = c.options.slice();
+                var rot = (seedIndex * 2 + 1) % arr.length;
+                return arr.slice(rot).concat(arr.slice(0, rot));
+            }
 
-            // Punto brillante del cursor
-            ecgCtx.fillStyle = state.isDiastoleWindow ? '#34d399' : '#fbbf24';
-            ecgCtx.beginPath();
-            ecgCtx.arc(cursorX, midY, 6, 0, Math.PI * 2);
-            ecgCtx.fill();
-        }
+            function renderCaseStrip() {
+                dom.caseStrip.textContent = '';
+                for (var i = 0; i < CASES_DB.length; i += 1) {
+                    var dot = document.createElement('span');
+                    var cls = 'case-dot';
+                    if (state.results[i] === 'OK') cls += ' is-ok';
+                    else if (state.results[i] === 'WARN') cls += ' is-warn';
+                    else if (i === state.currentCaseIndex) cls += ' is-current';
+                    dot.className = cls;
+                    dot.textContent = String(i + 1);
+                    dot.title = CASES_DB[i].id + ' — ' + CASES_DB[i].title;
+                    dom.caseStrip.appendChild(dot);
+                }
+                dom.statProtocolOk.textContent = String(state.protocolFirstTryOkCount);
+                dom.statErrors.textContent = String(state.missedItems.length);
+            }
 
-        // --- DISPARO DE RAYOS X (GATILLADO) ---
-        function triggerXRay() {
-            sound.init();
-            sound.playXRayShot();
+            function updateStatsHUD() {
+                dom.statBpm.textContent = Math.round(state.bpm) + ' LPM';
+                dom.statCombo.textContent = 'x' + state.combo;
+                dom.statScore.textContent = state.points + ' pts';
+                dom.statProtocolOk.textContent = String(state.protocolFirstTryOkCount);
+                dom.statErrors.textContent = String(state.missedItems.length);
+            }
 
-            // Destello de Rayos X en pantalla
-            dom.xrayFlash.classList.remove('hidden');
-            setTimeout(() => dom.xrayFlash.classList.add('hidden'), 350);
+            function renderProtocolOptions(c) {
+                dom.protocolOptions.textContent = '';
+                var opts = getShuffledOptions(c, state.currentCaseIndex);
+                for (var i = 0; i < opts.length; i += 1) {
+                    (function (opt) {
+                        var btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'protocol-card';
+                        btn.textContent = opt.label;
+                        btn.setAttribute('data-opt-id', opt.id);
+                        btn.addEventListener('click', function () {
+                            handleProtocolChoice(opt, btn);
+                        });
+                        dom.protocolOptions.appendChild(btn);
+                    })(opts[i]);
+                }
+            }
 
-            const c = CASES_DB[state.currentCaseIndex];
+            function handleProtocolChoice(opt, btn) {
+                if (state.protocolSolved) return;
+                var c = getCurrentCase();
 
-            if (state.isDiastoleWindow) {
-                // ¡DISPARO PERFECTO EN DIÁSTOLE!
-                sound.playPerfectTiming();
-                state.combo++;
-                state.score += 200 * state.combo;
-                state.scansCompleted++;
+                if (opt.correct) {
+                    playSound('correct');
+                    state.protocolSolved = true;
+                    btn.classList.add('is-correct');
+                    var allBtns = dom.protocolOptions.querySelectorAll('button');
+                    for (var i = 0; i < allBtns.length; i += 1) {
+                        allBtns[i].disabled = true;
+                    }
+                    if (state.protocolFirstTry) {
+                        state.protocolFirstTryOkCount += 1;
+                        state.points += 150;
+                    } else {
+                        state.points += 50;
+                    }
+                    dom.protocolStepStatus.textContent = '✓ Protocolo validado';
+                    dom.protocolStepStatus.className = 'text-[11px] hud-font text-emerald-400 font-bold';
+                    dom.protocolFeedbackBox.textContent = '✓ Correcto: ' + c.reconMode + '. Ahora dispara en la ventana verde del ECG.';
+                    dom.protocolFeedbackBox.className = 'pearl-inline';
+                    dom.protocolFeedbackBox.classList.remove('hidden');
+                    updateStatsHUD();
+                    renderCaseStrip();
+                } else {
+                    playSound('wrong');
+                    btn.classList.add('is-wrong');
+                    btn.disabled = true;
+                    if (state.protocolFirstTry) {
+                        state.protocolFirstTry = false;
+                        state.caseHadError = true;
+                        state.combo = 1;
+                        state.missedItems.push({
+                            title: c.id + ' · ' + c.title,
+                            yourAnswer: opt.label,
+                            correctAnswer: c.correctLabel,
+                            note: c.pearl
+                        });
+                    }
+                    dom.protocolStepStatus.textContent = 'Reintenta protocolo';
+                    dom.protocolStepStatus.className = 'text-[11px] hud-font text-rose-400 font-bold';
+                    dom.protocolFeedbackBox.textContent = '⚠ Protocolo subóptimo: ' + opt.label + '. Evalúa ritmo, FC y objetivo clínico.';
+                    dom.protocolFeedbackBox.className = 'pearl-inline';
+                    dom.protocolFeedbackBox.style.borderColor = 'rgba(251, 113, 133, 0.5)';
+                    dom.protocolFeedbackBox.style.background = 'rgba(136, 19, 55, 0.28)';
+                    dom.protocolFeedbackBox.classList.remove('hidden');
+                    updateStatsHUD();
+                    renderCaseStrip();
+                }
+            }
 
-                dom.statScore.innerText = `${state.score} pts`;
-                dom.statCombo.innerText = `x${state.combo}`;
-                dom.dispScansOk.innerText = `${state.scansCompleted} / ${c.scansNeeded}`;
+            function loadCase(index) {
+                if (index >= CASES_DB.length) {
+                    finishSession();
+                    return;
+                }
+                state.currentCaseIndex = index;
+                var c = getCurrentCase();
 
-                showFeedback("¡GATILLADO PERFECTO EN DIÁSTOLE! (+200)", "bg-emerald-950/90 text-emerald-300 border-emerald-500");
-                updateVesselPreview("PERFECT");
+                state.bpm = c.bpm;
+                state.targetBpm = c.bpm;
+                state.ecgPhase = 0;
+                state.beatIndex = 0;
+                state.currentBeatIsPvc = false;
+                state.currentBeatIsPause = false;
+                state.beatType = c.rhythmType === 'afib' ? 'FA IRREG.' : (c.rhythmType === 'avblock' ? 'BLOQ. AV' : 'SINUSAL');
+                state.rrMultiplier = 1.0;
+                state.activeWindowStart = c.triggerStart;
+                state.activeWindowEnd = c.triggerEnd;
+                state.isTargetWindow = false;
+                state.scansCompleted = 0;
+                state.betaBlockersAvailable = 2;
+                state.bbUsedInCase = false;
+                state.isBreathHeld = false;
+                state.breathHoldTimer = 0;
+                state.protocolSolved = false;
+                state.protocolFirstTry = true;
+                state.caseHadError = false;
+                state.caseBlurRecorded = false;
+                state.caseBbErrorRecorded = false;
+                state.caseNoApneaWarned = false;
+                state.vesselQuality = 'NONE';
+                state.modalOpen = false;
 
-                if (state.scansCompleted >= c.scansNeeded) {
-                    setTimeout(() => {
-                        dom.modalPointsText.innerText = `+${state.score} Puntos (Coronarias Cristalinas)`;
-                        dom.modalCaseExplanation.innerText = c.explanation;
-                        dom.modalSuccess.classList.remove('hidden');
-                    }, 800);
+                dom.protocolBadge.textContent = c.reconBadge;
+                dom.caseCounterBadge.textContent = 'CASO ' + (index + 1) + ' / ' + CASES_DB.length;
+                dom.patientCode.textContent = c.patientName;
+                dom.patientTask.textContent = c.indication;
+                dom.panelDifficultyTag.textContent = c.reconBadge;
+                dom.panelMissionTitle.textContent = c.title;
+                dom.panelMissionDesc.textContent = c.desc;
+                dom.hudPhaseLabel.textContent = c.phaseLabel;
+                dom.dispRrVar.textContent = c.regularityLabel;
+                dom.dispRrVar.className = (c.rhythmType === 'afib' || c.rhythmType === 'pvc' || c.rhythmType === 'avblock')
+                    ? 'text-amber-300 font-bold text-right'
+                    : 'text-emerald-400 font-bold text-right';
+                dom.dispReconMode.textContent = c.reconMode;
+                dom.dispTargetPhase.textContent = Math.round(state.activeWindowStart * 100) + '–' + Math.round(state.activeWindowEnd * 100) + '% R-R';
+                dom.dispScansOk.textContent = '0 / ' + c.scansNeeded;
+                dom.vesselViewLabel.textContent = c.vesselLabel;
+                dom.triggerBtnLabel.textContent = c.triggerLabel;
+                dom.badgeBbCount.textContent = String(state.betaBlockersAvailable);
+                dom.btnBetaBlocker.disabled = false;
+                dom.btnBreathHold.className = 'tool-btn text-amber-300';
+                dom.apneaLabel.textContent = 'Apnea: "¡No respire!"';
+                dom.beatBadge.textContent = state.beatType;
+                dom.beatBadge.className = 'px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 font-bold text-[10px]';
+
+                dom.protocolStepStatus.textContent = 'Pendiente de selección';
+                dom.protocolStepStatus.className = 'text-[11px] hud-font text-amber-300 font-bold';
+                dom.protocolFeedbackBox.classList.add('hidden');
+                dom.protocolFeedbackBox.style.borderColor = '';
+                dom.protocolFeedbackBox.style.background = '';
+
+                dom.modalSuccess.classList.add('hidden');
+                dom.timingFeedback.classList.add('hidden');
+
+                renderProtocolOptions(c);
+                renderCaseStrip();
+                updateStatsHUD();
+                updateVesselPreview('NONE');
+            }
+
+            // --- TRAZADO ECG (60 FPS) ---
+            var lastTime = performance.now();
+
+            function updateECG(timestamp) {
+                var rawDt = (timestamp - lastTime) / 1000;
+                var dt = Math.min(0.08, Math.max(0.001, rawDt));
+                lastTime = timestamp;
+
+                var c = getCurrentCase();
+
+                if (!state.modalOpen && !state.sessionFinished) {
+                    // Transición suave de frecuencia cardíaca (betabloqueo)
+                    if (Math.abs(state.bpm - state.targetBpm) > 0.2) {
+                        if (state.bpm > state.targetBpm) {
+                            state.bpm = Math.max(state.targetBpm, state.bpm - dt * 10);
+                        } else {
+                            state.bpm = Math.min(state.targetBpm, state.bpm + dt * 10);
+                        }
+                        dom.statBpm.textContent = Math.round(state.bpm) + ' LPM';
+                    }
+
+                    // Temporizador de apnea
+                    if (state.isBreathHeld) {
+                        state.breathHoldTimer -= dt;
+                        if (state.breathHoldTimer <= 0) {
+                            state.isBreathHeld = false;
+                            dom.btnBreathHold.className = 'tool-btn text-amber-300';
+                            dom.apneaLabel.textContent = 'Apnea: "¡No respire!"';
+                            dom.dispRrVar.textContent = c.regularityLabel;
+                            dom.dispRrVar.className = 'text-amber-300 font-bold text-right';
+                        } else {
+                            dom.apneaLabel.textContent = 'Apnea activa (' + Math.ceil(state.breathHoldTimer) + 's)';
+                        }
+                    }
+
+                    // Deriva respiratoria sutil si no está en apnea
+                    state.rrDriftSeed += dt * (state.isBreathHeld ? 0.3 : 1.9);
+
+                    // Avance del ciclo R-R respetando variabilidad de ritmo
+                    var baseRr = 60 / Math.max(38, state.bpm);
+                    var rrInterval = baseRr * state.rrMultiplier;
+                    var prevPhase = state.ecgPhase;
+                    state.ecgPhase = state.ecgPhase + (dt / rrInterval);
+
+                    if (state.ecgPhase >= 1.0) {
+                        state.ecgPhase = state.ecgPhase % 1.0;
+                        state.beatIndex += 1;
+
+                        // Determinar el siguiente latido según tipo de ritmo
+                        if (c.rhythmType === 'afib') {
+                            // Variabilidad irregular pero acotada para mantener jugabilidad justa
+                            var randStep = ((state.beatIndex * 37) % 17) / 17 - 0.5;
+                            state.rrMultiplier = 1.0 + randStep * 0.42;
+                            state.currentBeatIsPvc = false;
+                            state.currentBeatIsPause = false;
+                            state.beatType = 'FA IRREG.';
+                        } else if (c.rhythmType === 'pvc') {
+                            var mod3 = state.beatIndex % 3;
+                            state.currentBeatIsPvc = (mod3 === 1);
+                            state.currentBeatIsPause = (mod3 === 2);
+                            state.rrMultiplier = state.currentBeatIsPvc ? 0.85 : (state.currentBeatIsPause ? 1.25 : 1.0);
+                            state.beatType = state.currentBeatIsPvc ? 'PVC!' : (state.currentBeatIsPause ? 'PAUSA POST-PVC' : 'SINUSAL');
+                        } else if (c.rhythmType === 'avblock') {
+                            var mod4 = state.beatIndex % 4;
+                            state.currentBeatIsPvc = false;
+                            state.currentBeatIsPause = (mod4 === 3);
+                            state.rrMultiplier = mod4 === 3 ? 1.22 : (0.96 + mod4 * 0.04);
+                            state.beatType = mod4 === 3 ? 'PAUSA AV' : 'BLOQ. AV 2°';
+                        } else {
+                            state.currentBeatIsPvc = false;
+                            state.currentBeatIsPause = false;
+                            state.rrMultiplier = 1.0 + Math.sin(state.rrDriftSeed) * c.jitterAmp;
+                            state.beatType = c.rhythmType === 'tachy' && !state.bbUsedInCase ? 'TAQUICARDIA' : 'SINUSAL';
+                        }
+
+                        dom.beatBadge.textContent = state.beatType;
+                        if (state.currentBeatIsPvc) {
+                            dom.beatBadge.className = 'px-2 py-0.5 rounded bg-rose-950 border border-rose-500 text-rose-300 font-bold text-[10px]';
+                        } else if (state.currentBeatIsPause) {
+                            dom.beatBadge.className = 'px-2 py-0.5 rounded bg-emerald-950 border border-emerald-500 text-emerald-300 font-bold text-[10px]';
+                        } else {
+                            dom.beatBadge.className = 'px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-cyan-300 font-bold text-[10px]';
+                        }
+                    }
+
+                    // Pitido suave sincronizado con la onda R visible del trazado
+                    var qrsBeepPhase = c.rhythmType === 'afib'
+                        ? 0.28
+                        : (c.rhythmType === 'tachy' && !state.bbUsedInCase ? 0.30 : 0.40);
+                    var isDroppedBeat = (c.rhythmType === 'avblock' && (state.beatIndex % 4 === 3));
+                    if (!isDroppedBeat && prevPhase < qrsBeepPhase && state.ecgPhase >= qrsBeepPhase) {
+                        playSound('tick');
+                    }
+
+                    // Detección de ventana diana activa
+                    var inWindow = state.ecgPhase >= state.activeWindowStart && state.ecgPhase <= state.activeWindowEnd;
+                    state.isTargetWindow = inWindow && !state.currentBeatIsPvc;
                 }
 
-            } else {
-                // FALLO DE TIMING: DISPARO EN SÍSTOLE O MOVIMIENTO
-                sound.playBlurMiss();
+                renderECGScreen(c);
+                requestAnimationFrame(updateECG);
+            }
+
+            function renderECGScreen(c) {
+                var w = ecgCanvas.width;
+                var h = ecgCanvas.height;
+                var midY = h / 2;
+
+                ecgCtx.clearRect(0, 0, w, h);
+
+                // Zona diana de adquisición en verde (o rojo si el latido actual es PVC)
+                var zStart = w * state.activeWindowStart;
+                var zEnd = w * state.activeWindowEnd;
+                var blockPvc = state.currentBeatIsPvc;
+
+                ecgCtx.fillStyle = blockPvc ? 'rgba(244, 63, 94, 0.16)' : 'rgba(16, 185, 129, 0.20)';
+                ecgCtx.fillRect(zStart, 24, zEnd - zStart, h - 44);
+
+                ecgCtx.strokeStyle = blockPvc ? '#f43f5e' : '#10b981';
+                ecgCtx.lineWidth = 1.5;
+                ecgCtx.setLineDash([5, 4]);
+                ecgCtx.strokeRect(zStart, 24, zEnd - zStart, h - 44);
+                ecgCtx.setLineDash([]);
+
+                ecgCtx.fillStyle = blockPvc ? '#fda4af' : '#34d399';
+                ecgCtx.font = 'bold 11px monospace';
+                var labelText = blockPvc
+                    ? 'EVITAR PVC'
+                    : ('ZONA DIANA ' + Math.round(state.activeWindowStart * 100) + '–' + Math.round(state.activeWindowEnd * 100) + '%');
+                var labelX = Math.max(8, Math.min(w - 150, zStart - 8));
+                ecgCtx.fillText(labelText, labelX, 16);
+
+                // Deriva basal respiratoria visual (se calma al activar apnea)
+                var respAmp = state.isBreathHeld ? 0 : (c.requiresBreathHold ? 11 : 3);
+                var respOffset = Math.sin(state.rrDriftSeed) * respAmp;
+
+                // Trazado morfológico según ritmo
+                ecgCtx.strokeStyle = state.currentBeatIsPvc ? '#fb7185' : '#22d3ee';
+                ecgCtx.lineWidth = 2.6;
+                ecgCtx.beginPath();
+
+                for (var x = 0; x < w; x += 2) {
+                    var p = x / w;
+                    var yOff = Math.sin(p * Math.PI * 2 + state.rrDriftSeed) * (respAmp * 0.4) + respOffset * 0.3;
+
+                    if (c.rhythmType === 'afib') {
+                        // Onda fibrilatoria sin onda P definida
+                        yOff += Math.sin(p * 110 + state.rrDriftSeed * 2) * 3.5 + Math.cos(p * 74) * 2.5;
+                        if (p >= 0.24 && p <= 0.32) {
+                            if (p < 0.26) yOff += 10;
+                            else if (p < 0.295) yOff -= 82;
+                            else yOff += 22;
+                        } else if (p >= 0.42 && p <= 0.54) {
+                            yOff -= Math.sin((p - 0.42) / 0.12 * Math.PI) * 22;
+                        }
+                    } else if (state.currentBeatIsPvc) {
+                        // Complejo QRS ancho y bizarro (PVC sin onda P)
+                        if (p >= 0.30 && p <= 0.50) {
+                            var local = (p - 0.30) / 0.20;
+                            if (local < 0.35) yOff -= Math.sin(local / 0.35 * Math.PI) * 78;
+                            else yOff += Math.sin((local - 0.35) / 0.65 * Math.PI) * 62;
+                        } else if (p >= 0.54 && p <= 0.72) {
+                            yOff += Math.sin((p - 0.54) / 0.18 * Math.PI) * 26;
+                        }
+                    } else if (c.rhythmType === 'avblock') {
+                        var prShift = (state.beatIndex % 4) * 0.03;
+                        var pStart = Math.max(0.05, 0.16 - prShift);
+                        if (p >= pStart && p <= pStart + 0.09) {
+                            yOff -= Math.sin((p - pStart) / 0.09 * Math.PI) * 18;
+                        }
+                        if (state.beatIndex % 4 !== 3) {
+                            if (p >= 0.36 && p <= 0.44) {
+                                if (p < 0.38) yOff += 12;
+                                else if (p < 0.415) yOff -= 84;
+                                else yOff += 24;
+                            } else if (p >= 0.50 && p <= 0.64) {
+                                yOff -= Math.sin((p - 0.50) / 0.14 * Math.PI) * 28;
+                            }
+                        }
+                    } else {
+                        // Ritmo sinusal o taquicardia
+                        var qrsCenter = c.rhythmType === 'tachy' && !state.bbUsedInCase ? 0.30 : 0.40;
+                        var pWaveStart = qrsCenter - 0.22;
+                        if (p >= pWaveStart && p <= pWaveStart + 0.09) {
+                            yOff -= Math.sin((p - pWaveStart) / 0.09 * Math.PI) * 17;
+                        }
+                        if (p >= qrsCenter - 0.04 && p <= qrsCenter + 0.04) {
+                            if (p < qrsCenter - 0.015) yOff += 12;
+                            else if (p < qrsCenter + 0.015) yOff -= 88;
+                            else yOff += 24;
+                        } else if (p >= qrsCenter + 0.09 && p <= qrsCenter + 0.22) {
+                            yOff -= Math.sin((p - (qrsCenter + 0.09)) / 0.13 * Math.PI) * 28;
+                        }
+                    }
+
+                    var y = midY + yOff;
+                    if (x === 0) ecgCtx.moveTo(x, y);
+                    else ecgCtx.lineTo(x, y);
+                }
+                ecgCtx.stroke();
+
+                // Marcas porcentuales R-R en eje inferior
+                ecgCtx.fillStyle = '#64748b';
+                ecgCtx.font = '10px monospace';
+                var ticks = [0, 0.2, 0.4, 0.6, 0.8, 1.0];
+                for (var t = 0; t < ticks.length; t += 1) {
+                    var tx = ticks[t] * w;
+                    ecgCtx.fillText(Math.round(ticks[t] * 100) + '%', Math.max(4, Math.min(w - 28, tx - 8)), h - 6);
+                }
+
+                // Cursor en tiempo real
+                var cursorX = state.ecgPhase * w;
+                ecgCtx.strokeStyle = state.isTargetWindow ? '#10b981' : (blockPvc ? '#f43f5e' : '#f59e0b');
+                ecgCtx.lineWidth = 3;
+                ecgCtx.beginPath();
+                ecgCtx.moveTo(cursorX, 18);
+                ecgCtx.lineTo(cursorX, h - 18);
+                ecgCtx.stroke();
+
+                ecgCtx.fillStyle = state.isTargetWindow ? '#34d399' : (blockPvc ? '#fb7185' : '#fbbf24');
+                ecgCtx.beginPath();
+                ecgCtx.arc(cursorX, midY, 6, 0, Math.PI * 2);
+                ecgCtx.fill();
+            }
+
+            // --- DISPARO DE RAYOS X ---
+            function triggerXRay() {
+                if (state.modalOpen || state.sessionFinished) return;
+                var c = getCurrentCase();
+
+                if (!state.protocolSolved) {
+                    playSound('alarm');
+                    showFeedback('Primero selecciona el protocolo de gatillado (Paso 1)', 'bg-amber-950 text-amber-300 border-amber-500');
+                    return;
+                }
+
+                // Destello visual
+                dom.xrayFlash.classList.remove('hidden');
+                setTimeout(function () {
+                    dom.xrayFlash.classList.add('hidden');
+                }, 320);
+
+                // Verificación de apnea en Triple Rule-Out
+                if (c.requiresBreathHold && !state.isBreathHeld) {
+                    playSound('wrong');
+                    state.combo = 1;
+                    state.caseHadError = true;
+                    if (!state.caseNoApneaWarned) {
+                        state.caseNoApneaWarned = true;
+                        state.missedItems.push({
+                            title: c.id + ' · Apnea omitida (Triple Rule-Out)',
+                            yourAnswer: 'Disparo con respiración libre',
+                            correctAnswer: 'Activar Apnea ("¡No respire!")',
+                            note: 'El movimiento diafragmático degrada ramas pulmonares basales y arterias coronarias.'
+                        });
+                    }
+                    showFeedback('⚠ ARTEFACTO RESPIRATORIO: ACTIVA APNEA PRIMERO', 'bg-rose-950 text-rose-300 border-rose-500');
+                    updateVesselPreview('BLURRED');
+                    updateStatsHUD();
+                    renderCaseStrip();
+                    return;
+                }
+
+                if (state.isTargetWindow) {
+                    playSound('correct');
+                    state.combo += 1;
+                    var gain = 200 * Math.min(4, state.combo);
+                    if (c.requiresBreathHold && state.isBreathHeld && state.scansCompleted === 0) gain += 100;
+                    state.points += gain;
+                    state.scansCompleted += 1;
+
+                    dom.dispScansOk.textContent = state.scansCompleted + ' / ' + c.scansNeeded;
+                    showFeedback('¡GATILLADO LIMPIO! (+' + gain + ' pts)', 'bg-emerald-950 text-emerald-300 border-emerald-500');
+                    updateVesselPreview('PERFECT');
+                    updateStatsHUD();
+
+                    if (state.scansCompleted >= c.scansNeeded) {
+                        state.results[state.currentCaseIndex] = state.caseHadError ? 'WARN' : 'OK';
+                        renderCaseStrip();
+                        state.modalOpen = true;
+                        setTimeout(function () {
+                            openCaseSuccessModal(c);
+                        }, 480);
+                    }
+                } else {
+                    playSound('wrong');
+                    state.combo = 1;
+                    state.points = Math.max(0, state.points - 50);
+                    state.caseHadError = true;
+
+                    if (!state.caseBlurRecorded) {
+                        state.caseBlurRecorded = true;
+                        var shotPct = Math.round(state.ecgPhase * 100);
+                        state.missedItems.push({
+                            title: c.id + ' · Timing de disparo (' + c.shortLabel + ')',
+                            yourAnswer: state.currentBeatIsPvc ? 'Disparo sobre latido PVC' : ('Disparo al ' + shotPct + '% R-R'),
+                            correctAnswer: Math.round(state.activeWindowStart * 100) + '–' + Math.round(state.activeWindowEnd * 100) + '% R-R',
+                            note: c.pearl
+                        });
+                    }
+
+                    var msg = state.currentBeatIsPvc
+                        ? '⚠ ERROR: DISPARASTE SOBRE EXTRASÍSTOLE PVC (-50)'
+                        : ('⚠ ARTEFACTO DE MOVIMIENTO AL ' + Math.round(state.ecgPhase * 100) + '% R-R (-50)');
+                    showFeedback(msg, 'bg-rose-950 text-rose-300 border-rose-500');
+                    updateVesselPreview('BLURRED');
+                    updateStatsHUD();
+                    renderCaseStrip();
+                }
+            }
+
+            function openCaseSuccessModal(c) {
+                playSound('win');
+                var isLast = state.currentCaseIndex >= CASES_DB.length - 1;
+                dom.modalSuccessTitle.textContent = isLast ? '¡10/10 ESTUDIOS COMPLETADOS!' : '¡ANGIOTC ADQUIRIDA CON ÉXITO!';
+                dom.modalPointsText.textContent = 'Puntaje acumulado: ' + state.points + ' pts • Caso ' + (state.currentCaseIndex + 1) + ' de ' + CASES_DB.length;
+                dom.modalMetaMode.textContent = 'Modo: ' + c.reconMode;
+                dom.modalMetaStatus.textContent = state.caseHadError ? 'Completado con observaciones' : 'Ronda limpia';
+                dom.modalMetaStatus.className = state.caseHadError ? 'text-amber-300 font-bold' : 'text-emerald-400 font-bold';
+                dom.modalCaseExplanation.textContent = c.pearl;
+                dom.btnNextPatient.textContent = isLast ? 'Ver Revisión Final y Perlas ➔' : 'Siguiente Paciente de Cardio-TC ➔';
+                dom.modalSuccess.classList.remove('hidden');
+            }
+
+            function showFeedback(text, classes) {
+                dom.timingFeedback.textContent = text;
+                dom.timingFeedback.className = 'absolute top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-xl text-xs hud-font font-black tracking-wider uppercase z-30 shadow-xl border ' + classes;
+                dom.timingFeedback.classList.remove('hidden');
+                if (showFeedback._timer) clearTimeout(showFeedback._timer);
+                showFeedback._timer = setTimeout(function () {
+                    dom.timingFeedback.classList.add('hidden');
+                }, 1700);
+            }
+
+            // --- RENDERIZADO ESQUEMÁTICO MPR / CARDÍACO ADAPTADO A CADA ESCENARIO ---
+            function updateVesselPreview(quality) {
+                var c = getCurrentCase();
+                var w = vesselCanvas.width;
+                var h = vesselCanvas.height;
+                vesselCtx.clearRect(0, 0, w, h);
+
+                vesselCtx.fillStyle = '#070b12';
+                vesselCtx.fillRect(0, 0, w, h);
+
+                // Rejilla sutil diagnóstica
+                vesselCtx.strokeStyle = 'rgba(51, 65, 85, 0.25)';
+                vesselCtx.lineWidth = 1;
+                for (var gx = 32; gx < w; gx += 32) {
+                    vesselCtx.beginPath();
+                    vesselCtx.moveTo(gx, 0);
+                    vesselCtx.lineTo(gx, h);
+                    vesselCtx.stroke();
+                }
+
+                if (quality === 'NONE') {
+                    vesselCtx.fillStyle = '#64748b';
+                    vesselCtx.font = '11px monospace';
+                    vesselCtx.textAlign = 'center';
+                    vesselCtx.fillText('Esperando disparo de adquisición', w / 2, h / 2 - 6);
+                    vesselCtx.fillStyle = '#475569';
+                    vesselCtx.fillText('(' + c.reconBadge + ')', w / 2, h / 2 + 12);
+                    dom.vesselStatusText.textContent = 'Sin datos de reconstrucción';
+                    dom.vesselStatusText.className = 'mt-2 text-[11px] hud-font text-slate-400 text-center';
+                    return;
+                }
+
+                var isOk = quality === 'PERFECT';
+                vesselCtx.lineCap = 'round';
+                vesselCtx.lineJoin = 'round';
+
+                if (c.vesselType === 'calcium_score') {
+                    // Corte axial sin contraste: silueta cardíaca + placas cálcicas >130 UH
+                    vesselCtx.fillStyle = '#1e293b';
+                    vesselCtx.beginPath();
+                    vesselCtx.ellipse(w / 2, h / 2 + 6, 86, 66, -0.15, 0, Math.PI * 2);
+                    vesselCtx.fill();
+                    if (isOk) {
+                        vesselCtx.fillStyle = '#f8fafc';
+                        vesselCtx.beginPath();
+                        vesselCtx.arc(w / 2 - 22, h / 2 - 28, 7, 0, Math.PI * 2);
+                        vesselCtx.arc(w / 2 - 12, h / 2 - 22, 4, 0, Math.PI * 2);
+                        vesselCtx.arc(w / 2 + 34, h / 2 + 12, 6, 0, Math.PI * 2);
+                        vesselCtx.fill();
+                        vesselCtx.fillStyle = '#94a3b8';
+                        vesselCtx.font = '10px monospace';
+                        vesselCtx.textAlign = 'left';
+                        vesselCtx.fillText('DA: >130 UH (nítida)', 14, 18);
+                    } else {
+                        vesselCtx.fillStyle = 'rgba(248, 250, 252, 0.35)';
+                        vesselCtx.beginPath();
+                        vesselCtx.ellipse(w / 2 - 18, h / 2 - 25, 22, 7, 0.2, 0, Math.PI * 2);
+                        vesselCtx.ellipse(w / 2 + 32, h / 2 + 12, 18, 6, -0.2, 0, Math.PI * 2);
+                        vesselCtx.fill();
+                        vesselCtx.fillStyle = '#fda4af';
+                        vesselCtx.font = '10px monospace';
+                        vesselCtx.textAlign = 'left';
+                        vesselCtx.fillText('Artefacto: Agatston inflado', 14, 18);
+                    }
+                } else if (c.vesselType === 'triple_rule_out') {
+                    // Tres estructuras: TP (pulmonar), Aorta, Coronaria
+                    var shifts = isOk ? [0] : [-7, 7];
+                    for (var s = 0; s < shifts.length; s += 1) {
+                        var dx = shifts[s];
+                        var alpha = isOk ? 1 : 0.42;
+                        vesselCtx.strokeStyle = isOk ? '#38bdf8' : 'rgba(248, 113, 113, ' + alpha + ')';
+                        vesselCtx.lineWidth = 18;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(60 + dx, 140);
+                        vesselCtx.quadraticCurveTo(130 + dx, 55, 260 + dx, 48);
+                        vesselCtx.stroke();
+
+                        vesselCtx.strokeStyle = isOk ? '#f8fafc' : 'rgba(255, 255, 255, ' + alpha + ')';
+                        vesselCtx.lineWidth = 14;
+                        vesselCtx.beginPath();
+                        vesselCtx.arc(165 + dx, 98, 28, 0, Math.PI * 2);
+                        vesselCtx.stroke();
+
+                        vesselCtx.strokeStyle = isOk ? '#34d399' : 'rgba(251, 191, 36, ' + alpha + ')';
+                        vesselCtx.lineWidth = 5;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(165 + dx, 126);
+                        vesselCtx.quadraticCurveTo(210 + dx, 140, 265 + dx, 152);
+                        vesselCtx.stroke();
+                    }
+                    vesselCtx.fillStyle = isOk ? '#bae6fd' : '#fda4af';
+                    vesselCtx.font = '10px monospace';
+                    vesselCtx.textAlign = 'left';
+                    vesselCtx.fillText(isOk ? 'TP + Aorta + Coronarias nítidas' : 'Doble contorno respiratorio', 12, 18);
+                } else if (c.vesselType === 'tavr_valve') {
+                    // Anillo aórtico tricúspide
+                    var rad = isOk ? 48 : 44;
+                    vesselCtx.strokeStyle = isOk ? '#38bdf8' : 'rgba(244, 63, 94, 0.6)';
+                    vesselCtx.lineWidth = isOk ? 8 : 13;
+                    vesselCtx.beginPath();
+                    vesselCtx.arc(w / 2, h / 2 + 4, rad, 0, Math.PI * 2);
+                    vesselCtx.stroke();
+
+                    if (!isOk) {
+                        vesselCtx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+                        vesselCtx.lineWidth = 6;
+                        vesselCtx.beginPath();
+                        vesselCtx.arc(w / 2 + 9, h / 2 - 4, rad, 0, Math.PI * 2);
+                        vesselCtx.stroke();
+                    }
+
+                    // 3 valvas en apertura sistólica
+                    vesselCtx.strokeStyle = isOk ? '#e2e8f0' : 'rgba(251, 113, 133, 0.6)';
+                    vesselCtx.lineWidth = 3;
+                    for (var v = 0; v < 3; v += 1) {
+                        var ang = (v * Math.PI * 2) / 3 - Math.PI / 2;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(w / 2 + Math.cos(ang) * 14, h / 2 + 4 + Math.sin(ang) * 14);
+                        vesselCtx.lineTo(w / 2 + Math.cos(ang) * (rad - 2), h / 2 + 4 + Math.sin(ang) * (rad - 2));
+                        vesselCtx.stroke();
+                    }
+                    vesselCtx.fillStyle = isOk ? '#6ee7b7' : '#fda4af';
+                    vesselCtx.font = '10px monospace';
+                    vesselCtx.textAlign = 'left';
+                    vesselCtx.fillText(isOk ? 'Anillo sistólico medible' : 'Valvas borrosas / no medible', 12, 18);
+                } else if (c.vesselType === 'aorta_dissection') {
+                    // Raíz aórtica ascendente sin falso flap vs con doble pared
+                    vesselCtx.strokeStyle = isOk ? '#e2e8f0' : 'rgba(248, 250, 252, 0.35)';
+                    vesselCtx.lineWidth = 46;
+                    vesselCtx.beginPath();
+                    vesselCtx.moveTo(75, 160);
+                    vesselCtx.quadraticCurveTo(135, 92, 230, 42);
+                    vesselCtx.stroke();
+
+                    vesselCtx.strokeStyle = isOk ? '#0284c7' : 'rgba(239, 68, 68, 0.55)';
+                    vesselCtx.lineWidth = 34;
+                    vesselCtx.stroke();
+
+                    if (!isOk) {
+                        // Falso flap intimal por movimiento
+                        vesselCtx.strokeStyle = '#fde047';
+                        vesselCtx.lineWidth = 3;
+                        vesselCtx.setLineDash([8, 4]);
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(68, 152);
+                        vesselCtx.quadraticCurveTo(130, 86, 224, 38);
+                        vesselCtx.stroke();
+                        vesselCtx.setLineDash([]);
+                    }
+                    vesselCtx.fillStyle = isOk ? '#bae6fd' : '#fde047';
+                    vesselCtx.font = '10px monospace';
+                    vesselCtx.textAlign = 'left';
+                    vesselCtx.fillText(isOk ? 'Raíz íntegra (sin artefacto)' : '¡Falso flap por pulsación!', 12, 18);
+                } else if (c.vesselType === 'stent_cabg') {
+                    // Arteria con malla de stent metálico
+                    if (isOk) {
+                        vesselCtx.strokeStyle = '#e2e8f0';
+                        vesselCtx.lineWidth = 18;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(32, 118);
+                        vesselCtx.quadraticCurveTo(160, 72, 288, 102);
+                        vesselCtx.stroke();
+
+                        vesselCtx.strokeStyle = '#38bdf8';
+                        vesselCtx.lineWidth = 11;
+                        vesselCtx.stroke();
+
+                        // Struts metálicos nítidos
+                        vesselCtx.strokeStyle = '#facc15';
+                        vesselCtx.lineWidth = 2.5;
+                        for (var st = 96; st <= 220; st += 16) {
+                            vesselCtx.beginPath();
+                            vesselCtx.moveTo(st, 82);
+                            vesselCtx.lineTo(st + 6, 104);
+                            vesselCtx.stroke();
+                        }
+                        vesselCtx.fillStyle = '#6ee7b7';
+                        vesselCtx.font = '10px monospace';
+                        vesselCtx.textAlign = 'left';
+                        vesselCtx.fillText('Luz intrastent permeable', 12, 18);
+                    } else {
+                        vesselCtx.strokeStyle = 'rgba(248, 250, 252, 0.35)';
+                        vesselCtx.lineWidth = 26;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(32, 118);
+                        vesselCtx.quadraticCurveTo(160, 72, 288, 102);
+                        vesselCtx.stroke();
+                        vesselCtx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
+                        vesselCtx.lineWidth = 24;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(96, 95);
+                        vesselCtx.lineTo(226, 92);
+                        vesselCtx.stroke();
+                        vesselCtx.fillStyle = '#fda4af';
+                        vesselCtx.font = '10px monospace';
+                        vesselCtx.textAlign = 'left';
+                        vesselCtx.fillText('Blooming severo / luz ocluida?', 12, 18);
+                    }
+                } else {
+                    // Vista coronaria MPR clásica (LAD / RCA / LCx)
+                    var inv = c.vesselType === 'coronary_rca';
+                    var startY = inv ? 132 : 52;
+                    var ctrlY = inv ? 120 : 42;
+                    var endY = inv ? 48 : 138;
+
+                    if (isOk) {
+                        vesselCtx.strokeStyle = '#f8fafc';
+                        vesselCtx.lineWidth = 14;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(38, startY);
+                        vesselCtx.quadraticCurveTo(160, ctrlY, 282, endY);
+                        vesselCtx.stroke();
+
+                        vesselCtx.strokeStyle = '#38bdf8';
+                        vesselCtx.lineWidth = 8;
+                        vesselCtx.stroke();
+                    } else {
+                        vesselCtx.strokeStyle = 'rgba(248, 250, 252, 0.42)';
+                        vesselCtx.lineWidth = 18;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(38, startY - 6);
+                        vesselCtx.quadraticCurveTo(160, ctrlY - 8, 282, endY - 6);
+                        vesselCtx.stroke();
+
+                        vesselCtx.strokeStyle = 'rgba(239, 68, 68, 0.65)';
+                        vesselCtx.lineWidth = 13;
+                        vesselCtx.beginPath();
+                        vesselCtx.moveTo(38, startY + 8);
+                        vesselCtx.quadraticCurveTo(160, ctrlY + 10, 282, endY + 9);
+                        vesselCtx.stroke();
+                    }
+                }
+
+                if (isOk) {
+                    dom.vesselStatusText.textContent = '✓ RECONSTRUCCIÓN DIAGNÓSTICA NÍTIDA';
+                    dom.vesselStatusText.className = 'mt-2 text-[11px] hud-font text-emerald-400 font-bold text-center';
+                } else {
+                    dom.vesselStatusText.textContent = '✕ ARTEFACTO / LUZ NO DIAGNÓSTICA';
+                    dom.vesselStatusText.className = 'mt-2 text-[11px] hud-font text-rose-400 font-bold text-center';
+                }
+            }
+
+            // --- ACCIONES FARMACOLÓGICAS Y APNEA ---
+            dom.btnBetaBlocker.addEventListener('click', function () {
+                if (state.modalOpen || state.sessionFinished) return;
+                if (state.betaBlockersAvailable <= 0) return;
+
+                var c = getCurrentCase();
+                if (c.contraindicatedBB) {
+                    playSound('alarm');
+                    state.caseHadError = true;
+                    if (!state.caseBbErrorRecorded) {
+                        state.caseBbErrorRecorded = true;
+                        state.missedItems.push({
+                            title: c.id + ' · Seguridad farmacológica',
+                            yourAnswer: 'Administrar Betabloqueante EV',
+                            correctAnswer: 'No betabloquear (bradicardia / bloqueo AV)',
+                            note: c.bbWarning
+                        });
+                    }
+                    showFeedback('⚠ ' + c.bbWarning, 'bg-rose-950 text-rose-300 border-rose-500');
+                    renderCaseStrip();
+                    return;
+                }
+
+                playSound('bet');
+                state.betaBlockersAvailable -= 1;
+                state.bbUsedInCase = true;
+                dom.badgeBbCount.textContent = String(state.betaBlockersAvailable);
+                if (state.betaBlockersAvailable === 0) dom.btnBetaBlocker.disabled = true;
+
+                if (typeof c.postBbBpm === 'number') {
+                    state.targetBpm = c.postBbBpm;
+                    state.activeWindowStart = c.postBbStart;
+                    state.activeWindowEnd = c.postBbEnd;
+                    dom.hudPhaseLabel.textContent = c.postBbPhaseLabel;
+                    dom.dispTargetPhase.textContent = Math.round(state.activeWindowStart * 100) + '–' + Math.round(state.activeWindowEnd * 100) + '% R-R';
+                    showFeedback('💊 Metoprolol EV: FC baja → ventana diastólica amplia', 'bg-cyan-950 text-cyan-300 border-cyan-500');
+                } else {
+                    state.targetBpm = Math.max(54, state.targetBpm - 10);
+                    showFeedback('💊 Metoprolol EV administrado: FC en descenso', 'bg-cyan-950 text-cyan-300 border-cyan-500');
+                }
+                dom.dispRrVar.textContent = 'FC controlada con BB EV';
+                dom.dispRrVar.className = 'text-emerald-400 font-bold text-right';
+            });
+
+            dom.btnBreathHold.addEventListener('click', function () {
+                if (state.modalOpen || state.sessionFinished) return;
+                playSound('click');
+                state.isBreathHeld = true;
+                state.breathHoldTimer = 10.0;
+                dom.btnBreathHold.className = 'tool-btn is-active-apnea animate-pulse';
+                dom.apneaLabel.textContent = 'Apnea activa (10s)';
+                dom.dispRrVar.textContent = 'APNEA (Sin movimiento resp.)';
+                dom.dispRrVar.className = 'text-cyan-300 font-bold text-right';
+            });
+
+            dom.btnTriggerXray.addEventListener('click', triggerXRay);
+
+            dom.btnNextPatient.addEventListener('click', function () {
+                playSound('click');
+                dom.modalSuccess.classList.add('hidden');
+                state.modalOpen = false;
+                if (state.fallbackReplay) {
+                    restartSession();
+                } else if (state.currentCaseIndex >= CASES_DB.length - 1) {
+                    finishSession();
+                } else {
+                    loadCase(state.currentCaseIndex + 1);
+                }
+            });
+
+            dom.btnFinishEarly.addEventListener('click', function () {
+                playSound('click');
+                finishSession();
+            });
+
+            // Guía de gatillado ECG
+            function openHelpModal() {
+                playSound('click');
+                dom.modalHelp.classList.remove('hidden');
+            }
+            function closeHelpModal() {
+                dom.modalHelp.classList.add('hidden');
+            }
+            dom.btnHelp.addEventListener('click', openHelpModal);
+            dom.btnCloseHelp.addEventListener('click', closeHelpModal);
+            dom.btnHelpOk.addEventListener('click', closeHelpModal);
+            dom.modalHelp.addEventListener('click', function (ev) {
+                if (ev.target === dom.modalHelp) closeHelpModal();
+            });
+
+            // Teclado: Espacio dispara, Escape cierra guía
+            window.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && !dom.modalHelp.classList.contains('hidden')) {
+                    closeHelpModal();
+                    return;
+                }
+                if (e.key === ' ' || e.key === 'Spacebar') {
+                    var helpOpen = !dom.modalHelp.classList.contains('hidden');
+                    var reviewOpen = Boolean(document.querySelector('[data-rp-review-modal="true"]'));
+                    if (helpOpen || reviewOpen || state.modalOpen || state.sessionFinished) return;
+                    e.preventDefault();
+                    triggerXRay();
+                }
+            });
+
+            function restartSession() {
                 state.combo = 1;
-                state.score = Math.max(0, state.score - 50);
-
-                dom.statScore.innerText = `${state.score} pts`;
-                dom.statCombo.innerText = `x1`;
-
-                showFeedback("⚠️ ARTEFACTO DE MOVIMIENTO: DISPARASTE EN SÍSTOLE (-50)", "bg-rose-950/90 text-rose-300 border-rose-500");
-                updateVesselPreview("BLURRED");
-            }
-        }
-
-        // Mostrar Feedback Flotante
-        function showFeedback(text, classes) {
-            dom.timingFeedback.innerText = text;
-            dom.timingFeedback.className = `absolute top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-xl text-xs hud-font font-black tracking-wider uppercase z-30 shadow-2xl border ${classes}`;
-            dom.timingFeedback.classList.remove('hidden');
-            setTimeout(() => dom.timingFeedback.classList.add('hidden'), 1600);
-        }
-
-        // Actualizar el Canvas de Previsualización de la Arteria Coronaria
-        function updateVesselPreview(quality) {
-            const w = vesselCanvas.width;
-            const h = vesselCanvas.height;
-            vesselCtx.clearRect(0, 0, w, h);
-
-            // Fondo de tejido miocárdico
-            vesselCtx.fillStyle = '#0a0d14';
-            vesselCtx.fillRect(0, 0, w, h);
-
-            if (quality === "NONE") {
-                vesselCtx.fillStyle = '#475569';
-                vesselCtx.font = '11px monospace';
-                vesselCtx.textAlign = 'center';
-                vesselCtx.fillText("Adquiere un disparo para reconstruir", w / 2, h / 2);
-                dom.vesselStatusText.innerText = "Sin datos de adquisición";
-                dom.vesselStatusText.className = "mt-2 text-xs hud-font text-slate-500 text-center";
-                return;
+                state.points = 0;
+                state.results = new Array(CASES_DB.length);
+                state.missedItems = [];
+                state.protocolFirstTryOkCount = 0;
+                state.sessionFinished = false;
+                state.fallbackReplay = false;
+                state.modalOpen = false;
+                loadCase(0);
             }
 
-            vesselCtx.lineCap = 'round';
-            vesselCtx.lineJoin = 'round';
+            function finishSession() {
+                state.sessionFinished = true;
+                state.modalOpen = true;
+                dom.modalSuccess.classList.add('hidden');
 
-            if (quality === "PERFECT") {
-                // Arteria Nítida y Cristalina sin artefacto
-                vesselCtx.strokeStyle = '#f8fafc';
-                vesselCtx.lineWidth = 14;
-                vesselCtx.beginPath();
-                vesselCtx.moveTo(40, 50);
-                vesselCtx.quadraticCurveTo(160, 40, 280, 140);
-                vesselCtx.stroke();
+                var completedCount = 0;
+                var cleanCount = 0;
+                for (var i = 0; i < state.results.length; i += 1) {
+                    if (state.results[i]) completedCount += 1;
+                    if (state.results[i] === 'OK') cleanCount += 1;
+                }
 
-                // Contraste arterial denso brillante en el lumen
-                vesselCtx.strokeStyle = '#38bdf8';
-                vesselCtx.lineWidth = 8;
-                vesselCtx.stroke();
+                var accuracy01 = Math.max(0, Math.min(1, cleanCount / CASES_DB.length));
+                var xpEarned = Math.min(250, 20 + cleanCount * 15 + Math.round(accuracy01 * 40));
 
-                dom.vesselStatusText.innerText = "✅ RECONSTRUCCIÓN CRISTALINA (0.2 mm / SIN MOVIMIENTO)";
-                dom.vesselStatusText.className = "mt-2 text-xs hud-font text-emerald-400 font-bold text-center";
+                if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+                    try {
+                        window.RadPlay.progress.recordSession(GAME_ID, {
+                            score: state.points,
+                            total: CASES_DB.length,
+                            accuracy: accuracy01,
+                            xpEarned: xpEarned
+                        });
+                    } catch (_err) {
+                        // Continuar con modal si localStorage falla.
+                    }
+                }
 
-            } else if (quality === "BLURRED") {
-                // Arteria Borrosa con Doble Contorno (Artefacto de Movimiento Cardíaco)
-                vesselCtx.strokeStyle = 'rgba(248, 250, 252, 0.4)';
-                vesselCtx.lineWidth = 18;
-                vesselCtx.beginPath();
-                vesselCtx.moveTo(40, 45);
-                vesselCtx.quadraticCurveTo(160, 35, 280, 135);
-                vesselCtx.stroke();
+                playSound(accuracy01 >= 0.7 ? 'win' : 'lose');
 
-                vesselCtx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
-                vesselCtx.lineWidth = 12;
-                vesselCtx.beginPath();
-                vesselCtx.moveTo(40, 55);
-                vesselCtx.quadraticCurveTo(160, 48, 280, 148);
-                vesselCtx.stroke();
+                var summaryPearl = 'Regla de oro en Cardio-TC: FC <65 LPM regular → prospectivo diastólico 70–78% R-R; taquicardia → betabloqueo EV o fase sistólica 40%; arritmias (FA/PVC) → retrospectivo con edición ECG y nunca betabloquear bloqueos AV; TAVR → sístole multifase 30–40%; Calcio → sin contraste 120 kVp; Triple Rule-Out → apnea estricta.';
 
-                dom.vesselStatusText.innerText = "❌ ARTEFACTO DE MOVIMIENTO: LUZ DUPLICADA / NO DIAGNÓSTICO";
-                dom.vesselStatusText.className = "mt-2 text-xs hud-font text-rose-400 font-bold text-center";
+                var reviewOptions = {
+                    title: 'Revisión Cardio-CT Rhythm · ' + state.points + ' pts',
+                    score: cleanCount,
+                    total: CASES_DB.length,
+                    accuracy: accuracy01,
+                    missedItems: state.missedItems.slice(0, 12),
+                    pearl: summaryPearl,
+                    challengePayload: {
+                        game: GAME_ID,
+                        score: state.points,
+                        clean: cleanCount,
+                        total: CASES_DB.length,
+                        accuracy: Math.round(accuracy01 * 100)
+                    },
+                    onReplay: restartSession
+                };
+
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                    window.RadPlay.shell.showReviewModal(reviewOptions);
+                } else {
+                    // Respaldo autónomo en caso de no cargar shell.js
+                    state.fallbackReplay = true;
+                    dom.modalSuccessTitle.textContent = reviewOptions.title;
+                    dom.modalPointsText.textContent = 'Completados: ' + completedCount + '/' + CASES_DB.length + ' · Limpios: ' + cleanCount + '/' + CASES_DB.length + ' (' + Math.round(accuracy01 * 100) + '%) · Errores: ' + state.missedItems.length;
+                    dom.modalMetaMode.textContent = 'Sesión finalizada';
+                    dom.modalMetaStatus.textContent = state.points + ' pts';
+                    dom.modalCaseExplanation.textContent = summaryPearl;
+                    dom.btnNextPatient.textContent = 'Reintentar 10 Escenarios';
+                    dom.modalSuccess.classList.remove('hidden');
+                }
             }
-        }
 
-        // --- MANEJADORES DE HERRAMIENTAS FARMACOLÓGICAS Y TECLADO ---
-
-        // Administrar Betabloqueante
-        dom.btnBetaBlocker.addEventListener('click', () => {
-            if (state.betaBlockersAvailable <= 0) return;
-            sound.init();
-            state.betaBlockersAvailable--;
-            dom.badgeBbCount.innerText = state.betaBlockersAvailable;
-            state.targetBpm = Math.max(55, state.targetBpm - 18);
-            dom.dispRrVar.innerText = 'FC Controlada (Óptima)';
-            dom.dispRrVar.className = 'text-emerald-400 font-bold';
-        });
-
-        // Orden de Apnea
-        dom.btnBreathHold.addEventListener('click', () => {
-            sound.init();
-            state.isBreathHeld = true;
-            state.breathHoldTimer = 8.0; // 8 segundos de apnea
-            dom.btnBreathHold.className = 'px-3 py-2 rounded-xl bg-amber-950 border border-amber-400 text-amber-200 font-bold flex items-center gap-1.5 transition animate-pulse';
-            dom.dispRrVar.innerText = 'APNEA ACTIVA (Sin movimiento respiratorio)';
-            dom.dispRrVar.className = 'text-cyan-400 font-bold';
-        });
-
-        // Botón de Disparo
-        dom.btnTriggerXray.addEventListener('click', triggerXRay);
-
-        // Barra Espaciadora para Disparar
-        window.addEventListener('keydown', (e) => {
-            if (e.key === ' ' || e.key === 'Spacebar') {
-                e.preventDefault();
-                triggerXRay();
+            // --- INICIALIZACIÓN ---
+            function boot() {
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+                    window.RadPlay.shell.mount({
+                        gameId: GAME_ID,
+                        title: STORAGE_LABEL,
+                        modality: 'TC Cardíaco • ECG',
+                        showElo: false
+                    });
+                }
+                state.results = new Array(CASES_DB.length);
+                loadCase(0);
+                requestAnimationFrame(updateECG);
             }
-        });
 
-        // Siguiente Paciente
-        dom.btnNextPatient.addEventListener('click', () => {
-            loadCase(state.currentCaseIndex + 1);
-        });
-
-        // Toggle Sonido
-        dom.btnSound.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
-            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
-        });
-
-        // Inicialización
-        window.addEventListener('DOMContentLoaded', () => {
-            loadCase(0);
-            requestAnimationFrame(updateECG);
-        });
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', boot);
+            } else {
+                boot();
+            }
+        })();
     </script>
 </body>
 </html>

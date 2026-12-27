@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ContrastCode: Crisis de Contraste (RAM) | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020617'/%3E%3Cpath d='M16 5c5 6 8 10 8 14a8 8 0 1 1-16 0c0-4 3-8 8-14z' fill='%23f43f5e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
     html, body {
       margin: 0;
@@ -54,7 +55,8 @@
       50% { box-shadow: inset 0 0 100px rgba(239, 68, 68, 0.65); }
     }
     .vignette-flash { animation: alarmVignette 0.55s ease-in-out 3; }
-  </style>
+      body > .rp-topbar { flex-shrink: 0; }
+</style>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950">
 
@@ -360,6 +362,15 @@
     </div>
   </div>
 
+<script src="./src/vendor/zzfx.min.js"></script>
+<script src="./src/radplay-kit/progress.js"></script>
+<script src="./src/radplay-kit/audio-zzfx.js"></script>
+<script src="./src/radplay-kit/shell.js"></script>
+<script>
+  if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+    window.RadPlay.shell.mount({"gameId": "contrastcode_crisis_contraste_ram", "title": "ContrastCode: Crisis RAM", "modality": "Urgencias • Contraste", "showElo": false});
+  }
+</script>
 <script>
 (() => {
   // =========================================================================

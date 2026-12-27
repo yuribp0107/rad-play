@@ -4,14 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Salva al Paciente: Código Signo | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css" />
+  <link rel="stylesheet" href="./src/radplay-kit/base.css" />
   <style>
     :root {
-      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     body {
       font-family: var(--font-sans);
@@ -184,6 +183,9 @@
         <button id="btnPlayAgain" type="button" class="flex-1 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition whitespace-nowrap">
           Nueva guardia
         </button>
+        <button id="btnOpenReview" type="button" class="py-3 px-5 rounded-xl border border-cyan-500/40 bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-sm transition whitespace-nowrap">
+          Revisión y Reto
+        </button>
         <a href="index.html" class="py-3 px-5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm transition whitespace-nowrap text-center">
           Volver al Hub
         </a>
@@ -192,6 +194,10 @@
 
   </main>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script>
     (() => {
       // =====================================================================
@@ -242,11 +248,11 @@
       }
 
       const sfx = {
-        click: () => tone(580, 0.035, 'triangle', 0.07),
-        hit: () => tone(740, 0.07, 'sine', 0.12),
-        miss: () => { tone(240, 0.12, 'sawtooth', 0.12); tone(165, 0.16, 'sawtooth', 0.12, 0.08); },
-        win: () => { tone(523, 0.08, 'triangle', 0.14, 0); tone(659, 0.09, 'triangle', 0.14, 0.07); tone(880, 0.18, 'triangle', 0.15, 0.15); },
-        flatline: () => tone(330, 0.55, 'sine', 0.13, 0)
+        click: () => { if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; } tone(580, 0.035, 'triangle', 0.07); },
+        hit: () => { if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; } tone(740, 0.07, 'sine', 0.12); },
+        miss: () => { if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; } tone(240, 0.12, 'sawtooth', 0.12); tone(165, 0.16, 'sawtooth', 0.12, 0.08); },
+        win: () => { if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('win'); return; } tone(523, 0.08, 'triangle', 0.14, 0); tone(659, 0.09, 'triangle', 0.14, 0.07); tone(880, 0.18, 'triangle', 0.15, 0.15); },
+        flatline: () => { if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('lose'); return; } tone(330, 0.55, 'sine', 0.13, 0); }
       };
 
       // =====================================================================
@@ -509,6 +515,36 @@
           list.appendChild(row);
         });
         refreshStartStats();
+
+        const acc = queue.length > 0 ? Math.round((savedCount / queue.length) * 100) : 0;
+        const missed = results.filter(r => !r.ok);
+        if (window.RadPlay?.audio?.play && soundOn) window.RadPlay.audio.play(savedCount >= Math.ceil(queue.length * 0.6) ? 'win' : 'lose');
+        if (window.RadPlay?.progress?.recordSession) {
+          window.RadPlay.progress.recordSession('salva_al_paciente', {
+            score,
+            total: queue.length,
+            accuracy: acc
+          });
+        }
+        const btnOpenReview = document.getElementById('btnOpenReview');
+        if (btnOpenReview && window.RadPlay?.shell?.showReviewModal) {
+          btnOpenReview.onclick = () => {
+            window.RadPlay.shell.showReviewModal({
+              title: 'Salva al Paciente: Revisión',
+              score,
+              total: queue.length,
+              accuracy: acc,
+              missedItems: missed.map(r => ({
+                title: r.word,
+                correctAnswer: r.cat,
+                note: 'Signo radiológico clásico no estabilizado en la ronda.'
+              })),
+              pearl: 'Memorizar signos clásicos (ej. alas de gaviota, miga de pan, doble burbuja, árbol en brote) acelera el diagnóstico de guardia.',
+              challengePayload: { game: 'salva_al_paciente', score, accuracy: acc },
+              onReplay: () => { startGame(); }
+            });
+          };
+        }
       }
 
       // Live ECG Animation Loop
@@ -584,6 +620,9 @@
         }
       });
 
+      if (window.RadPlay && window.RadPlay.shell) {
+        window.RadPlay.shell.mount({ gameId: 'salva_al_paciente', title: 'Salva al Paciente: Código Signo', modality: 'RX • TC • Signos', showElo: false });
+      }
       refreshStartStats();
     })();
   </script>

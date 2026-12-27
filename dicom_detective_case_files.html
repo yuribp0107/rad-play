@@ -4,12 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>DICOM Detective: Caso Clínico | Aventura de Deducción & Auditoría Radiológica</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23b45309'/%3E%3Ccircle cx='28' cy='28' r='13' fill='none' stroke='%23fef3c7' stroke-width='4'/%3E%3Cpath d='M38 38l12 12' stroke='%23fde68a' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
-        body {
+body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             user-select: none;
             overflow-x: hidden;
@@ -17,7 +20,7 @@
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Screen shake animation on Objection */
@@ -81,7 +84,7 @@
     </div>
 
     <!-- TOP HEADER / BARRA DE AUDITORÍA FORENSE -->
-    <header class="border-b border-slate-800/90 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-xl">
+    <header class="border-b border-slate-800/90 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky z-40 shadow-xl" style="top: var(--rp-topbar-h, 44px);">
         <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-rose-600 flex items-center justify-center text-xl shadow-lg shadow-amber-950/50 border border-amber-400/30">
                 ⚖️
@@ -316,6 +319,7 @@
                 <h3 id="victory-title" class="text-lg font-black text-white mt-1">¡Diagnóstico Certero Emitido!</h3>
             </div>
 
+            <div id="victory-pearl" class="w-full text-xs text-cyan-200 leading-relaxed text-left bg-cyan-950/40 border border-cyan-500/40 p-3 rounded-xl"></div>
             <p id="victory-desc" class="text-xs text-slate-300 leading-relaxed text-left bg-slate-950/80 border border-slate-800 p-3.5 rounded-xl">
                 Has demostrado de forma concluyente la presencia del signo del delta vacío en el seno longitudinal superior, confirmando una Trombosis Venosa Cerebral a tiempo. El paciente ha sido anticoagulado inmediatamente, salvando su vida.
             </p>
@@ -355,7 +359,7 @@
         }
 
         function playTone(freq, type = 'sine', duration = 0.15, vol = 0.1) {
-            if (isAudioMuted) return;
+            if (window.RadPlay?.audio?.isMuted ? window.RadPlay.audio.isMuted() : isAudioMuted) return;
             initAudio();
             if (!audioCtx) return;
 
@@ -379,26 +383,35 @@
         }
 
         function sfxObjection() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('bet'); return; }
             sfxGavel();
             setTimeout(() => playTone(620, 'sawtooth', 0.18, 0.15), 100);
             setTimeout(() => playTone(880, 'sawtooth', 0.3, 0.2), 240);
         }
 
         function sfxError() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; }
             playTone(180, 'sawtooth', 0.2, 0.2);
             setTimeout(() => playTone(140, 'sawtooth', 0.25, 0.2), 150);
         }
 
         function sfxVictory() {
-            playTone(523.25, 'triangle', 0.15, 0.15); // C5
-            setTimeout(() => playTone(659.25, 'triangle', 0.15, 0.15), 140); // E5
-            setTimeout(() => playTone(783.99, 'triangle', 0.15, 0.15), 280); // G5
-            setTimeout(() => playTone(1046.50, 'triangle', 0.4, 0.2), 420); // C6
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('win'); return; }
+            playTone(523.25, 'triangle', 0.15, 0.15);
+            setTimeout(() => playTone(659.25, 'triangle', 0.15, 0.15), 140);
+            setTimeout(() => playTone(783.99, 'triangle', 0.15, 0.15), 280);
+            setTimeout(() => playTone(1046.50, 'triangle', 0.4, 0.2), 420);
         }
 
         function toggleAudio() {
-            isAudioMuted = !isAudioMuted;
-            document.getElementById('btn-sound-toggle').innerText = isAudioMuted ? '🔇' : '🔊';
+            if (window.RadPlay?.audio?.toggleMute) {
+                isAudioMuted = window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                isAudioMuted = !isAudioMuted;
+            }
+            const btn = document.getElementById('btn-sound-toggle');
+            if (btn) btn.innerText = isAudioMuted ? '🔇' : '🔊';
             showToast(isAudioMuted ? 'Audio silenciado' : 'Audio activado', isAudioMuted ? '🔇' : '🔊');
         }
 
@@ -467,7 +480,8 @@
                 ],
                 solution: {
                     title: '¡Trombosis del Seno Venoso Dural Confirmada!',
-                    desc: 'La identificación oportuna del signo del delta vacío y la correlación con el Dímero D evitaron el alta negligente. El paciente recibió heparina sódica inmediatamente y se recuperó sin déficits neurológicos.'
+                    desc: 'La identificación oportuna del signo del delta vacío y la correlación con el Dímero D evitaron el alta negligente. El paciente recibió heparina sódica inmediatamente y se recuperó sin déficits neurológicos.',
+                    pearl: 'La TC sin contraste puede verse casi normal en trombosis venosa cerebral; el signo del delta vacío en fase venosa confirma el diagnóstico.'
                 }
             },
             {
@@ -531,7 +545,8 @@
                 ],
                 solution: {
                     title: '¡Disección Aórtica Stanford A Descubierta!',
-                    desc: 'Confrontaste la falacia de las troponinas negativas exhibiendo el flap intimal en la AngioTC. El paciente fue llevado de urgencia a cirugía cardiovascular para reemplazo de aorta ascendente con éxito total.'
+                    desc: 'Confrontaste la falacia de las troponinas negativas exhibiendo el flap intimal en la AngioTC. El paciente fue llevado de urgencia a cirugía cardiovascular para reemplazo de aorta ascendente con éxito total.',
+                    pearl: 'Las troponinas normales nunca descartan disección aórtica; todo compromiso de la aorta ascendente (Stanford A) es cirugía cardíaca inmediata.'
                 }
             },
             {
@@ -595,7 +610,8 @@
                 ],
                 solution: {
                     title: '¡Neumoperitoneo por Úlcera Perforada Confirmado!',
-                    desc: 'Desmontaste la afirmación exhibiendo la semiluna de gas subdiafragmático en la radiografía de tórax de pie. El paciente fue intervenido de urgencia mediante laparotomía y parche de Graham, resolviendo la perforación duodenal y salvándole la vida.'
+                    desc: 'Desmontaste la afirmación exhibiendo la semiluna de gas subdiafragmático en la radiografía de tórax de pie. El paciente fue intervenido de urgencia mediante laparotomía y parche de Graham, resolviendo la perforación duodenal y salvándole la vida.',
+                    pearl: 'En bipedestación bastan 1–2 ml de aire libre para verse bajo el hemidiafragma derecho; no lo confundas con interposición colónica (Chilaiditi).'
                 }
             },
             {
@@ -659,7 +675,171 @@
                 ],
                 solution: {
                     title: '¡Neumotórax a Tensión en Decúbito Detectado!',
-                    desc: 'Demostraste de manera irrefutable el Signo del Surco Profundo (Deep Sulcus Sign) en la radiografía supina. El intensivista suspendió el aumento de PEEP y se realizó una toracocentesis con aguja inmediata seguida de tubo de pleurostoma, normalizando la presión arterial y salvando a la paciente.'
+                    desc: 'Demostraste de manera irrefutable el Signo del Surco Profundo (Deep Sulcus Sign) en la radiografía supina. El intensivista suspendió el aumento de PEEP y se realizó una toracocentesis con aguja inmediata seguida de tubo de pleurostoma, normalizando la presión arterial y salvando a la paciente.',
+                    pearl: 'En decúbito supino el aire pleural asciende anteriormente hacia la base: busca el signo del surco profundo y nunca subas la PEEP.'
+                }
+            }
+        ,
+            {
+                id: 5,
+                title: 'Caso #05: El Intervalo Lúcido Traicionero',
+                hospitalCode: 'FICHA-2026-N12',
+                patientName: 'Lucas Herrera (22a)',
+                reason: 'TEC con pérdida transitoria de conciencia',
+                vitals: '160/95 mmHg • FC 52 lpm • Glasgow 11',
+                lab: 'Coagulación: Normal',
+                modality: 'TC CEREBRO SIN CONTRASTE',
+                character: { name: 'Dr. Tomás Pizarro', role: 'Residente de Neurocirugía', avatar: '👨‍⚕️' },
+                statements: [
+                    { text: 'El paciente sufrió un golpe en la región temporal derecha jugando fútbol y luego caminó consciente al servicio de urgencias.', pressNote: 'El intervalo lúcido clásico ocurre en el hematoma epidural por lesión de la arteria meníngea media.' },
+                    { text: 'En la última hora evolucionó con anisocoria derecha, bradicardia e hipertensión arterial (tríada de Cushing).', pressNote: 'La tríada de Cushing anuncia herniación uncal inminente.' },
+                    { text: 'La colección hiperdensa biconvexa se limita por las suturas craneales, así que la catalogamos como simple contusión cortical para observación.', contradictionEvidenceId: 'ev_epidural_lens', pressNote: '¡Una lente biconvexa hiperdensa que NO cruza suturas es un hematoma epidural quirúrgico!' },
+                    { text: 'Solamente indicaremos analgesia oral y control en 24 horas.', pressNote: 'Demorar la craneotomía descompresiva en un epidural con efecto de masa es fatal.' }
+                ],
+                evidences: [
+                    { id: 'ev_epidural_lens', name: 'TC Cerebro: Colección Hiperdensa Biconvexa', type: 'Radiológica', icon: '🧠', desc: 'Hematoma epidural agudo en lente biconvexa limitada por suturas, asociado a fractura temporal.', isKey: true },
+                    { id: 'ev_temporal_fx', name: 'Ventana Ósea: Fractura Escama Temporal', type: 'Radiológica', icon: '🦴', desc: 'Trazo lineal que cruza el surco de la arteria meníngea media derecha.', isKey: false },
+                    { id: 'ev_cushing', name: 'Signos Vitales: Tríada de Cushing', type: 'Clínica', icon: '📈', desc: 'Hipertensión arterial, bradicardia y patrón respiratorio irregular por hipertensión endocraneana.', isKey: false }
+                ],
+                solution: {
+                    title: '¡Hematoma Epidural Agudo Detectado!',
+                    desc: 'La morfología biconvexa que respeta las suturas y el desplazamiento de la línea media obligaron a craneotomía evacuadora inmediata.',
+                    pearl: 'Epidural = lente biconvexa (no cruza suturas, arteria meníngea media). Subdural = semiluna cóncava (cruza suturas, venas puente).'
+                }
+            },
+            {
+                id: 6,
+                title: 'Caso #06: La Disnea Súbita Post-Vuelo',
+                hospitalCode: 'FICHA-2026-P34',
+                patientName: 'Camila Fuentes (41a)',
+                reason: 'Disnea aguda & Hemoptisis leve',
+                vitals: '96/62 mmHg • FC 124 lpm • SatO2 87%',
+                lab: 'Dímero D: 4,200 ng/mL • Troponina elevada',
+                modality: 'ANGIOTC PULMONAR',
+                character: { name: 'Dra. Sonia Reyes', role: 'Médica Internista', avatar: '👩‍⚕️' },
+                statements: [
+                    { text: 'La paciente regresó de un vuelo transoceánico de 12 horas y usa anticonceptivos orales.', pressNote: 'Inmovilización prolongada y estrógenos multiplican el riesgo de enfermedad tromboembólica.' },
+                    { text: 'El ECG muestra taquicardia sinusal con patrón S1Q3T3 y la saturación cayó a 87%.', pressNote: 'El patrón S1Q3T3 sugiere sobrecarga aguda del ventrículo derecho.' },
+                    { text: 'Como la radiografía de tórax no muestra condensación, descartamos tromboembolismo pulmonar y diagnosticamos crisis de pánico.', contradictionEvidenceId: 'ev_saddle_pe', pressNote: 'La mayoría de los TEP tienen una radiografía de tórax normal o inespecífica.' },
+                    { text: 'Administraremos benzodiacepinas y daremos el alta en observación.', pressNote: 'El TEP en silla de montar conlleva riesgo inmediato de shock obstructivo.' }
+                ],
+                evidences: [
+                    { id: 'ev_saddle_pe', name: 'AngioTC: Trombo en Silla de Montar', type: 'Radiológica', icon: '🫁', desc: 'Gran defecto de repleción hipodenso que cabalga en la bifurcación del tronco arterial pulmonar.', isKey: true },
+                    { id: 'ev_rv_strain', name: 'AngioTC: Relación VD/VI = 1.4', type: 'Radiológica', icon: '🫀', desc: 'Dilatación del ventrículo derecho con rectificación del septum interventricular.', isKey: false },
+                    { id: 'ev_d_dimer_high', name: 'Laboratorio: Dímero D 4,200 ng/mL', type: 'Laboratorio', icon: '🧪', desc: 'Marcador de fibrinólisis intensamente elevado que exige confirmar mediante AngioTC.', isKey: false }
+                ],
+                solution: {
+                    title: '¡TEP en Silla de Montar Confirmado!',
+                    desc: 'El defecto de llene central en la bifurcación pulmonar y el índice VD/VI >1 activaron anticoagulación/trombólisis urgente.',
+                    pearl: 'En AngioTC por TEP, una RX normal nunca excluye el diagnóstico y un índice VD/VI >1 traduce disfunción ventricular derecha aguda.'
+                }
+            },
+            {
+                id: 7,
+                title: 'Caso #07: El Grano de Café Gigante',
+                hospitalCode: 'FICHA-2026-A71',
+                patientName: 'Ernesto Paredes (78a)',
+                reason: 'Distensión abdominal masiva & Falta de gases',
+                vitals: '110/70 mmHg • FC 104 lpm • T° 37.9°C',
+                lab: 'Lactato: 3.6 mmol/L • Leucocitos: 14,800/uL',
+                modality: 'RX ABDOMEN SUPINO',
+                character: { name: 'Dr. Nicolás Vera', role: 'Residente de Cirugía', avatar: '👨‍⚕️' },
+                statements: [
+                    { text: 'Paciente institucionalizado con constipación crónica que presenta distensión asimétrica timpánica de 48 horas.', pressNote: 'Adulto mayor institucionalizado con distensión severa obliga a descartar vólvulo sigmoideo.' },
+                    { text: 'El lactato arterial está en 3.6 mmol/L, sugiriendo sufrimiento o hipoperfusión intestinal.', pressNote: 'El alza de lactato alerta sobre isquemia colónica en asa cerrada.' },
+                    { text: 'La enorme asa dilatada en forma de U invertida corresponde simplemente a aerofagia benigna por laxantes.', contradictionEvidenceId: 'ev_coffee_bean', pressNote: '¡El signo del grano de café apuntando al hipocondrio derecho es clásico de vólvulo sigmoideo!' },
+                    { text: 'Indicaremos dieta blanda y nueva evaluación clínica en tres días.', pressNote: 'Un vólvulo no descomprimido puede perforarse y causar peritonitis estercorácea.' }
+                ],
+                evidences: [
+                    { id: 'ev_coffee_bean', name: 'Rx Abdomen: Signo del Grano de Café', type: 'Radiológica', icon: '🩻', desc: 'Asa sigmoidea marcadamente dilatada en U invertida sin haustras con pliegue central convergente hacia la pelvis.', isKey: true },
+                    { id: 'ev_lactate', name: 'Gases/Lactato: 3.6 mmol/L', type: 'Laboratorio', icon: '🧪', desc: 'Elevación de lactato sugestiva de isquemia intestinal en obstrucción en asa cerrada.', isKey: false },
+                    { id: 'ev_empty_rectum', name: 'TC: Ausencia de Gas Distal Rectal', type: 'Radiológica', icon: '🔎', desc: 'Colapso rectal y signo del remolino mesentérico (whirl sign) en fosa ilíaca izquierda.', isKey: false }
+                ],
+                solution: {
+                    title: '¡Vólvulo de Sigmoide Diagnosticado!',
+                    desc: 'La identificación del signo del grano de café permitió descompresión endoscópica y cirugía programada evitando necrosis intestinal.',
+                    pearl: 'El signo del grano de café (U invertida que apunta hacia el cuadrante superior derecho) identifica el vólvulo de sigmoide; en TC busca el whirl sign.'
+                }
+            },
+            {
+                id: 8,
+                title: 'Caso #08: La Semiluna que Cruza Suturas',
+                hospitalCode: 'FICHA-2026-N55',
+                patientName: 'Rosa Delgado (76a)',
+                reason: 'Caída doméstica • Anticoagulada con Warfarina',
+                vitals: '140/85 mmHg • FC 78 lpm • INR 4.8',
+                lab: 'INR: 4.8 • Plaquetas: 190,000/uL',
+                modality: 'TC CEREBRO SIN CONTRASTE',
+                character: { name: 'Dr. Jorge Muñoz', role: 'Médico de Turno SAPU', avatar: '👨‍⚕️' },
+                statements: [
+                    { text: 'La paciente se golpeó la cabeza al levantarse de la cama hace dos días y toma warfarina por fibrilación auricular.', pressNote: 'Todo TEC en paciente anticoagulado requiere TC de cerebro urgente y control de INR.' },
+                    { text: 'Hoy presentó somnolencia progresiva y leve hemiparesia izquierda.', pressNote: 'Déficit focal progresivo en anticoagulado = hemorragia intracraneal hasta demostrar lo contrario.' },
+                    { text: 'Al no ver una lente biconvexa focal, descartamos hemorragia extraaxial y mantendremos la warfarina sin revertir.', contradictionEvidenceId: 'ev_subdural_crescent', pressNote: '¡El hematoma subdural tiene forma de semiluna cóncava y SÍ cruza las suturas!' },
+                    { text: 'Reevaluaremos su estado mental mañana por la mañana.', pressNote: 'Con INR 4.8 la expansión del hematoma subdural es veloz y potencialmente mortal.' }
+                ],
+                evidences: [
+                    { id: 'ev_subdural_crescent', name: 'TC Cerebro: Semiluna Hiperdensa Extensa', type: 'Radiológica', icon: '🧠', desc: 'Colección cóncava frontoparietotemporal derecha que cruza las suturas coronal y lambdoidea, con desviación de línea media.', isKey: true },
+                    { id: 'ev_inr', name: 'Laboratorio: INR 4.8 (Supraterapéutico)', type: 'Laboratorio', icon: '🧪', desc: 'Riesgo extremo de resangrado que exige reversión inmediata con complejo protrombínico y vitamina K.', isKey: false },
+                    { id: 'ev_midline_shift', name: 'TC: Desviación Línea Media 9 mm', type: 'Radiológica', icon: '📏', desc: 'Efecto de masa significativo con borramiento de surcos y compresión ventricular ipsilateral.', isKey: false }
+                ],
+                solution: {
+                    title: '¡Hematoma Subdural Agudo Revertido y Evacuado!',
+                    desc: 'Reconociste la semiluna que cruza suturas; se revirtió el INR de inmediato y se evacuó el hematoma antes de herniación.',
+                    pearl: 'A diferencia del epidural, el subdural tiene forma de semiluna cóncava, cruza suturas pero queda frenado por la hoz y el tentorio.'
+                }
+            },
+            {
+                id: 9,
+                title: 'Caso #09: La Arteria que Brilla Demasiado',
+                hospitalCode: 'FICHA-2026-S09',
+                patientName: 'Héctor Bravo (67a)',
+                reason: 'Hemiplejia derecha súbita & Afasia (inicio hace 90 min)',
+                vitals: '175/98 mmHg • NIHSS 16',
+                lab: 'Glicemia: 112 mg/dL • Plaquetas: 240k',
+                modality: 'TC CEREBRO SIN CONTRASTE',
+                character: { name: 'Dr. Diego Lagos', role: 'Residente de Urgencias', avatar: '👨‍⚕️' },
+                statements: [
+                    { text: 'Paciente ingresó con hemiplejia derecha súbita y afasia global hace exactamente 90 minutos.', pressNote: 'Está plenamente dentro de ventana terapéutica para trombólisis IV y trombectomía mecánica.' },
+                    { text: 'Se realizó de inmediato la TC de cerebro sin contraste, sin observar hemorragia parenquimatosa.', pressNote: 'Descartar hemorragia habilita trombólisis, pero aún debes buscar signos precoces de oclusión de gran vaso.' },
+                    { text: 'Como el parénquima aún se ve simétrico, afirmamos que no hay oclusión arterial proximal y no activamos AngioTC ni hemodinamia.', contradictionEvidenceId: 'ev_hyperdense_mca', pressNote: '¡El signo de la ACM hiperdensa en el segmento M1 izquierdo revela trombo intraluminal agudo!' },
+                    { text: 'Lo dejaremos en observación con aspirina 100 mg esperando resonancia el lunes.', pressNote: 'Perder la ventana endovascular condena al paciente a un infarto extenso de ACM.' }
+                ],
+                evidences: [
+                    { id: 'ev_hyperdense_mca', name: 'TC Sin Contraste: Signo de la ACM Hiperdensa', type: 'Radiológica', icon: '🧠', desc: 'Atenuación espontáneamente elevada (>45–50 UH) del segmento M1 izquierdo por trombo rico en hematíes.', isKey: true },
+                    { id: 'ev_insular_ribbon', name: 'TC: Pérdida de Cinta Insular Izquierda', type: 'Radiológica', icon: '🔎', desc: 'Signo precoz de isquemia aguda con borramiento de la diferenciación gris-blanca en la ínsula.', isKey: false },
+                    { id: 'ev_nihss', name: 'Clínica: Escala NIHSS 16', type: 'Clínica', icon: '🩺', desc: 'Déficit neurológico severo altamente predictor de oclusión de gran vaso cerebral.', isKey: false }
+                ],
+                solution: {
+                    title: '¡Oclusión Aguda de ACM Izquierda Activada a Tiempo!',
+                    desc: 'Identificar la ACM hiperdensa disparó AngioTC inmediata, alteplasa IV y trombectomía mecánica con excelente recuperación.',
+                    pearl: 'En Código ACV, una TC precoz sin hipodensidad NO descarta infarto: busca ACM hiperdensa, cinta insular y pérdida del núcleo lenticular.'
+                }
+            },
+            {
+                id: 10,
+                title: 'Caso #10: El Falso Lumbago Mecánico',
+                hospitalCode: 'FICHA-2026-V99',
+                patientName: 'Guillermo Ortiz (71a)',
+                reason: 'Dolor lumbar intenso & Síncope breve',
+                vitals: '82/48 mmHg • FC 128 lpm • Diaforesis',
+                lab: 'Hb: 8.1 g/dL (caída brusca desde 13.4)',
+                modality: 'TC ABDOMEN / ANGIOTC',
+                character: { name: 'Dr. Pablo Soto', role: 'Médico General de Turno', avatar: '👨‍⚕️' },
+                statements: [
+                    { text: 'Varón de 71 años fumador pesado e hipertenso, consulta por lumbalgia súbita e intensa acompañada de síncope.', pressNote: 'La tríada dolor abdominal/lumbar + hipotensión + masa pulsátil exige descartar AAA roto.' },
+                    { text: 'Su presión descendió a 82/48 mmHg y la hemoglobina cayó más de 5 g/dL respecto al mes previo.', pressNote: 'Una caída aguda de hemoglobina con dolor lumbar es hemorragia retroperitoneal hasta demostrar lo contrario.' },
+                    { text: 'Creemos que es un lumbago mecánico con reacción vasovagal y no vemos ningún compromiso vascular en el abdomen.', contradictionEvidenceId: 'ev_ruptured_aaa', pressNote: '¡El aneurisma de aorta abdominal >7 cm con hematoma retroperitoneal confirma rotura aórtica!' },
+                    { text: 'Le indicaremos diclofenaco intramuscular y radiografía de columna lumbar en policlínico.', pressNote: 'Enviar a un paciente con AAA roto a domicilio resulta casi uniformemente fatal.' }
+                ],
+                evidences: [
+                    { id: 'ev_ruptured_aaa', name: 'TC Abdomen: AAA 7.4 cm + Hematoma Retroperitoneal', type: 'Radiológica', icon: '🫀', desc: 'Aneurisma infrarrenal dilatado con pérdida de contorno mural y colección hiperdensa periaórtica izquierda.', isKey: true },
+                    { id: 'ev_hb_drop', name: 'Laboratorio: Hemoglobina 8.1 g/dL', type: 'Laboratorio', icon: '🧪', desc: 'Descenso agudo de 5.3 g/dL compatible con sangrado interno masivo.', isKey: false },
+                    { id: 'ev_pulsatile_mass', name: 'Examen Físico: Masa Abdominal Pulsátil', type: 'Clínica', icon: '🩺', desc: 'Masa mesogástrica expansiva dolorosa a la palpación en paciente hipotenso.', isKey: false }
+                ],
+                solution: {
+                    title: '¡Rotura de AAA Interceptada para Cirugía Vascular!',
+                    desc: 'La evidencia tomográfica del hematoma retroperitoneal activó reparación endovascular/abierta de emergencia salvando al paciente.',
+                    pearl: 'Ante lumbalgia aguda + hipotensión en mayor de 65 años, piensa siempre en AAA roto; en TC busca el signo de la semiluna hiperdensa y el hematoma retroperitoneal.'
                 }
             }
         ];
@@ -671,6 +851,9 @@
         let currentStatementIndex = 0;
         let credibility = 5; // Vidas
         let activeWindowPreset = 'brain';
+        let casesSolved = 0;
+        let totalMistakes = 0;
+        let missedItems = [];
 
         // ==========================================
         // INICIALIZACIÓN Y RENDERIZADO
@@ -830,7 +1013,7 @@
                     handleCorrectObjection(currentCase);
                 } else {
                     // Error: Penalización de credibilidad
-                    handleFailedObjection();
+                    handleFailedObjection(evidenceId);
                 }
             }, 600);
         }
@@ -851,23 +1034,73 @@
 
         function handleCorrectObjection(currentCase) {
             sfxVictory();
-
+            if (!currentCase._solved) {
+                currentCase._solved = true;
+                casesSolved += 1;
+            }
+            const pearlEl = document.getElementById('victory-pearl');
+            if (pearlEl) pearlEl.innerText = 'Perla radiológica: ' + (currentCase.solution.pearl || '');
             document.getElementById('victory-title').innerText = currentCase.solution.title;
             document.getElementById('victory-desc').innerText = currentCase.solution.desc;
             document.getElementById('victory-modal').classList.remove('hidden');
         }
 
-        function handleFailedObjection() {
+        function showDetectiveReview(won, titleOverride) {
+            const total = CLINICAL_CASES.length;
+            const attempts = casesSolved + totalMistakes;
+            const acc = attempts > 0 ? casesSolved / attempts : (won ? 1 : 0);
+            const lastCase = CLINICAL_CASES[currentCaseIndex] || CLINICAL_CASES[0];
+            const pearl = lastCase.solution?.pearl || 'Correlaciona siempre hallazgos radiológicos clave con signos vitales y laboratorio antes de descartar patología crítica.';
+            window.RadPlay?.progress?.recordSession?.('dicom_detective_case_files', {
+                score: casesSolved,
+                total,
+                accuracy: acc,
+                won
+            });
+            const payload = {
+                title: titleOverride || (won ? 'Auditoría Completada · DICOM Detective' : 'Credibilidad Agotada · Revisión'),
+                score: casesSolved,
+                total,
+                accuracy: acc,
+                missedItems,
+                pearl,
+                onReplay: () => {
+                    if (won) {
+                        casesSolved = 0;
+                        totalMistakes = 0;
+                        missedItems = [];
+                        CLINICAL_CASES.forEach(c => { c._solved = false; });
+                        currentCaseIndex = 0;
+                    }
+                    restartCurrentCase();
+                }
+            };
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal(payload);
+            } else {
+                showToast(`${payload.title}: ${casesSolved}/${total} casos. ${pearl}`, won ? '🏆' : '⚠️');
+                if (!won) restartCurrentCase();
+            }
+        }
+
+        function handleFailedObjection(evidenceId) {
             sfxError();
+            totalMistakes += 1;
+            const currentCase = CLINICAL_CASES[currentCaseIndex];
+            const chosenEv = currentCase.evidences.find(e => e.id === evidenceId);
+            const keyEv = currentCase.evidences.find(e => e.isKey);
+            missedItems.push({
+                title: currentCase.title,
+                chosen: chosenEv ? chosenEv.name : String(evidenceId),
+                correct: keyEv ? keyEv.name : 'Evidencia clave del caso',
+                note: currentCase.solution?.pearl || ''
+            });
             credibility = Math.max(0, credibility - 1);
             renderCredibility();
 
             if (credibility <= 0) {
-                showToast('¡Has perdido toda tu credibilidad pericial! Caso sobreseído.', '❌');
-                setTimeout(() => {
-                    alert('Dictamen fallido: No se pudo refutar el testimonio negligente. El caso se reiniciará.');
-                    restartCurrentCase();
-                }, 1000);
+                showToast('¡Has perdido toda tu credibilidad pericial! Revisando errores...', '❌');
+                setTimeout(() => showDetectiveReview(false, 'Dictamen Fallido · Revisión Pericial'), 700);
             } else {
                 showToast('Esa prueba no contradice esta declaración específica. Credibilidad -1', '⚠️');
             }
@@ -880,8 +1113,7 @@
                 initCurrentCase();
                 showToast(`Iniciando ${CLINICAL_CASES[currentCaseIndex].title}`, '⚖️');
             } else {
-                alert('¡Enhorabuena! Has completado con honores todos los casos periciales de DICOM Detective.');
-                window.location.href = 'index.html';
+                showDetectiveReview(true, '¡Auditoría Pericial Completada (10/10)!');
             }
         }
 
@@ -915,10 +1147,132 @@
             } else if (currentCaseIndex === 2) {
                 // Simulación de Rx Tórax de Pie (Neumoperitoneo Subdiafragmático)
                 drawPneumoperitoneumXray(ctx, w, h);
-            } else {
-                // Simulación de Rx Tórax Supino UCI (Signo del Surco Profundo)
+            } else if (currentCaseIndex === 3) {
                 drawDeepSulcusXray(ctx, w, h);
+            } else if (currentCaseIndex === 4) {
+                drawEpiduralCtScan(ctx, w, h);
+            } else if (currentCaseIndex === 5) {
+                drawSaddlePeScan(ctx, w, h);
+            } else if (currentCaseIndex === 6) {
+                drawSigmoidVolvulusXray(ctx, w, h);
+            } else if (currentCaseIndex === 7) {
+                drawSubduralCtScan(ctx, w, h);
+            } else if (currentCaseIndex === 8) {
+                drawHyperdenseMcaCtScan(ctx, w, h);
+            } else {
+                drawRupturedAaaCtScan(ctx, w, h);
             }
+        }
+
+        function drawEpiduralCtScan(ctx, w, h) {
+            const cx = w / 2, cy = h / 2;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 108, 128, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = activeWindowPreset === 'bone' ? '#f8fafc' : '#94a3b8';
+            ctx.lineWidth = 12; ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(cx, cy, 99, 118, 0, 0, Math.PI * 2);
+            ctx.fillStyle = activeWindowPreset === 'bone' ? '#0f172a' : '#334155'; ctx.fill();
+            // Fractura temporal derecha
+            ctx.beginPath(); ctx.moveTo(cx + 96, cy - 16); ctx.lineTo(cx + 114, cy - 8);
+            ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3; ctx.stroke();
+            // Ventrículos desplazados
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath(); ctx.ellipse(cx - 28, cy - 8, 10, 26, -0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(cx + 10, cy - 6, 6, 22, 0.2, 0, Math.PI * 2); ctx.fill();
+            // Lente biconvexa hiperdensa (Epidural)
+            ctx.beginPath();
+            ctx.moveTo(cx + 88, cy - 48);
+            ctx.quadraticCurveTo(cx + 38, cy - 5, cx + 88, cy + 44);
+            ctx.quadraticCurveTo(cx + 105, cy, cx + 88, cy - 48);
+            ctx.fillStyle = '#f8fafc'; ctx.fill();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+        }
+
+        function drawSaddlePeScan(ctx, w, h) {
+            const cx = w / 2, cy = h / 2;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 130, 108, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 8; ctx.stroke();
+            ctx.fillStyle = '#020617';
+            ctx.beginPath(); ctx.ellipse(cx - 65, cy, 45, 65, 0, 0, Math.PI * 2);
+            ctx.ellipse(cx + 65, cy, 45, 65, 0, 0, Math.PI * 2); ctx.fill();
+            // Tronco y bifurcación pulmonar contrastados
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(cx, cy + 25); ctx.lineTo(cx, cy - 18);
+            ctx.moveTo(cx - 58, cy - 28); ctx.quadraticCurveTo(cx, cy - 12, cx + 58, cy - 28); ctx.stroke();
+            // Trombo en silla de montar
+            ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10;
+            ctx.beginPath(); ctx.moveTo(cx - 34, cy - 23); ctx.quadraticCurveTo(cx, cy - 10, cx + 34, cy - 23); ctx.stroke();
+            ctx.lineCap = 'butt';
+        }
+
+        function drawSigmoidVolvulusXray(ctx, w, h) {
+            const cx = w / 2, cy = h / 2;
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 4;
+            ctx.strokeRect(cx - 105, cy - 125, 210, 250);
+            ctx.save(); ctx.translate(cx, cy); ctx.rotate(0.22);
+            // Dos cámaras de la U invertida (grano de café)
+            ctx.fillStyle = '#020617'; ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.ellipse(-28, 0, 34, 98, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(28, 0, 34, 98, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, -96); ctx.lineTo(0, 96);
+            ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 5; ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSubduralCtScan(ctx, w, h) {
+            const cx = w / 2, cy = h / 2;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 108, 128, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = activeWindowPreset === 'bone' ? '#f8fafc' : '#94a3b8';
+            ctx.lineWidth = 12; ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(cx, cy, 99, 118, 0, 0, Math.PI * 2);
+            ctx.fillStyle = activeWindowPreset === 'bone' ? '#0f172a' : '#334155'; ctx.fill();
+            // Semiluna cóncava subdural derecha cruzando suturas
+            ctx.beginPath();
+            ctx.arc(cx, cy, 97, -Math.PI * 0.45, Math.PI * 0.45, false);
+            ctx.quadraticCurveTo(cx + 55, cy, cx + 15, cy - 95);
+            ctx.fillStyle = '#f8fafc'; ctx.fill();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+            // Línea media desviada
+            ctx.beginPath(); ctx.moveTo(cx, cy - 110); ctx.quadraticCurveTo(cx - 20, cy, cx, cy + 110);
+            ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 4]); ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        function drawHyperdenseMcaCtScan(ctx, w, h) {
+            const cx = w / 2, cy = h / 2;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 108, 128, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = activeWindowPreset === 'bone' ? '#f8fafc' : '#94a3b8';
+            ctx.lineWidth = 12; ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(cx, cy, 99, 118, 0, 0, Math.PI * 2);
+            ctx.fillStyle = activeWindowPreset === 'bone' ? '#0f172a' : '#334155'; ctx.fill();
+            // Cisternas basales
+            ctx.fillStyle = '#090d16';
+            ctx.beginPath(); ctx.arc(cx, cy + 5, 16, 0, Math.PI * 2); ctx.fill();
+            // ACM izquierda (derecha del visor) hiperdensa brillante
+            ctx.beginPath(); ctx.moveTo(cx + 12, cy + 2);
+            ctx.quadraticCurveTo(cx + 42, cy - 4, cx + 68, cy - 14);
+            ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.stroke();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.lineCap = 'butt';
+            // ACM derecha tenue normal
+            ctx.beginPath(); ctx.moveTo(cx - 12, cy + 2); ctx.quadraticCurveTo(cx - 42, cy - 4, cx - 64, cy - 12);
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 3; ctx.stroke();
+        }
+
+        function drawRupturedAaaCtScan(ctx, w, h) {
+            const cx = w / 2, cy = h / 2;
+            ctx.beginPath(); ctx.ellipse(cx, cy, 132, 102, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 8; ctx.stroke();
+            // Columna vertebral
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath(); ctx.arc(cx, cy + 52, 22, 0, Math.PI * 2); ctx.fill();
+            // Hematoma retroperitoneal izquierdo (hiperdenso irregular)
+            ctx.fillStyle = '#f87171';
+            ctx.beginPath(); ctx.ellipse(cx + 48, cy + 24, 38, 34, 0.3, 0, Math.PI * 2); ctx.fill();
+            // Saco aneurismático aórtico >7 cm
+            ctx.beginPath(); ctx.arc(cx + 6, cy + 12, 34, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e293b'; ctx.fill();
+            ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx + 2, cy + 8, 22, 0, Math.PI * 2);
+            ctx.fillStyle = '#38bdf8'; ctx.fill();
         }
 
         function drawBrainCtScan(ctx, w, h) {
@@ -1152,6 +1506,7 @@
         }
 
         function sfxClick() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; }
             playTone(420, 'sine', 0.04, 0.04);
         }
 
@@ -1169,6 +1524,15 @@
         // ARRANQUE AUTOMÁTICO
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'dicom_detective_case_files',
+                title: 'DICOM Detective: Casos Clínicos',
+                modality: 'Auditoría • RX / TC / AngioTC',
+                showElo: false
+            });
+            isAudioMuted = window.RadPlay?.audio?.isMuted ? window.RadPlay.audio.isMuted() : false;
+            const soundBtn = document.getElementById('btn-sound-toggle');
+            if (soundBtn) soundBtn.innerText = isAudioMuted ? '🔇' : '🔊';
             initCurrentCase();
         });
     </script>

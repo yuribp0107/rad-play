@@ -4,16 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Memorice de Resonancia | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
     :root {
       color-scheme: dark;
     }
     body {
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background-color: #060b16;
       color: #f1f5f9;
       margin: 0;
@@ -267,6 +266,9 @@
           <button id="btn-win-next" type="button" class="hidden inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-extrabold text-sm sm:text-base transition-colors whitespace-nowrap shadow-lg shadow-cyan-950/60">
             <span>¡Aceptar el Reto!</span>
           </button>
+          <button id="btn-win-review" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-sm sm:text-base transition-colors whitespace-nowrap">
+            <span>Revisión</span>
+          </button>
         </div>
       </div>
 
@@ -296,18 +298,27 @@
           "Recuerda que esto es un proceso de evaluación y entrenamiento visual continuo. ¡No te rindas ni te frustres! Tu ojo radiológico se vuelve más rápido con cada intento."
         </p>
 
-        <button id="btn-gameover-retry" type="button" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm sm:text-base transition-colors whitespace-nowrap shadow-lg shadow-red-950/60">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-            <path d="M3 3v5h5"/>
-          </svg>
-          <span>Sigue Entrenando</span>
-        </button>
+        <div class="flex flex-wrap justify-center gap-3">
+          <button id="btn-gameover-retry" type="button" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm sm:text-base transition-colors whitespace-nowrap shadow-lg shadow-red-950/60">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+            <span>Sigue Entrenando</span>
+          </button>
+          <button id="btn-gameover-review" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-sm sm:text-base transition-colors whitespace-nowrap">
+            <span>Revisión</span>
+          </button>
+        </div>
       </div>
 
     </section>
   </main>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script>
     // Niveles de dificultad
     const DIFFICULTIES = {
@@ -322,18 +333,18 @@
 
     // Base de datos de potenciaciones en Resonancia Magnética (12 pares)
     const MRI_DATA = [
-      { id: 't1_brain_ax', name: 'T1 Cerebro Ax', sequence: 'T1', region: 'Cerebro', plane: 'Axial', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/09/MRI-T1-axial-image-of-the-brain-e1694777562521-768x705.jpg' },
-      { id: 't1_cspine_sag', name: 'T1 Col Cervical Sag', sequence: 'T1', region: 'Columna Cervical', plane: 'Sagital', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-sagittal-image-of-the-cervical-spine-1024x687.jpg' },
-      { id: 't1_lspine_sag', name: 'T1 Col Lumbar Sag', sequence: 'T1', region: 'Columna Lumbar', plane: 'Sagital', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-sagittal-image-of-the-lumbar-spine-768x628.jpg' },
-      { id: 't1_hips_cor', name: 'T1 Caderas Cor', sequence: 'T1', region: 'Caderas', plane: 'Coronal', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/mri-hips-coronal-t1-image-2.jpg' },
-      { id: 't1_knee_sag', name: 'T1 Rodilla Sag', sequence: 'T1', region: 'Rodilla', plane: 'Sagital', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/09/T1-MRI-sasirral-image-of-knee-in-3T-scanner-e1694778440934-768x576.jpg' },
-      { id: 't1_shoulder_cor', name: 'T1 Hombro Cor', sequence: 'T1', region: 'Hombro', plane: 'Coronal', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-coronal-image-of-the-shoulder-1024x709.jpg' },
-      { id: 't1_wrist_cor', name: 'T1 Muñeca Cor', sequence: 'T1', region: 'Muñeca', plane: 'Coronal', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/MRI-wrist-coronal-t1-image-2.jpg' },
-      { id: 't2_brain_ax', name: 'T2 Cerebro Ax', sequence: 'T2', region: 'Cerebro', plane: 'Axial', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-axial-sequence-used-in-brain-imaging-e1693433516207-768x612.jpg' },
-      { id: 't2_cspine_sag', name: 'T2 Col Cervical Sag', sequence: 'T2', region: 'Columna Cervical', plane: 'Sagital', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-Sagittal-sequence-used-in-c-spine-imaging-e1693434046956-1024x710.jpg' },
-      { id: 't2_lspine_sag', name: 'T2 Col Lumbar Sag', sequence: 'T2', region: 'Columna Lumbar', plane: 'Sagital', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-weighted-turbo-spin-echo-sagittal-image-of-spine-1024x598.jpg' },
-      { id: 't2_abd_cor', name: 'T2 Abdomen Cor', sequence: 'T2', region: 'Abdomen', plane: 'Coronal', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-weighted-turbo-spin-echo-coronal-image-of-the-abdomen-and-pelvis-e1693433794580-1024x720.jpg' },
-      { id: 't2_knee_ax', name: 'T2 Rodilla Ax', sequence: 'T2', region: 'Rodilla', plane: 'Axial', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/t2-knee.jpg.webp' },
+      { id: 't1_brain_ax', name: 'T1 Cerebro Ax', sequence: 'T1', region: 'Cerebro', plane: 'Axial', imageUrl: './src/assets/images/mri/mri-t1-axial-image-of-the-brain-e1694777562521-768x705.webp' },
+      { id: 't1_cspine_sag', name: 'T1 Col Cervical Sag', sequence: 'T1', region: 'Columna Cervical', plane: 'Sagital', imageUrl: './src/assets/images/mri/t1-weighted-turbo-spin-echo-sagittal-image-of-the-cervical-spine-1024x687.webp' },
+      { id: 't1_lspine_sag', name: 'T1 Col Lumbar Sag', sequence: 'T1', region: 'Columna Lumbar', plane: 'Sagital', imageUrl: './src/assets/images/mri/t1-weighted-turbo-spin-echo-sagittal-image-of-the-lumbar-spine-768x628.webp' },
+      { id: 't1_hips_cor', name: 'T1 Caderas Cor', sequence: 'T1', region: 'Caderas', plane: 'Coronal', imageUrl: './src/assets/images/mri/mri-hips-coronal-t1-image-2.webp' },
+      { id: 't1_knee_sag', name: 'T1 Rodilla Sag', sequence: 'T1', region: 'Rodilla', plane: 'Sagital', imageUrl: './src/assets/images/mri/t1-mri-sasirral-image-of-knee-in-3t-scanner-e1694778440934-768x576.webp' },
+      { id: 't1_shoulder_cor', name: 'T1 Hombro Cor', sequence: 'T1', region: 'Hombro', plane: 'Coronal', imageUrl: './src/assets/images/mri/t1-weighted-turbo-spin-echo-coronal-image-of-the-shoulder-1024x709.webp' },
+      { id: 't1_wrist_cor', name: 'T1 Muñeca Cor', sequence: 'T1', region: 'Muñeca', plane: 'Coronal', imageUrl: './src/assets/images/mri/mri-wrist-coronal-t1-image-2.webp' },
+      { id: 't2_brain_ax', name: 'T2 Cerebro Ax', sequence: 'T2', region: 'Cerebro', plane: 'Axial', imageUrl: './src/assets/images/mri/t2-axial-sequence-used-in-brain-imaging-e1693433516207-768x612.webp' },
+      { id: 't2_cspine_sag', name: 'T2 Col Cervical Sag', sequence: 'T2', region: 'Columna Cervical', plane: 'Sagital', imageUrl: './src/assets/images/mri/t2-sagittal-sequence-used-in-c-spine-imaging-e1693434046956-1024x710.webp' },
+      { id: 't2_lspine_sag', name: 'T2 Col Lumbar Sag', sequence: 'T2', region: 'Columna Lumbar', plane: 'Sagital', imageUrl: './src/assets/images/mri/t2-weighted-turbo-spin-echo-sagittal-image-of-spine-1024x598.webp' },
+      { id: 't2_abd_cor', name: 'T2 Abdomen Cor', sequence: 'T2', region: 'Abdomen', plane: 'Coronal', imageUrl: './src/assets/images/mri/t2-weighted-turbo-spin-echo-coronal-image-of-the-abdomen-and-pelvis-e1693433794580-1024x720.webp' },
+      { id: 't2_knee_ax', name: 'T2 Rodilla Ax', sequence: 'T2', region: 'Rodilla', plane: 'Axial', imageUrl: './src/assets/images/mri/t2-knee.webp' },
     ];
 
     const STORAGE_KEY = 'radplay_memorice_rm_records_v1';
@@ -415,6 +426,16 @@
     }
 
     function playSound(kind) {
+      if (!state.audioEnabled) return;
+      const rpAudio = window.RadPlay && window.RadPlay.audio;
+      if (rpAudio && typeof rpAudio.play === 'function') {
+        const preset = kind === 'match' ? 'correct'
+          : kind === 'mismatch' ? 'wrong'
+          : kind === 'win' ? 'win'
+          : kind === 'gameover' ? 'lose'
+          : 'click';
+        if (rpAudio.play(preset)) return;
+      }
       if (kind === 'flip') {
         playTone(460, 0.07, 'triangle', 0.045);
       } else if (kind === 'match') {
@@ -799,6 +820,91 @@
         playSound('flip');
       }
     });
+
+    // Registro de pares fallados y perlas clínicas RM para revisión Rad-Play
+    let rmMissedMap = new Map();
+    const rmOrigInit = initializeGame;
+    initializeGame = function(difficultyKey) {
+      rmMissedMap = new Map();
+      return rmOrigInit(difficultyKey);
+    };
+    function rmPearlFor(card) {
+      if (card.pearl) return card.pearl;
+      return card.sequence === 'T2'
+        ? `${card.region} (${card.plane}) en T2: LCR/líquido hiperintenso (blanco) y excelente contraste de edema.`
+        : `${card.region} (${card.plane}) en T1: excelente detalle anatómico; LCR oscuro y grasa brillante.`;
+    }
+    function openRmReviewModal(won) {
+      if (!window.RadPlay || !window.RadPlay.shell || typeof window.RadPlay.shell.showReviewModal !== 'function') return;
+      const acc = state.moves > 0 ? Math.min(100, Math.round((state.matchedIds.size / state.moves) * 100)) : 0;
+      const missedItems = Array.from(rmMissedMap.values());
+      if (!won) {
+        MRI_DATA.forEach((it) => {
+          if (!state.matchedIds.has(it.id) && !rmMissedMap.has(it.id)) {
+            missedItems.push({
+              title: it.name,
+              correctAnswer: `${it.sequence} · ${it.plane}`,
+              note: rmPearlFor(it)
+            });
+          }
+        });
+      }
+      window.RadPlay.shell.showReviewModal({
+        title: won ? 'Memorice RM · Victoria y Revisión' : 'Memorice RM · Secuencias Pendientes',
+        score: state.matchedIds.size * 100 + state.timeLeft * 2,
+        total: MRI_DATA.length,
+        accuracy: acc,
+        missedItems,
+        pearl: 'En RM, comienza identificando el plano (axial/sagital/coronal) y la señal del LCR o líquido articular (oscuro en T1, brillante en T2).',
+        challengePayload: { game: 'memorice_resonancia', score: state.matchedIds.size * 100 + state.timeLeft * 2, accuracy: acc },
+        onReplay: () => initializeGame(state.selectedDifficulty)
+      });
+    }
+    const rmOrigShowWin = showWinModal;
+    showWinModal = function() {
+      rmOrigShowWin();
+      const acc = state.moves > 0 ? Math.min(100, Math.round((state.matchedIds.size / state.moves) * 100)) : 100;
+      if (window.RadPlay?.progress?.recordSession) {
+        window.RadPlay.progress.recordSession('memorice_resonancia', {
+          score: state.matchedIds.size * 100 + state.timeLeft * 2,
+          total: MRI_DATA.length,
+          accuracy: acc
+        });
+      }
+    };
+    const rmOrigShowGO = showGameOverModal;
+    showGameOverModal = function() {
+      rmOrigShowGO();
+      const acc = MRI_DATA.length > 0 ? Math.round((state.matchedIds.size / MRI_DATA.length) * 100) : 0;
+      if (window.RadPlay?.progress?.recordSession) {
+        window.RadPlay.progress.recordSession('memorice_resonancia', {
+          score: state.matchedIds.size * 100,
+          total: MRI_DATA.length,
+          accuracy: acc
+        });
+      }
+    };
+    const rmOrigClick = handleCardClick;
+    handleCardClick = function(index) {
+      const prevLen = state.flippedIndices.length;
+      const firstCardBefore = prevLen === 1 ? state.cards[state.flippedIndices[0]] : null;
+      const secondCardBefore = state.cards[index];
+      rmOrigClick(index);
+      if (prevLen === 1 && state.flippedIndices.length === 2 && firstCardBefore && secondCardBefore && firstCardBefore.id !== secondCardBefore.id) {
+        [firstCardBefore, secondCardBefore].forEach((c) => {
+          rmMissedMap.set(c.id, {
+            title: c.name,
+            correctAnswer: `${c.sequence} · ${c.plane}`,
+            note: rmPearlFor(c)
+          });
+        });
+      }
+    };
+    document.getElementById('btn-win-review')?.addEventListener('click', () => openRmReviewModal(true));
+    document.getElementById('btn-gameover-review')?.addEventListener('click', () => openRmReviewModal(false));
+    if (window.RadPlay && window.RadPlay.shell) {
+      window.RadPlay.shell.mount({ gameId: 'memorice_resonancia', title: 'Memorice de Resonancia', modality: 'RM', showElo: false });
+    }
 
     // Arrancar partida inicial
     initializeGame('basico');

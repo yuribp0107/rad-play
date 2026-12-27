@@ -5,11 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rad-Pinball: The Gantry Wizard | Pinball Electromecánico de Radiología</title>
     <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020617'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f59e0b'/%3E%3Cpath d='M7 22l7 4M25 22l-7 4' stroke='%2338bdf8' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <!-- Google Fonts Inter, Press Start 2P & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
         .arcade-font { font-family: 'Press Start 2P', monospace; }
         .mono-console { font-family: 'JetBrains Mono', monospace; }
@@ -38,7 +37,9 @@
         .neon-cyan {
             text-shadow: 0 0 5px #06b6d4, 0 0 15px #0891b2;
         }
-    </style>
+        body > .rp-topbar { flex-shrink: 0; }
+    body > header.sticky { top: var(--rp-topbar-h, 44px); }
+</style>
 </head>
 <body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 select-none overflow-x-hidden">
 
@@ -265,6 +266,15 @@
     </main>
 
     <!-- LOGICA JAVASCRIPT DEL PINBALL -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script>
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        window.RadPlay.shell.mount({"gameId": "radiology_pinball_wizard", "title": "Rad-Pinball: Gantry Wizard", "modality": "Física • Pinball", "showElo": false});
+      }
+    </script>
     <script>
         // --- 1. SINTETIZADOR DE AUDIO RETRO PINBALL (WEB AUDIO API) ---
         class PinballAudio {

@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>K-Space Puzzle | El Tetris del Espacio K en Resonancia Magnética</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Crect x='14' y='14' width='36' height='36' rx='6' fill='none' stroke='%23a855f7' stroke-width='3'/%3E%3Cline x1='32' y1='14' x2='32' y2='50' stroke='%2338bdf8' stroke-width='2'/%3E%3Cline x1='14' y1='32' x2='50' y2='32' stroke='%2338bdf8' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23f8fafc'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Pantallas del Laboratorio de Física */
@@ -63,7 +62,7 @@
                     <span id="lab-badge" class="text-[10px] bg-purple-950 text-purple-300 border border-purple-800 px-1.5 py-0.5 rounded mono-console font-bold">RECONSTRUCTOR 2D-FFT</span>
                 </div>
                 <div class="text-[11px] text-slate-400 mono-console">
-                    Dominio de Frecuencia Espacial ($k_x, k_y$) ➔ Dominio de Imagen Reconstruida
+                    Dominio de Frecuencia Espacial (kₓ, kᵧ) ➔ Dominio de Imagen Reconstruida
                 </div>
             </div>
         </div>
@@ -72,7 +71,7 @@
         <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">DESAFÍO:</span>
-                <span id="stat-challenge-idx" class="text-purple-400 font-bold">1 / 5</span>
+                <span id="stat-challenge-idx" class="text-purple-400 font-bold">1 / 10</span>
             </div>
 
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
@@ -98,7 +97,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (PANTALLA DUAL: ESPACIO K A LA IZQUIERDA + IMAGEN RECONSTRUIDA A LA DERECHA) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: MATRIZ DEL ESPACIO K (DOMINIO DE FRECUENCIA ESPACIAL) -->
         <section class="flex-1 flex flex-col bg-slate-950 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -237,7 +236,10 @@
             </div>
 
             <!-- BOTÓN DE VALIDACIÓN DE DESAFÍO -->
-            <div class="mt-4 pt-3 border-t border-slate-800">
+            <div class="mt-4 pt-3 border-t border-slate-800 space-y-2">
+                <div id="verify-warning" class="hidden text-[11px] mono-console text-amber-300 bg-amber-950/70 border border-amber-500/40 rounded-lg px-3 py-1.5 text-center">
+                    Selecciona una opción de respuesta antes de validar.
+                </div>
                 <button id="btn-verify-challenge" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-600 via-purple-500 to-purple-600 hover:from-purple-500 hover:to-purple-400 font-black text-white text-xs tracking-wider uppercase transition shadow-lg shadow-purple-900/40 flex items-center justify-center gap-2">
                     <span>🧩 VALIDAR RECONSTRUCCIÓN & RESOLVER DESAFÍO</span>
                     <span>➔</span>
@@ -324,6 +326,20 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-purple-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Desafíos de Espacio K Finalizados</h3>
+            <p id="summary-stats" class="text-xs text-purple-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-black text-xs uppercase tracking-wider">Reintentar Laboratorio</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
     <!-- SCRIPT DE FÍSICA Y RENDERIZADO DEL ESPACIO K -->
     <script>
@@ -479,12 +495,90 @@
                 ],
                 targetMode: "half_fourier",
                 pearl: "El espacio K de una imagen real tiene simetría hermitiana conjugada: los cuadrantes diagonales son copias conjugadas entre sí. Secuencias ultra-rápidas como HASTE adquieren solo ~60% de las líneas y calculan el resto por simetría, congelando el movimiento fetal o respiratorio."
+            },
+            {
+                id: 6,
+                title: "Periferia del Espacio K y Resolución Espacial",
+                desc: "Activa el modo SOLO PERIFERIA para apreciar que las altas frecuencias definen contornos y bordes finos pero pierden contraste tisular y SNR.",
+                correctQuestionChoice: 2,
+                questionText: "¿Qué ocurre al suprimir las líneas centrales y conservar únicamente la periferia del Espacio K?",
+                options: [
+                    "Aumenta la relación señal-ruido y el contraste T2",
+                    "Se duplica el grosor de corte efectivo",
+                    "Se conservan bordes y detalles finos (efecto pasa-altos) pero se pierde el contraste y el relleno tisular",
+                    "Aparece un desplazamiento químico grasa-agua"
+                ],
+                targetMode: "edges_only",
+                pearl: "Las líneas periféricas (altos valores de |kᵧ|) actúan como un filtro pasa-altos: realzan transiciones rápidas y bordes anatómicos, pero casi no contienen energía de contraste global."
+            },
+            {
+                id: 7,
+                title: "Muestreo Rectangular y FOV Asimétrico",
+                desc: "En abdomen o columna se reduce el número de líneas de fase para acortar el tiempo de adquisición sin reducir la resolución en el eje de frecuencia.",
+                correctQuestionChoice: 0,
+                questionText: "¿Cuál es el efecto directo de reducir los pasos de codificación de fase manteniendo constante el FOV de fase?",
+                options: [
+                    "Disminuye el tiempo de adquisición (TA), pero se reduce la resolución en fase y puede aparecer Gibbs",
+                    "Aumenta el tiempo de eco (TE) automáticamente",
+                    "Invierte el contraste de T1 a T2",
+                    "Elimina el artefacto de susceptibilidad por aire"
+                ],
+                targetMode: "center_only",
+                pearl: "El tiempo de adquisición en Spin Echo es proporcional a TR × N_fase × NEX. Reducir pasos de fase ahorra tiempo, aunque sacrifica resolución espacial en ese eje y aumenta el riesgo de truncación."
+            },
+            {
+                id: 8,
+                title: "Llenado Céntrico vs Secuencial con Gadolinio",
+                desc: "En angiografía RM con contraste arterial se necesita capturar el bolo pico en las arterias antes del retorno venoso.",
+                correctQuestionChoice: 1,
+                questionText: "¿Por qué la angio-RM dinámica utiliza orden de llenado céntrico del Espacio K?",
+                options: [
+                    "Porque evita el calentamiento RF (SAR)",
+                    "Porque adquiere primero las líneas centrales cuando la concentración de gadolinio arterial es máxima, optimizando el contraste",
+                    "Porque duplica el ancho de banda del receptor",
+                    "Porque suprime el movimiento cardíaco de la aorta"
+                ],
+                targetMode: "center_only",
+                pearl: "El orden céntrico llena primero kᵧ ≈ 0 en el instante exacto del pico arterial, asegurando máximo realce arterial sin contaminación venosa mientras la periferia se completa después."
+            },
+            {
+                id: 9,
+                title: "Aceleración Extrema (Factor R=3 / R=4)",
+                desc: "Prueba los botones R=3 y R=4. Un submuestreo agresivo ahorra 67–75% del tiempo pero eleva la penalización por ruido geométrico.",
+                correctQuestionChoice: 3,
+                questionText: "¿Qué consecuencia física limita el uso clínico de factores de aceleración muy altos (R=4 o mayor)?",
+                options: [
+                    "Inversión espontánea de la polaridad del campo B0",
+                    "Conversión de la secuencia FSE en Eco de Gradiente",
+                    "Aumento desmedido del tiempo de adquisición",
+                    "Pérdida marcada de SNR (proporcional a 1 / (g · √R)) y mayor artefacto residual"
+                ],
+                targetMode: "undersampled_r2",
+                pearl: "Al adquirir menos datos cae la SNR como 1/√R, amplificada además por el factor de geometría de las bobinas (g-factor). Por encima de R=2-3 se requiere mayor campo (3T) o reconstrucción iterativa/DL."
+            },
+            {
+                id: 10,
+                title: "Adquisición Radial (PROPELLER / BLADE) ante Movimiento",
+                desc: "En pacientes agitados o pediátricos el movimiento entre líneas cartesianas genera fantasmas en fase; el muestreo radial estabiliza el centro.",
+                correctQuestionChoice: 2,
+                questionText: "¿Por qué las trayectorias radiales del Espacio K toleran mucho mejor el movimiento del paciente?",
+                options: [
+                    "Porque desactivan todos los gradientes de codificación",
+                    "Porque eliminan el agua del LCR",
+                    "Porque cada tira/brazo radial cruza y sobremuestrea el centro del Espacio K, promediando artefactos y permitiendo autocorrección",
+                    "Porque usan frecuencias de rayos X en vez de radiofrecuencia"
+                ],
+                targetMode: "full",
+                pearl: "PROPELLER/BLADE rota tiras de líneas alrededor del origen (0,0), sobremuestreando las bajas frecuencias y comparando tiras entre sí para corregir traslación y rotación en plena exploración."
             }
         ];
 
         // --- ESTADO GLOBAL ---
         let currentChallengeIdx = 0;
         let score = 0;
+        let correctCount = 0;
+        let missedItems = [];
+        let sessionRecorded = false;
         let totalMatrixLines = 64; // Líneas de visualización en canvas
         let activeLines = new Array(64).fill(true);
         let accelerationR = 1;
@@ -708,6 +802,8 @@
             // Configurar patrón del K-space según desafío
             if (ch.targetMode === "center_only") {
                 setCenterOnlySampling();
+            } else if (ch.targetMode === "edges_only") {
+                setEdgesOnlySampling();
             } else if (ch.targetMode === "undersampled_r2") {
                 setUndersampledR2();
             } else if (ch.targetMode === "half_fourier") {
@@ -716,6 +812,7 @@
                 setFullSampling();
             }
 
+            document.getElementById('verify-warning')?.classList.add('hidden');
             renderPhysicsOptions(ch);
             renderAll();
         }
@@ -734,7 +831,8 @@
 
                 optBtn.addEventListener('click', () => {
                     selectedQuestionChoice = optIdx;
-                    soundEngine.playGradientClick();
+                    document.getElementById('verify-warning')?.classList.add('hidden');
+                    if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
                     document.querySelectorAll('#physics-options-container button').forEach((b, idx) => {
                         if (idx === optIdx) {
                             b.className = "w-full text-left py-2 px-2.5 rounded-lg bg-purple-950 border border-purple-500 text-purple-200 transition font-bold flex items-center gap-2";
@@ -803,22 +901,22 @@
 
         // --- LISTENERS ---
         document.getElementById('btn-sample-all').addEventListener('click', () => {
-            soundEngine.playGradientClick();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
             setFullSampling();
             renderAll();
         });
         document.getElementById('btn-sample-center').addEventListener('click', () => {
-            soundEngine.playGradientClick();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
             setCenterOnlySampling();
             renderAll();
         });
         document.getElementById('btn-sample-edges').addEventListener('click', () => {
-            soundEngine.playGradientClick();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
             setEdgesOnlySampling();
             renderAll();
         });
         document.getElementById('btn-sample-half').addEventListener('click', () => {
-            soundEngine.playGradientClick();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
             setHalfFourierSampling();
             renderAll();
         });
@@ -826,7 +924,7 @@
         document.querySelectorAll('.btn-factor-r').forEach(btn => {
             btn.addEventListener('click', () => {
                 accelerationR = parseInt(btn.dataset.r);
-                soundEngine.playGradientClick();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
                 for (let i = 0; i < totalMatrixLines; i++) {
                     activeLines[i] = (i % accelerationR === 0);
                 }
@@ -837,7 +935,7 @@
 
         document.getElementById('btn-toggle-spike').addEventListener('click', () => {
             isSpikeActive = !isSpikeActive;
-            soundEngine.playGradientClick();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
             document.getElementById('btn-toggle-spike').textContent = isSpikeActive ? "ACTIVADO" : "DESACTIVADO";
             document.getElementById('btn-toggle-spike').className = isSpikeActive ? "px-2.5 py-1 rounded bg-rose-950 border border-rose-600 text-rose-300 text-[10px] font-bold" : "px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold";
             renderAll();
@@ -845,7 +943,7 @@
 
         document.getElementById('btn-toggle-gibbs').addEventListener('click', () => {
             isGibbsActive = !isGibbsActive;
-            soundEngine.playGradientClick();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
             document.getElementById('btn-toggle-gibbs').textContent = isGibbsActive ? "ACTIVADO" : "DESACTIVADO";
             document.getElementById('btn-toggle-gibbs').className = isGibbsActive ? "px-2.5 py-1 rounded bg-amber-950 border border-amber-600 text-amber-300 text-[10px] font-bold" : "px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-slate-400 text-[10px] font-bold";
             renderAll();
@@ -858,7 +956,7 @@
             const lineIdx = Math.floor((my / rect.height) * totalMatrixLines);
             if (lineIdx >= 0 && lineIdx < totalMatrixLines) {
                 activeLines[lineIdx] = !activeLines[lineIdx];
-                soundEngine.playGradientClick();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playGradientClick();
                 renderAll();
             }
         });
@@ -868,22 +966,38 @@
             const ch = CHALLENGES[currentChallengeIdx];
 
             if (selectedQuestionChoice === null) {
-                alert("⚠ Debes responder la pregunta de física RM antes de validar el desafío.");
+                const warn = document.getElementById('verify-warning');
+                if (warn) warn.classList.remove('hidden');
+                window.RadPlay?.audio?.play?.('tick');
                 return;
             }
 
             const isAnswerCorrect = (selectedQuestionChoice === ch.correctQuestionChoice);
 
             if (isAnswerCorrect) {
+                correctCount++;
                 score += 150;
-                soundEngine.playSuccess();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                    else soundEngine.playSuccess();
+                }
                 document.getElementById('feedback-result-title').textContent = "¡Reconstrucción y Principio Físico Exactos!";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
                 document.getElementById('feedback-icon').textContent = "✓";
                 document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
                 document.getElementById('feedback-points').textContent = "+150 PUNTOS DE FÍSICA RM";
             } else {
-                soundEngine.playFail();
+                score += 30;
+                missedItems.push({
+                    title: `Desafío ${ch.id}: ${ch.title}`,
+                    yourAnswer: ch.options[selectedQuestionChoice] || 'Opción incorrecta',
+                    correctAnswer: ch.options[ch.correctQuestionChoice],
+                    note: ch.pearl
+                });
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                    else soundEngine.playFail();
+                }
                 document.getElementById('feedback-result-title').textContent = "Concepto Físico Inexacto";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
                 document.getElementById('feedback-icon').textContent = "⚠";
@@ -897,20 +1011,68 @@
             document.getElementById('modal-feedback').classList.remove('hidden');
         });
 
+        function resetLab() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            score = 0;
+            correctCount = 0;
+            missedItems = [];
+            sessionRecorded = false;
+            document.getElementById('stat-score').textContent = '0 pts';
+            loadChallenge(0);
+        }
+
+        function finishLab() {
+            const total = CHALLENGES.length;
+            const accuracy = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!sessionRecorded) {
+                sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('kspace_mri_puzzle', {
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Laboratorio Espacio K Finalizado',
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: missedItems,
+                    pearl: 'Centro del espacio K = contraste y SNR; periferia = bordes y resolución; cada punto afecta toda la imagen por 2D-FFT.',
+                    onReplay: resetLab
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${score} pts • Precisión: ${accuracy}% (${correctCount}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetLab);
+
         // Siguiente Desafío
         document.getElementById('btn-next-challenge').addEventListener('click', () => {
             document.getElementById('modal-feedback').classList.add('hidden');
             if (currentChallengeIdx < CHALLENGES.length - 1) {
                 loadChallenge(currentChallengeIdx + 1);
             } else {
-                alert(`🎉 ¡Completaste todos los Desafíos de Física del Espacio K!\nPuntaje Total: ${score} pts`);
-                loadChallenge(0);
+                finishLab();
             }
         });
 
         // Utilidades: Sonido & Guía
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEngine.enabled = !soundEngine.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                soundEngine.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                soundEngine.enabled = !soundEngine.enabled;
+            }
             document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
         });
         document.getElementById('btn-kspace-guide').addEventListener('click', () => {
@@ -922,6 +1084,14 @@
 
         // Iniciar
         setTimeout(() => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'kspace_mri_puzzle',
+                title: 'K-Space Puzzle',
+                modality: 'RM • Física 2D-FFT',
+                showElo: false
+            });
+            soundEngine.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
             resizeCanvases();
             loadChallenge(0);
         }, 100);

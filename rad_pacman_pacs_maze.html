@@ -4,15 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rad-Man: The PACS Maze | Pac-Man Arcade de Radiología</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <!-- Google Fonts Inter, Press Start 2P & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        .arcade-font { font-family: 'Press Start 2P', monospace; }
-        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        .arcade-font { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+        .mono-console { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
         
         /* CRT Arcade Cabinet Glow & Scanlines */
         .pacman-cabinet {
@@ -44,7 +41,7 @@
 <body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 select-none overflow-x-hidden">
 
     <!-- HEADER RETRO ARCADE -->
-    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2 sticky top-0 z-50">
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2 relative z-40">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
@@ -894,6 +891,15 @@
 
         // Iniciar bucle de juego
         requestAnimationFrame(updateGame);
+    </script>
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script>
+        if (window.RadPlay && window.RadPlay.shell) {
+            window.RadPlay.shell.mount({ gameId: 'rad_pacman_pacs_maze', title: 'Rad-Man: PACS Maze (Clásico v1)', modality: 'ALARA • PACS', showElo: false });
+        }
     </script>
 </body>
 </html>
