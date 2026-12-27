@@ -4,12 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Radiology Triage Rush | Protocol & Safety Inspector</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97706'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23fde68a' stroke-width='5'/%3E%3Cpath d='M32 22v20M22 32h20' stroke='%23f8fafc' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;600;700;800;900&display=swap');
-
-        :root {
+:root {
             --paper-bg: #fcf8ee;
             --paper-border: #d4c8af;
             --ink-black: #1e2229;
@@ -19,9 +22,9 @@
         }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, Inter, system-ui, sans-serif);
             user-select: none;
-            overflow: hidden;
+            overflow-y: auto; overflow-x: hidden;
         }
 
         .typewriter-font {
@@ -145,6 +148,7 @@
         ::-webkit-scrollbar-thumb:hover {
             background: rgba(255, 255, 255, 0.35);
         }
+        body > .rp-topbar { flex-shrink: 0; }
     </style>
 </head>
 <body class="desk-surface text-slate-100 flex flex-col h-full w-full select-none">
@@ -524,7 +528,7 @@
             }
 
             // Sello pesado "THUD"
-            playStamp() {
+            playStamp() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -546,7 +550,7 @@
             }
 
             // Sonido de papel deslizándose
-            playPaperSlide() {
+            playPaperSlide() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('tick'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -573,7 +577,7 @@
             }
 
             // Alarma de sanción / teletipo error
-            playCitation() {
+            playCitation() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -592,7 +596,7 @@
             }
 
             // Acierto / Campana positiva
-            playSuccess() {
+            playSuccess() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; }
                 if (!this.enabled) return;
                 this.init();
                 const now = this.ctx.currentTime;
@@ -885,7 +889,9 @@
             ordersProcessedInShift: 0,
             correctCount: 0,
             currentCase: null,
-            isLocked: false
+            isLocked: false,
+            missedItems: [],
+            lastPearl: 'Verifica siempre eGFR, embarazo, alergias a contraste e indicación ACR antes de aprobar un estudio.'
         };
 
         // --- ELEMENTOS DOM ---
@@ -1097,6 +1103,7 @@
                     gameState.score += 25;
                     gameState.correctCount++;
                     dom.scoreVal.innerText = `${gameState.score} pts`;
+                    gameState.lastPearl = c.explanation;
                     showSuccessFeedback(c.explanation);
                     dispatchNextCase(userAction);
                 } else {
@@ -1106,6 +1113,9 @@
                     dom.scoreVal.innerText = `${gameState.score} pts`;
                     updateStrikesUI();
 
+                    gameState.lastPearl = c.explanation;
+                    const actionName = { APPROVE: 'Aprobar', MODIFY: 'Modificar', REJECT: 'Rechazar' };
+                    gameState.missedItems.push({ title: `${c.id}: ${c.patient}`, chosen: actionName[userAction] || userAction, correct: actionName[c.correctAction] || c.correctAction, note: c.explanation });
                     let failureReason = `Resolviste erróneamente la orden ${c.id}. ${c.explanation}`;
                     showCitation(failureReason);
                     // El flujo continuará cuando presione el botón de enterado de la citación
@@ -1152,7 +1162,23 @@
             dom.sumScore.innerText = `${gameState.score} pts`;
             dom.btnNextShift.classList.remove('hidden');
             dom.btnRestartGame.classList.add('hidden');
+            const acc = gameState.ordersProcessedInShift > 0 ? gameState.correctCount / Math.max(gameState.ordersProcessedInShift, gameState.correctCount + gameState.missedItems.length) : 0;
+            window.RadPlay?.progress?.recordSession?.('radiology_triage_rush', {
+                score: gameState.score,
+                total: 125,
+                accuracy: acc,
+                won: true
+            });
             dom.modalTurnSummary.classList.remove('hidden');
+            window.RadPlay?.shell?.showReviewModal?.({
+                title: `Resumen Turno ${gameState.shiftNumber} · Triage Rush`,
+                score: gameState.correctCount,
+                total: gameState.correctCount + gameState.missedItems.length,
+                accuracy: acc,
+                missedItems: gameState.missedItems,
+                pearl: gameState.lastPearl,
+                onReplay: () => dom.btnNextShift.click()
+            });
         }
 
         // Despido / Game Over por Infracciones Graves
@@ -1166,7 +1192,23 @@
             dom.sumScore.innerText = `${gameState.score} pts`;
             dom.btnNextShift.classList.add('hidden');
             dom.btnRestartGame.classList.remove('hidden');
+            const acc = (gameState.correctCount + gameState.missedItems.length) > 0 ? gameState.correctCount / (gameState.correctCount + gameState.missedItems.length) : 0;
+            window.RadPlay?.progress?.recordSession?.('radiology_triage_rush', {
+                score: gameState.score,
+                total: 125,
+                accuracy: acc,
+                won: false
+            });
             dom.modalTurnSummary.classList.remove('hidden');
+            window.RadPlay?.shell?.showReviewModal?.({
+                title: 'Auditoría Crítica · Revisión Triage Rush',
+                score: gameState.correctCount,
+                total: gameState.correctCount + gameState.missedItems.length,
+                accuracy: acc,
+                missedItems: gameState.missedItems,
+                pearl: gameState.lastPearl,
+                onReplay: () => dom.btnRestartGame.click()
+            });
         }
 
         // --- MANEJADORES DE EVENTOS DE BOTONES ---
@@ -1266,6 +1308,7 @@
             gameState.score = 100;
             gameState.timeMinutes = 8 * 60;
             gameState.currentCaseIndex = 0;
+            gameState.missedItems = [];
             dom.headerShift.innerText = `Turno 1 / Mañana`;
             dom.scoreVal.innerText = `100 pts`;
             dom.shiftClock.innerText = formatClock(gameState.timeMinutes);
@@ -1275,7 +1318,12 @@
 
         // Control de Sonido
         dom.btnSoundToggle.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                sound.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                sound.enabled = !sound.enabled;
+            }
             dom.btnSoundToggle.innerText = sound.enabled ? '🔊' : '🔇';
         });
 
@@ -1296,6 +1344,14 @@
 
         // Inicialización al cargar la ventana
         window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'radiology_triage_rush',
+                title: 'Radiology Triage Rush',
+                modality: 'Protocolos • ACR',
+                showElo: false
+            });
+            sound.enabled = window.RadPlay?.audio?.isMuted ? !window.RadPlay.audio.isMuted() : true;
+            if (dom.btnSoundToggle) dom.btnSoundToggle.innerText = sound.enabled ? '🔊' : '🔇';
             updateStrikesUI();
             loadCurrentCase();
         });

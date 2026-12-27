@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Doppler Flow Clinic | Simulador de Ultrasonido Vascular & Espectral</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M8 38 L22 38 L28 16 L36 46 L42 28 L48 38 L56 38' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Pantalla del Ecógrafo Doppler */
@@ -73,7 +72,7 @@
         <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">CASO:</span>
-                <span id="stat-case-idx" class="text-cyan-400 font-bold">1 / 8</span>
+                <span id="stat-case-idx" class="text-cyan-400 font-bold">1 / 10</span>
             </div>
 
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
@@ -99,7 +98,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (PANTALLA ECOGRÁFICA DÚPLEX + CONSOLA DE PARÁMETROS HEMODINÁMICOS) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: VISOR DÚPLEX (MODO B + COLOR SUPERIOR & ESPECTRO PULSADO INFERIOR) -->
         <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -260,6 +259,10 @@
                         <option value="tardus_parvus">Patrón Tardus-Parvus Post-Estenótico (Amortiguado)</option>
                         <option value="dvt_no_flow">Trombosis Venosa: Ausencia de Flujo y Pérdida de Fasicidad</option>
                         <option value="subclavian_steal">Robo de la Subclavia: Inversión de Flujo Vertebral</option>
+                        <option value="testicular_torsion">Torsión Testicular: Ausencia de Flujo Intratesticular</option>
+                        <option value="portal_reversal">Hipertensión Portal: Flujo Portal Hepatofugal (Invertido)</option>
+                        <option value="av_fistula">Fístula Arteriovenosa: Baja Resistencia + Alta Velocidad</option>
+                        <option value="pseudoaneurysm_yinyang">Pseudoaneurisma: Signo Yin-Yang / To-and-Fro</option>
                     </select>
                 </div>
             </div>
@@ -344,15 +347,29 @@
                 <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
                     <span class="font-bold text-cyan-400 block mb-1">EL LÍMITE DE NYQUIST Y ALIASING:</span>
                     <p class="text-slate-400">
-                        El límite de Nyquist es la frecuencia máxima medible sin ambigüedad ($Nyquist = PRF / 2$). Si la velocidad del flujo excede la escala, el pico sistólico se recorta y se representa invertido por la parte inferior del espectro.
+                        El límite de Nyquist es la frecuencia máxima medible sin ambigüedad (Nyquist = PRF / 2). Si la velocidad del flujo excede la escala, el pico sistólico se recorta y se representa invertido por la parte inferior del espectro.
                     </p>
                     <p class="text-slate-400 mt-1">
-                        <strong>Solución de Aliasing:</strong> 1) Subir la escala / PRF, 2) Bajar la línea de base, 3) Reducir la frecuencia de transmisión $f_0$.
+                        <strong>Solución de Aliasing:</strong> 1) Subir la escala / PRF, 2) Bajar la línea de base, 3) Reducir la frecuencia de transmisión f₀.
                     </p>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-cyan-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Jornada Doppler Finalizada</h3>
+            <p id="summary-stats" class="text-xs text-cyan-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider">Nueva Jornada</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
     <!-- MOTOR DE AUDIO DOPPLER Y SCRIPT PRINCIPAL -->
     <script>
@@ -542,6 +559,72 @@
                 optimalPrfMin: 80,
                 pearl: "El fenómeno de Robo de la Arteria Subclavia ocurre por una estenosis u oclusión proximal de la subclavia antes del origen de la vertebral. La sangre invierte su curso (flujo retrógrado hacia el brazo), 'robando' flujo al polígono de Willis.",
                 vesselAngle: 12
+            },
+            {
+                id: "DOP-507",
+                badgeType: "URGENCIAS UROLÓGICAS",
+                ageSex: "17a • Masculino",
+                title: "Escroto Agudo: Sospecha de Torsión Testicular",
+                history: "Dolor escrotal súbito intenso de 3 horas de evolución con náuseas y ausencia de reflejo cremastérico. Se compara con el teste contralateral con PRF bajo.",
+                vessel: "PARÉNQUIMA TESTICULAR DERECHO",
+                truePsv: 0,
+                trueEdv: 0,
+                isVenous: true,
+                isNoFlow: true,
+                isTurbulent: false,
+                correctDiag: "testicular_torsion",
+                optimalPrfMin: 30,
+                pearl: "La ausencia de flujo intratesticular con parámetros sensibles (PRF bajo, filtro de pared bajo) frente al teste sano confirma torsión testicular. La ventana quirúrgica crítica es <6 horas para salvar el parénquima.",
+                vesselAngle: 10
+            },
+            {
+                id: "DOP-508",
+                badgeType: "HEPATOLOGÍA / ABDOMEN",
+                ageSex: "59a • Masculino",
+                title: "Cirrosis Hepática con Hipertensión Portal",
+                history: "Paciente cirrótico Child-Pugh C con ascitis y várices esofágicas. Se evalúa dirección del flujo en la vena porta principal en el hilio hepático.",
+                vessel: "VENA PORTA PRINCIPAL",
+                truePsv: -34,
+                trueEdv: -26,
+                isHighResistance: false,
+                isTurbulent: false,
+                correctDiag: "portal_reversal",
+                optimalPrfMin: 40,
+                pearl: "El flujo portal normal es hepatopetal (hacia el hígado, continuo con leve ondulación). Cuando la resistencia sinusoidal se dispara en cirrosis avanzada, la sangre se invierte a flujo hepatofugal (alejándose del hígado), traduciendo hipertensión portal severa.",
+                vesselAngle: 15
+            },
+            {
+                id: "DOP-509",
+                badgeType: "ACCESO VASCULAR / DIÁLISIS",
+                ageSex: "63a • Femenino",
+                title: "Evaluación de Fístula Arteriovenosa Braquiocefálica",
+                history: "Control de maduración de FAV para hemodiálisis. En la arteria nutricia se espera una caída marcada de la resistencia periférica y alto caudal diastólico.",
+                vessel: "ARTERIA BRAQUIAL NUTRICIA (FAV)",
+                truePsv: 215,
+                trueEdv: 130,
+                isHighResistance: false,
+                isTurbulent: true,
+                correctDiag: "av_fistula",
+                optimalPrfMin: 200,
+                pearl: "Una fístula arteriovenosa conecta una arteria de alta presión directamente a un lecho venoso de muy baja impedancia: transforma el patrón trifásico periférico en un flujo monofásico continuo de altísima velocidad y baja resistencia (IR < 0.50).",
+                vesselAngle: 10
+            },
+            {
+                id: "DOP-510",
+                badgeType: "COMPLICACIÓN POST-CATETERISMO",
+                ageSex: "70a • Masculino",
+                title: "Masa Pulsátil Inguinal (Pseudoaneurisma Femoral)",
+                history: "Hematoma pulsátil tras angioplastia femoral por punción inguinal. En el cuello comunicante con la arteria se registra flujo bidireccional alternante.",
+                vessel: "CUELLO DE PSEUDOANEURISMA FEMORAL",
+                truePsv: 145,
+                trueEdv: -85,
+                isHighResistance: true,
+                isToAndFro: true,
+                isTurbulent: true,
+                correctDiag: "pseudoaneurysm_yinyang",
+                optimalPrfMin: 160,
+                pearl: "El pseudoaneurisma yatrogeno muestra el signo del Yin-Yang en Doppler Color dentro del saco (flujo arremolinado rojo/azul) y el patrón espectral 'to-and-fro' (entra en sístole, sale en diástole) en el cuello comunicante.",
+                vesselAngle: 12
             }
         ];
 
@@ -550,6 +633,8 @@
         let score = 0;
         let correctCount = 0;
         let totalCount = 0;
+        let missedItems = [];
+        let sessionRecorded = false;
 
         let selectedAngle = 58;
         let selectedPrf = 120;
@@ -640,25 +725,38 @@
             bCtx.closePath();
 
             // Relleno Color Doppler dentro del vaso
-            const colorGrad = bCtx.createLinearGradient(boxX, 0, boxX + boxW, 0);
-            if (c.truePsv > selectedPrf) {
-                // Aliasing en color (mosaico turbulento de verde/amarillo/azul)
-                colorGrad.addColorStop(0, "rgba(239, 68, 68, 0.65)");
-                colorGrad.addColorStop(0.5, "rgba(250, 204, 21, 0.85)");
-                colorGrad.addColorStop(0.7, "rgba(6, 182, 212, 0.85)");
-                colorGrad.addColorStop(1, "rgba(239, 68, 68, 0.65)");
-            } else if (c.truePsv < 0) {
-                // Flujo invertido (Azul)
-                colorGrad.addColorStop(0, "rgba(14, 165, 233, 0.65)");
-                colorGrad.addColorStop(1, "rgba(2, 132, 199, 0.65)");
+            if (c.isNoFlow || c.truePsv === 0) {
+                bCtx.fillStyle = "rgba(15, 23, 42, 0.85)";
             } else {
-                // Flujo anterógrado laminar (Rojo/Naranja)
-                colorGrad.addColorStop(0, "rgba(239, 68, 68, 0.65)");
-                colorGrad.addColorStop(1, "rgba(244, 63, 94, 0.65)");
+                const colorGrad = bCtx.createLinearGradient(boxX, 0, boxX + boxW, 0);
+                if (c.isToAndFro) {
+                    // Signo Yin-Yang en pseudoaneurisma (flujo turbulento bidireccional)
+                    colorGrad.addColorStop(0, "rgba(239, 68, 68, 0.78)");
+                    colorGrad.addColorStop(0.5, "rgba(15, 23, 42, 0.45)");
+                    colorGrad.addColorStop(1, "rgba(14, 165, 233, 0.78)");
+                } else if (Math.abs(c.truePsv) > selectedPrf) {
+                    // Aliasing en color (mosaico turbulento de verde/amarillo/azul)
+                    colorGrad.addColorStop(0, "rgba(239, 68, 68, 0.65)");
+                    colorGrad.addColorStop(0.5, "rgba(250, 204, 21, 0.85)");
+                    colorGrad.addColorStop(0.7, "rgba(6, 182, 212, 0.85)");
+                    colorGrad.addColorStop(1, "rgba(239, 68, 68, 0.65)");
+                } else if (c.truePsv < 0) {
+                    // Flujo invertido (Azul)
+                    colorGrad.addColorStop(0, "rgba(14, 165, 233, 0.65)");
+                    colorGrad.addColorStop(1, "rgba(2, 132, 199, 0.65)");
+                } else {
+                    // Flujo anterógrado laminar (Rojo/Naranja)
+                    colorGrad.addColorStop(0, "rgba(239, 68, 68, 0.65)");
+                    colorGrad.addColorStop(1, "rgba(244, 63, 94, 0.65)");
+                }
+                bCtx.fillStyle = colorGrad;
             }
-
-            bCtx.fillStyle = colorGrad;
             bCtx.fill();
+            if (c.isNoFlow || c.truePsv === 0) {
+                bCtx.fillStyle = "#94a3b8";
+                bCtx.font = "bold 10px monospace";
+                bCtx.fillText("SIN FLUJO DOPPLER", boxX + 26, boxY + 36);
+            }
             bCtx.strokeStyle = "#38bdf8";
             bCtx.lineWidth = 1;
             bCtx.stroke();
@@ -915,16 +1013,45 @@
             if (isAngleCorrect) points += 50;
             if (!hasAliasing) points += 30;
 
+            const diagLabels = {
+                "normal_low_resistance": "Flujo Normal Baja Resistencia",
+                "severe_stenosis": "Estenosis Arterial Severa (>70%)",
+                "normal_triphasic": "Flujo Periférico Normal Trifásico",
+                "tardus_parvus": "Patrón Tardus-Parvus",
+                "dvt_no_flow": "Trombosis Venosa Profunda",
+                "subclavian_steal": "Robo de la Subclavia",
+                "testicular_torsion": "Torsión Testicular (Sin Flujo)",
+                "portal_reversal": "Hipertensión Portal (Hepatofugal)",
+                "av_fistula": "Fístula Arteriovenosa (Alta Velocidad)",
+                "pseudoaneurysm_yinyang": "Pseudoaneurisma (Yin-Yang / To-and-Fro)"
+            };
+
             if (isAllPerfect) {
                 correctCount++;
-                soundEngine.playSuccess();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                    else soundEngine.playSuccess();
+                }
                 document.getElementById('feedback-result-title').textContent = "¡Calibración y Diagnóstico Exactos!";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
                 document.getElementById('feedback-icon').textContent = "✓";
                 document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
                 document.getElementById('feedback-points').textContent = "+150 PUNTOS HEMODINÁMICOS";
             } else {
-                soundEngine.playWarning();
+                const diffs = [];
+                if (!isAngleCorrect) diffs.push(`ángulo θ (${selectedAngle}°)`);
+                if (hasAliasing) diffs.push(`aliasing activo (PRF ${selectedPrf} cm/s)`);
+                if (!isDiagCorrect) diffs.push(`diagnóstico (${diagLabels[chosenDiag] || chosenDiag})`);
+                missedItems.push({
+                    title: `${c.id}: ${c.title}`,
+                    yourAnswer: diffs.join(', '),
+                    correctAnswer: `${diagLabels[c.correctDiag]} · θ ≤60° · Sin aliasing`,
+                    note: c.pearl
+                });
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                    else soundEngine.playWarning();
+                }
                 document.getElementById('feedback-result-title').textContent = "Calibración o Diagnóstico Discordante";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
                 document.getElementById('feedback-icon').textContent = "⚠";
@@ -944,19 +1071,57 @@
             document.getElementById('feedback-aliasing-status').textContent = hasAliasing ? "Aliasing Activo (Sube PRF)" : "Sin Aliasing (PRF Correcto)";
             document.getElementById('feedback-aliasing-status').className = `font-bold ${!hasAliasing ? 'text-emerald-400' : 'text-rose-400'}`;
 
-            const diagLabels = {
-                "normal_low_resistance": "Flujo Normal Baja Resistencia",
-                "severe_stenosis": "Estenosis Arterial Severa (>70%)",
-                "normal_triphasic": "Flujo Periférico Normal Trifásico",
-                "tardus_parvus": "Patrón Tardus-Parvus",
-                "dvt_no_flow": "Trombosis Venosa Profunda",
-                "subclavian_steal": "Robo de la Subclavia"
-            };
             document.getElementById('feedback-diag-status').textContent = diagLabels[c.correctDiag];
             document.getElementById('feedback-pearl').textContent = c.pearl;
 
             document.getElementById('modal-feedback').classList.remove('hidden');
         });
+
+        function resetShift() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            score = 0;
+            correctCount = 0;
+            totalCount = 0;
+            missedItems = [];
+            sessionRecorded = false;
+            document.getElementById('stat-score').textContent = '0 pts';
+            document.getElementById('stat-calibration').textContent = '100%';
+            loadCase(0);
+        }
+
+        function finishShift() {
+            const total = CASES.length;
+            const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!sessionRecorded) {
+                sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('doppler_spectral_flow', {
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Jornada Doppler Finalizada',
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: missedItems,
+                    pearl: 'Mantén siempre el ángulo Doppler θ ≤ 60°, ajusta PRF para evitar aliasing antes de medir PSV y correlaciona el espectro (baja resistencia, trifásico, tardus-parvus o ausente) con la clínica.',
+                    onReplay: resetShift
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${score} pts • Calibración: ${accuracy}% (${correctCount}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetShift);
 
         // Siguiente caso
         document.getElementById('btn-next-case').addEventListener('click', () => {
@@ -964,14 +1129,18 @@
             if (currentCaseIdx < CASES.length - 1) {
                 loadCase(currentCaseIdx + 1);
             } else {
-                alert(`🎉 ¡Completaste todos los Casos de Doppler Vascular!\nPuntaje Total: ${score} pts\nTasa de Calibración: ${Math.round((correctCount / totalCount) * 100)}%`);
-                loadCase(0);
+                finishShift();
             }
         });
 
         // Utilidades: Sonido & Guía
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEngine.enabled = !soundEngine.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                soundEngine.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                soundEngine.enabled = !soundEngine.enabled;
+            }
             document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
         });
         document.getElementById('btn-doppler-guide').addEventListener('click', () => {
@@ -983,6 +1152,14 @@
 
         // Iniciar
         setTimeout(() => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'doppler_spectral_flow',
+                title: 'Doppler Flow Clinic',
+                modality: 'Ecografía • Doppler',
+                showElo: false
+            });
+            soundEngine.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
             resizeCanvas();
             loadCase(0);
         }, 100);

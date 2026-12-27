@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Bolus Tracking Master | Inyectora Bicabezal & Curvas de Realce TC</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M10 46 Q24 44 30 18 Q36 32 54 42' fill='none' stroke='%23f59e0b' stroke-width='4.5' stroke-linecap='round'/%3E%3Cline x1='10' y1='32' x2='54' y2='32' stroke='%2334d399' stroke-width='2.5' stroke-dasharray='4 4'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Pantalla del Escáner y Curva de Realce */
@@ -91,6 +90,11 @@
             </div>
 
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="stat-case-idx" class="text-amber-300 font-bold">1 / 10</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">PUNTOS:</span>
                 <span id="stat-score" class="text-emerald-400 font-bold">0 pts</span>
             </div>
@@ -108,7 +112,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (VISOR DUAL: CORTE AXIAL DE MONITOREO + GRÁFICO CURVA ATENUACIÓN-TIEMPO) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: VISOR EN TIEMPO REAL (CORTE TOMOGRÁFICO AXIAL + CURVA HU DINÁMICA) -->
         <section class="flex-1 flex flex-col bg-black relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -307,7 +311,7 @@
             <div class="mb-5">
                 <h4 class="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1 mono-console">Perla de Dinámica de Contraste:</h4>
                 <p id="feedback-pearl" class="text-xs text-slate-300 leading-relaxed bg-slate-800/50 p-3 rounded-lg border border-slate-700/60">
-                    El uso de un bolo salino chaser (lavado con suero fisiológico a 4-5 mL/s inmediatamente después del yodo) empuja el contraste remanente en las venas braquiocefálicas hacia el corazón, aprovechando hasta 15-20 mL extra de yodo y eliminando el artefacto en haz de rayos (*streak artifact*) que oculta embolismos en arterias pulmonares del lóbulo superior derecho.
+                    El uso de un bolo salino chaser (lavado con suero fisiológico a 4-5 mL/s inmediatamente después del yodo) empuja el contraste remanente en las venas braquiocefálicas hacia el corazón, aprovechando hasta 15-20 mL extra de yodo y eliminando el artefacto en haz de rayos (streak artifact) que oculta embolismos en arterias pulmonares del lóbulo superior derecho.
                 </p>
             </div>
 
@@ -350,6 +354,20 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Turno de Inyectora Finalizado</h3>
+            <p id="summary-stats" class="text-xs text-amber-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider">Nuevo Turno</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
     <!-- SCRIPT DE FÍSICA Y DINÁMICA DE CONTRASTE -->
     <script>
@@ -515,6 +533,108 @@
                 targetPeakMaxHu: 480,
                 pearl: "En la angiografía carotídea el disparo debe realizarse con un umbral estricto en carótida común y suero chaser: si la adquisición se retrasa apenas 4 segundos, la opacificación simultánea de la vena yugular interna superpone densidad venosa sobre la bifurcación carotídea.",
                 vesselRadius: 28
+            },
+            {
+                id: "BOL-605",
+                badgeType: "TRIPLE DESCARTE (TORAX)",
+                title: "Síndrome Aórtico Agudo (Disección Tipo A)",
+                desc: "Dolor torácico desgarrante irradiado a dorso. Se requiere realce homogéneo de la aorta ascendente y descendente (>300 HU) para delinear con nitidez el colgajo intimal.",
+                vessel: "AORTA TORÁCICA ASCENDENTE",
+                weight: "78 kg • Vía 18G Antecubital Derecha",
+                transitTimeSec: 16.0,
+                optimalFlowMin: 4.0,
+                optimalFlowMax: 5.5,
+                optimalContrastMin: 75,
+                optimalSalineMin: 35,
+                targetPeakMinHu: 300,
+                targetPeakMaxHu: 500,
+                pearl: "La inyección por brazo derecho con vía 18G y lavado salino evita el artefacto de la vena innominada izquierda cruzando frente al arco aórtico, permitiendo evaluar sin falsos positivos el flap de disección.",
+                vesselRadius: 38
+            },
+            {
+                id: "BOL-606",
+                badgeType: "ONCOLOGÍA ABDOMINAL",
+                title: "Fase Venosa Portal en Estadificación Colorrectal",
+                desc: "Evaluación de metástasis hepáticas hipovasculares. El objetivo es obtener un realce parenquimatoso hepático uniforme (sin exceso de ruido ni opacificación arterial excesiva).",
+                vessel: "AORTA ABDOMINAL (REFERENCIA PORTAL)",
+                weight: "72 kg • Vía 20G",
+                transitTimeSec: 20.0,
+                optimalFlowMin: 2.5,
+                optimalFlowMax: 4.0,
+                optimalContrastMin: 80,
+                optimalSalineMin: 25,
+                targetPeakMinHu: 250,
+                targetPeakMaxHu: 430,
+                pearl: "En TC abdominal rutinaria el volumen total de yodo (gramos de yodo por kg de peso) gobierna el realce parenquimatoso en fase portal (65-75 s), más que el caudal pico.",
+                vesselRadius: 30
+            },
+            {
+                id: "BOL-607",
+                badgeType: "PÁNCREAS ONCOLÓGICO",
+                title: "Protocolo Pancreático (Adenocarcinoma Ductal)",
+                desc: "Ictericia indolora con sospecha de masa cefálica pancreática. La fase parenquimatosa pancreática maximiza el contraste entre el parénquima sano hipercaptante y el tumor hipovascular.",
+                vessel: "AORTA ABDOMINAL SUPRACELÍACA",
+                weight: "66 kg • Vía 18G",
+                transitTimeSec: 17.5,
+                optimalFlowMin: 3.5,
+                optimalFlowMax: 5.0,
+                optimalContrastMin: 80,
+                optimalSalineMin: 30,
+                targetPeakMinHu: 290,
+                targetPeakMaxHu: 460,
+                pearl: "La fase pancreática ocurre entre 40-45 s (después de la arterial temprana y antes de la portal). Combinar alto flujo (4 mL/s) y volumen ajustado maximiza la conspicuidad de tumores hipovasculares e infiltración mesentérica.",
+                vesselRadius: 32
+            },
+            {
+                id: "BOL-608",
+                badgeType: "ANGIO-TC PERIFÉRICO",
+                title: "Isquemia Arterial Crítica de Miembros Inferiores",
+                desc: "Claudicación grave con sospecha de oclusión aortoilíaca. Un bolo prolongado y homogéneo evita que el escáner 'alcance' y supere el frente de contraste en arterias tibiales.",
+                vessel: "AORTA ABDOMINAL INFRARRENAL",
+                weight: "85 kg • Vía 18G",
+                transitTimeSec: 21.0,
+                optimalFlowMin: 3.5,
+                optimalFlowMax: 4.5,
+                optimalContrastMin: 90,
+                optimalSalineMin: 40,
+                targetPeakMinHu: 270,
+                targetPeakMaxHu: 450,
+                pearl: "En el angio-TC de extremidades inferiores la duración de la inyección debe acompañar el barrido craniocaudal largo; si el bolo es demasiado corto, el contraste desaparece antes de llegar a las arterias distales.",
+                vesselRadius: 34
+            },
+            {
+                id: "BOL-609",
+                badgeType: "NEUROEMERGENCIA ICTUS",
+                title: "Código Ictus Agudo (Angio-TC Intracraneal)",
+                desc: "Déficit focal súbito de 45 minutos (NIHSS 14). Se necesita detectar oclusión de gran vaso (M1/ACP) y valorar colaterales leptomeníngeas con máxima resolución temporal.",
+                vessel: "ARCO AÓRTICO / CARÓTIDA",
+                weight: "70 kg • Vía 18G",
+                transitTimeSec: 13.5,
+                optimalFlowMin: 4.5,
+                optimalFlowMax: 5.5,
+                optimalContrastMin: 60,
+                optimalSalineMin: 40,
+                targetPeakMinHu: 320,
+                targetPeakMaxHu: 500,
+                pearl: "En código ictus el retardo post-trigger corto (2 s) y flujo alto (4.5-5 mL/s) garantizan opacificación arterial cerebral intensa y permiten planificar trombectomía mecánica sin demoras.",
+                vesselRadius: 29
+            },
+            {
+                id: "BOL-610",
+                badgeType: "URGENCIA HEMORRÁGICA",
+                title: "Hemorragia Digestiva Baja Activa",
+                desc: "Hematoquecia abundante con caída de hemoglobina. El protocolo incluye fase basal, fase arterial para extravasación activa y fase venosa para confirmar el crecimiento del blush.",
+                vessel: "AORTA ABDOMINAL",
+                weight: "75 kg • Vía 18G",
+                transitTimeSec: 15.5,
+                optimalFlowMin: 3.5,
+                optimalFlowMax: 5.0,
+                optimalContrastMin: 80,
+                optimalSalineMin: 35,
+                targetPeakMinHu: 280,
+                targetPeakMaxHu: 470,
+                pearl: "La fase arterial detecta tasas de sangrado tan bajas como 0.3 mL/min como un foco hiperdenso que cambia de forma y aumenta en la fase venosa; la serie sin contraste previa evita confundir clips o tabletas con extravasación.",
+                vesselRadius: 33
             }
         ];
 
@@ -523,6 +643,8 @@
         let score = 0;
         let totalCount = 0;
         let correctCount = 0;
+        let missedItems = [];
+        let sessionRecorded = false;
 
         let selectedVolContrast = 65;
         let selectedVolSaline = 40;
@@ -829,14 +951,30 @@
             if (isSuccess) {
                 correctCount++;
                 score += 150;
-                soundEngine.playSuccess();
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                    else soundEngine.playSuccess();
+                }
                 document.getElementById('feedback-result-title').textContent = "¡Angiografía de Calidad Diagnóstica Máxima!";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-emerald-400";
                 document.getElementById('feedback-icon').textContent = "✓";
                 document.getElementById('feedback-icon').className = "w-12 h-12 rounded-2xl bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 text-2xl font-bold";
                 document.getElementById('feedback-points').textContent = "+150 PUNTOS DE TÉCNICA CONTRASTADA";
             } else {
-                soundEngine.playFail();
+                const diffs = [];
+                if (!isFlowCorrect) diffs.push(`caudal ${selectedFlowRate} mL/s (óptimo ${c.optimalFlowMin}-${c.optimalFlowMax})`);
+                if (!isSalineAdequate) diffs.push(`salino ${selectedVolSaline} mL (mín. ${c.optimalSalineMin} mL)`);
+                if (!isHuHighEnough) diffs.push(`realce ${huAtScan} HU (mín. ${c.targetPeakMinHu} HU)`);
+                missedItems.push({
+                    title: `${c.id}: ${c.title}`,
+                    yourAnswer: diffs.join(', '),
+                    correctAnswer: `${c.optimalFlowMin}-${c.optimalFlowMax} mL/s · ≥${c.optimalSalineMin} mL salino · ≥${c.targetPeakMinHu} HU`,
+                    note: c.pearl
+                });
+                if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                    if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                    else soundEngine.playFail();
+                }
                 document.getElementById('feedback-result-title').textContent = "Estudio Subóptimo o Mal Sincronizado";
                 document.getElementById('feedback-result-title').className = "text-lg font-black text-rose-400";
                 document.getElementById('feedback-icon').textContent = "⚠";
@@ -875,6 +1013,8 @@
             document.getElementById('case-weight-access').textContent = c.weight;
             document.getElementById('protocol-title').textContent = `${c.title.toUpperCase()}`;
             document.getElementById('hud-target-vessel').textContent = `ROI: ${c.vessel}`;
+            const caseIdxEl = document.getElementById('stat-case-idx');
+            if (caseIdxEl) caseIdxEl.textContent = `${idx + 1} / ${CASES.length}`;
 
             document.getElementById('stat-timer').textContent = "0.0 s";
             document.getElementById('stat-peak-hu').textContent = "45 HU";
@@ -890,7 +1030,7 @@
 
         // --- LISTENERS DE CONTROL DE INYECTORA ---
         document.getElementById('btn-start-injection').addEventListener('click', () => {
-            soundEngine.playInjectorMotor();
+            if (soundEngine.enabled && !(window.RadPlay?.audio?.isMuted?.())) soundEngine.playInjectorMotor();
             startInjectionSimulation();
         });
 
@@ -927,20 +1067,69 @@
             selectedDelay = parseInt(e.target.value);
         });
 
+        function resetShift() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            score = 0;
+            totalCount = 0;
+            correctCount = 0;
+            missedItems = [];
+            sessionRecorded = false;
+            document.getElementById('stat-score').textContent = '0 pts';
+            loadCase(0);
+        }
+
+        function finishShift() {
+            const total = CASES.length;
+            const accuracy = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!sessionRecorded) {
+                sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('contrast_bolus_tracker', {
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Turno de Inyectora Finalizado',
+                    score: score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: missedItems,
+                    pearl: 'En estudios angiográficos combina alto caudal (4-5 mL/s), lavado salino chaser (≥30-40 mL) y Bolus Tracking en el vaso diana para compensar variaciones de gasto cardíaco.',
+                    onReplay: resetShift
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${score} pts • Precisión: ${accuracy}% (${correctCount}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetShift);
+
         // Siguiente caso
         document.getElementById('btn-next-case').addEventListener('click', () => {
             document.getElementById('modal-feedback').classList.add('hidden');
             if (currentCaseIdx < CASES.length - 1) {
                 loadCase(currentCaseIdx + 1);
             } else {
-                alert(`🎉 ¡Completaste todos los Protocolos de Bolus Tracking!\nPuntaje Total: ${score} pts`);
-                loadCase(0);
+                finishShift();
             }
         });
 
         // Utilidades: Sonido & Guía
         document.getElementById('btn-sound').addEventListener('click', () => {
-            soundEngine.enabled = !soundEngine.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                soundEngine.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                soundEngine.enabled = !soundEngine.enabled;
+            }
             document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
         });
         document.getElementById('btn-bolus-guide').addEventListener('click', () => {
@@ -952,6 +1141,14 @@
 
         // Iniciar
         setTimeout(() => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'contrast_bolus_tracker',
+                title: 'Bolus Tracking Master',
+                modality: 'TC • Contraste IV',
+                showElo: false
+            });
+            soundEngine.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            document.getElementById('btn-sound').textContent = soundEngine.enabled ? "🔊" : "🔇";
             resizeCanvases();
             loadCase(0);
         }, 100);

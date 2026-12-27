@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Artifact Buster | Simulador Técnico de Consola RM & TC</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%2322d3ee' stroke-width='3'/%3E%3Cpath d='M18 46 L46 18 M20 20 L44 44' stroke='%2334d399' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #050811;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Consola de Operador */
@@ -94,7 +93,7 @@
             <!-- Progreso de Casos -->
             <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">CASO:</span>
-                <span id="case-counter" class="text-cyan-400 font-bold">1 / 6</span>
+                <span id="case-counter" class="text-cyan-400 font-bold">1 / 10</span>
             </div>
         </div>
 
@@ -110,7 +109,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (INTERFAZ DE CONSOLA DUAL) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- MONITOR IZQUIERDO: VISOR DE IMAGEN CON SCANLINES -->
         <section class="flex-1 gantry-screen relative flex items-center justify-center p-4 overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -251,6 +250,20 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Turno Técnico Finalizado</h3>
+            <p id="summary-stats" class="text-xs text-cyan-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs uppercase tracking-wider">Nuevo Turno</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
     <!-- SCRIPT DE LÓGICA DEL JUEGO -->
     <script>
@@ -583,6 +596,194 @@
                         `}
                     </svg>
                 `
+            },
+            {
+                id: "RM-9025",
+                modality: "RM 3T",
+                seqName: "T1 / T2 Axial Abdomen (Riñones)",
+                patientId: "Paciente #RM-9025",
+                artifactName: "Desplazamiento Químico (Chemical Shift Tipo 1)",
+                taskTitle: "Bordes negro y blanco opuestos alrededor de ambos riñones",
+                taskDesc: "La diferencia de frecuencia de precesión entre agua y grasa (~440 Hz a 3T) desplaza espacialmente la grasa a lo largo del eje de lectura cuando el ancho de banda es estrecho.",
+                explanation: "En interfaces agua-grasa (riñón/grasa perirrenal), el ancho de banda de recepción estrecho exagera el desplazamiento químico de frecuencia. Al aumentar el Receiver Bandwidth se reduce la separación en píxeles y desaparece el halo opuesto.",
+                parameters: [
+                    {
+                        key: "bandwidth",
+                        label: "Ancho de Banda del Receptor (Hz/pixel)",
+                        options: [
+                            { label: "Estrecho (100 Hz/pixel)", value: "NARROW" },
+                            { label: "Amplio (320 Hz/pixel)", value: "WIDE" }
+                        ],
+                        current: "NARROW"
+                    },
+                    {
+                        key: "fatSat",
+                        label: "Supresión Grasa (Fat-Sat)",
+                        options: [
+                            { label: "Desactivada", value: "OFF" },
+                            { label: "Activada (CHESS / Dixon)", value: "ON" }
+                        ],
+                        current: "OFF"
+                    }
+                ],
+                isResolved: (p) => p.bandwidth === "WIDE" || p.fatSat === "ON",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <ellipse cx="200" cy="200" rx="140" ry="110" fill="#334155"/>
+                        <ellipse cx="135" cy="200" rx="42" ry="60" fill="#1e293b" stroke="${resolved ? '#94a3b8' : '#000000'}" stroke-width="5"/>
+                        <ellipse cx="265" cy="200" rx="42" ry="60" fill="#1e293b" stroke="${resolved ? '#94a3b8' : '#ffffff'}" stroke-width="5"/>
+                        ${!resolved ? `
+                            <text x="80" y="345" fill="#f43f5e" font-size="11" font-family="monospace">BANDAS CLARA/OSCURA (CHEMICAL SHIFT)</text>
+                        ` : `
+                            <text x="115" y="345" fill="#10b981" font-size="11" font-family="monospace">INTERFAZ NÍTIDA (CORREGIDO)</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "RM-9026",
+                modality: "RM 1.5T",
+                seqName: "T2 Axial Encéfalo",
+                patientId: "Paciente #RM-9026",
+                artifactName: "Artefacto en Cremallera (Zipper RF)",
+                taskTitle: "Línea ruidosa punteada cruzando todo el eje de fase",
+                taskDesc: "Durante el estudio, la puerta de la sala de resonancia quedó entreabierta y entró una fuente externa de radiofrecuencia que contamina una frecuencia específica en el espacio K.",
+                explanation: "El artefacto Zipper se produce por fuga externa de ondas de radiofrecuencia hacia la jaula de Faraday (puerta mal cerrada o cables de monitor sin filtro). Cerrar herméticamente la puerta RF y retirar equipos externos no blindados lo elimina de raíz.",
+                parameters: [
+                    {
+                        key: "rfDoor",
+                        label: "Integridad de la Jaula de Faraday (Puerta RF)",
+                        options: [
+                            { label: "Puerta entreabierta / Monitor externo", value: "OPEN" },
+                            { label: "Puerta cerrada hermética + Filtros RF", value: "SEALED" }
+                        ],
+                        current: "OPEN"
+                    }
+                ],
+                isResolved: (p) => p.rfDoor === "SEALED",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <ellipse cx="200" cy="200" rx="115" ry="135" fill="#1e293b" stroke="#cbd5e1" stroke-width="3"/>
+                        ${!resolved ? `
+                            <line x1="20" y1="195" x2="380" y2="195" stroke="#f8fafc" stroke-width="6" stroke-dasharray="4,5"/>
+                            <line x1="20" y1="205" x2="380" y2="205" stroke="#f43f5e" stroke-width="4" stroke-dasharray="3,6"/>
+                            <text x="105" y="368" fill="#f43f5e" font-size="11" font-family="monospace">FUGA RF EXTERNA (ZIPPER)</text>
+                        ` : `
+                            <text x="105" y="368" fill="#10b981" font-size="11" font-family="monospace">JAULA DE FARADAY SELLADA</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "RM-9027",
+                modality: "RM 1.5T",
+                seqName: "Densidad Protónica Sagital Rodilla",
+                patientId: "Paciente #RM-9027",
+                artifactName: "Efecto de Ángulo Mágico (54.7°)",
+                taskTitle: "Falsa hiperseñal en tendón rotuliano / manguito rotador",
+                taskDesc: "Una secuencia con TE corto (<30 ms) muestra falsa señal brillante en el colágeno orientado a ~55° respecto a B0, imitando una tendinopatía o rotura.",
+                explanation: "A 54.7° respecto al campo magnético B0 el acoplamiento dipolar del colágeno se anula y se prolonga artificialmente T2. Al usar una secuencia fuertemente ponderada en T2 con TE largo (>50-60 ms), la falsa hiperseñal desaparece.",
+                parameters: [
+                    {
+                        key: "echoTime",
+                        label: "Tiempo de Eco (TE)",
+                        options: [
+                            { label: "TE corto (15 ms — DP)", value: "SHORT" },
+                            { label: "TE largo (65 ms — T2)", value: "LONG" }
+                        ],
+                        current: "SHORT"
+                    }
+                ],
+                isResolved: (p) => p.echoTime === "LONG",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <path d="M 100,280 L 280,100" stroke="#475569" stroke-width="26" stroke-linecap="round"/>
+                        ${!resolved ? `
+                            <circle cx="195" cy="185" r="22" fill="#f8fafc" fill-opacity="0.75" stroke="#f43f5e" stroke-width="2"/>
+                            <text x="85" y="345" fill="#f43f5e" font-size="11" font-family="monospace">FALSA TENDINOPATÍA (ÁNGULO 55°)</text>
+                        ` : `
+                            <text x="95" y="345" fill="#10b981" font-size="11" font-family="monospace">TE LARGO: TENDÓN NORMAL OSCURO</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "TC-5012",
+                modality: "TC MULTICORTE",
+                seqName: "TC Cráneo Base / Fosa Posterior",
+                patientId: "Paciente #TC-5012",
+                artifactName: "Artefacto de Banda Interpetrosa (Hounsfield Bar)",
+                taskTitle: "Banda oscura entre ambos peñascos sobre el tronco cerebral",
+                taskDesc: "El endurecimiento del haz atravesando los huesos petrosos densos crea rayas oscuras transversales que simulan isquemia o hematoma en la protuberancia.",
+                explanation: "En TC de fosa posterior, emplear cortes más finos (0.6-1 mm), ajustar mayor kVp (140 kVp) y reconstrucción iterativa reduce el endurecimiento de haz entre ambos peñascos y aclara la protuberancia.",
+                parameters: [
+                    {
+                        key: "kvp",
+                        label: "Kilovoltaje del Tubo (kVp)",
+                        options: [
+                            { label: "100 kVp (Baja energía)", value: "100" },
+                            { label: "140 kVp + Cortes Finos", value: "140" }
+                        ],
+                        current: "100"
+                    }
+                ],
+                isResolved: (p) => p.kvp === "140",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <ellipse cx="200" cy="200" rx="125" ry="110" fill="#1e293b" stroke="#e2e8f0" stroke-width="5"/>
+                        <polygon points="85,180 140,210 95,235" fill="#f8fafc"/>
+                        <polygon points="315,180 260,210 305,235" fill="#f8fafc"/>
+                        <ellipse cx="200" cy="210" rx="38" ry="28" fill="#475569"/>
+                        ${!resolved ? `
+                            <rect x="135" y="200" width="130" height="22" fill="#000000" fill-opacity="0.88"/>
+                            <text x="80" y="348" fill="#f43f5e" font-size="11" font-family="monospace">BANDA INTERPETROSA EN TRONCO</text>
+                        ` : `
+                            <text x="105" y="348" fill="#10b981" font-size="11" font-family="monospace">FOSA POSTERIOR HOMOGÉNEA</text>
+                        `}
+                    </svg>
+                `
+            },
+            {
+                id: "TC-5013",
+                modality: "TC MULTICORTE",
+                seqName: "TC Tórax Alta Resolución",
+                patientId: "Paciente #TC-5013",
+                artifactName: "Artefacto en Anillo (Detector Descalibrado)",
+                taskTitle: "Anillos concéntricos centrados en el isocentro del gantry",
+                taskDesc: "Uno o varios canales del detector de TC están descalibrados, proyectando círculos concéntricos constantes sobre el parénquima pulmonar en todos los cortes.",
+                explanation: "En escáneres de tercera generación, un elemento detector con deriva de ganancia genera un artefacto en anillo perfecto. La solución técnica es ejecutar una calibración de aire (air calibration) o recalibración de detectores.",
+                parameters: [
+                    {
+                        key: "calibration",
+                        label: "Acción de Control de Calidad TC",
+                        options: [
+                            { label: "Continuar escaneando sin calibrar", value: "NONE" },
+                            { label: "Ejecutar Calibración de Aire / Detector", value: "AIR_CAL" }
+                        ],
+                        current: "NONE"
+                    }
+                ],
+                isResolved: (p) => p.calibration === "AIR_CAL",
+                getSvg: (resolved) => `
+                    <svg viewBox="0 0 400 400" class="w-full h-full">
+                        <rect width="400" height="400" fill="#040608"/>
+                        <ellipse cx="200" cy="200" rx="135" ry="110" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                        <ellipse cx="145" cy="200" rx="46" ry="68" fill="#090d16"/>
+                        <ellipse cx="255" cy="200" rx="46" ry="68" fill="#090d16"/>
+                        ${!resolved ? `
+                            <circle cx="200" cy="200" r="35" fill="none" stroke="#f8fafc" stroke-width="2.5" opacity="0.8"/>
+                            <circle cx="200" cy="200" r="65" fill="none" stroke="#94a3b8" stroke-width="2" opacity="0.7"/>
+                            <circle cx="200" cy="200" r="95" fill="none" stroke="#f43f5e" stroke-width="1.5" opacity="0.7"/>
+                            <text x="80" y="348" fill="#f43f5e" font-size="11" font-family="monospace">ANILLOS POR DETECTOR FALLIDO</text>
+                        ` : `
+                            <text x="100" y="348" fill="#10b981" font-size="11" font-family="monospace">CALIBRACIÓN DE AIRE COMPLETADA</text>
+                        `}
+                    </svg>
+                `
             }
         ];
 
@@ -592,7 +793,11 @@
             currentCase: null,
             paramValues: {},
             score: 0,
-            isLocked: false
+            isLocked: false,
+            caseFailed: false,
+            firstTryCorrect: 0,
+            missedItems: [],
+            sessionRecorded: false
         };
 
         // --- ELEMENTOS DOM ---
@@ -624,7 +829,9 @@
 
         // Cargar Caso Técnico
         function loadCase(index) {
+            state.currentCaseIndex = index;
             state.isLocked = false;
+            state.caseFailed = false;
             dom.modalSuccess.classList.add('hidden');
             const c = CASES_DB[index];
             state.currentCase = c;
@@ -696,7 +903,7 @@
             state.isLocked = true;
 
             // Animación de barrido láser y sonido de gantry
-            sound.playGradientPulse();
+            if (sound.enabled && !(window.RadPlay?.audio?.isMuted?.())) sound.playGradientPulse();
             dom.scanLaser.classList.remove('hidden');
             dom.btnReacquire.disabled = true;
 
@@ -710,13 +917,17 @@
 
                 if (solved) {
                     // ¡Éxito!
-                    sound.playSuccess();
+                    if (!state.caseFailed) state.firstTryCorrect++;
+                    if (sound.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                        if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                        else sound.playSuccess();
+                    }
                     dom.statSnr.innerText = "100% (DIAGNÓSTICO)";
                     dom.statSnr.className = "text-emerald-400 font-bold text-base";
                     dom.artifactStatusBanner.classList.add('hidden');
                     dom.imageDisplay.innerHTML = c.getSvg(true);
 
-                    state.score += 150;
+                    state.score += state.caseFailed ? 80 : 150;
                     dom.statScore.innerText = `${state.score} pts`;
 
                     setTimeout(() => {
@@ -727,7 +938,19 @@
 
                 } else {
                     // Sigue habiendo artefacto
-                    sound.playBuzz();
+                    if (!state.caseFailed) {
+                        state.caseFailed = true;
+                        state.missedItems.push({
+                            title: `${c.id}: ${c.artifactName}`,
+                            yourAnswer: Object.entries(state.paramValues).map(([k, v]) => `${k}=${v}`).join(', '),
+                            correctAnswer: 'Reajustar secuencia/filtro indicado en la perla',
+                            note: c.explanation
+                        });
+                    }
+                    if (sound.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                        if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                        else sound.playBuzz();
+                    }
                     dom.statSnr.innerText = "30% (REMANENTE)";
                     dom.statSnr.className = "text-rose-400 font-bold text-base";
                     dom.imageDisplay.innerHTML = c.getSvg(false);
@@ -735,18 +958,72 @@
                     // Mensaje temporal
                     dom.detectedArtifactName.innerText = `${c.artifactName} (Ajuste incorrecto)`;
                 }
-            }, 1200);
+            }, 900);
         });
+
+        function resetShift() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            state.currentCaseIndex = 0;
+            state.score = 0;
+            state.firstTryCorrect = 0;
+            state.missedItems = [];
+            state.sessionRecorded = false;
+            dom.statScore.innerText = '0 pts';
+            loadCase(0);
+        }
+
+        function finishShift() {
+            dom.modalSuccess.classList.add('hidden');
+            const total = CASES_DB.length;
+            const accuracy = total > 0 ? Math.round((state.firstTryCorrect / total) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!state.sessionRecorded) {
+                state.sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('artifact_buster_console', {
+                    score: state.score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Turno Técnico Finalizado — Artifact Buster',
+                    score: state.score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: state.missedItems,
+                    pearl: 'Identifica primero el eje afectado: wrap-around y ghosting siguen la dirección de fase; chemical shift sigue la frecuencia; MAR/iMAR y kVp alto corrigen endurecimiento de haz en TC.',
+                    onReplay: resetShift
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${state.score} pts • Al primer intento: ${accuracy}% (${state.firstTryCorrect}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetShift);
 
         // Siguiente Caso
         dom.btnNextCase.addEventListener('click', () => {
-            state.currentCaseIndex = (state.currentCaseIndex + 1) % CASES_DB.length;
-            loadCase(state.currentCaseIndex);
+            if (state.currentCaseIndex < CASES_DB.length - 1) {
+                loadCase(state.currentCaseIndex + 1);
+            } else {
+                finishShift();
+            }
         });
 
         // Toggle Sonido
         dom.btnSound.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                sound.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                sound.enabled = !sound.enabled;
+            }
             dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
         });
 
@@ -757,6 +1034,14 @@
 
         // Carga inicial
         window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'artifact_buster_console',
+                title: 'Artifact Buster Console',
+                modality: 'RM • TC Artefactos',
+                showElo: false
+            });
+            sound.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
             loadCase(0);
         });
     </script>

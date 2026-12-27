@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>POCUS Master | Simulador de Ecografía de Urgencias & Protocolo eFAST</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14 L52 46 Q32 54 12 46 Z' fill='%23082f49' stroke='%2338bdf8' stroke-width='3'/%3E%3Cpath d='M22 36 Q32 42 42 36' fill='none' stroke='%2334d399' stroke-width='2.5'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Pantalla del Ecógrafo */
@@ -74,7 +73,12 @@
 
         <!-- Indicadores Centrales: Ventanas Exploradas, Tiempo, Presión Arterial -->
         <div class="flex items-center gap-4 sm:gap-6 mono-console text-xs sm:text-sm">
-            <!-- Ventanas Evaluadas -->
+            <!-- Caso / Ventanas Evaluadas -->
+            <div class="hidden sm:flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
+                <span class="text-slate-400">CASO:</span>
+                <span id="stat-case-idx" class="text-amber-300 font-bold">1 / 10</span>
+            </div>
+
             <div class="flex items-center gap-1.5 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
                 <span class="text-slate-400">VENTANAS:</span>
                 <span id="stat-windows-counter" class="text-cyan-400 font-bold">0 / 5</span>
@@ -105,7 +109,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (CAMILLA DE PACIENTE + MONITOR ECOGRÁFICO) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: PACIENTE EN CAMILLA Y CONTROL DE TRANSDUCTOR -->
         <section class="w-full lg:w-[420px] bg-slate-950 p-4 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col justify-between shrink-0 relative overflow-y-auto">
@@ -345,6 +349,37 @@
         </div>
     </div>
 
+    <!-- MODAL GUÍA eFAST -->
+    <div id="modal-help" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/50 rounded-2xl max-w-md w-full p-6 text-xs text-slate-200 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                <h3 class="text-sm font-black text-cyan-400 uppercase tracking-wider">Protocolo eFAST (5 Ventanas)</h3>
+                <button id="btn-close-help" class="text-slate-400 hover:text-white text-lg">✕</button>
+            </div>
+            <ul class="list-disc pl-4 space-y-1.5 text-slate-300 leading-relaxed">
+                <li><strong>Morrison &amp; Esplenorrenal:</strong> busca franja anecoica negra entre hígado/riñón o bazo/riñón (hemoperitoneo).</li>
+                <li><strong>Pelvis / Douglas:</strong> líquido libre retrovesical detrás de la pared posterior vesical.</li>
+                <li><strong>Subxifoidea:</strong> derrame pericárdico circunferencial con posible taponamiento.</li>
+                <li><strong>Pleura (Modo M):</strong> <em>orilla de playa</em> = normal; <em>código de barras / estratósfera</em> = neumotórax.</li>
+            </ul>
+            <button id="btn-ok-help" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2.5 rounded-xl">Entendido</button>
+        </div>
+    </div>
+
+    <!-- MODAL RESUMEN FINAL (FALLBACK STANDALONE) -->
+    <div id="modal-summary" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/50 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl space-y-4">
+            <h3 class="text-xl font-black text-white">Guardia eFAST Finalizada</h3>
+            <p id="summary-stats" class="text-xs text-cyan-300 mono-console"></p>
+            <button id="btn-summary-restart" class="w-full py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-black text-xs uppercase tracking-wider">Nueva Guardia</button>
+        </div>
+    </div>
+
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+
     <!-- SCRIPT DE SIMULADOR ECOGRÁFICO -->
     <script>
         // --- MOTOR DE AUDIO SINTETIZADO ---
@@ -480,6 +515,96 @@
                     SUBXIPHOID: { hasFluid: false, desc: "Sin derrame pericárdico" },
                     PLEURA: { hasFluid: false, desc: "Deslizamiento pleural normal" }
                 }
+            },
+            {
+                id: "FAST-7705",
+                brief: "Trauma Lateral Izquierdo • Palidez",
+                title: "Varón 19a con golpe costal izquierdo y taquicardia 122 lpm",
+                text: "Sospecha de laceración esplénica. Revisa con detalle la ventana esplenorrenal (cuadrante superior izquierdo) y pelvis.",
+                correctChoice: "HEMOPERITONEUM",
+                explanation: "Se observa banda anecoica libre en el espacio esplenorrenal compatible con hemoperitoneo por traumatismo esplénico. En inestabilidad hemodinámica requiere laparotomía urgente; si está estable se valora Angio-TC y manejo no operatorio.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Espacio de Morrison libre" },
+                    SPLENORENAL: { hasFluid: true, desc: "Líquido anecoico entre bazo y riñón izquierdo" },
+                    PELVIS: { hasFluid: true, desc: "Escaso líquido libre en fondo de saco de Douglas" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Sin derrame pericárdico" },
+                    PLEURA: { hasFluid: false, desc: "Deslizamiento pleural preservado" }
+                }
+            },
+            {
+                id: "FAST-7706",
+                brief: "Impacto Frontal • Disnea Severa",
+                title: "Mujer 29a tras colisión vehicular con desaturación 86%",
+                text: "Explora la ventana pleural en Modo M y descarta patología pericárdica o peritoneal concomitante.",
+                correctChoice: "PNEUMOTHORAX",
+                explanation: "El patrón en código de barras (estratósfera) en Modo M junto a ausencia de lung sliding confirma neumotórax traumático. En un paciente hipotenso/desaturado no se espera la radiografía portátil: se descomprime de inmediato.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Morrison negativo" },
+                    SPLENORENAL: { hasFluid: false, desc: "Esplenorrenal negativo" },
+                    PELVIS: { hasFluid: false, desc: "Pelvis sin líquido libre" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Corazón hiperdinámico sin derrame" },
+                    PLEURA: { hasFluid: true, desc: "Ausencia de deslizamiento pleural; código de barras en Modo M" }
+                }
+            },
+            {
+                id: "FAST-7707",
+                brief: "Herida Precordial • Hipotensión",
+                title: "Varón 34a con herida penetrante en 4° espacio intercostal izquierdo",
+                text: "Prioriza la ventana subxifoidea de cuatro cámaras antes de completar el resto del rastreo.",
+                correctChoice: "TAMPONADE",
+                explanation: "El hemopericardio agudo tras trauma penetrante precordial puede taponar el corazón con apenas 100-150 mL. La banda anecoica pericárdica confirma la emergencia quirúrgica (pericardiocentesis puente o toracotomía).",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Morrison seco" },
+                    SPLENORENAL: { hasFluid: false, desc: "Esplenorrenal seco" },
+                    PELVIS: { hasFluid: false, desc: "Pelvis sin hallazgos" },
+                    SUBXIPHOID: { hasFluid: true, desc: "Colección pericárdica anecoica rodeando el miocardio" },
+                    PLEURA: { hasFluid: false, desc: "Deslizamiento pleural presente" }
+                }
+            },
+            {
+                id: "FAST-7708",
+                brief: "Atropello Peatonal • Dolor Pélvico",
+                title: "Mujer 52a con contusión pélvica y PA 88/54 mmHg",
+                text: "Evalúa la ventana suprapúbica pélvica en busca de líquido libre detrás de la vejiga distendida.",
+                correctChoice: "HEMOPERITONEUM",
+                explanation: "La ventana pélvica (fondo de saco de Douglas o espacio rectovesical) es el sitio más declive del peritoneo en decúbito supino y frecuentemente el primer lugar donde se acumula sangre libre.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Sin líquido evidente en cuadrante superior derecho" },
+                    SPLENORENAL: { hasFluid: false, desc: "Espacio esplenorrenal limpio" },
+                    PELVIS: { hasFluid: true, desc: "Colección anecoica libre retrovesical significativa" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Sin líquido pericárdico" },
+                    PLEURA: { hasFluid: false, desc: "Pleura normal bilateral" }
+                }
+            },
+            {
+                id: "FAST-7709",
+                brief: "Caída en Bicicleta • Estable",
+                title: "Varón 27a con abrasiones abdominales, PA 124/78 y FC 82 lpm",
+                text: "Documenta sistemáticamente las 5 ventanas eFAST para decidir si requiere intervención inmediata o estudio TC.",
+                correctChoice: "FAST_NEGATIVE",
+                explanation: "Un eFAST negativo no descarta al 100% lesiones retroperitoneales ni laceraciones sólidas sin hemoperitoneo; sin embargo, en el paciente hemodinámicamente estable permite completar TC con contraste.",
+                windowsData: {
+                    MORRISON: { hasFluid: false, desc: "Sin líquido hepatorrenal" },
+                    SPLENORENAL: { hasFluid: false, desc: "Sin líquido esplenorrenal" },
+                    PELVIS: { hasFluid: false, desc: "Vejiga normal sin colección posterior" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Pericardio normal" },
+                    PLEURA: { hasFluid: false, desc: "Signo de la orilla de playa normal en Modo M" }
+                }
+            },
+            {
+                id: "FAST-7710",
+                brief: "Cinturón de Seguridad • Trauma Cerrado",
+                title: "Mujer 40a con marca de cinturón abdominal y taquicardia 118 lpm",
+                text: "Inspecciona Morrison, esplenorrenal y pelvis para descartar hemoperitoneo por lesión mesentérica o hepática.",
+                correctChoice: "HEMOPERITONEUM",
+                explanation: "El signo del cinturón de seguridad eleva el riesgo de lesión intestinal/mesentérica y hemoperitoneo. La visualización de franja anecoica en Morrison y pelvis con inestabilidad obliga a exploración quirúrgica.",
+                windowsData: {
+                    MORRISON: { hasFluid: true, desc: "Líquido anecoico moderado en espacio de Morrison" },
+                    SPLENORENAL: { hasFluid: false, desc: "Espacio esplenorrenal limpio" },
+                    PELVIS: { hasFluid: true, desc: "Líquido libre retrovesical moderado" },
+                    SUBXIPHOID: { hasFluid: false, desc: "Sin derrame pericárdico" },
+                    PLEURA: { hasFluid: false, desc: "Deslizamiento pleural presente" }
+                }
             }
         ];
 
@@ -492,7 +617,11 @@
             gain: 65,
             depth: 16,
             windowsEvaluated: new Set(),
-            score: 0
+            score: 0,
+            correctCount: 0,
+            totalCount: 0,
+            missedItems: [],
+            sessionRecorded: false
         };
 
         // --- ELEMENTOS DOM ---
@@ -552,6 +681,8 @@
             dom.clinicalScenarioTitle.innerText = c.title;
             dom.clinicalScenarioText.innerText = c.text;
             dom.statWindowsCounter.innerText = `0 / 5`;
+            const idxEl = document.getElementById('stat-case-idx');
+            if (idxEl) idxEl.innerText = `${state.currentCaseIndex + 1} / ${CASES_DB.length}`;
 
             switchWindow("MORRISON");
         }
@@ -686,6 +817,17 @@
             ctx.beginPath();
             ctx.ellipse(cx + 40, 260, 70, 42, 0.2, 0, Math.PI * 2);
             ctx.fill();
+            if (hasFluid) {
+                ctx.fillStyle = '#000000';
+                ctx.beginPath();
+                ctx.moveTo(cx - 55, 214);
+                ctx.quadraticCurveTo(cx + 25, 206, cx + 98, 232);
+                ctx.quadraticCurveTo(cx + 30, 234, cx - 55, 234);
+                ctx.fill();
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = 'bold 11px monospace';
+                ctx.fillText("▲ LÍQUIDO ESPLENORRENAL", cx - 60, 196);
+            }
         }
 
         // 3. Ventana Pélvica / Douglas (Vejiga y Fondo de Saco)
@@ -848,15 +990,26 @@
         });
 
         // Evaluación de la Conducta Diagnóstica
+        const FAST_LABELS = {
+            FAST_NEGATIVE: 'eFAST Negativo (Sin líquido libre)',
+            HEMOPERITONEUM: 'Hemoperitoneo / Sangre Libre',
+            TAMPONADE: 'Derrame Pericárdico / Taponamiento',
+            PNEUMOTHORAX: 'Neumotórax Traumático'
+        };
         document.querySelectorAll('.btn-fast-option').forEach(btn => {
             btn.addEventListener('click', () => {
                 const choice = btn.dataset.choice;
                 const c = CASES_DB[state.currentCaseIndex];
                 dom.modalDiagnosisDecision.classList.add('hidden');
+                state.totalCount++;
 
                 if (choice === c.correctChoice) {
                     // ¡Correcto!
-                    sound.playBeepSuccess();
+                    state.correctCount++;
+                    if (sound.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                        if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                        else sound.playBeepSuccess();
+                    }
                     state.score += 200;
                     dom.statScore.innerText = `${state.score} pts`;
                     dom.resultIcon.innerText = '🎯';
@@ -864,7 +1017,16 @@
                     dom.resultPoints.innerText = '+200 Puntos (Diagnóstico Certero)';
                 } else {
                     // Fallo clínico
-                    sound.playBeepFail();
+                    state.missedItems.push({
+                        title: `${c.id}: ${c.title}`,
+                        yourAnswer: FAST_LABELS[choice] || choice,
+                        correctAnswer: FAST_LABELS[c.correctChoice] || c.correctChoice,
+                        note: c.explanation
+                    });
+                    if (sound.enabled && !(window.RadPlay?.audio?.isMuted?.())) {
+                        if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                        else sound.playBeepFail();
+                    }
                     dom.resultIcon.innerText = '⚠️';
                     dom.resultTitle.innerText = 'Conducta Clínica Errónea';
                     dom.resultPoints.innerText = '0 Puntos (Revisa las ventanas ecográficas)';
@@ -875,19 +1037,88 @@
             });
         });
 
+        function resetShift() {
+            document.getElementById('modal-summary')?.classList.add('hidden');
+            state.score = 0;
+            state.correctCount = 0;
+            state.totalCount = 0;
+            state.missedItems = [];
+            state.sessionRecorded = false;
+            dom.statScore.innerText = '0 pts';
+            loadCase(0);
+        }
+
+        function finishShift() {
+            dom.modalResult.classList.add('hidden');
+            const total = CASES_DB.length;
+            const accuracy = state.totalCount > 0 ? Math.round((state.correctCount / state.totalCount) * 100) : 0;
+            const won = accuracy >= 70;
+            if (!state.sessionRecorded) {
+                state.sessionRecorded = true;
+                window.RadPlay?.audio?.play?.(won ? 'win' : 'lose');
+                window.RadPlay?.progress?.recordSession?.('pocus_fast_simulator', {
+                    score: state.score,
+                    total: total,
+                    accuracy: accuracy,
+                    won: won
+                });
+                window.RadPlay?.shell?.refresh?.();
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal({
+                    title: 'Guardia eFAST Finalizada',
+                    score: state.score,
+                    total: total,
+                    accuracy: accuracy,
+                    missedItems: state.missedItems,
+                    pearl: 'Explora siempre las 5 ventanas eFAST en orden: Morrison, Esplenorrenal, Pelvis, Subxifoidea y Pleura (usa Modo M para confirmar el código de barras en neumotórax).',
+                    onReplay: resetShift
+                });
+                return;
+            }
+            const summaryStats = document.getElementById('summary-stats');
+            if (summaryStats) summaryStats.textContent = `Puntaje: ${state.score} pts • Precisión: ${accuracy}% (${state.correctCount}/${total})`;
+            document.getElementById('modal-summary')?.classList.remove('hidden');
+        }
+
+        document.getElementById('btn-summary-restart')?.addEventListener('click', resetShift);
+
         // Siguiente Paciente
         dom.btnNextPatient.addEventListener('click', () => {
-            loadCase(state.currentCaseIndex + 1);
+            if (state.currentCaseIndex < CASES_DB.length - 1) {
+                loadCase(state.currentCaseIndex + 1);
+            } else {
+                finishShift();
+            }
         });
 
         // Toggle Sonido
         dom.btnSound.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
+            if (window.RadPlay?.audio?.toggleMute) {
+                sound.enabled = !window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                sound.enabled = !sound.enabled;
+            }
             dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
         });
 
+        // Modal Guía eFAST
+        const modalHelp = document.getElementById('modal-help');
+        document.getElementById('btn-help')?.addEventListener('click', () => modalHelp?.classList.remove('hidden'));
+        document.getElementById('btn-close-help')?.addEventListener('click', () => modalHelp?.classList.add('hidden'));
+        document.getElementById('btn-ok-help')?.addEventListener('click', () => modalHelp?.classList.add('hidden'));
+
         // Inicialización
         window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'pocus_fast_simulator',
+                title: 'POCUS Master eFAST',
+                modality: 'Ecografía • Trauma',
+                showElo: false
+            });
+            sound.enabled = !(window.RadPlay?.audio?.isMuted?.());
+            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
             loadCase(0);
             renderUltrasoundScreen();
         });

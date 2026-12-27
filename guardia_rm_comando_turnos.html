@@ -4,17 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Guardia RM: Comando de Turnos | Rad-Play</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <!-- FontAwesome 6 CDN -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7490'/%3E%3Cpath d='M22 40l-6-6 11-11a11 11 0 0 1 16 16L32 50l-6-6 10-10a3 3 0 0 0-4-4L22 40z' fill='none' stroke='%23e0f2fe' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css" />
+  <link rel="stylesheet" href="./src/radplay-kit/base.css" />
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <style>
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
       background-color: #020617;
       color: #f8fafc;
     }
@@ -39,6 +38,7 @@
       transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
     }
     .game-btn:active { transform: translateY(1px) scale(0.98); }
+    .rp-ico { width: 1em; height: 1em; display: inline-block; vertical-align: -0.15em; flex-shrink: 0; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-cyan-500/30">
@@ -50,7 +50,7 @@
       <div class="flex flex-col md:flex-row items-center justify-between gap-4 mb-6 border-b border-slate-800 pb-5">
         <div class="flex items-center gap-4">
           <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/30 text-2xl sm:text-3xl text-white shrink-0">
-            <i class="fa-solid fa-magnet"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></svg>
           </div>
           <div>
             <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 mb-1">
@@ -66,13 +66,13 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <a href="index.html" class="game-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs sm:text-sm font-semibold flex items-center gap-2" title="Volver al Hub de Rad-Play">
-            <i class="fa-solid fa-house text-cyan-400"></i> Hub
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><path d="M3 10 12 3l9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg> Hub
           </a>
           <button onclick="openHelpModal()" class="game-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs sm:text-sm font-semibold flex items-center gap-2">
-            <i class="fa-solid fa-circle-question text-cyan-400"></i> Guía
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg> Guía
           </button>
           <button onclick="toggleAudio()" id="startAudioBtn" class="game-btn p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600" title="Audio">
-            <i class="fa-solid fa-volume-high text-cyan-400"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           </button>
         </div>
       </div>
@@ -80,7 +80,7 @@
       <!-- Título Matriz -->
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-          <i class="fa-solid fa-layer-group text-cyan-400"></i> Matriz de Dificultad (Estructura × Tamaño de Staff)
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg> Matriz de Dificultad (Estructura × Tamaño de Staff)
         </h2>
         <span class="text-[11px] text-slate-400">Progresa del Nivel 1 al 4 o entrena en el Simulador Libre</span>
       </div>
@@ -100,10 +100,10 @@
             4 áreas unificadas (Neuro, Cuerpo, Pediatría, MSK) con 9 radiólogos. Ideal para dominar coberturas, permutas y control de fatiga.
           </p>
           <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-table-cells text-emerald-400 mr-1"></i>4 Áreas</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>9 Staff</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>1 Semana</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>3 Tickets</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-emerald-400 mr-1" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>4 Áreas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400 mr-1" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>9 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-slate-400 mr-1" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>1 Semana</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-400 mr-1" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>3 Tickets</span>
           </div>
         </button>
 
@@ -120,10 +120,10 @@
             4 áreas unificadas con 18 radiólogos en 2 semanas navegables. Gestiona vacaciones, congresos y equidad de carga global.
           </p>
           <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-table-cells text-cyan-400 mr-1"></i>4 Áreas</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>18 Staff</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>2 Semanas</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>5 Tickets</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400 mr-1" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>4 Áreas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400 mr-1" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>18 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-slate-400 mr-1" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>2 Semanas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-400 mr-1" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>5 Tickets</span>
           </div>
         </button>
 
@@ -140,10 +140,10 @@
             7 flujos clínicos (AMB / HOSP / URG) con solo 9 radiólogos. Evita choques simultáneos usando franjas partidas y TELERAD estratégico.
           </p>
           <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-diagram-project text-amber-400 mr-1"></i>7 Flujos</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>9 Staff</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>1 Semana</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>5 Tickets</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-400 mr-1" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9"/><path d="M12 13v2"/></svg>7 Flujos</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400 mr-1" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>9 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-slate-400 mr-1" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>1 Semana</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-400 mr-1" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>5 Tickets</span>
           </div>
         </button>
 
@@ -160,10 +160,10 @@
             7 flujos clínicos completos con 18 radiólogos en 2 semanas. Vacaciones cruzadas, doble baja en Cuerpo, congreso MSK y operación cero choques.
           </p>
           <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-diagram-project text-rose-400 mr-1"></i>7 Flujos</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>18 Staff</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>2 Semanas</span>
-            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>6 Tickets</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-rose-400 mr-1" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="9" y="15" width="6" height="6" rx="1"/><path d="M6 9v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9"/><path d="M12 13v2"/></svg>7 Flujos</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400 mr-1" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>18 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-slate-400 mr-1" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>2 Semanas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-400 mr-1" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>6 Tickets</span>
           </div>
         </button>
       </div>
@@ -176,14 +176,14 @@
             <span class="text-xs text-cyan-300/80 font-mono">Configurable en vivo</span>
           </div>
           <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-cyan-300 transition-colors flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-cyan-400"></i> Modo Simulador Libre
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg> Modo Simulador Libre
           </h3>
           <p class="text-slate-300 text-xs mt-1">
             Elige cualquier fecha, alterna entre 4 áreas o 7 flujos (Amb/Hosp), cambia entre Staff Pequeño (9) y Grande (18), marca ausencias manuales y exporta CSV.
           </p>
         </div>
         <span class="px-4 py-2 rounded-xl bg-cyan-600 group-hover:bg-cyan-500 text-white text-xs font-bold shrink-0 text-center">
-          Abrir Simulador <i class="fa-solid fa-arrow-right ml-1"></i>
+          Abrir Simulador <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico ml-1" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </span>
       </button>
     </div>
@@ -192,16 +192,16 @@
   <!-- ==================== PANTALLA PRINCIPAL DE JUEGO ==================== -->
   <div id="gameScreen" class="hidden flex-col min-h-screen">
     <!-- Barra HUD Superior -->
-    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 py-2.5">
+    <header class="sticky z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 py-2.5" style="top: var(--rp-topbar-h, 44px);">
       <div class="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
         <!-- Izquierda: Selector de Nivel y Etiqueta -->
         <div class="flex items-center gap-2">
           <a href="index.html" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5" title="Volver al Hub de Rad-Play">
-            <i class="fa-solid fa-house text-cyan-400"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><path d="M3 10 12 3l9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg>
             <span class="hidden md:inline">Hub</span>
           </a>
           <button onclick="returnToMenu()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5" title="Cambiar Nivel">
-            <i class="fa-solid fa-layer-group text-cyan-400"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>
             <span class="hidden sm:inline">Cambiar Nivel</span>
           </button>
           <div>
@@ -243,21 +243,21 @@
         <!-- Derecha: Botones de Acción -->
         <div class="flex flex-wrap items-center gap-1.5">
           <button id="swapToggleBtn" onclick="toggleSwapMode()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5">
-            <i class="fa-solid fa-right-left"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
             <span>Modo Permuta</span>
           </button>
           <button onclick="resetLevel()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold" title="Reiniciar Nivel">
-            <i class="fa-solid fa-rotate-left"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
           </button>
           <button onclick="openExportModal()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-semibold flex items-center gap-1" title="Exportar CSV">
-            <i class="fa-solid fa-file-csv"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/></svg>
             <span class="hidden md:inline">CSV</span>
           </button>
           <button onclick="toggleAudio()" id="hudAudioBtn" class="game-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="Audio">
-            <i class="fa-solid fa-volume-high text-cyan-400"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           </button>
           <button onclick="evaluateTurn()" class="game-btn px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/20 flex items-center gap-1.5">
-            <i class="fa-solid fa-award"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>
             <span>Evaluar Turno</span>
           </button>
         </div>
@@ -267,7 +267,7 @@
     <!-- Banner de Modo Permuta -->
     <div id="swapBanner" class="hidden bg-emerald-600/95 text-white px-4 py-2 text-center text-xs font-semibold flex flex-wrap items-center justify-center gap-3 shadow-md">
       <span id="swapBannerText">
-        <i class="fa-solid fa-right-left mr-1.5"></i>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
         <strong>Modo Permuta activo:</strong> Selecciona Celda A y luego Celda B de la <u>misma especialidad</u> para intercambiar turnos.
       </span>
       <button onclick="toggleSwapMode(false)" class="px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-950 text-[11px] font-bold">
@@ -318,8 +318,8 @@
 
           <div class="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400">
             <span id="activeFilterChip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">
-              <i class="fa-solid fa-filter"></i> <span id="activeFilterName"></span>
-              <button onclick="clearProfHighlight()" class="hover:text-white ml-1"><i class="fa-solid fa-xmark"></i></button>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg> <span id="activeFilterName"></span>
+              <button onclick="clearProfHighlight()" class="hover:text-white ml-1"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
             </span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Modificado</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Ausente</span>
@@ -337,14 +337,14 @@
       </main>
 
       <!-- PANEL LATERAL DERECHO: Pestañas Tickets y Equipo -->
-      <aside class="w-full lg:w-[22rem] xl:w-96 shrink-0 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col max-h-[460px] lg:max-h-[calc(100vh-110px)]">
+      <aside class="w-full lg:w-[22rem] xl:w-96 shrink-0 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col max-h-[460px] lg:max-h-[calc(100vh-154px)]">
         <!-- Pestañas -->
         <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-3 shrink-0">
           <button id="tabTicketsBtn" onclick="switchRightTab('tickets')" class="py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-clipboard-list"></i> Tickets <span id="tabTicketsBadge" class="px-1.5 py-0.5 rounded-full bg-slate-950/40 text-[10px]">0/0</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg> Tickets <span id="tabTicketsBadge" class="px-1.5 py-0.5 rounded-full bg-slate-950/40 text-[10px]">0/0</span>
           </button>
           <button id="tabTeamBtn" onclick="switchRightTab('team')" class="py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
-            <i class="fa-solid fa-user-doctor"></i> Equipo <span id="tabTeamBadge" class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px]">9</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/><path d="M12 14v5"/><path d="M9.5 16.5h5"/></svg> Equipo <span id="tabTeamBadge" class="px-1.5 py-0.5 rounded-full bg-slate-800 text-[10px]">9</span>
           </button>
         </div>
 
@@ -367,7 +367,7 @@
           <p id="modalDefaultInfo" class="text-xs text-slate-400 mt-0.5"></p>
         </div>
         <button onclick="closeCellModal()" class="text-slate-400 hover:text-white p-1">
-          <i class="fa-solid fa-xmark text-lg"></i>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-lg" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
 
@@ -381,7 +381,7 @@
           <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-1.5">Respaldo Externo</div>
           <button onclick="assignFromModal('TELERAD')" class="game-btn w-full p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-left flex items-center justify-between">
             <div>
-              <div class="text-xs font-bold text-cyan-300"><i class="fa-solid fa-satellite-dish mr-1.5"></i>TELERAD (Jornada Completa)</div>
+              <div class="text-xs font-bold text-cyan-300"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M4 10a7.31 7.31 0 0 0 10 10Z"/><path d="m9 15 3-3"/><path d="M17 13a6 6 0 0 0-6-6"/><path d="M21 13A10 10 0 0 0 11 3"/></svg>TELERAD (Jornada Completa)</div>
               <div id="modalTeleradHint" class="text-[11px] text-slate-400"></div>
             </div>
             <span class="px-2 py-1 rounded-lg bg-cyan-600 text-white text-[11px] font-bold">Asignar</span>
@@ -407,7 +407,7 @@
       <!-- Footer Modal -->
       <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-800 shrink-0">
         <button onclick="restoreDefaultFromModal()" class="game-btn px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-xs font-semibold">
-          <i class="fa-solid fa-rotate-left mr-1"></i> Restaurar rotativa base
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg> Restaurar rotativa base
         </button>
         <button onclick="closeCellModal()" class="game-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
           Cerrar
@@ -428,15 +428,17 @@
         <div id="resScore" class="text-4xl font-extrabold text-amber-400 font-mono mt-1">100 / 100</div>
       </div>
 
-      <div id="resBreakdown" class="text-left space-y-1.5 text-xs bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 mb-5"></div>
+      <div id="resBreakdown" class="text-left space-y-1.5 text-xs bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 mb-3"></div>
+      <div id="resPearl" class="text-left text-xs text-cyan-200 bg-cyan-950/40 border border-cyan-500/30 rounded-xl p-3 mb-4 leading-relaxed"></div>
 
       <div class="flex flex-wrap justify-center gap-2">
         <button onclick="closeResultsAndExport()" class="game-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-file-csv"></i> Exportar CSV
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h8"/></svg> Exportar CSV
         </button>
         <button id="nextLevelBtn" onclick="goNextLevel()" class="game-btn px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5">
-          <span>Siguiente Nivel</span> <i class="fa-solid fa-arrow-right"></i>
+          <span>Siguiente Nivel</span> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
         </button>
+        <button onclick="openRadPlayReview()" class="game-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-semibold border border-cyan-500/40">Revisión Rad-Play</button>
         <button onclick="closeResultsModal()" class="game-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-600">
           Seguir Editando
         </button>
@@ -449,9 +451,9 @@
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-2">
         <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-          <i class="fa-solid fa-table text-emerald-400"></i> Excepciones para Google Sheets
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-emerald-400" aria-hidden="true"><path d="M12 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg> Excepciones para Google Sheets
         </h3>
-        <button onclick="closeExportModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-white"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-lg" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <p class="text-xs text-slate-400 mb-3">
         Formato exacto: <code class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">Fecha,Área,Profesional,Actualizado</code> (solo celdas modificadas).
@@ -459,10 +461,10 @@
       <textarea id="csvPreview" readonly rows="9" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 font-mono text-xs text-emerald-300 focus:outline-none mb-4"></textarea>
       <div class="flex flex-wrap justify-end gap-2">
         <button onclick="copyCsvToClipboard()" class="game-btn px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-copy"></i> Copiar CSV
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg> Copiar CSV
         </button>
         <button onclick="downloadCsvFile()" class="game-btn px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
-          <i class="fa-solid fa-download"></i> Descargar .CSV
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Descargar .CSV
         </button>
       </div>
     </div>
@@ -473,9 +475,9 @@
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-lg font-bold text-white flex items-center gap-2">
-          <i class="fa-solid fa-book-medical text-cyan-400"></i> Reglas de Coordinación RM
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-cyan-400" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M12 7v6"/><path d="M9 10h6"/></svg> Reglas de Coordinación RM
         </h3>
-        <button onclick="closeHelpModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeHelpModal()" class="text-slate-400 hover:text-white"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-lg" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       </div>
       <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300">
         <li><strong class="text-emerald-400">Matriz 2×2:</strong> Domina primero 4 áreas (Niveles 1 y 2) y luego la separación clínica Ambulatorio / Hospitalizado / Urgencia (Niveles 3 y 4).</li>
@@ -514,21 +516,34 @@
     };
 
     const AREAS_SIMPLE = [
-      { name: 'Neuro', specialty: 'Neuro', tag: 'ÁREA', icon: 'fa-brain', cardClass: 'bg-blue-100 text-blue-950', iconClass: 'text-blue-700', tagClass: 'bg-blue-600 text-white' },
-      { name: 'Cuerpo', specialty: 'Cuerpo', tag: 'ÁREA', icon: 'fa-lungs', cardClass: 'bg-green-100 text-green-950', iconClass: 'text-green-700', tagClass: 'bg-green-600 text-white' },
-      { name: 'Pediatría', specialty: 'Pediatría', tag: 'ÁREA', icon: 'fa-baby', cardClass: 'bg-pink-100 text-pink-950', iconClass: 'text-pink-700', tagClass: 'bg-pink-600 text-white' },
-      { name: 'Músculo-esquelético', specialty: 'Músculo-esquelético', tag: 'ÁREA', icon: 'fa-bone', cardClass: 'bg-orange-100 text-orange-950', iconClass: 'text-orange-700', tagClass: 'bg-orange-600 text-white' }
+      { name: 'Neuro', specialty: 'Neuro', tag: 'ÁREA', icon: 'brain', cardClass: 'bg-blue-100 text-blue-950', iconClass: 'text-blue-700', tagClass: 'bg-blue-600 text-white' },
+      { name: 'Cuerpo', specialty: 'Cuerpo', tag: 'ÁREA', icon: 'lungs', cardClass: 'bg-green-100 text-green-950', iconClass: 'text-green-700', tagClass: 'bg-green-600 text-white' },
+      { name: 'Pediatría', specialty: 'Pediatría', tag: 'ÁREA', icon: 'baby', cardClass: 'bg-pink-100 text-pink-950', iconClass: 'text-pink-700', tagClass: 'bg-pink-600 text-white' },
+      { name: 'Músculo-esquelético', specialty: 'Músculo-esquelético', tag: 'ÁREA', icon: 'bone', cardClass: 'bg-orange-100 text-orange-950', iconClass: 'text-orange-700', tagClass: 'bg-orange-600 text-white' }
     ];
 
     const AREAS_SPLIT = [
-      { name: 'Neuro Ambulatorio', specialty: 'Neuro', tag: 'AMB', icon: 'fa-brain', cardClass: 'bg-blue-100 text-blue-950', iconClass: 'text-blue-700', tagClass: 'bg-blue-600 text-white' },
-      { name: 'Neuro Hospitalizado', specialty: 'Neuro', tag: 'HOSP', icon: 'fa-hospital-user', cardClass: 'bg-sky-100 text-sky-950', iconClass: 'text-sky-700', tagClass: 'bg-sky-600 text-white' },
-      { name: 'Neuro Urgencia', specialty: 'Neuro', tag: 'URG', icon: 'fa-truck-medical', cardClass: 'bg-red-100 text-red-950', iconClass: 'text-red-700', tagClass: 'bg-red-600 text-white' },
-      { name: 'Cuerpo Ambulatorio', specialty: 'Cuerpo', tag: 'AMB', icon: 'fa-lungs', cardClass: 'bg-green-100 text-green-950', iconClass: 'text-green-700', tagClass: 'bg-green-600 text-white' },
-      { name: 'Cuerpo Hospitalizado', specialty: 'Cuerpo', tag: 'HOSP', icon: 'fa-procedures', cardClass: 'bg-emerald-100 text-emerald-950', iconClass: 'text-emerald-700', tagClass: 'bg-emerald-600 text-white' },
-      { name: 'Pediatría', specialty: 'Pediatría', tag: 'ÁREA', icon: 'fa-baby', cardClass: 'bg-pink-100 text-pink-950', iconClass: 'text-pink-700', tagClass: 'bg-pink-600 text-white' },
-      { name: 'Músculo-esquelético', specialty: 'Músculo-esquelético', tag: 'ÁREA', icon: 'fa-bone', cardClass: 'bg-orange-100 text-orange-950', iconClass: 'text-orange-700', tagClass: 'bg-orange-600 text-white' }
+      { name: 'Neuro Ambulatorio', specialty: 'Neuro', tag: 'AMB', icon: 'brain', cardClass: 'bg-blue-100 text-blue-950', iconClass: 'text-blue-700', tagClass: 'bg-blue-600 text-white' },
+      { name: 'Neuro Hospitalizado', specialty: 'Neuro', tag: 'HOSP', icon: 'hospital-user', cardClass: 'bg-sky-100 text-sky-950', iconClass: 'text-sky-700', tagClass: 'bg-sky-600 text-white' },
+      { name: 'Neuro Urgencia', specialty: 'Neuro', tag: 'URG', icon: 'truck-medical', cardClass: 'bg-red-100 text-red-950', iconClass: 'text-red-700', tagClass: 'bg-red-600 text-white' },
+      { name: 'Cuerpo Ambulatorio', specialty: 'Cuerpo', tag: 'AMB', icon: 'lungs', cardClass: 'bg-green-100 text-green-950', iconClass: 'text-green-700', tagClass: 'bg-green-600 text-white' },
+      { name: 'Cuerpo Hospitalizado', specialty: 'Cuerpo', tag: 'HOSP', icon: 'procedures', cardClass: 'bg-emerald-100 text-emerald-950', iconClass: 'text-emerald-700', tagClass: 'bg-emerald-600 text-white' },
+      { name: 'Pediatría', specialty: 'Pediatría', tag: 'ÁREA', icon: 'baby', cardClass: 'bg-pink-100 text-pink-950', iconClass: 'text-pink-700', tagClass: 'bg-pink-600 text-white' },
+      { name: 'Músculo-esquelético', specialty: 'Músculo-esquelético', tag: 'ÁREA', icon: 'bone', cardClass: 'bg-orange-100 text-orange-950', iconClass: 'text-orange-700', tagClass: 'bg-orange-600 text-white' }
     ];
+
+    const ICON_SVG_PATHS = {"arrow-right":"<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>","award":"<circle cx=\"12\" cy=\"8\" r=\"6\"/><path d=\"M15.477 12.89 17 22l-5-3-5 3 1.523-9.11\"/>","baby":"<path d=\"M9 12h.01\"/><path d=\"M15 12h.01\"/><path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\"/><path d=\"M19 6.3a9 9 0 0 1 1.8 3.9 2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\"/>","bolt":"<path d=\"M13 2 3 14h9l-1 8 10-12h-9l1-8z\"/>","bone":"<path d=\"M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z\"/>","book-medical":"<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20\"/><path d=\"M12 7v6\"/><path d=\"M9 10h6\"/>","brain":"<path d=\"M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.54Z\"/><path d=\"M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.54Z\"/>","calendar":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M16 2v4\"/><path d=\"M8 2v4\"/><path d=\"M3 10h18\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","circle":"<circle cx=\"12\" cy=\"12\" r=\"8\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","circle-question":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>","diagram-project":"<rect x=\"3\" y=\"3\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"15\" y=\"3\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"15\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M6 9v3a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9\"/><path d=\"M12 13v2\"/>","download":"<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/><path d=\"M12 15V3\"/>","file-csv":"<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z\"/><path d=\"M14 2v6h6\"/><path d=\"M8 13h8\"/><path d=\"M8 17h8\"/>","filter":"<polygon points=\"22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3\"/>","hospital-user":"<path d=\"M3 21h18\"/><path d=\"M5 21V7l7-4 7 4v14\"/><path d=\"M12 9v4\"/><path d=\"M10 11h4\"/><path d=\"M9 21v-4h6v4\"/>","house":"<path d=\"M3 10 12 3l9 7\"/><path d=\"M5 10v10h14V10\"/><path d=\"M9 20v-6h6v6\"/>","layer-group":"<polygon points=\"12 2 2 7 12 12 22 7 12 2\"/><path d=\"m2 12 10 5 10-5\"/><path d=\"m2 17 10 5 10-5\"/>","lungs":"<path d=\"M12 4v8\"/><path d=\"M12 12c-2-2-6-3-7 2-1 4 0 7 3 7 2 0 3-2 3-5v-4\"/><path d=\"M12 12c2-2 6-3 7 2 1 4 0 7-3 7-2 0-3-2-3-5v-4\"/>","magnet":"<path d=\"m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15\"/><path d=\"m5 8 4 4\"/><path d=\"m12 15 4 4\"/>","medal":"<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/><path d=\"M11 12 5.12 2.2\"/><path d=\"m13 12 5.88-9.8\"/><path d=\"M8 7h8\"/><circle cx=\"12\" cy=\"17\" r=\"5\"/><path d=\"M12 18v-2h-.5\"/>","pen":"<path d=\"M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z\"/>","plane-departure":"<path d=\"M2 22h20\"/><path d=\"M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z\"/>","procedures":"<path d=\"M2 4v16\"/><path d=\"M2 8h18a2 2 0 0 1 2 2v10\"/><path d=\"M2 17h20\"/><path d=\"M6 8v9\"/><circle cx=\"9\" cy=\"12\" r=\"2\"/>","right-left":"<path d=\"m16 3 4 4-4 4\"/><path d=\"M20 7H4\"/><path d=\"m8 21-4-4 4-4\"/><path d=\"M4 17h16\"/>","rotate-left":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/>","rotate-right":"<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\"/><path d=\"M21 3v5h-5\"/>","satellite-dish":"<path d=\"M4 10a7.31 7.31 0 0 0 10 10Z\"/><path d=\"m9 15 3-3\"/><path d=\"M17 13a6 6 0 0 0-6-6\"/><path d=\"M21 13A10 10 0 0 0 11 3\"/>","sliders":"<line x1=\"4\" x2=\"4\" y1=\"21\" y2=\"14\"/><line x1=\"4\" x2=\"4\" y1=\"10\" y2=\"3\"/><line x1=\"12\" x2=\"12\" y1=\"21\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"3\"/><line x1=\"20\" x2=\"20\" y1=\"21\" y2=\"16\"/><line x1=\"20\" x2=\"20\" y1=\"12\" y2=\"3\"/><line x1=\"2\" x2=\"6\" y1=\"14\" y2=\"14\"/><line x1=\"10\" x2=\"14\" y1=\"8\" y2=\"8\"/><line x1=\"18\" x2=\"22\" y1=\"16\" y2=\"16\"/>","table":"<path d=\"M12 3v18\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M3 15h18\"/>","table-cells":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M3 15h18\"/><path d=\"M9 3v18\"/><path d=\"M15 3v18\"/>","ticket":"<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/>","trophy":"<path d=\"M6 9H4.5a2.5 2.5 0 0 1 0-5H6\"/><path d=\"M18 9h1.5a2.5 2.5 0 0 0 0-5H18\"/><path d=\"M4 22h16\"/><path d=\"M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22\"/><path d=\"M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22\"/><path d=\"M18 2H6v7a6 6 0 0 0 12 0V2Z\"/>","truck-medical":"<path d=\"M10 10H6\"/><path d=\"M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2\"/><path d=\"M19 18h2a1 1 0 0 0 1-1v-3.28a1 1 0 0 0-.684-.948l-1.923-.641a1 1 0 0 1-.578-.502l-1.539-3.076A1 1 0 0 0 16.382 8H14\"/><path d=\"M8 8v4\"/><path d=\"M9 18h6\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/><circle cx=\"7\" cy=\"18\" r=\"2\"/>","user-doctor":"<circle cx=\"12\" cy=\"7\" r=\"4\"/><path d=\"M5.5 21a6.5 6.5 0 0 1 13 0\"/><path d=\"M12 14v5\"/><path d=\"M9.5 16.5h5\"/>","user-xmark":"<circle cx=\"10\" cy=\"7\" r=\"4\"/><path d=\"M3.5 21a6.5 6.5 0 0 1 11-4.5\"/><path d=\"m17 14 5 5\"/><path d=\"m22 14-5 5\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>","volume-high":"<polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\"/><path d=\"M15.54 8.46a5 5 0 0 1 0 7.07\"/><path d=\"M19.07 4.93a10 10 0 0 1 0 14.14\"/>","volume-xmark":"<polygon points=\"11 5 6 9 2 9 2 15 6 15 11 19 11 5\"/><line x1=\"22\" x2=\"16\" y1=\"9\" y2=\"15\"/><line x1=\"16\" x2=\"22\" y1=\"9\" y2=\"15\"/>","xmark":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>"};
+    function iconSvg(name, extraClass = '') {
+      const p = ICON_SVG_PATHS[name] || ICON_SVG_PATHS['circle'];
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico ${extraClass}" aria-hidden="true">${p}</svg>`;
+    }
+    const LEVEL_PEARLS = {
+      1: 'Perla clínica: Una cobertura de RM segura protege el descanso post-guardia (≤4 días consecutivos) y evita sobrecargar a un único subespecialista en fin de semana.',
+      2: 'Perla clínica: En servicios con staff grande, la equidad de turnos reduce la fatiga diagnóstica y minimiza errores de lectura en secuencias complejas como DWI o angio-RM.',
+      3: 'Perla clínica: Separar los flujos Ambulatorio y Hospitalizado evita retrasos en pacientes agudos; compartir exactamente el mismo bloque partido Neuro Hosp/Urg garantiza respuesta de Código ACV sin doble cobertura.',
+      4: 'Perla clínica: Ante licencias y congresos simultáneos, planifica primero la continuidad de Neuro Urgencia y Cuerpo Hospitalizado antes de reservar TELERAD, preservando el presupuesto para picos reales.',
+      sandbox: 'Perla clínica: Exportar las excepciones en CSV auditables asegura trazabilidad médico-legal entre jefatura, tecnólogos médicos y cobertura TELERAD.'
+    };
 
     const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const MONTH_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -883,7 +898,13 @@
     let audioCtx = null;
 
     function playSound(type) {
-      if (!audioOn) return;
+      const muted = window.RadPlay?.audio?.isMuted ? window.RadPlay.audio.isMuted() : !audioOn;
+      if (muted) return;
+      if (window.RadPlay?.audio?.play) {
+        const presetMap = { click: 'click', swap: 'bet', resolve: 'correct', alert: 'alarm', win: 'win' };
+        window.RadPlay.audio.play(presetMap[type] || 'click');
+        return;
+      }
       try {
         if (!audioCtx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -914,13 +935,26 @@
       } catch (e) {}
     }
 
+    function syncAudioButtons() {
+      const muted = window.RadPlay?.audio?.isMuted ? window.RadPlay.audio.isMuted() : !audioOn;
+      audioOn = !muted;
+      const btnHtml = audioOn
+        ? iconSvg('volume-high', 'text-cyan-400')
+        : iconSvg('volume-xmark', 'text-slate-500');
+      const sBtn = document.getElementById('startAudioBtn');
+      const hBtn = document.getElementById('hudAudioBtn');
+      if (sBtn) sBtn.innerHTML = btnHtml;
+      if (hBtn) hBtn.innerHTML = btnHtml;
+    }
+
     function toggleAudio() {
-      audioOn = !audioOn;
-      const html = audioOn
-        ? '<i class="fa-solid fa-volume-high text-cyan-400"></i>'
-        : '<i class="fa-solid fa-volume-xmark text-slate-500"></i>';
-      document.getElementById('startAudioBtn').innerHTML = html;
-      document.getElementById('hudAudioBtn').innerHTML = html;
+      if (window.RadPlay?.audio?.toggleMute) {
+        window.RadPlay.audio.toggleMute();
+        window.RadPlay?.shell?.refresh?.();
+      } else {
+        audioOn = !audioOn;
+      }
+      syncAudioButtons();
       if (audioOn) playSound('click');
     }
 
@@ -1246,7 +1280,7 @@
       if (state.weeksCount === 1) {
         container.innerHTML = `
           <span class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">
-            <i class="fa-regular fa-calendar mr-1.5"></i>${fmtHeaderDate(state.allDates[0])} → ${fmtHeaderDate(state.allDates[6])}
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>${fmtHeaderDate(state.allDates[0])} → ${fmtHeaderDate(state.allDates[6])}
           </span>
         `;
         return;
@@ -1261,7 +1295,7 @@
           <button onclick="selectWeek(${idx})" class="game-btn px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-2 ${isActive ? 'bg-cyan-600 text-white border-cyan-400 shadow' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
             <span>Semana ${idx + 1}</span>
             <span class="hidden sm:inline text-[10px] opacity-80 font-mono">(${start.slice(5)}..${end.slice(5)})</span>
-            ${alerts > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">${alerts}</span>` : `<span class="text-emerald-300"><i class="fa-solid fa-check"></i></span>`}
+            ${alerts > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">${alerts}</span>` : `<span class="text-emerald-300"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>`}
           </button>
         `;
       }).join('');
@@ -1316,16 +1350,16 @@
           else if (isMod) ring = 'ring-2 ring-amber-400';
 
           let statusBadge = '';
-          if (isAbs) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white"><i class="fa-solid fa-user-xmark mr-0.5"></i>AUSENTE</span>';
-          else if (isClash) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-orange-600 text-white"><i class="fa-solid fa-bolt mr-0.5"></i>CHOQUE</span>';
-          else if (isMod) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-400 text-slate-950"><i class="fa-solid fa-pen mr-0.5"></i>EXC</span>';
+          if (isAbs) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-0.5" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M3.5 21a6.5 6.5 0 0 1 11-4.5"/><path d="m17 14 5 5"/><path d="m22 14-5 5"/></svg>AUSENTE</span>';
+          else if (isClash) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-orange-600 text-white"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-0.5" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>CHOQUE</span>';
+          else if (isMod) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-400 text-slate-950"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-0.5" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>EXC</span>';
 
           return `
             <td class="align-top">
               <button onclick="handleCellClick('${date}', '${a.name}')"
                 class="w-full min-h-[68px] p-2 rounded-xl text-left flex flex-col justify-between transition-all cursor-pointer ${a.cardClass} ${ring}">
                 <div class="flex items-center justify-between gap-1 w-full">
-                  <i class="fa-solid ${a.icon} text-[11px] ${a.iconClass} opacity-80"></i>
+                  ${iconSvg(a.icon, 'text-[11px] ' + a.iconClass + ' opacity-80')}
                   ${statusBadge}
                 </div>
                 <div class="text-[11px] sm:text-xs font-bold leading-tight mt-1 break-words">${assigned}</div>
@@ -1339,7 +1373,7 @@
             <td class="p-2 rounded-xl bg-slate-800/75 border border-slate-700/70 align-middle">
               <div class="flex items-center gap-2">
                 <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${a.cardClass}">
-                  <i class="fa-solid ${a.icon} text-xs ${a.iconClass}"></i>
+                  ${iconSvg(a.icon, 'text-xs ' + a.iconClass)}
                 </span>
                 <div class="min-w-0">
                   <div class="text-xs font-bold text-slate-100 leading-tight truncate">${a.name}</div>
@@ -1380,7 +1414,7 @@
       if (state.mode === 'sandbox') {
         tContainer.innerHTML = `
           <div class="p-3.5 rounded-xl bg-slate-800/70 border border-cyan-500/30 text-xs text-slate-300 space-y-2">
-            <div class="font-bold text-cyan-300"><i class="fa-solid fa-sliders mr-1.5"></i>Modo Simulador Libre</div>
+            <div class="font-bold text-cyan-300"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>Modo Simulador Libre</div>
             <p>Usa la barra superior para cambiar fecha, estructura (4 áreas vs 7 flujos) y tamaño de staff (9 vs 18).</p>
             <p>Marca ausencias manuales y prueba permutas libremente.</p>
           </div>
@@ -1393,13 +1427,13 @@
               <div class="flex items-start justify-between gap-2">
                 <div class="text-xs font-bold ${ok ? 'text-emerald-300' : 'text-white'}">${t.title}</div>
                 <span class="shrink-0 text-sm ${ok ? 'text-emerald-400' : 'text-slate-500'}">
-                  <i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle'}"></i>
+                  ${iconSvg(ok ? 'circle-check' : 'circle')}
                 </span>
               </div>
               <p class="text-[11px] text-slate-300 mt-1 leading-snug">${t.desc}</p>
               ${state.weeksCount > 1 && state.activeWeekIdx !== t.weekIdx ? `
                 <button onclick="selectWeek(${t.weekIdx})" class="mt-2 text-[10px] font-bold text-cyan-300 hover:text-cyan-200 underline">
-                  <i class="fa-solid fa-arrow-right mr-1"></i>Ver Semana ${t.weekIdx + 1}
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Ver Semana ${t.weekIdx + 1}
                 </button>
               ` : ''}
             </div>
@@ -1425,7 +1459,7 @@
               </div>
               <div class="flex items-center justify-between text-[10px] mt-0.5">
                 <span class="${isFat ? 'text-rose-400 font-bold' : 'text-slate-400'}">Racha máx: ${streak}d ${isFat ? '(Fatiga)' : ''}</span>
-                ${absDays.length > 0 ? `<span class="text-amber-300"><i class="fa-solid fa-plane-departure mr-0.5"></i>Días ${absDays.join(',')}</span>` : ''}
+                ${absDays.length > 0 ? `<span class="text-amber-300"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-0.5" aria-hidden="true"><path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></svg>Días ${absDays.join(',')}</span>` : ''}
               </div>
             </button>
           `;
@@ -1482,7 +1516,7 @@
       state.swapFirst = null;
       updateSwapButtonUI();
       if (state.swapMode) {
-        document.getElementById('swapBannerText').innerHTML = '<i class="fa-solid fa-right-left mr-1.5"></i><strong>Modo Permuta activo:</strong> Selecciona Celda A y luego Celda B de la <u>misma especialidad</u>.';
+        document.getElementById('swapBannerText').innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg><strong>Modo Permuta activo:</strong> Selecciona Celda A y luego Celda B de la <u>misma especialidad</u>.';
       }
       playSound('click');
       renderAll();
@@ -1495,7 +1529,7 @@
         if (!state.swapFirst) {
           state.swapFirst = { date, area: areaName, specialty: areaObj.specialty };
           const p = getAssigned(date, areaName);
-          document.getElementById('swapBannerText').innerHTML = `<i class="fa-solid fa-right-left mr-1.5"></i>Origen: <strong>${fmtHeaderDate(date)} (${p})</strong> en <u>${areaName}</u>. Elige otra celda de <u>${areaObj.specialty}</u>.`;
+          document.getElementById('swapBannerText').innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>Origen: <strong>${fmtHeaderDate(date)} (${p})</strong> en <u>${areaName}</u>. Elige otra celda de <u>${areaObj.specialty}</u>.`;
           playSound('click');
           renderAll();
           return;
@@ -1546,7 +1580,7 @@
 
       const badge = document.getElementById('modalAreaBadge');
       badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold mb-1 ${areaObj.cardClass}`;
-      badge.innerHTML = `<i class="fa-solid ${areaObj.icon} ${areaObj.iconClass}"></i> ${areaName}`;
+      badge.innerHTML = `${iconSvg(areaObj.icon, areaObj.iconClass)} ${areaName}`;
 
       document.getElementById('modalDateTitle').textContent = fmtHeaderDate(date);
       document.getElementById('modalDefaultInfo').textContent = `Rotativa base: ${def}`;
@@ -1560,9 +1594,9 @@
         const streak = ctx.profMaxStreak[p] || 0;
         const isCurrent = current === p;
 
-        let statusHtml = '<span class="text-emerald-400 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Disponible</span>';
-        if (absReason) statusHtml = `<span class="text-rose-400 font-bold"><i class="fa-solid fa-user-xmark mr-1"></i>Ausente (${absReason})</span>`;
-        else if (busyAreas.length > 0) statusHtml = `<span class="text-orange-400 font-bold"><i class="fa-solid fa-bolt mr-1"></i>Ocupado en ${busyAreas.join(', ')}</span>`;
+        let statusHtml = '<span class="text-emerald-400 font-semibold"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Disponible</span>';
+        if (absReason) statusHtml = `<span class="text-rose-400 font-bold"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M3.5 21a6.5 6.5 0 0 1 11-4.5"/><path d="m17 14 5 5"/><path d="m22 14-5 5"/></svg>Ausente (${absReason})</span>`;
+        else if (busyAreas.length > 0) statusHtml = `<span class="text-orange-400 font-bold"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Ocupado en ${busyAreas.join(', ')}</span>`;
 
         return `
           <button onclick="assignFromModal('${p}')" class="game-btn w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 ${isCurrent ? 'bg-cyan-950/60 border-cyan-400' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700'}">
@@ -1633,53 +1667,69 @@
       const ctx = analyzeSchedule();
       let score = 100;
       const items = [];
+      const missedItems = [];
 
       if (state.mode !== 'sandbox') {
         const missingT = state.tickets.length - ctx.resolvedTickets;
         if (missingT > 0) {
           score -= missingT * 20;
-          items.push(`<div class="text-rose-400"><i class="fa-solid fa-xmark mr-1.5"></i>Tickets pendientes: ${missingT} (-${missingT * 20} pts)</div>`);
+          state.tickets.filter(t => !state.prevTicketStatus[t.id]).forEach(t => {
+            missedItems.push({ title: 'Ticket pendiente: ' + t.title, chosen: 'Sin resolver', correct: 'Cumplir criterio', note: t.desc });
+          });
+          items.push(`<div class="text-rose-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Tickets pendientes: ${missingT} (-${missingT * 20} pts)</div>`);
         } else {
-          items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>Todos los tickets resueltos (${ctx.resolvedTickets}/${state.tickets.length})</div>`);
+          items.push(`<div class="text-emerald-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Todos los tickets resueltos (${ctx.resolvedTickets}/${state.tickets.length})</div>`);
         }
       }
 
       if (ctx.absentCount > 0) {
         score -= ctx.absentCount * 15;
-        items.push(`<div class="text-rose-400"><i class="fa-solid fa-xmark mr-1.5"></i>Ausentes aún asignados: ${ctx.absentCount} (-${ctx.absentCount * 15} pts)</div>`);
+        ctx.absentKeys.forEach(k => {
+          const [d, ar] = k.split('|');
+          missedItems.push({ title: `Ausente asignado: ${ar} (${fmtHeaderDate(d)})`, chosen: getAssigned(d, ar), correct: 'Radiólogo activo o TELERAD', note: 'Ningún profesional con licencia/vacaciones puede figurar en turno.' });
+        });
+        items.push(`<div class="text-rose-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Ausentes aún asignados: ${ctx.absentCount} (-${ctx.absentCount * 15} pts)</div>`);
       } else {
-        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>0 ausentes asignados</div>`);
+        items.push(`<div class="text-emerald-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>0 ausentes asignados</div>`);
       }
 
       if (ctx.clashCount > 0) {
         score -= ctx.clashCount * 15;
-        items.push(`<div class="text-orange-400"><i class="fa-solid fa-xmark mr-1.5"></i>Choques / Dobles turnos: ${ctx.clashCount} (-${ctx.clashCount * 15} pts)</div>`);
+        ctx.clashKeys.forEach(k => {
+          const [d, ar] = k.split('|');
+          missedItems.push({ title: `Choque simultáneo: ${ar} (${fmtHeaderDate(d)})`, chosen: getAssigned(d, ar), correct: 'Sin doble turno el mismo día', note: 'Excepción: mismo bloque partido entre Neuro Hospitalizado y Neuro Urgencia.' });
+        });
+        items.push(`<div class="text-orange-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Choques / Dobles turnos: ${ctx.clashCount} (-${ctx.clashCount * 15} pts)</div>`);
       } else {
-        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>0 choques simultáneos</div>`);
+        items.push(`<div class="text-emerald-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>0 choques simultáneos</div>`);
       }
 
       if (ctx.fatigueCount > 0) {
         score -= ctx.fatigueCount * 10;
-        items.push(`<div class="text-amber-400"><i class="fa-solid fa-xmark mr-1.5"></i>Alertas de fatiga (>4 días seguidos): ${ctx.fatigueCount} (-${ctx.fatigueCount * 10} pts)</div>`);
+        ctx.fatiguedProfs.forEach(p => {
+          missedItems.push({ title: `Fatiga crítica: ${p}`, chosen: `Racha ${ctx.profMaxStreak[p]} días`, correct: '≤4 días consecutivos', note: 'Superar 4 días seguidos incrementa el riesgo de error diagnóstico en RM.' });
+        });
+        items.push(`<div class="text-amber-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Alertas de fatiga (>4 días seguidos): ${ctx.fatigueCount} (-${ctx.fatigueCount * 10} pts)</div>`);
       } else {
-        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>Sin fatiga crítica en el equipo</div>`);
+        items.push(`<div class="text-emerald-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Sin fatiga crítica en el equipo</div>`);
       }
 
       if (ctx.teleradExtra > state.maxTeleradExtra) {
         const over = ctx.teleradExtra - state.maxTeleradExtra;
+        missedItems.push({ title: 'Presupuesto TELERAD excedido', chosen: `${ctx.teleradExtra} usos extra`, correct: `≤${state.maxTeleradExtra} usos extra`, note: 'Prioriza permutas internas antes de escalar a cobertura externa.' });
         score -= over * 10;
-        items.push(`<div class="text-rose-400"><i class="fa-solid fa-xmark mr-1.5"></i>Exceso de presupuesto TELERAD: +${over} (-${over * 10} pts)</div>`);
+        items.push(`<div class="text-rose-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Exceso de presupuesto TELERAD: +${over} (-${over * 10} pts)</div>`);
       } else {
-        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>Presupuesto TELERAD respetado (${ctx.teleradExtra}/${state.mode === 'sandbox' ? '∞' : state.maxTeleradExtra})</div>`);
+        items.push(`<div class="text-emerald-400"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico mr-1.5" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Presupuesto TELERAD respetado (${ctx.teleradExtra}/${state.mode === 'sandbox' ? '∞' : state.maxTeleradExtra})</div>`);
       }
 
       score = Math.max(0, Math.min(100, score));
 
-      let icon = '<i class="fa-solid fa-rotate-right text-rose-400"></i>';
+      let icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-rose-400" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>';
       let label = 'Reintentar • Ajusta los conflictos pendientes';
-      if (score >= 90) { icon = '<i class="fa-solid fa-trophy text-amber-400"></i>'; label = 'Medalla de Oro • Coordinación Sobresaliente'; playSound('win'); }
-      else if (score >= 75) { icon = '<i class="fa-solid fa-medal text-slate-300"></i>'; label = 'Medalla de Plata • Buen Trabajo'; playSound('resolve'); }
-      else if (score >= 60) { icon = '<i class="fa-solid fa-medal text-amber-600"></i>'; label = 'Medalla de Bronce • Aprobado'; playSound('resolve'); }
+      if (score >= 90) { icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-400" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>'; label = 'Medalla de Oro • Coordinación Sobresaliente'; playSound('win'); }
+      else if (score >= 75) { icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-slate-300" aria-hidden="true"><path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2"/><path d="m13 12 5.88-9.8"/><path d="M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/></svg>'; label = 'Medalla de Plata • Buen Trabajo'; playSound('resolve'); }
+      else if (score >= 60) { icon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="rp-ico text-amber-600" aria-hidden="true"><path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><path d="M11 12 5.12 2.2"/><path d="m13 12 5.88-9.8"/><path d="M8 7h8"/><circle cx="12" cy="17" r="5"/><path d="M12 18v-2h-.5"/></svg>'; label = 'Medalla de Bronce • Aprobado'; playSound('resolve'); }
       else { playSound('alert'); }
 
       document.getElementById('resMedalIcon').innerHTML = icon;
@@ -1691,7 +1741,37 @@
       if (typeof state.mode === 'number' && state.mode < 4) nextBtn.classList.remove('hidden');
       else nextBtn.classList.add('hidden');
 
+      const pearl = LEVEL_PEARLS[state.mode] || LEVEL_PEARLS.sandbox;
+      const pearlEl = document.getElementById('resPearl');
+      if (pearlEl) pearlEl.textContent = pearl;
+
+      window._lastGuardiaReview = {
+        title: state.mode === 'sandbox' ? 'Evaluación Simulador Libre' : `Guardia RM · Nivel ${state.mode}`,
+        score,
+        total: 100,
+        accuracy: score / 100,
+        missedItems,
+        pearl,
+        onReplay: () => { closeResultsModal(); resetLevel(); }
+      };
+
+      window.RadPlay?.progress?.recordSession?.('guardia_rm_comando_turnos', {
+        score,
+        total: 100,
+        accuracy: score / 100,
+        won: score >= 60
+      });
+
       document.getElementById('resultsModal').classList.remove('hidden');
+      if (window.RadPlay?.shell?.showReviewModal) {
+        window.RadPlay.shell.showReviewModal(window._lastGuardiaReview);
+      }
+    }
+
+    function openRadPlayReview() {
+      if (window._lastGuardiaReview && window.RadPlay?.shell?.showReviewModal) {
+        window.RadPlay.shell.showReviewModal(window._lastGuardiaReview);
+      }
     }
 
     function closeResultsModal() { document.getElementById('resultsModal').classList.add('hidden'); }
@@ -1778,6 +1858,15 @@
         setTimeout(() => el.remove(), 300);
       }, 3000);
     }
+    window.addEventListener('DOMContentLoaded', () => {
+      window.RadPlay?.shell?.mount?.({
+        gameId: 'guardia_rm_comando_turnos',
+        title: 'Guardia RM: Comando de Turnos',
+        modality: 'Gestión • RM',
+        showElo: false
+      });
+      syncAudioButtons();
+    });
   </script>
 </body>
 </html>

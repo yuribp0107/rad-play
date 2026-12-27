@@ -4,15 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cardio-SPECT Polar Map | 17 Segmentos AHA & Medicina Nuclear</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <!-- Google Fonts Inter & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ea580c'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23fed7aa' stroke-width='5'/%3E%3Cpath d='M32 22v20M22 32h20' stroke='%23f8fafc' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    
     <style>
-        body { font-family: 'Inter', sans-serif; }
-        .mono-console { font-family: 'JetBrains Mono', monospace; }
+        body { font-family: var(--rp-font-sans, Inter, system-ui, sans-serif); }
+        .mono-console { font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
         /* CRT Glow effect for Nuclear Medicine display */
         .spect-screen {
             background: #030712;
@@ -23,12 +25,13 @@
         input[type=range] {
             accent-color: #f97316;
         }
+        body > .rp-topbar { flex-shrink: 0; }
     </style>
 </head>
 <body class="flex flex-col min-h-screen bg-slate-950 text-slate-100 selection:bg-amber-500 selection:text-black">
 
     <!-- HEADER DE LA ESTACIÓN CARDIO-SPECT -->
-    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 sticky top-0 z-50">
+    <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur-md px-4 py-2.5 sticky z-40" style="top: var(--rp-topbar-h, 44px);">
         <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <a href="index.html" class="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition border border-slate-700 flex items-center gap-1.5" title="Volver al Portal Rad-Play">
@@ -50,7 +53,7 @@
             <div class="flex items-center gap-3 font-mono text-xs">
                 <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg">
                     <span class="text-slate-500 block text-[9px] uppercase">ESTUDIO ACTUAL</span>
-                    <span id="case-counter-badge" class="text-amber-400 font-bold">CASO 1 / 6</span>
+                    <span id="case-counter-badge" class="text-amber-400 font-bold">CASO 1 / 10</span>
                 </div>
                 <div class="bg-slate-950 border border-slate-800 px-3 py-1 rounded-lg hidden sm:block">
                     <span class="text-slate-500 block text-[9px] uppercase">PUNTAJE CLÍNICO</span>
@@ -398,12 +401,12 @@
                     osc.stop(this.ctx.currentTime + duration);
                 } catch(e) {}
             }
-            playSuccess() {
+            playSuccess() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; }
                 this.playBeep(523.25, 0.15, 0.12);
                 setTimeout(() => this.playBeep(659.25, 0.15, 0.12), 120);
                 setTimeout(() => this.playBeep(783.99, 0.25, 0.15), 240);
             }
-            playError() {
+            playError() { if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; }
                 this.playBeep(240, 0.25, 0.12);
                 setTimeout(() => this.playBeep(180, 0.35, 0.15), 160);
             }
@@ -554,10 +557,78 @@
                 correctRisk: "VIABILITY_PET",
                 explanation: "¡Criterio clínico avanzado! Defecto severo anterior y apical que en reposo atenúa parcialmente su gravedad pero mantiene hipoperfusión en reposo con FEVI del 32%. Antes de desestimar la revascularización, está indicada una PET con 18F-FDG o RM cardíaca para confirmar viabilidad miocárdica (desajuste perfusión-metabolismo)."
             }
+        ,
+            {
+                id: 7,
+                title: "Caso 7: Dolor torácico atípico con defecto lateral reversible (LCx)",
+                patient: "58 años, Mujer • Dislipidemia + Diabetes tipo 2",
+                history: "Disnea de esfuerzo progresiva de 3 meses. ECG basal inespecífico. Se solicita SPECT 99mTc-MIBI esfuerzo/reposo para valorar territorio lateral.",
+                pedagogicTip: "La arteria circunfleja (LCx) irriga los segmentos laterales basales y medios (5, 6, 11, 12) y lateral apical (16). La normalización en reposo confirma isquemia inducible.",
+                stressScores: { 5: 3, 6: 3, 11: 2, 12: 3, 16: 2, 1: 0, 2: 0, 3: 0, 4: 0, 7: 0, 8: 0, 9: 0, 10: 0, 13: 0, 14: 0, 15: 0, 17: 0 },
+                restScores:   { 5: 0, 6: 0, 11: 0, 12: 0, 16: 0, 1: 0, 2: 0, 3: 0, 4: 0, 7: 0, 8: 0, 9: 0, 10: 0, 13: 0, 14: 0, 15: 0, 17: 0 },
+                efStress: 49,
+                efRest: 60,
+                tidRatio: 1.12,
+                correctVessel: "LCx",
+                correctPattern: "REVERSIBLE_ISCHEMIA",
+                correctRisk: "CORO_URGENT",
+                explanation: "Defecto reversible severo en la pared lateral (segmentos 5, 6, 11, 12, 16; SDS = 13) con caída de FEVI en estrés (60% → 49%). Territorio clásico de la arteria circunfleja (LCx) con indicación de coronariografía."
+            },
+            {
+                id: 8,
+                title: "Caso 8: Infarto inferior previo con cicatriz fija en territorio RCA",
+                patient: "67 años, Varón • IAM inferior hace 4 años",
+                history: "Control de estratificación funcional asintomático bajo tratamiento médico óptimo. Se busca isquemia residual peri-infarto.",
+                pedagogicTip: "Cuando los puntajes de estrés y reposo son idénticamente altos (SDS = 0–1) en segmentos inferiores (3, 4, 9, 10, 15), traduce necrosis/cicatriz fija sin isquemia reversible.",
+                stressScores: { 3: 3, 4: 4, 9: 3, 10: 4, 15: 3, 1: 0, 2: 0, 5: 0, 6: 0, 7: 0, 8: 0, 11: 0, 12: 0, 13: 0, 14: 0, 16: 0, 17: 0 },
+                restScores:   { 3: 3, 4: 4, 9: 3, 10: 4, 15: 3, 1: 0, 2: 0, 5: 0, 6: 0, 7: 0, 8: 0, 11: 0, 12: 0, 13: 0, 14: 0, 16: 0, 17: 0 },
+                efStress: 44,
+                efRest: 45,
+                tidRatio: 1.02,
+                correctVessel: "RCA",
+                correctPattern: "FIXED_INFARCT",
+                correctRisk: "MEDICAL_OPTIMAL",
+                explanation: "Defecto fijo severo inferoseptal e inferior (SRS = SSS = 17, SDS = 0) en territorio de coronaria derecha (RCA), sin isquemia peri-infarto ni TID elevado. Conducta: tratamiento médico óptimo."
+            },
+            {
+                id: 9,
+                title: "Caso 9: Isquemia multivaso severa con dilatación isquémica transitoria (TID)",
+                patient: "72 años, Varón • Angina CF III en reposo ocasional",
+                history: "Múltiples factores de riesgo cardiovascular. Prueba farmacológica con regadenosón suspendida por descenso difuso del segmento ST.",
+                pedagogicTip: "Un TID >1.22 sumado a defectos reversibles en ≥2 territorios coronarios es signo de enfermedad de tronco izquierdo o multivaso de muy alto riesgo.",
+                stressScores: { 1: 3, 2: 2, 7: 3, 8: 2, 13: 3, 4: 3, 10: 3, 15: 2, 5: 2, 11: 3, 12: 2, 17: 3, 3: 0, 6: 1, 9: 0, 14: 1, 16: 1 },
+                restScores:   { 1: 0, 2: 0, 7: 0, 8: 0, 13: 0, 4: 0, 10: 0, 15: 0, 5: 0, 11: 0, 12: 0, 17: 0, 3: 0, 6: 0, 9: 0, 14: 0, 16: 0 },
+                efStress: 34,
+                efRest: 52,
+                tidRatio: 1.32,
+                correctVessel: "MULTIVESSEL",
+                correctPattern: "REVERSIBLE_ISCHEMIA",
+                correctRisk: "CORO_URGENT",
+                explanation: "Isquemia reversible extensa que compromete simultáneamente LAD, RCA y LCx (SSS alto, SDS ≈ SSS) con caída grave de FEVI y TID 1.32 (>1.22). Patrón de alto riesgo multivaso/TCI: coronariografía urgente."
+            },
+            {
+                id: 10,
+                title: "Caso 10: Estudio normal de bajo riesgo en tamizaje preoperatorio",
+                patient: "54 años, Varón • Preoperatorio cirugía ortopédica mayor",
+                history: "Capacidad funcional >6 METs, sin angina típica. SPECT solicitado para descartar isquemia silente antes de prótesis total de cadera.",
+                pedagogicTip: "Un mapa polar homogéneo (SSS <4, SDS = 0) con FEVI conservada y TID normal confiere un excelente pronóstico anual (<1% eventos cardíacos mayores).",
+                stressScores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0 },
+                restScores:   { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0, 13: 0, 14: 0, 15: 0, 16: 0, 17: 0 },
+                efStress: 66,
+                efRest: 64,
+                tidRatio: 0.98,
+                correctVessel: "NORMAL",
+                correctPattern: "NORMAL",
+                correctRisk: "DISCHARGE",
+                explanation: "Perfusión miocárdica completamente normal en estrés y reposo (SSS = 0, SRS = 0, SDS = 0), FEVI >60% con respuesta normal al estrés y TID 0.98. Paciente de bajo riesgo apto para alta/cirugía."
+            }
         ];
 
         // --- 4. ESTADO DE LA APLICACIÓN ---
         let currentCaseIdx = 0;
+        let correctCases = 0;
+        let missedItems = [];
+        let lastPearl = 'En Cardio-SPECT: SDS ≥ 2 indica isquemia reversible; TID >1.22 orienta a enfermedad multivaso o de tronco izquierdo de alto riesgo.';
         let score = 1000;
         let hoveredSegmentId = null;
         let isCinePlaying = false;
@@ -969,7 +1040,12 @@
 
             // Sonido On / Off
             document.getElementById('sound-toggle-btn').addEventListener('click', (e) => {
-                sound.enabled = !sound.enabled;
+                if (window.RadPlay?.audio?.toggleMute) {
+                    sound.enabled = !window.RadPlay.audio.toggleMute();
+                    window.RadPlay?.shell?.refresh?.();
+                } else {
+                    sound.enabled = !sound.enabled;
+                }
                 e.target.textContent = sound.enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF";
                 if (!sound.enabled) sound.stopHeartbeat();
                 else sound.startHeartbeat(75);
@@ -995,7 +1071,12 @@
             const vRisk = reportRisk.value;
 
             if (!vVessel || !vPattern || !vRisk) {
-                alert("Por favor completa los 3 puntos del informe gammagráfico antes de validar.");
+                modalIconBadge.className = "w-12 h-12 rounded-2xl bg-amber-950 border border-amber-500/50 flex items-center justify-center text-amber-400 text-2xl";
+                modalIconBadge.textContent = "📋";
+                modalTitle.textContent = "Informe Incompleto";
+                modalSubtitle.textContent = "Completa los 3 campos AHA/ASNC";
+                modalBody.innerHTML = "<p class='text-slate-300'>Selecciona territorio coronario, patrón de perfusión y conducta antes de validar el dictamen.</p>";
+                feedbackModal.classList.remove('hidden');
                 return;
             }
 
@@ -1005,7 +1086,9 @@
 
             const isAllCorrect = okVessel && okPattern && okRisk;
 
+            lastPearl = c.explanation || lastPearl;
             if (isAllCorrect) {
+                if (!c._solved) { c._solved = true; correctCases += 1; }
                 sound.playSuccess();
                 score += 350;
                 scoreBadge.textContent = `${score} PTS`;
@@ -1023,6 +1106,7 @@
                 btnSubmitReport.classList.add('hidden');
                 btnNextCase.classList.remove('hidden');
             } else {
+                missedItems.push({ title: `Caso ${c.id}: ${c.title}`, chosen: `${vVessel} / ${vPattern} / ${vRisk}`, correct: `${c.correctVessel} / ${c.correctPattern} / ${c.correctRisk}`, note: c.explanation });
                 sound.playError();
                 score = Math.max(0, score - 100);
                 scoreBadge.textContent = `${score} PTS`;
@@ -1052,13 +1136,48 @@
             if (currentCaseIdx < CARDIO_CASES.length - 1) {
                 loadCase(currentCaseIdx + 1);
             } else {
-                alert(`¡Felicitaciones! Has completado con éxito la rotación de Cardiología Nuclear & SPECT. Puntaje final: ${score} PTS.`);
-                loadCase(0);
+                const total = CARDIO_CASES.length;
+                const attempts = correctCases + missedItems.length;
+                const acc = attempts > 0 ? correctCases / attempts : 0;
+                window.RadPlay?.progress?.recordSession?.('cardio_spect_polar_map', {
+                    score: correctCases,
+                    total,
+                    accuracy: acc,
+                    won: correctCases >= 6
+                });
+                const resetRotation = () => {
+                    score = 1000; correctCases = 0; missedItems = [];
+                    CARDIO_CASES.forEach(item => { item._solved = false; });
+                    scoreBadge.textContent = '1,000 PTS';
+                    loadCase(0);
+                };
+                if (window.RadPlay?.shell?.showReviewModal) {
+                    window.RadPlay.shell.showReviewModal({
+                        title: 'Rotación Cardio-SPECT Completada',
+                        score: correctCases,
+                        total,
+                        accuracy: acc,
+                        missedItems,
+                        pearl: lastPearl,
+                        onReplay: resetRotation
+                    });
+                } else {
+                    resetRotation();
+                }
             }
         }
 
         // Inicialización
         window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'cardio_spect_polar_map',
+                title: 'Cardio-SPECT Polar Map',
+                modality: 'Medicina Nuclear • 17 Seg.',
+                showElo: false
+            });
+            sound.enabled = window.RadPlay?.audio?.isMuted ? !window.RadPlay.audio.isMuted() : true;
+            const sBtn = document.getElementById('sound-toggle-btn');
+            if (sBtn) sBtn.textContent = sound.enabled ? "🔊 Sonido: ON" : "🔇 Sonido: OFF";
             setupEventListeners();
             loadCase(0);
         });

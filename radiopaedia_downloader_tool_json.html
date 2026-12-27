@@ -4,7 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Extractor de Casos de Radiopaedia (Reporte JSON)</title>
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d16' stroke='%2310b981' stroke-width='4'/%3E%3Cpath d='M24 18c-5 0-6 3-6 7v3c0 2-2 4-4 4 2 0 4 2 4 4v3c0 4 1 7 6 7M40 18c5 0 6 3 6 7v3c0 2 2 4 4 4-2 0-4 2-4 4v3c0 4-1 7-6 7' fill='none' stroke='%2310b981' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
         :root {
             --background: #090d16;
@@ -46,8 +48,9 @@
         }
     </style>
 </head>
-<body class="min-h-screen p-6 md:p-12 flex flex-col items-center justify-center">
+<body class="min-h-screen flex flex-col">
 
+    <main class="flex-1 w-full p-6 md:p-12 flex flex-col items-center justify-center">
     <div class="w-full max-w-3xl bg-[var(--card)] border border-[var(--border)] rounded-2xl p-8 shadow-2xl">
         
         <!-- Encabezado -->
@@ -93,8 +96,19 @@
         </div>
         
     </div>
+    </main>
 
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script>
+        window.RadPlay?.shell?.mount({
+            gameId: 'radiopaedia_downloader_tool_json',
+            title: 'Extractor de Casos de Radiopaedia (JSON)',
+            modality: 'Herramienta',
+            showElo: false
+        });
+
         function copyCode() {
             const raw = document.getElementById('bookmarklet-link').getAttribute('href');
             const clean = raw.replace(/^javascript:/, '');

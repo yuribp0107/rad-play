@@ -4,19 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Radiology Tycoon | Simulador de Gestión Hospitalaria & Imaging Center</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230284c7'/%3E%3Crect x='14' y='18' width='36' height='32' rx='4' fill='none' stroke='%23e0f2fe' stroke-width='4'/%3E%3Cpath d='M32 25v18M23 34h18' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
-        body {
+body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
             user-select: none;
             overflow-x: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
         /* Scanline retro medical subtle effect */
@@ -69,7 +72,7 @@
 <body class="h-full flex flex-col bg-[#030712] text-slate-100 antialiased selection:bg-cyan-500 selection:text-slate-950">
 
     <!-- TOP HEADER / HUD PRINCIPAL -->
-    <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-xl">
+    <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 sticky z-40 shadow-xl" style="top: var(--rp-topbar-h, 44px);">
         <!-- Logo y Nombre del Hospital -->
         <div class="flex items-center gap-3">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl shadow-lg shadow-cyan-950/50 border border-cyan-400/30">
@@ -139,6 +142,9 @@
             <div class="flex items-center gap-1.5">
                 <button id="btn-sound-toggle" onclick="toggleAudio()" title="Activar/Silenciar Audio" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">
                     🔊
+                </button>
+                <button onclick="openShiftReview()" title="Evaluar Balance del Turno" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold border border-cyan-500/40 transition">
+                    📋 Balance
                 </button>
                 <button onclick="saveGamePrompt()" title="Guardar Progreso" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm border border-slate-700 transition">
                     💾
@@ -415,7 +421,7 @@
         }
 
         function playTone(freq, type = 'sine', duration = 0.15, vol = 0.1) {
-            if (isAudioMuted) return;
+            if (window.RadPlay?.audio?.isMuted ? window.RadPlay.audio.isMuted() : isAudioMuted) return;
             initAudio();
             if (!audioCtx) return;
 
@@ -434,27 +440,37 @@
         }
 
         function sfxCoin() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('bet'); return; }
             playTone(880, 'triangle', 0.08, 0.12);
             setTimeout(() => playTone(1320, 'triangle', 0.14, 0.15), 60);
         }
 
         function sfxScannerHum() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; }
             playTone(180, 'sawtooth', 0.35, 0.08);
             setTimeout(() => playTone(240, 'sine', 0.3, 0.06), 100);
         }
 
         function sfxAlarm() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('alarm'); return; }
             playTone(520, 'square', 0.15, 0.12);
             setTimeout(() => playTone(440, 'square', 0.2, 0.12), 150);
         }
 
         function sfxClick() {
+            if (window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; }
             playTone(400, 'sine', 0.04, 0.04);
         }
 
         function toggleAudio() {
-            isAudioMuted = !isAudioMuted;
-            document.getElementById('btn-sound-toggle').innerText = isAudioMuted ? '🔇' : '🔊';
+            if (window.RadPlay?.audio?.toggleMute) {
+                isAudioMuted = window.RadPlay.audio.toggleMute();
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                isAudioMuted = !isAudioMuted;
+            }
+            const btn = document.getElementById('btn-sound-toggle');
+            if (btn) btn.innerText = isAudioMuted ? '🔇' : '🔊';
             showToast(isAudioMuted ? 'Audio silenciado' : 'Audio activado', isAudioMuted ? '🔇' : '🔊');
         }
 
@@ -570,18 +586,26 @@
         ];
 
         const PATIENT_DIAGNOSES = [
-            { name: 'Sospecha de Neumonía Lobar', modality: 'RX', urgency: 'Normal', payMult: 1.0 },
-            { name: 'Fractura de Tobillo por Caída', modality: 'RX', urgency: 'Normal', payMult: 1.0 },
-            { name: 'Cólico Biliar Agudo', modality: 'ECO', urgency: 'Preferente', payMult: 1.2 },
-            { name: 'Trombosis Venosa Profunda (TVP)', modality: 'ECO', urgency: 'Preferente', payMult: 1.3 },
-            { name: 'Screening Mamario BI-RADS', modality: 'MAMMO', urgency: 'Normal', payMult: 1.1 },
-            { name: 'CÓDIGO ACV: Isquemia Cerebral', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.2 },
-            { name: 'Politrauma por Accidente Vehicular', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.0 },
-            { name: 'AngioTC: Sospecha de TEP Masivo', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.4 },
-            { name: 'Rotura de Menisco en Atleta', modality: 'RM', urgency: 'Normal', payMult: 1.1 },
-            { name: 'Hernia Discal Lumbar L5-S1', modality: 'RM', urgency: 'Normal', payMult: 1.1 },
-            { name: 'Trombectomía Mecánica Cerebral', modality: 'ANGIO', urgency: 'CRÍTICO', payMult: 2.8 }
+            { name: 'Sospecha de Neumonía Lobar', modality: 'RX', urgency: 'Normal', payMult: 1.0, pearl: 'En RX de tórax PA+Lateral, el broncograma aéreo y el signo de la silueta localizan el lóbulo afectado.' },
+            { name: 'Fractura de Tobillo por Caída', modality: 'RX', urgency: 'Normal', payMult: 1.0, pearl: 'Aplica las reglas de Ottawa antes de irradiar; proyecta AP, lateral y mortaja (rotación interna 15°).' },
+            { name: 'Cólico Biliar Agudo', modality: 'ECO', urgency: 'Preferente', payMult: 1.2, pearl: 'La ecografía es de elección inicial: pared vesicular >3 mm, líquido pericolecístico y signo de Murphy ecográfico.' },
+            { name: 'Trombosis Venosa Profunda (TVP)', modality: 'ECO', urgency: 'Preferente', payMult: 1.3, pearl: 'El criterio primario de TVP es la falta de compresibilidad venosa con el transductor lineal.' },
+            { name: 'Screening Mamario BI-RADS', modality: 'MAMMO', urgency: 'Normal', payMult: 1.1, pearl: 'La tomosíntesis 3D reduce superposición fibroglandular y mejora la detección de distorsiones arquitecturales.' },
+            { name: 'CÓDIGO ACV: Isquemia Cerebral', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.2, pearl: 'La TC sin contraste primero descarta hemorragia intracraneal; tiempo puerta-TC ideal <20 minutos.' },
+            { name: 'Politrauma por Accidente Vehicular', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.0, pearl: 'El protocolo pan-TC con contraste en fase arterial/portal identifica lesiones vasculares y vísceras sólidas.' },
+            { name: 'AngioTC: Sospecha de TEP Masivo', modality: 'TC', urgency: 'CRÍTICO', payMult: 2.4, pearl: 'Evalúa relación VD/VI >1 como marcador de sobrecarga ventricular derecha y riesgo hemodinámico.' },
+            { name: 'Rotura de Menisco en Atleta', modality: 'RM', urgency: 'Normal', payMult: 1.1, pearl: 'En DP con supresión grasa, la línea hiperintensa que contacta la superficie articular define rotura meniscal grado 3.' },
+            { name: 'Hernia Discal Lumbar L5-S1', modality: 'RM', urgency: 'Normal', payMult: 1.1, pearl: 'Una hernia posterolateral L5-S1 suele comprimir la raíz emergente S1 dentro del receso lateral.' },
+            { name: 'Trombectomía Mecánica Cerebral', modality: 'ANGIO', urgency: 'CRÍTICO', payMult: 2.8, pearl: 'La oclusión de gran vaso (M1/carótida interna) con penumbra salvable es indicación de reperfusión endovascular.' },
+            { name: 'Sospecha de Apendicitis en Gestante', modality: 'ECO', urgency: 'Preferente', payMult: 1.3, pearl: 'En embarazo, ecografía primero y RM sin gadolinio si no es concluyente, evitando radiación ionizante fetal.' }
         ];
+
+        const sessionMetrics = {
+            eventsTotal: 0,
+            eventsCorrect: 0,
+            missedItems: [],
+            lastPearl: 'Priorizar casos CRÍTICO (Código ACV, TEP, politrauma) y mantener los equipos calibrados eleva la seguridad clínica y la rentabilidad del servicio.'
+        };
 
         // ==========================================
         // ESTADO GLOBAL DEL JUEGO
@@ -727,6 +751,13 @@
             // Nivel del hospital basado en pacientes y reputación
             checkHospitalLevelUp();
 
+            const dayAcc = sessionMetrics.eventsTotal > 0 ? sessionMetrics.eventsCorrect / sessionMetrics.eventsTotal : Math.min(1, gameState.reputation / 100);
+            window.RadPlay?.progress?.recordSession?.('radiology_tycoon_manager', {
+                score: gameState.patientsServed,
+                total: Math.max(gameState.patientsServed, 10),
+                accuracy: dayAcc,
+                won: gameState.reputation >= 60
+            });
             sfxCoin();
             showToast(`¡Comienza el Día ${gameState.day}!`, '☀️');
         }
@@ -793,7 +824,8 @@
             gameState.reputation = Math.min(100, gameState.reputation + repGain);
 
             sfxScannerHum();
-            addLog(`Examen de ${equipment.modality} (${patient.diagnosis}) completado. Ingreso: +$${finalRevenue}`, 'success');
+            if (patient.pearl) sessionMetrics.lastPearl = patient.pearl;
+            addLog(`Examen de ${equipment.modality} (${patient.diagnosis}) completado. Ingreso: +${finalRevenue}`, 'success');
         }
 
         function triggerHourlyPatientArrival() {
@@ -813,6 +845,7 @@
                         modality: diag.modality,
                         urgency: diag.urgency,
                         payMult: isVip ? diag.payMult * 1.5 : diag.payMult,
+                        pearl: diag.pearl || '',
                         waitTimeMin: 0
                     };
 
@@ -959,9 +992,11 @@
                     title: '¡Alerta de Objeto Metálico en Zona IV!',
                     icon: '🧲',
                     desc: 'Un auxiliar de traslado se aproxima al Resonador 1.5T portando un cilindro de oxígeno con base ferromagnética. ¿Cómo actúas?',
+                    pearl: 'Los cilindros ferromagnéticos sufren aceleración parabólica al cruzar la línea de 5 Gauss (efecto misil).',
                     options: [
                         {
                             text: 'Bloquear puerta y realizar escaneo con detector Ferroguard',
+                            correct: true,
                             action: () => {
                                 showToast('Protocolo de seguridad impecable. Se evitó el efecto misil.', '🛡️');
                                 gameState.reputation = Math.min(100, gameState.reputation + 4);
@@ -970,12 +1005,14 @@
                         },
                         {
                             text: 'Permitir paso rápido confiando en que no se acercará al gantry',
+                            correct: false,
+                            correctText: 'Bloquear puerta y realizar escaneo con detector Ferroguard',
                             action: () => {
                                 sfxAlarm();
                                 const damage = 14000;
                                 gameState.funds = Math.max(0, gameState.funds - damage);
                                 gameState.reputation = Math.max(10, gameState.reputation - 15);
-                                showToast(`¡Efecto misil! El cilindro impactó el magneto (-$${damage}).`, '💥');
+                                showToast(`¡Efecto misil! El cilindro impactó el magneto (-${damage}).`, '💥');
                                 addLog('INCIDENTE GRAVE: Cilindro atraído por el magneto. Reparación costosa.', 'expense');
                             }
                         }
@@ -985,14 +1022,28 @@
                     title: 'Inspección de la Autoridad Sanitaria (SEREMI)',
                     icon: '📋',
                     desc: 'Inspectores de protección radiológica auditan dosímetros personales, delantales plomados y bitácoras de dosis de los tomógrafos.',
+                    pearl: 'Los controles periódicos de CTDIvol/DLP y la dosimetría personal aseguran cumplimiento estricto del principio ALARA.',
                     options: [
                         {
                             text: 'Presentar registros de calibración física y dosis ALARA',
+                            correct: true,
                             action: () => {
                                 showToast('¡Auditoría aprobada con felicitaciones!', '🌟');
                                 gameState.funds += 5000;
                                 gameState.reputation = Math.min(100, gameState.reputation + 5);
                                 addLog('Auditoría Sanitaria: Informe impecable. Bonificación de $5,000 otorgada.', 'success');
+                            }
+                        },
+                        {
+                            text: 'Postergar la entrega por no contar con bitácoras actualizadas',
+                            correct: false,
+                            correctText: 'Presentar registros de calibración física y dosis ALARA',
+                            action: () => {
+                                sfxAlarm();
+                                gameState.funds = Math.max(0, gameState.funds - 6000);
+                                gameState.reputation = Math.max(10, gameState.reputation - 8);
+                                showToast('Multa regulatoria por trazabilidad incompleta (-$6,000).', '⚠️');
+                                addLog('Auditoría Sanitaria: Observación grave y sanción administrativa.', 'expense');
                             }
                         }
                     ]
@@ -1000,13 +1051,114 @@
                 {
                     title: 'Sospecha de Reacción Adversa al Contraste Yodado',
                     icon: '⚠️',
-                    desc: 'Un paciente en sala de TC presenta eritema y prurito tras inyección de contraste intravenoso.',
+                    desc: 'Un paciente en sala de TC presenta urticaria generalizada, disfonía e hipotensión tras contraste IV.',
+                    pearl: 'En anafilaxia por contraste (disfonía + hipotensión), la adrenalina IM es el tratamiento de primera línea inmediato.',
                     options: [
                         {
-                            text: 'Pausar inyección, administrar antihistamínicos y oxigenoterapia',
+                            text: 'Suspender inyección, activar código y administrar adrenalina IM + O2',
+                            correct: true,
                             action: () => {
-                                showToast('Reacción leve controlada eficazmente por enfermería.', '🩺');
-                                addLog('Urgencias: Reacción alérgica tratada a tiempo sin secuelas.', 'info');
+                                showToast('Reacción severa controlada a tiempo por el equipo.', '🩺');
+                                gameState.reputation = Math.min(100, gameState.reputation + 3);
+                                addLog('Urgencias: Anafilaxia por contraste tratada con adrenalina IM sin secuelas.', 'success');
+                            }
+                        },
+                        {
+                            text: 'Solo observar 30 minutos esperando remisión espontánea',
+                            correct: false,
+                            correctText: 'Suspender inyección, activar código y administrar adrenalina IM + O2',
+                            action: () => {
+                                sfxAlarm();
+                                gameState.funds = Math.max(0, gameState.funds - 8000);
+                                gameState.reputation = Math.max(10, gameState.reputation - 12);
+                                showToast('Escalación tardía a UCI por broncoespasmo severo.', '🚨');
+                                addLog('INCIDENTE: Retraso en administración de adrenalina ante reacción severa.', 'expense');
+                            }
+                        }
+                    ]
+                },
+                {
+                    title: 'Optimización ALARA en TC Pediátrico',
+                    icon: '👶',
+                    desc: 'Un niño de 4 años (16 kg) requiere TC de encéfalo por TEC. La consola propone el protocolo estándar de adulto.',
+                    pearl: 'Los tejidos pediátricos son más radiosensibles: siempre ajustar kVp/mAs por peso o talla (campaña Image Gently).',
+                    options: [
+                        {
+                            text: 'Seleccionar protocolo pediátrico ajustado por peso (menor kVp/mAs)',
+                            correct: true,
+                            action: () => {
+                                showToast('Dosis reducida >60% manteniendo calidad diagnóstica.', '🛡️');
+                                gameState.reputation = Math.min(100, gameState.reputation + 4);
+                                addLog('ALARA Pediátrico: Protocolo ajustado por peso aplicado correctamente.', 'success');
+                            }
+                        },
+                        {
+                            text: 'Ejecutar protocolo adulto para ahorrar tiempo de consola',
+                            correct: false,
+                            correctText: 'Seleccionar protocolo pediátrico ajustado por peso (menor kVp/mAs)',
+                            action: () => {
+                                sfxAlarm();
+                                gameState.reputation = Math.max(10, gameState.reputation - 10);
+                                showToast('Sobreexposición innecesaria reportada por comité de calidad.', '⚠️');
+                                addLog('ALARA: Desviación de dosis en paciente pediátrico.', 'expense');
+                            }
+                        }
+                    ]
+                },
+                {
+                    title: 'Extravasación de Contraste en Fosa Antecubital',
+                    icon: '💉',
+                    desc: 'Durante un AngioTC con bomba a 4 ml/s se extravasan 50 ml de yodo con edema tenso y dolor local.',
+                    pearl: 'Ante extravasación: detener infusión, elevar extremidad, frío local y vigilar signos de síndrome compartimental.',
+                    options: [
+                        {
+                            text: 'Detener inyección, elevar brazo, compresas frías y documentar volumen',
+                            correct: true,
+                            action: () => {
+                                showToast('Manejo estandarizado de extravasación sin complicaciones.', '🩺');
+                                gameState.reputation = Math.min(100, gameState.reputation + 2);
+                                addLog('Enfermería: Extravasación tratada y documentada en ficha clínica.', 'info');
+                            }
+                        },
+                        {
+                            text: 'Aplicar calor húmedo inmediato y dar de alta sin control',
+                            correct: false,
+                            correctText: 'Detener inyección, elevar brazo, compresas frías y documentar volumen',
+                            action: () => {
+                                sfxAlarm();
+                                gameState.funds = Math.max(0, gameState.funds - 4500);
+                                gameState.reputation = Math.max(10, gameState.reputation - 8);
+                                showToast('Riesgo de lesión tisular y reingreso a urgencias.', '⚠️');
+                                addLog('INCIDENTE: Seguimiento inadecuado tras extravasación de contraste.', 'expense');
+                            }
+                        }
+                    ]
+                },
+                {
+                    title: 'Solicitud de TC con Contraste en eGFR Crítico',
+                    icon: '🧪',
+                    desc: 'Paciente diabético con eGFR de 24 ml/min/1.73 m² solicita estudio abdominal contrastado programable.',
+                    pearl: 'Con eGFR <30 ml/min evaluar alternativas sin yodo (ECO/RM) o hidratación IV profiláctica si el beneficio supera el riesgo.',
+                    options: [
+                        {
+                            text: 'Discutir alternativa sin yodo (RM/ECO) o hidratación IV si es imprescindible',
+                            correct: true,
+                            action: () => {
+                                showToast('Seguridad renal priorizada en consenso con médico tratante.', '🛡️');
+                                gameState.reputation = Math.min(100, gameState.reputation + 3);
+                                addLog('Nefroprotección: Estudio optimizado evitando injuria renal aguda.', 'success');
+                            }
+                        },
+                        {
+                            text: 'Administrar doble bolo de yodo sin hidratación ni evaluación médica',
+                            correct: false,
+                            correctText: 'Discutir alternativa sin yodo (RM/ECO) o hidratación IV si es imprescindible',
+                            action: () => {
+                                sfxAlarm();
+                                gameState.funds = Math.max(0, gameState.funds - 7000);
+                                gameState.reputation = Math.max(10, gameState.reputation - 10);
+                                showToast('Injuria renal aguda asociada a contraste (-$7,000).', '⚠️');
+                                addLog('INCIDENTE: Evento adverso renal evitable en sala de TC.', 'expense');
                             }
                         }
                     ]
@@ -1034,7 +1186,22 @@
                 btn.innerHTML = `<span>${opt.text}</span> <span class="text-cyan-400">➔</span>`;
                 btn.onclick = () => {
                     closeIncidentModal();
+                    sessionMetrics.eventsTotal += 1;
+                    if (ev.pearl) sessionMetrics.lastPearl = ev.pearl;
+                    if (opt.correct === false) {
+                        sessionMetrics.missedItems.push({
+                            title: ev.title,
+                            chosen: opt.text,
+                            correct: opt.correctText || 'Protocolo de seguridad estándar',
+                            note: ev.pearl || ''
+                        });
+                        if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('wrong');
+                    } else {
+                        sessionMetrics.eventsCorrect += 1;
+                        if (window.RadPlay?.audio?.play) window.RadPlay.audio.play('correct');
+                    }
                     opt.action();
+                    if (ev.pearl) addLog('Perla clínica: ' + ev.pearl, 'info');
                     setGameSpeed(1);
                     renderHUD();
                 };
@@ -1421,10 +1588,47 @@
             } catch (e) {}
         }
 
+        function openShiftReview() {
+            sfxClick();
+            const total = Math.max(sessionMetrics.eventsTotal, 1);
+            const acc = sessionMetrics.eventsTotal > 0
+                ? sessionMetrics.eventsCorrect / sessionMetrics.eventsTotal
+                : Math.min(1, gameState.reputation / 100);
+            const review = {
+                title: `Balance del Servicio · Día ${gameState.day}`,
+                score: gameState.patientsServed,
+                total: Math.max(gameState.patientsServed, 10),
+                accuracy: acc,
+                missedItems: sessionMetrics.missedItems,
+                pearl: sessionMetrics.lastPearl,
+                onReplay: () => { setGameSpeed(1); }
+            };
+            window.RadPlay?.progress?.recordSession?.('radiology_tycoon_manager', {
+                score: gameState.patientsServed,
+                total: Math.max(gameState.patientsServed, 10),
+                accuracy: acc,
+                won: gameState.reputation >= 60 && sessionMetrics.missedItems.length === 0
+            });
+            if (window.RadPlay?.shell?.showReviewModal) {
+                window.RadPlay.shell.showReviewModal(review);
+            } else {
+                showToast(`Pacientes: ${gameState.patientsServed} | Reputación: ${gameState.reputation}% | ${sessionMetrics.lastPearl}`, '📋');
+            }
+        }
+
         // ==========================================
         // INICIALIZACIÓN
         // ==========================================
         window.addEventListener('DOMContentLoaded', () => {
+            window.RadPlay?.shell?.mount?.({
+                gameId: 'radiology_tycoon_manager',
+                title: 'Radiology Tycoon',
+                modality: 'Gestión • Multi-Modalidad',
+                showElo: false
+            });
+            isAudioMuted = window.RadPlay?.audio?.isMuted ? window.RadPlay.audio.isMuted() : false;
+            const soundBtn = document.getElementById('btn-sound-toggle');
+            if (soundBtn) soundBtn.innerText = isAudioMuted ? '🔇' : '🔊';
             loadGame();
             renderHUD();
             renderRooms();
