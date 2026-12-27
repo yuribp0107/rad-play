@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memorice de Radiografías y Proyecciones | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #060a12;
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 3D Card Flip Mechanics */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .card-inner {
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card-shell:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 3px;
+      border-radius: 0.75rem;
+    }
+
+    /* Subtle collimation crosshatch on card backs */
+    .rx-back-grid {
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.06) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Negatoscope subtle glow for projection vector diagrams */
+    .negatoscope-surface {
+      background: radial-gradient(circle at 50% 42%, #111c2d 0%, #05080f 80%);
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .modal-pop {
+      animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .card-inner {
+        transition-duration: 0.01ms;
+      }
+      .modal-pop {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#060a12] text-slate-100 antialiased">
+
+  <!-- Barra superior de navegación (3 zonas limpias) -->
+  <header class="sticky top-0 z-30 bg-[#080d18]/95 backdrop-blur-md border-b border-slate-800/90 px-4 md:px-8 py-3">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-4 sm:gap-8">
+      <!-- Zona 1: Regreso al Hub + Marca -->
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="index.html" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-200 hover:text-sky-300 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0" title="Volver al Hub de Rad-Play">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>Hub</span>
+        </a>
+        <span class="text-sm sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+          Memorice de Radiografías
+        </span>
+      </div>
+
+      <!-- Zona 2: Enlaces de navegación limpia -->
+      <nav class="hidden md:flex items-center gap-6 text-xs sm:text-sm font-medium text-slate-400">
+        <a href="memorice_tomografia.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Memorice TC</a>
+        <a href="memorice_resonancia.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Memorice RM</a>
+        <a href="chest_silhouette_solver.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Tórax Felson</a>
+        <a href="rad_pinball_cyclotron.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Física Rayos X</a>
+      </nav>
+
+      <!-- Zona 3: Acción principal + Audio -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-audio" type="button" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-300 hover:text-sky-300 transition-colors" title="Activar o silenciar sonido" aria-label="Activar o silenciar sonido">
+          <svg id="icon-audio-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="icon-audio-off" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="22" x2="16" y1="9" y2="15"/>
+            <line x1="16" x2="22" y1="9" y2="15"/>
+          </svg>
+        </button>
+        <button id="btn-restart" type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+          <span>Reiniciar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-7 flex flex-col">
+    <section class="relative w-full bg-[#0d1424] border border-slate-800 rounded-2xl p-4 sm:p-6 md:p-8 shadow-2xl flex flex-col gap-5">
+
+      <!-- Encabezado del juego + Selector de Modo y Mazo -->
+      <div class="flex flex-col gap-4 pb-4 border-b border-slate-800/90">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="space-y-1">
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+              Memorice de Radiografías y Proyecciones
+            </h1>
+            <p id="mode-helper-text" class="text-xs sm:text-sm text-slate-400">
+              Reconoce placas de tórax, mano, cráneo, abdomen y proyecciones radiológicas clave antes de que termine el tiempo.
+            </p>
+          </div>
+
+          <!-- HUD de Nivel, Reloj, Evaluadas y Pares -->
+          <div class="flex flex-wrap items-center gap-3 sm:gap-5 bg-[#070c17] border border-slate-800 rounded-xl px-4 py-2.5 shrink-0">
+            <div class="flex items-center gap-2">
+              <label for="difficulty-select" class="text-xs font-semibold text-slate-400 whitespace-nowrap">Nivel</label>
+              <select id="difficulty-select" class="bg-slate-900 text-sky-300 font-semibold text-xs sm:text-sm border border-slate-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-sky-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <option value="basico">Básico</option>
+                <option value="medio">Medio</option>
+                <option value="dificil">Difícil</option>
+                <option value="experto">Experto</option>
+                <option value="profecerda">Profecerda</option>
+              </select>
+            </div>
+
+            <div class="hidden sm:block w-px h-6 bg-slate-800" aria-hidden="true"></div>
+
+            <div id="timer-box" class="flex items-center gap-2 px-2.5 py-1 rounded-lg transition-colors text-sky-200">
+              <svg id="timer-icon" class="w-4 h-4 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span id="timer-display" class="font-mono-num text-sm sm:text-base font-bold">01:30</span>
+              <span id="timer-warning-label" class="hidden text-[11px] font-bold text-red-400">¡Rápido!</span>
+            </div>
+
+            <div class="hidden sm:block w-px h-6 bg-slate-800" aria-hidden="true"></div>
+
+            <div class="flex items-center gap-3 text-xs sm:text-sm text-slate-300 font-medium">
+              <span class="whitespace-nowrap">
+                Evaluadas: <strong id="moves-display" class="font-mono-num text-sky-400 font-bold">0</strong>
+              </span>
+              <span class="text-slate-600" aria-hidden="true">·</span>
+              <span class="whitespace-nowrap">
+                Pares: <strong id="pairs-display" class="font-mono-num text-emerald-400 font-bold">0 / 6</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de herramientas: Mazo y Modo de Emparejamiento -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Selector de Mazo -->
+          <div class="inline-flex items-center gap-1 p-1 bg-[#070c17] border border-slate-800 rounded-xl overflow-x-auto" role="group" aria-label="Seleccionar mazo de radiografías">
+            <button type="button" data-deck="hd" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 bg-sky-500 text-slate-950">
+              Placas HD (6 pares)
+            </button>
+            <button type="button" data-deck="projections" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+              Proyecciones Especiales (6 pares)
+            </button>
+            <button type="button" data-deck="full" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+              Completo (12 pares)
+            </button>
+          </div>
+
+          <!-- Selector de Modo -->
+          <div class="inline-flex items-center gap-1 p-1 bg-[#070c17] border border-slate-800 rounded-xl self-start sm:self-auto" role="group" aria-label="Seleccionar modo de juego">
+            <button type="button" data-mode="classic" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 bg-amber-400 text-slate-950">
+              Clásico (Imagen ↔ Imagen)
+            </button>
+            <button type="button" data-mode="technical" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+              Desafío (Placa ↔ Proyección)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cuadrícula de cartas -->
+      <div id="cards-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-3 lg:gap-4 perspective-1000" role="grid" aria-label="Tablero de Memorice de Radiografías">
+        <!-- Inyectado dinámicamente -->
+      </div>
+
+      <!-- Ficha técnica del último par encontrado + Mejor marca -->
+      <div class="pt-4 border-t border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 16v-4"/>
+            <path d="M12 8h.01"/>
+          </svg>
+          <p id="clinical-pearl" class="text-slate-300 leading-relaxed">
+            Haz clic en una carta para comenzar el temporizador. En modo <strong class="text-amber-300">Desafío</strong> emparejas la placa sin etiqueta con su ficha técnica de proyección y rayo central.
+          </p>
+        </div>
+        <div id="best-record-display" class="text-xs font-mono-num text-slate-400 whitespace-nowrap shrink-0">
+          Mejor marca: —
+        </div>
+      </div>
+
+      <!-- Overlay de Victoria -->
+      <div id="win-overlay" class="hidden absolute inset-0 z-20 bg-[#060a12]/95 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 text-center modal-pop">
+        <svg class="w-16 h-16 sm:w-20 sm:h-20 text-emerald-400 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+          <path d="M4 22h16"/>
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+        </svg>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-3">¡Estudio radiográfico completado!</h2>
+
+        <div class="bg-[#0d1424] border border-slate-700/90 rounded-xl px-6 py-4 mb-5 w-full max-w-sm space-y-1.5">
+          <p class="text-sm sm:text-base text-slate-300">
+            Nivel: <strong id="win-level" class="text-white font-bold">Básico</strong> · <span id="win-deck-label" class="text-sky-300">Placas HD</span>
+          </p>
+          <p class="text-sm sm:text-base text-slate-300">
+            Tiempo sobrante: <strong id="win-time" class="font-mono-num text-emerald-400 font-bold text-lg">00:00</strong>
+          </p>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Evaluadas: <strong id="win-moves" class="font-mono-num text-sky-300 font-semibold">0</strong>
+          </p>
+        </div>
+
+        <p id="win-message" class="max-w-md text-sm sm:text-base text-sky-100 leading-relaxed mb-7"></p>
+
+        <div class="flex flex-col sm:flex-row items-center gap-3">
+          <button id="btn-win-repeat" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm sm:text-base transition-colors whitespace-nowrap">
+            <span>Repetir Nivel</span>
+          </button>
+          <button id="btn-win-next" type="button" class="hidden inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm sm:text-base transition-colors whitespace-nowrap">
+            <span>Subir de Nivel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Overlay de Tiempo Agotado -->
+      <div id="gameover-overlay" class="hidden absolute inset-0 z-20 bg-[#060a12]/95 backdrop-blur-md rounded-2xl border-2 border-red-500/40 flex flex-col items-center justify-center p-6 text-center modal-pop">
+        <svg class="w-16 h-16 sm:w-20 sm:h-20 text-red-500 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 2h4"/>
+          <path d="m14 14-3.5-3.5"/>
+          <path d="M7.4 7.4 5.6 5.6"/>
+          <path d="m16.6 7.4 1.8-1.8"/>
+          <path d="M4.34 4.34A10 10 0 0 0 22 17.66"/>
+          <path d="M21.11 21.11A10 10 0 0 0 2.89 2.89"/>
+          <path d="m2 2 20 20"/>
+        </svg>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-3">¡Tiempo Agotado!</h2>
+
+        <div class="bg-[#0d1424] border border-slate-700/90 rounded-xl px-6 py-4 mb-5 w-full max-w-sm space-y-1.5">
+          <p class="text-sm sm:text-base text-slate-300">
+            Nivel: <strong id="gameover-level" class="text-white font-bold">Básico</strong>
+          </p>
+          <p class="text-sm sm:text-base text-slate-300">
+            Pares logrados: <strong id="gameover-pairs" class="font-mono-num text-sky-400 font-bold">0 / 6</strong>
+          </p>
+        </div>
+
+        <p class="max-w-md text-sm sm:text-base text-slate-300 italic leading-relaxed mb-7">
+          "El dominio de las proyecciones y la lectura radiográfica se entrena con constancia. Revisa cada incidencia y vuelve a intentarlo."
+        </p>
+
+        <button id="btn-gameover-retry" type="button" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm sm:text-base transition-colors whitespace-nowrap">
+          <span>Sigue Entrenando</span>
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    // Niveles de dificultad (tiempos adaptados para 6 pares y 12 pares)
+    const DIFFICULTIES = {
+      basico: { name: 'Básico', time6: 90, time12: 180 },
+      medio: { name: 'Medio', time6: 60, time12: 120 },
+      dificil: { name: 'Difícil', time6: 45, time12: 90 },
+      experto: { name: 'Experto', time6: 30, time12: 60 },
+      profecerda: { name: 'Profecerda', time6: 20, time12: 45 },
+    };
+    const DIFFICULTY_KEYS = Object.keys(DIFFICULTIES);
+
+    const DECK_LABELS = {
+      hd: 'Placas HD',
+      projections: 'Proyecciones Especiales',
+      full: 'Completo',
+    };
+
+    // 6 placas radiográficas HD generadas + 6 proyecciones radiológicas especiales vectoriales de alta precisión
+    const RX_DATABASE = [
+      // --- MAZO HD (6 placas radiográficas diagnósticas reales) ---
+      {
+        id: 'rx_torax_pa',
+        deck: 'hd',
+        name: 'Tórax PA',
+        region: 'Tórax',
+        projection: 'Posteroanterior (PA)',
+        centralRay: 'RC perpendicular a T7 · DFRI 180 cm',
+        criteria: 'Inspiración profunda (9–10 arcos costales posteriores) y clavículas equidistantes.',
+        imageUrl: '/src/assets/images/rx_torax_pa_1797550908198.jpg',
+        marker: 'I',
+      },
+      {
+        id: 'rx_mano_pa',
+        deck: 'hd',
+        name: 'Mano PA',
+        region: 'Extremidad Superior',
+        projection: 'Posteroanterior (PA)',
+        centralRay: 'RC perpendicular a 3.ª articulación MCF',
+        criteria: 'Dedos ligeramente separados sin rotación; incluye carpo y muñeca distal.',
+        imageUrl: '/src/assets/images/rx_mano_pa_1797550907919.jpg',
+        marker: 'D',
+      },
+      {
+        id: 'rx_craneo_lat',
+        deck: 'hd',
+        name: 'Cráneo Lateral',
+        region: 'Cráneo',
+        projection: 'Lateral estricto (Perfil)',
+        centralRay: 'RC 5 cm superior al CAE',
+        criteria: 'Silla turca de perfil y superposición de techos orbitarios y ramas mandibulares.',
+        imageUrl: '/src/assets/images/rx_craneo_lat_1797550908114.jpg',
+        marker: 'I',
+      },
+      {
+        id: 'rx_abdomen_ap',
+        deck: 'hd',
+        name: 'Abdomen Simple AP',
+        region: 'Abdomen',
+        projection: 'Anteroposterior (Supino)',
+        centralRay: 'RC perpendicular a crestas ilíacas (L4)',
+        criteria: 'Incluye desde hemidiafragmas hasta sínfisis púbica; evalúa distribución de gas y psoas.',
+        imageUrl: '/src/assets/images/rx_abdomen_ap_1797550908837.jpg',
+        marker: 'D',
+      },
+      {
+        id: 'rx_waters_spn',
+        deck: 'hd',
+        name: 'Proyección de Waters',
+        region: 'Senos Paranasales',
+        projection: 'Occipitomentoniana (PA)',
+        centralRay: 'RC perpendicular emergiendo en acantión · LOM 37°',
+        criteria: 'Peñascos proyectados bajo el piso de los senos maxilares para despejar cavidades.',
+        imageUrl: '/src/assets/images/rx_waters_spn_1797550908648.jpg',
+        marker: 'D',
+      },
+      {
+        id: 'rx_hombro_ap',
+        deck: 'hd',
+        name: 'Hombro AP (Rot. Ext.)',
+        region: 'Cintura Escapular',
+        projection: 'AP Rotación Externa',
+        centralRay: 'RC perpendicular 2,5 cm bajo apófisis coracoides',
+        criteria: 'Troquíter (tubérculo mayor) de perfil lateral y cabeza humeral despejada.',
+        imageUrl: '/src/assets/images/rx_hombro_ap_1797550910400.jpg',
+        marker: 'D',
+      },
+
+      // --- MAZO PROYECCIONES ESPECIALES (6 radiografías reales de proyecciones especiales) ---
+      {
+        id: 'proj_towne',
+        deck: 'projections',
+        name: 'Proyección de Towne',
+        region: 'Cráneo / Occipital',
+        projection: 'AP Axial · 30° Caudal',
+        centralRay: 'RC 30° caudal a LOM (37° a LIOM) · 6 cm sobre glabela',
+        criteria: 'Visualiza hueso occipital, agujero magno, dorso selar y peñascos simétricos.',
+        imageUrl: '/src/assets/images/proj_towne.jpg',
+        svgType: 'towne',
+        angleLabel: '30° Caudal',
+      },
+      {
+        id: 'proj_torax_lat',
+        deck: 'projections',
+        name: 'Tórax Lateral Izq.',
+        region: 'Tórax',
+        projection: 'Lateral Izquierdo · 180 cm',
+        centralRay: 'RC perpendicular a T7 en línea medioaxilar',
+        criteria: 'Esternón de perfil, espacio retroesternal libre y arcos costales posteriores superpuestos.',
+        imageUrl: '/src/assets/images/proj_torax_lat.jpg',
+        svgType: 'torax_lat',
+        angleLabel: '90° Lateral',
+      },
+      {
+        id: 'proj_mano_oblicua',
+        deck: 'projections',
+        name: 'Mano Oblicua 45°',
+        region: 'Extremidad Superior',
+        projection: 'PA Oblicua 45° (Abanico)',
+        centralRay: 'RC perpendicular a 3.ª articulación MCF',
+        criteria: 'Despeja metacarpianos 3.°–5.° y articulaciones interfalángicas sin superposición.',
+        imageUrl: '/src/assets/images/proj_mano_oblicua.jpg',
+        svgType: 'mano_oblicua',
+        angleLabel: '45° Oblicua',
+      },
+      {
+        id: 'proj_cervical_lat',
+        deck: 'projections',
+        name: 'Col. Cervical Lateral',
+        region: 'Columna Cervical',
+        projection: 'Lateral Bipedestación · 180 cm',
+        centralRay: 'RC horizontal dirigido a C4',
+        criteria: 'Hombros descendidos para visualizar de C1 hasta la unión cervicotorácica C7–T1.',
+        imageUrl: '/src/assets/images/proj_cervical_lat.jpg',
+        svgType: 'cervical_lat',
+        angleLabel: 'C1–C7/T1',
+      },
+      {
+        id: 'proj_tobillo_mortaja',
+        deck: 'projections',
+        name: 'Tobillo Mortaja',
+        region: 'Extremidad Inferior',
+        projection: 'AP Rot. Interna 15°–20°',
+        centralRay: 'RC perpendicular equidistante entre maléolos',
+        criteria: 'Eje bimaleolar paralelo al receptor; despeja completamente la mortaja tibioastragalina.',
+        imageUrl: '/src/assets/images/proj_tobillo_mortaja.jpg',
+        svgType: 'tobillo_mortaja',
+        angleLabel: '15°–20° Rot. Int.',
+      },
+      {
+        id: 'proj_hombro_y',
+        deck: 'projections',
+        name: 'Hombro en Y Escapular',
+        region: 'Cintura Escapular',
+        projection: 'Lateral Escapular (Neer / Outlet)',
+        centralRay: 'RC tangencial al cuerpo escapular (45°–60° OAA)',
+        criteria: 'Acromion, coracoides y cuerpo escapular forman una "Y" con la cabeza humeral centrada.',
+        imageUrl: '/src/assets/images/proj_hombro_y.jpg',
+        svgType: 'hombro_y',
+        angleLabel: '45°–60° OAA',
+      },
+    ];
+
+    const STORAGE_KEY = 'radplay_memorice_rx_records_v1';
+
+    const state = {
+      deck: 'hd',
+      mode: 'classic', // 'classic' | 'technical'
+      selectedDifficulty: 'basico',
+      cards: [],
+      totalPairs: 6,
+      flippedIndices: [],
+      matchedIds: new Set(),
+      moves: 0,
+      isLocked: false,
+      gameWon: false,
+      gameOver: false,
+      timeLeft: DIFFICULTIES.basico.time6,
+      isTimerActive: false,
+      timerInterval: null,
+      mismatchTimeout: null,
+      winTimeout: null,
+      audioEnabled: true,
+    };
+
+    const dom = {
+      grid: document.getElementById('cards-grid'),
+      difficultySelect: document.getElementById('difficulty-select'),
+      timerBox: document.getElementById('timer-box'),
+      timerIcon: document.getElementById('timer-icon'),
+      timerDisplay: document.getElementById('timer-display'),
+      timerWarningLabel: document.getElementById('timer-warning-label'),
+      movesDisplay: document.getElementById('moves-display'),
+      pairsDisplay: document.getElementById('pairs-display'),
+      clinicalPearl: document.getElementById('clinical-pearl'),
+      bestRecordDisplay: document.getElementById('best-record-display'),
+      modeHelperText: document.getElementById('mode-helper-text'),
+      deckBtns: document.querySelectorAll('.deck-btn'),
+      modeBtns: document.querySelectorAll('.mode-btn'),
+      winOverlay: document.getElementById('win-overlay'),
+      winLevel: document.getElementById('win-level'),
+      winDeckLabel: document.getElementById('win-deck-label'),
+      winTime: document.getElementById('win-time'),
+      winMoves: document.getElementById('win-moves'),
+      winMessage: document.getElementById('win-message'),
+      btnWinRepeat: document.getElementById('btn-win-repeat'),
+      btnWinNext: document.getElementById('btn-win-next'),
+      gameoverOverlay: document.getElementById('gameover-overlay'),
+      gameoverLevel: document.getElementById('gameover-level'),
+      gameoverPairs: document.getElementById('gameover-pairs'),
+      btnGameoverRetry: document.getElementById('btn-gameover-retry'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnAudio: document.getElementById('btn-audio'),
+      iconAudioOn: document.getElementById('icon-audio-on'),
+      iconAudioOff: document.getElementById('icon-audio-off'),
+    };
+
+    // Audio Web API ligero
+    let audioCtx = null;
+    function playTone(freq, duration, type = 'sine', gainVal = 0.055, delay = 0) {
+      if (!state.audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const start = audioCtx.currentTime + delay;
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(gainVal, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      } catch (_err) {
+        // Sin audio si el navegador bloquea autoplay
+      }
+    }
+
+    function playSound(kind) {
+      if (kind === 'flip') {
+        playTone(480, 0.065, 'triangle', 0.045);
+      } else if (kind === 'match') {
+        playTone(587.33, 0.11, 'sine', 0.065, 0);
+        playTone(880, 0.17, 'sine', 0.065, 0.09);
+      } else if (kind === 'mismatch') {
+        playTone(230, 0.14, 'sawtooth', 0.032, 0);
+      } else if (kind === 'win') {
+        playTone(523.25, 0.13, 'triangle', 0.065, 0);
+        playTone(659.25, 0.13, 'triangle', 0.065, 0.1);
+        playTone(783.99, 0.15, 'triangle', 0.065, 0.2);
+        playTone(1046.5, 0.3, 'triangle', 0.075, 0.32);
+      } else if (kind === 'gameover') {
+        playTone(300, 0.18, 'sawtooth', 0.04, 0);
+        playTone(210, 0.3, 'sawtooth', 0.045, 0.16);
+      }
+    }
+
+    // Esquemático vectorial radiográfico de precisión (para proyecciones especiales y fallback)
+    function getProjectionSvgMarkup(item) {
+      const commonDefs = `
+        <defs>
+          <radialGradient id="boneGlow_${item.id}" cx="50%" cy="50%" r="55%">
+            <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.92"/>
+            <stop offset="65%" stop-color="#cbd5e1" stop-opacity="0.45"/>
+            <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect x="6" y="6" width="108" height="128" rx="6" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+      `;
+
+      let body = '';
+      switch (item.svgType) {
+        case 'towne':
+          body = `
+            <!-- Cráneo en proyección AP Axial de Towne -->
+            <ellipse cx="60" cy="70" rx="33" ry="40" fill="url(#boneGlow_${item.id})" stroke="#e2e8f0" stroke-width="2.2"/>
+            <ellipse cx="60" cy="68" rx="26" ry="32" fill="rgba(15,23,42,0.58)" stroke="rgba(226,232,240,0.45)" stroke-width="1"/>
+            <!-- Agujero magno y peñascos -->
+            <ellipse cx="60" cy="84" rx="11" ry="8" fill="#020617" stroke="#f8fafc" stroke-width="1.6"/>
+            <path d="M32 76 Q46 72 52 80 M88 76 Q74 72 68 80" stroke="#f8fafc" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <!-- Haz central 30° caudal -->
+            <line x1="60" y1="12" x2="60" y2="54" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>
+            <polygon points="60,60 55,51 65,51" fill="#f59e0b"/>
+            <path d="M44 26 Q60 34 76 26" stroke="#38bdf8" stroke-width="1.2" fill="none" stroke-dasharray="2 2"/>
+          `;
+          break;
+        case 'torax_lat':
+          body = `
+            <!-- Perfil torácico lateral izquierdo -->
+            <path d="M40 24 C66 24 84 44 82 82 C80 104 68 118 42 118 L34 118 L34 26 Z" fill="rgba(15,23,42,0.72)" stroke="#e2e8f0" stroke-width="2"/>
+            <!-- Columna dorsal posterior -->
+            <g stroke="#f8fafc" stroke-width="1.6" fill="rgba(226,232,240,0.42)">
+              <rect x="34" y="30" width="9" height="9" rx="1.5"/>
+              <rect x="34" y="42" width="9" height="9" rx="1.5"/>
+              <rect x="34" y="54" width="9" height="9" rx="1.5"/>
+              <rect x="34" y="66" width="9" height="9" rx="1.5"/>
+              <rect x="34" y="78" width="9" height="9" rx="1.5"/>
+              <rect x="34" y="90" width="9" height="9" rx="1.5"/>
+            </g>
+            <!-- Silueta cardíaca anterior + esternón -->
+            <path d="M78 34 L82 84" stroke="#f8fafc" stroke-width="2.4" stroke-linecap="round"/>
+            <ellipse cx="66" cy="86" rx="13" ry="18" fill="rgba(226,232,240,0.28)" stroke="#cbd5e1" stroke-width="1.3"/>
+            <!-- Hemidiafragmas -->
+            <path d="M36 108 Q58 98 80 110" stroke="#f8fafc" stroke-width="2" fill="none"/>
+            <path d="M36 114 Q60 105 80 115" stroke="#94a3b8" stroke-width="1.4" fill="none"/>
+            <!-- Rayo central lateral T7 -->
+            <line x1="12" y1="68" x2="54" y2="68" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>
+            <polygon points="60,68 51,63 51,73" fill="#f59e0b"/>
+          `;
+          break;
+        case 'mano_oblicua':
+          body = `
+            <!-- Mano en oblicua 45° (abanico) -->
+            <g stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round" fill="none">
+              <!-- Carpo + radio/cúbito -->
+              <rect x="46" y="102" width="12" height="22" rx="3" fill="rgba(226,232,240,0.35)"/>
+              <rect x="61" y="104" width="9" height="20" rx="3" fill="rgba(226,232,240,0.28)"/>
+              <ellipse cx="58" cy="95" rx="14" ry="7" fill="rgba(226,232,240,0.38)"/>
+              <!-- 5 rayos en abanico oblicuo -->
+              <line x1="46" y1="90" x2="26" y2="66"/>
+              <line x1="26" y1="66" x2="18" y2="52"/>
+              <line x1="51" y1="88" x2="38" y2="46"/>
+              <line x1="38" y1="46" x2="34" y2="26"/>
+              <line x1="57" y1="87" x2="53" y2="40"/>
+              <line x1="53" y1="40" x2="52" y2="18"/>
+              <line x1="63" y1="88" x2="68" y2="44"/>
+              <line x1="68" y1="44" x2="71" y2="24"/>
+              <line x1="69" y1="90" x2="82" y2="56"/>
+              <line x1="82" y1="56" x2="88" y2="40"/>
+            </g>
+            <!-- Indicador de ángulo 45° -->
+            <path d="M22 118 L98 118" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 2"/>
+            <path d="M28 118 L48 98" stroke="#f59e0b" stroke-width="1.6"/>
+            <circle cx="55" cy="58" r="4" fill="none" stroke="#f59e0b" stroke-width="1.8"/>
+          `;
+          break;
+        case 'cervical_lat':
+          body = `
+            <!-- Perfil columna cervical C1 a C7 -->
+            <path d="M36 20 Q56 18 76 26 L68 38 L42 36 Z" fill="rgba(226,232,240,0.32)" stroke="#e2e8f0" stroke-width="1.6"/>
+            <g stroke="#f8fafc" stroke-width="1.6" fill="rgba(226,232,240,0.44)">
+              <rect x="46" y="40" width="13" height="9" rx="2"/>
+              <rect x="48" y="52" width="13" height="9" rx="2"/>
+              <rect x="50" y="64" width="13" height="9" rx="2"/>
+              <rect x="51" y="76" width="14" height="9" rx="2"/>
+              <rect x="51" y="88" width="14" height="9" rx="2"/>
+              <rect x="49" y="100" width="15" height="10" rx="2"/>
+              <rect x="47" y="113" width="16" height="10" rx="2"/>
+            </g>
+            <!-- Apófisis espinosas -->
+            <path d="M62 45 L74 48 M63 57 L76 60 M64 69 L77 72 M66 81 L79 84 M66 93 L80 96 M65 105 L82 108 M64 118 L85 121" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+            <!-- Línea de lordosis + RC en C4 -->
+            <line x1="14" y1="80" x2="43" y2="80" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>
+            <polygon points="48,80 40,75 40,85" fill="#f59e0b"/>
+          `;
+          break;
+        case 'tobillo_mortaja':
+          body = `
+            <!-- Tibia, peroné y astrágalo en Mortaja (15-20° rot int) -->
+            <path d="M40 16 L66 16 L64 78 C64 84 44 84 42 78 Z" fill="rgba(226,232,240,0.42)" stroke="#f8fafc" stroke-width="2"/>
+            <path d="M74 18 L83 18 L82 94 C81 98 73 98 73 92 Z" fill="rgba(226,232,240,0.36)" stroke="#f8fafc" stroke-width="2"/>
+            <!-- Espacio articular mortaja abierto -->
+            <path d="M42 84 Q56 80 71 84 L68 112 Q56 116 44 112 Z" fill="rgba(226,232,240,0.35)" stroke="#e2e8f0" stroke-width="1.8"/>
+            <path d="M41 82 L41 96 M72 82 L72 95" stroke="#38bdf8" stroke-width="1.8"/>
+            <!-- Rotación interna 15-20° -->
+            <path d="M36 122 Q60 130 84 122" stroke="#f59e0b" stroke-width="1.8" fill="none"/>
+            <polygon points="33,121 41,118 39,126" fill="#f59e0b"/>
+            <circle cx="58" cy="83" r="4" fill="none" stroke="#f59e0b" stroke-width="1.8"/>
+          `;
+          break;
+        case 'hombro_y':
+          body = `
+            <!-- Escápula en Y (acromion + coracoides + cuerpo) -->
+            <path d="M34 34 L58 62 L86 36" stroke="#f8fafc" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="0.85"/>
+            <line x1="58" y1="62" x2="58" y2="118" stroke="#f8fafc" stroke-width="5.5" stroke-linecap="round" opacity="0.85"/>
+            <!-- Cabeza humeral superpuesta sobre glenoide -->
+            <circle cx="58" cy="60" r="15" fill="rgba(226,232,240,0.34)" stroke="#38bdf8" stroke-width="2"/>
+            <path d="M49 72 L47 122 M67 72 L69 122" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="3 2"/>
+            <!-- Punto central glenoideo -->
+            <circle cx="58" cy="60" r="3.5" fill="#f59e0b"/>
+          `;
+          break;
+        default:
+          body = `
+            <circle cx="60" cy="70" r="28" fill="url(#boneGlow_${item.id})" stroke="#e2e8f0" stroke-width="2"/>
+            <line x1="60" y1="24" x2="60" y2="116" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 3"/>
+            <line x1="24" y1="70" x2="96" y2="70" stroke="#38bdf8" stroke-width="1.4" stroke-dasharray="3 3"/>
+          `;
+      }
+
+      return `
+        <svg viewBox="0 0 120 140" class="w-full h-full" role="img" aria-label="Esquema radiográfico ${item.name}">
+          ${commonDefs}
+          ${body}
+          ${item.angleLabel ? `<text x="60" y="133" text-anchor="middle" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700">${item.angleLabel}</text>` : ''}
+        </svg>
+      `;
+    }
+
+    function getActiveItems() {
+      if (state.deck === 'hd') return RX_DATABASE.filter(item => item.deck === 'hd');
+      if (state.deck === 'projections') return RX_DATABASE.filter(item => item.deck === 'projections');
+      return RX_DATABASE;
+    }
+
+    function getTimeForCurrentConfig(diffKey = state.selectedDifficulty) {
+      const diff = DIFFICULTIES[diffKey];
+      return state.deck === 'full' ? diff.time12 : diff.time6;
+    }
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function getNextLevel(diffKey) {
+      const idx = DIFFICULTY_KEYS.indexOf(diffKey);
+      return idx >= 0 && idx < DIFFICULTY_KEYS.length - 1 ? DIFFICULTY_KEYS[idx + 1] : null;
+    }
+
+    function getRecordKey() {
+      return `${state.deck}_${state.mode}_${state.selectedDifficulty}`;
+    }
+
+    function loadRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch (_err) {
+        return {};
+      }
+    }
+
+    function saveRecord(timeLeft, moves) {
+      try {
+        const records = loadRecords();
+        const key = getRecordKey();
+        const prev = records[key];
+        if (!prev || timeLeft > prev.timeLeft || (timeLeft === prev.timeLeft && moves < prev.moves)) {
+          records[key] = { timeLeft, moves };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+      } catch (_err) {
+        // Ignorar errores de almacenamiento
+      }
+      renderBestRecord();
+    }
+
+    function renderBestRecord() {
+      const records = loadRecords();
+      const rec = records[getRecordKey()];
+      const diffName = DIFFICULTIES[state.selectedDifficulty].name;
+      if (!rec) {
+        dom.bestRecordDisplay.textContent = `Mejor marca (${diffName}): —`;
+      } else {
+        dom.bestRecordDisplay.textContent = `Mejor marca (${diffName}): ${formatTime(rec.timeLeft)} sobrante · ${rec.moves} eval.`;
+      }
+    }
+
+    function updateDifficultyOptionLabels() {
+      Array.from(dom.difficultySelect.options).forEach((opt) => {
+        const key = opt.value;
+        const diff = DIFFICULTIES[key];
+        const secs = state.deck === 'full' ? diff.time12 : diff.time6;
+        opt.textContent = `${diff.name} (${formatTime(secs)})`;
+      });
+    }
+
+    function updateToggleStyles() {
+      dom.deckBtns.forEach((btn) => {
+        const active = btn.dataset.deck === state.deck;
+        btn.className = `deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+          active ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+        }`;
+      });
+
+      dom.modeBtns.forEach((btn) => {
+        const active = btn.dataset.mode === state.mode;
+        btn.className = `mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+          active ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'
+        }`;
+      });
+
+      if (state.mode === 'technical') {
+        dom.modeHelperText.textContent = 'Modo Desafío: empareja cada placa radiográfica (sin etiqueta) con su tarjeta de proyección y rayo central.';
+      } else {
+        dom.modeHelperText.textContent = 'Modo Clásico: empareja las placas radiográficas y proyecciones idénticas antes de que termine el tiempo.';
+      }
+    }
+
+    function clearTimers() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      if (state.mismatchTimeout) {
+        clearTimeout(state.mismatchTimeout);
+        state.mismatchTimeout = null;
+      }
+      if (state.winTimeout) {
+        clearTimeout(state.winTimeout);
+        state.winTimeout = null;
+      }
+    }
+
+    function updateHUD() {
+      dom.timerDisplay.textContent = formatTime(state.timeLeft);
+      dom.movesDisplay.textContent = String(state.moves);
+      dom.pairsDisplay.textContent = `${state.matchedIds.size} / ${state.totalPairs}`;
+      dom.difficultySelect.value = state.selectedDifficulty;
+      dom.difficultySelect.disabled = state.isTimerActive && !state.gameWon && !state.gameOver;
+
+      const isUrgent = state.timeLeft <= 10 && !state.gameWon && !state.gameOver;
+      if (isUrgent) {
+        dom.timerBox.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg transition-colors bg-red-950/70 text-red-400 border border-red-500/60';
+        dom.timerIcon.classList.remove('text-sky-400');
+        dom.timerIcon.classList.add('text-red-400');
+        dom.timerWarningLabel.classList.remove('hidden');
+      } else {
+        dom.timerBox.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg transition-colors text-sky-200';
+        dom.timerIcon.classList.remove('text-red-400');
+        dom.timerIcon.classList.add('text-sky-400');
+        dom.timerWarningLabel.classList.add('hidden');
+      }
+    }
+
+    function startTimer() {
+      if (state.isTimerActive || state.gameWon || state.gameOver) return;
+      state.isTimerActive = true;
+      updateHUD();
+
+      state.timerInterval = setInterval(() => {
+        if (state.timeLeft <= 1) {
+          state.timeLeft = 0;
+          state.isTimerActive = false;
+          state.gameOver = true;
+          clearTimers();
+          updateHUD();
+          showGameOverModal();
+          playSound('gameover');
+          return;
+        }
+        state.timeLeft -= 1;
+        updateHUD();
+      }, 1000);
+    }
+
+    function showWinModal() {
+      const diffInfo = DIFFICULTIES[state.selectedDifficulty];
+      const nextLevelKey = getNextLevel(state.selectedDifficulty);
+
+      dom.winLevel.textContent = diffInfo.name;
+      dom.winDeckLabel.textContent = DECK_LABELS[state.deck];
+      dom.winTime.textContent = formatTime(state.timeLeft);
+      dom.winMoves.textContent = String(state.moves);
+
+      if (nextLevelKey) {
+        const nextName = DIFFICULTIES[nextLevelKey].name;
+        dom.winMessage.innerHTML = `¡Excelente lectura radiográfica! Dominaste el nivel ${diffInfo.name}. ¿Aceptas el desafío en <strong class="text-sky-400 uppercase">${nextName}</strong>?`;
+        dom.btnWinNext.classList.remove('hidden');
+        dom.btnWinNext.dataset.nextLevel = nextLevelKey;
+      } else {
+        dom.winMessage.textContent = '¡Nivel Profecerda superado! Dominas el reconocimiento de radiografías y proyecciones radiológicas a velocidad de guardia.';
+        dom.btnWinNext.classList.add('hidden');
+      }
+
+      dom.winOverlay.classList.remove('hidden');
+      saveRecord(state.timeLeft, state.moves);
+      playSound('win');
+    }
+
+    function showGameOverModal() {
+      dom.gameoverLevel.textContent = DIFFICULTIES[state.selectedDifficulty].name;
+      dom.gameoverPairs.textContent = `${state.matchedIds.size} / ${state.totalPairs}`;
+      dom.gameoverOverlay.classList.remove('hidden');
+    }
+
+    function syncCardStates() {
+      const cardEls = dom.grid.querySelectorAll('[data-card-index]');
+      cardEls.forEach((el) => {
+        const idx = Number(el.dataset.cardIndex);
+        const card = state.cards[idx];
+        const isMatched = state.matchedIds.has(card.id);
+        const isFlipped = state.flippedIndices.includes(idx) || isMatched;
+
+        const inner = el.querySelector('.card-inner');
+        const frontFace = el.querySelector('.card-front');
+        const visualBox = el.querySelector('.card-visual-box');
+
+        el.setAttribute('aria-pressed', String(isFlipped));
+        el.setAttribute('aria-label', isFlipped ? `Carta descubierta: ${card.name}` : `Carta oculta ${idx + 1}`);
+
+        if (isFlipped) {
+          inner.classList.add('rotate-y-180');
+        } else {
+          inner.classList.remove('rotate-y-180');
+        }
+
+        if (isMatched) {
+          frontFace.classList.remove('border-slate-700', 'border-amber-500/40');
+          frontFace.classList.add('border-emerald-400', 'shadow-[0_0_16px_rgba(52,211,153,0.28)]');
+          if (visualBox) visualBox.classList.add('ring-2', 'ring-emerald-400/80');
+        } else {
+          frontFace.classList.remove('border-emerald-400', 'shadow-[0_0_16px_rgba(52,211,153,0.28)]');
+          frontFace.classList.add(card.faceType === 'spec' ? 'border-amber-500/40' : 'border-slate-700');
+          if (visualBox) visualBox.classList.remove('ring-2', 'ring-emerald-400/80');
+        }
+      });
+    }
+
+    function handleCardClick(index) {
+      if (state.gameWon || state.gameOver) return;
+
+      if (!state.isTimerActive && state.matchedIds.size === 0) {
+        startTimer();
+      }
+
+      const card = state.cards[index];
+      if (
+        state.isLocked ||
+        state.flippedIndices.includes(index) ||
+        state.matchedIds.has(card.id)
+      ) {
+        return;
+      }
+
+      playSound('flip');
+      state.flippedIndices.push(index);
+      syncCardStates();
+
+      if (state.flippedIndices.length === 2) {
+        state.isLocked = true;
+        state.moves += 1;
+        updateHUD();
+
+        const [firstIdx, secondIdx] = state.flippedIndices;
+        const firstCard = state.cards[firstIdx];
+        const secondCard = state.cards[secondIdx];
+
+        if (firstCard.id === secondCard.id) {
+          state.matchedIds.add(firstCard.id);
+          state.flippedIndices = [];
+          state.isLocked = false;
+          playSound('match');
+
+          // Mostrar perla técnica radiográfica del par recién descubierto
+          dom.clinicalPearl.innerHTML = `<strong class="text-emerald-400">${firstCard.name}</strong> · <span class="text-sky-300">${firstCard.centralRay}</span> — ${firstCard.criteria}`;
+
+          syncCardStates();
+          updateHUD();
+
+          if (state.matchedIds.size === state.totalPairs) {
+            state.isTimerActive = false;
+            clearTimers();
+            updateHUD();
+            state.winTimeout = setTimeout(() => {
+              state.gameWon = true;
+              updateHUD();
+              showWinModal();
+            }, 420);
+          }
+        } else {
+          state.mismatchTimeout = setTimeout(() => {
+            playSound('mismatch');
+            state.flippedIndices = [];
+            state.isLocked = false;
+            syncCardStates();
+          }, 920);
+        }
+      }
+    }
+
+    function buildFrontFace(card) {
+      const front = document.createElement('div');
+
+      if (card.faceType === 'spec') {
+        // Carta técnica de proyección (solo en modo Desafío)
+        front.className = 'card-front absolute inset-0 bg-[#0b1322] rounded-xl border-2 border-amber-500/40 flex flex-col justify-between p-2.5 sm:p-3 backface-hidden rotate-y-180 overflow-hidden text-left';
+        front.innerHTML = `
+          <div class="flex items-center justify-between gap-1 border-b border-slate-800 pb-1.5">
+            <span class="text-[10px] font-mono-num font-bold text-amber-400 uppercase tracking-wider truncate">${card.region}</span>
+            <span class="text-[10px] font-mono-num text-slate-500 shrink-0">RX</span>
+          </div>
+          <div class="my-auto py-1 space-y-1.5">
+            <div class="text-xs sm:text-sm font-extrabold text-white leading-tight">${card.name}</div>
+            <div class="text-[10px] sm:text-[11px] text-sky-300 font-semibold leading-snug">${card.projection}</div>
+            <div class="text-[10px] text-slate-400 leading-snug line-clamp-3">${card.centralRay}</div>
+          </div>
+          <div class="pt-1.5 border-t border-slate-800 text-[9px] sm:text-[10px] text-slate-500 truncate">
+            Ficha de Proyección
+          </div>
+        `;
+        return front;
+      }
+
+      // Carta visual (Placa HD o Esquema de Proyección)
+      front.className = 'card-front absolute inset-0 bg-black rounded-xl border-2 border-slate-700 flex flex-col items-center justify-between p-1.5 sm:p-2 backface-hidden rotate-y-180 overflow-hidden';
+
+      const visualBox = document.createElement('div');
+      visualBox.className = 'card-visual-box relative w-full flex-1 rounded-lg overflow-hidden bg-black';
+
+      if (card.imageUrl) {
+        const img = document.createElement('img');
+        img.src = card.imageUrl;
+        img.alt = `Radiografía ${card.name}`;
+        img.referrerPolicy = 'no-referrer';
+        img.loading = 'eager';
+        img.decoding = 'async';
+        img.className = 'w-full h-full object-contain object-center bg-black pointer-events-none select-none';
+        img.addEventListener('error', () => {
+          visualBox.classList.add('negatoscope-surface');
+          visualBox.innerHTML = getProjectionSvgMarkup(card);
+        }, { once: true });
+        visualBox.appendChild(img);
+
+        if (card.marker) {
+          const leadMark = document.createElement('span');
+          leadMark.className = 'absolute top-1.5 left-1.5 font-mono-num text-[10px] font-bold text-white/85 bg-black/65 px-1.5 py-0.5 rounded select-none pointer-events-none';
+          leadMark.textContent = card.marker;
+          visualBox.appendChild(leadMark);
+        }
+      } else {
+        visualBox.classList.add('negatoscope-surface');
+        visualBox.innerHTML = getProjectionSvgMarkup(card);
+      }
+
+      front.appendChild(visualBox);
+
+      // En modo Clásico mostramos el nombre; en modo Desafío ocultamos el nombre en la placa para evaluar reconocimiento real
+      const caption = document.createElement('span');
+      if (state.mode === 'technical') {
+        caption.className = 'mt-1.5 text-slate-400 font-mono-num text-[10px] font-semibold tracking-wide text-center leading-tight w-full select-none';
+        caption.textContent = card.deck === 'projections' ? '¿Qué proyección es?' : '¿Qué placa es?';
+      } else {
+        caption.className = 'mt-1.5 text-sky-100 text-[10px] sm:text-xs font-semibold tracking-wide text-center leading-tight w-full px-0.5 select-none line-clamp-2';
+        caption.textContent = card.name;
+      }
+      front.appendChild(caption);
+
+      return front;
+    }
+
+    function renderBoard() {
+      dom.grid.innerHTML = '';
+
+      // Ajustar columnas para que 6 pares (12 cartas) se vean grandes y 12 pares (24 cartas) quepan en 6x4
+      if (state.deck === 'full') {
+        dom.grid.className = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5 sm:gap-3 lg:gap-3.5 perspective-1000';
+      } else {
+        dom.grid.className = 'grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto w-full perspective-1000';
+      }
+
+      const fragment = document.createDocumentFragment();
+
+      state.cards.forEach((card, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.cardIndex = String(index);
+        btn.className = 'card-shell relative w-full aspect-[3/4] cursor-pointer group perspective-1000 text-left bg-transparent border-0 p-0';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', `Carta oculta ${index + 1}`);
+
+        const inner = document.createElement('div');
+        inner.className = 'card-inner w-full h-full relative preserve-3d';
+
+        // Reverso
+        const back = document.createElement('div');
+        back.className = 'absolute inset-0 bg-slate-800/95 hover:bg-slate-700/90 rx-back-grid rounded-xl border border-slate-600/90 group-hover:border-sky-400/75 flex flex-col items-center justify-center transition-colors backface-hidden shadow-md';
+        back.innerHTML = `
+          <div class="w-11 h-11 sm:w-14 sm:h-14 border-2 border-slate-500 group-hover:border-sky-400 rounded-full flex items-center justify-center bg-[#070c17] transition-colors">
+            <span class="text-sky-400 font-extrabold text-sm sm:text-lg tracking-wider select-none">RX</span>
+          </div>
+          ${state.mode === 'technical' ? `<span class="mt-2 font-mono-num text-[9px] text-slate-400 tracking-wider uppercase select-none">${card.faceType === 'spec' ? 'Ficha' : 'Placa'}</span>` : ''}
+        `;
+
+        const front = buildFrontFace(card);
+
+        inner.appendChild(back);
+        inner.appendChild(front);
+        btn.appendChild(inner);
+
+        btn.addEventListener('click', () => handleCardClick(index));
+        fragment.appendChild(btn);
+      });
+
+      dom.grid.appendChild(fragment);
+    }
+
+    function initializeGame(difficultyKey = state.selectedDifficulty) {
+      clearTimers();
+
+      const items = getActiveItems();
+      state.selectedDifficulty = difficultyKey;
+      state.totalPairs = items.length;
+      state.flippedIndices = [];
+      state.matchedIds = new Set();
+      state.moves = 0;
+      state.isLocked = false;
+      state.gameWon = false;
+      state.gameOver = false;
+      state.timeLeft = getTimeForCurrentConfig(difficultyKey);
+      state.isTimerActive = false;
+
+      // Construir pares según el modo seleccionado
+      const deck = [];
+      items.forEach((item) => {
+        if (state.mode === 'technical') {
+          deck.push({ ...item, faceType: 'visual', uniqueId: `${item.id}_vis` });
+          deck.push({ ...item, faceType: 'spec', uniqueId: `${item.id}_spec` });
+        } else {
+          deck.push({ ...item, faceType: 'visual', uniqueId: `${item.id}_a` });
+          deck.push({ ...item, faceType: 'visual', uniqueId: `${item.id}_b` });
+        }
+      });
+
+      // Barajar con Fisher-Yates
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      state.cards = deck;
+
+      dom.winOverlay.classList.add('hidden');
+      dom.gameoverOverlay.classList.add('hidden');
+      dom.clinicalPearl.innerHTML = state.mode === 'technical'
+        ? 'Modo <strong class="text-amber-300">Desafío</strong> activo: empareja cada placa sin nombre con su ficha de proyección y rayo central.'
+        : 'Haz clic en cualquier carta para iniciar el temporizador. Cada par encontrado muestra su rayo central y criterio de calidad.';
+
+      updateDifficultyOptionLabels();
+      updateToggleStyles();
+      renderBoard();
+      updateHUD();
+      renderBestRecord();
+    }
+
+    // Eventos UI
+    dom.difficultySelect.addEventListener('change', (e) => {
+      initializeGame(e.target.value);
+    });
+
+    dom.deckBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextDeck = btn.dataset.deck;
+        if (nextDeck && nextDeck !== state.deck) {
+          state.deck = nextDeck;
+          initializeGame(state.selectedDifficulty);
+        }
+      });
+    });
+
+    dom.modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.mode;
+        if (nextMode && nextMode !== state.mode) {
+          state.mode = nextMode;
+          initializeGame(state.selectedDifficulty);
+        }
+      });
+    });
+
+    dom.btnRestart.addEventListener('click', () => initializeGame(state.selectedDifficulty));
+    dom.btnWinRepeat.addEventListener('click', () => initializeGame(state.selectedDifficulty));
+    dom.btnGameoverRetry.addEventListener('click', () => initializeGame(state.selectedDifficulty));
+
+    dom.btnWinNext.addEventListener('click', () => {
+      const nextKey = dom.btnWinNext.dataset.nextLevel;
+      if (nextKey && DIFFICULTIES[nextKey]) {
+        initializeGame(nextKey);
+      }
+    });
+
+    dom.btnAudio.addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      dom.iconAudioOn.classList.toggle('hidden', !state.audioEnabled);
+      dom.iconAudioOff.classList.toggle('hidden', state.audioEnabled);
+      if (state.audioEnabled) playSound('flip');
+    });
+
+    // Arrancar partida
+    initializeGame('basico');
+  </script>
+</body>
+</html>

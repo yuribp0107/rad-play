@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memorice de Tomografía Computarizada (TC) | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #06090f;
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 3D Card Flip Mechanics */
+    .perspective-1000 {
+      perspective: 1000px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+    .backface-hidden {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .rotate-y-180 {
+      transform: rotateY(180deg);
+    }
+    .card-inner {
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .card-shell:focus-visible {
+      outline: 2px solid #2dd4bf;
+      outline-offset: 3px;
+      border-radius: 0.75rem;
+    }
+
+    /* Subtle CT gantry radial ring pattern on card backs */
+    .ct-back-pattern {
+      background-image:
+        radial-gradient(circle at 50% 50%, rgba(45, 212, 191, 0.08) 0%, transparent 62%),
+        linear-gradient(to right, rgba(45, 212, 191, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(45, 212, 191, 0.05) 1px, transparent 1px);
+      background-size: 100% 100%, 16px 16px, 16px 16px;
+    }
+
+    /* Diagnostic PACS black viewport */
+    .pacs-viewport {
+      background: radial-gradient(circle at 50% 48%, #0c1118 0%, #020305 78%);
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+    .modal-pop {
+      animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .card-inner {
+        transition-duration: 0.01ms;
+      }
+      .modal-pop {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#06090f] text-slate-100 antialiased">
+
+  <!-- Barra superior de navegación (Contrato limpio de 3 zonas) -->
+  <header class="sticky top-0 z-30 bg-[#080c14]/95 backdrop-blur-md border-b border-slate-800/90 px-4 md:px-8 py-3">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-4 sm:gap-8">
+      <!-- Zona 1: Regreso al Hub + Marca -->
+      <div class="flex items-center gap-3 shrink-0">
+        <a href="index.html" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-200 hover:text-teal-300 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0" title="Volver al Hub de Rad-Play">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6"/>
+          </svg>
+          <span>Hub</span>
+        </a>
+        <span class="text-sm sm:text-base font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+          Memorice de Tomografía
+        </span>
+      </div>
+
+      <!-- Zona 2: Enlaces de navegación limpia -->
+      <nav class="hidden md:flex items-center gap-6 text-xs sm:text-sm font-medium text-slate-400">
+        <a href="memorice_radiografia.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Memorice RX</a>
+        <a href="memorice_resonancia.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Memorice RM</a>
+        <a href="simulador_pacs_radiologia.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Ventanas PACS</a>
+        <a href="bolus_tracking_4rois.html" class="hover:text-white transition-colors whitespace-nowrap shrink-0">Bolus Tracking</a>
+      </nav>
+
+      <!-- Zona 3: Acción principal + Audio -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-audio" type="button" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-300 hover:text-teal-300 transition-colors" title="Activar o silenciar sonido" aria-label="Activar o silenciar sonido">
+          <svg id="icon-audio-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="icon-audio-off" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="22" x2="16" y1="9" y2="15"/>
+            <line x1="16" x2="22" y1="9" y2="15"/>
+          </svg>
+        </button>
+        <button id="btn-restart" type="button" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+          <span>Reiniciar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 md:px-8 py-5 md:py-7 flex flex-col">
+    <section class="relative w-full bg-[#0d131f] border border-slate-800 rounded-2xl p-4 sm:p-6 md:p-8 shadow-2xl flex flex-col gap-5">
+
+      <!-- Encabezado del juego + HUD -->
+      <div class="flex flex-col gap-4 pb-4 border-b border-slate-800/90">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="space-y-1">
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-white [text-wrap:balance]">
+              Memorice de Tomografía Computarizada
+            </h1>
+            <p id="mode-helper-text" class="text-xs sm:text-sm text-slate-400">
+              Domina ventanas Hounsfield (WW/WL), planos MPR/3D y fases de contraste yodado antes de que se agote el tiempo.
+            </p>
+          </div>
+
+          <!-- HUD de Nivel, Reloj, Evaluadas y Pares -->
+          <div class="flex flex-wrap items-center gap-3 sm:gap-5 bg-[#070b13] border border-slate-800 rounded-xl px-4 py-2.5 shrink-0">
+            <div class="flex items-center gap-2">
+              <label for="difficulty-select" class="text-xs font-semibold text-slate-400 whitespace-nowrap">Nivel</label>
+              <select id="difficulty-select" class="bg-slate-900 text-teal-300 font-semibold text-xs sm:text-sm border border-slate-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-teal-400 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                <option value="basico">Básico</option>
+                <option value="medio">Medio</option>
+                <option value="dificil">Difícil</option>
+                <option value="experto">Experto</option>
+                <option value="profecerda">Profecerda</option>
+              </select>
+            </div>
+
+            <div class="hidden sm:block w-px h-6 bg-slate-800" aria-hidden="true"></div>
+
+            <div id="timer-box" class="flex items-center gap-2 px-2.5 py-1 rounded-lg transition-colors text-teal-200">
+              <svg id="timer-icon" class="w-4 h-4 text-teal-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <polyline points="12 6 12 12 16 14"/>
+              </svg>
+              <span id="timer-display" class="font-mono-num text-sm sm:text-base font-bold">01:30</span>
+              <span id="timer-warning-label" class="hidden text-[11px] font-bold text-red-400">¡Rápido!</span>
+            </div>
+
+            <div class="hidden sm:block w-px h-6 bg-slate-800" aria-hidden="true"></div>
+
+            <div class="flex items-center gap-3 text-xs sm:text-sm text-slate-300 font-medium">
+              <span class="whitespace-nowrap">
+                Evaluadas: <strong id="moves-display" class="font-mono-num text-teal-400 font-bold">0</strong>
+              </span>
+              <span class="text-slate-600" aria-hidden="true">·</span>
+              <span class="whitespace-nowrap">
+                Pares: <strong id="pairs-display" class="font-mono-num text-emerald-400 font-bold">0 / 6</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de herramientas: Mazo, Modo de Emparejamiento y Guía Rápida TC -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- Selector de Mazo -->
+          <div class="inline-flex items-center gap-1 p-1 bg-[#070b13] border border-slate-800 rounded-xl overflow-x-auto" role="group" aria-label="Seleccionar mazo de tomografía">
+            <button type="button" data-deck="windows" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 bg-teal-400 text-slate-950">
+              Ventanas TC (6)
+            </button>
+            <button type="button" data-deck="sections" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+              Planos y MPR (6)
+            </button>
+            <button type="button" data-deck="contrast" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+              Fases Contraste (6)
+            </button>
+            <button type="button" data-deck="full" class="deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+              Completo (18)
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Selector de Modo -->
+            <div class="inline-flex items-center gap-1 p-1 bg-[#070b13] border border-slate-800 rounded-xl" role="group" aria-label="Seleccionar modo de juego">
+              <button type="button" data-mode="classic" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 bg-amber-400 text-slate-950">
+                Clásico (Imagen ↔ Imagen)
+              </button>
+              <button type="button" data-mode="technical" class="mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 text-slate-400 hover:text-white">
+                Desafío (Corte ↔ Ficha TC)
+              </button>
+            </div>
+
+            <!-- Botón de Referencia Rápida UH y Fases -->
+            <button id="btn-guide" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-200 hover:text-teal-300 text-xs font-semibold transition-colors whitespace-nowrap shrink-0">
+              <svg class="w-4 h-4 text-teal-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+              </svg>
+              <span>Guía UH</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cuadrícula de cartas -->
+      <div id="cards-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-3 lg:gap-4 perspective-1000" role="grid" aria-label="Tablero de Memorice de Tomografía Computarizada">
+        <!-- Inyectado dinámicamente -->
+      </div>
+
+      <!-- Ficha técnica del último par encontrado + Mejor marca -->
+      <div class="pt-4 border-t border-slate-800/90 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
+          <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5 sm:mt-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 16v-4"/>
+            <path d="M12 8h.01"/>
+          </svg>
+          <p id="clinical-pearl" class="text-slate-300 leading-relaxed">
+            Haz clic en cualquier carta para iniciar el temporizador. Cada par encontrado muestra sus parámetros de ventana, reconstrucción o fase de contraste.
+          </p>
+        </div>
+        <div id="best-record-display" class="text-xs font-mono-num text-slate-400 whitespace-nowrap shrink-0">
+          Mejor marca: —
+        </div>
+      </div>
+
+      <!-- Overlay de Victoria -->
+      <div id="win-overlay" class="hidden absolute inset-0 z-20 bg-[#06090f]/95 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 text-center modal-pop">
+        <svg class="w-16 h-16 sm:w-20 sm:h-20 text-emerald-400 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+          <path d="M4 22h16"/>
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+          <path d="M14 14.66V17c0 .55-.47.98-.97 1.21C16.15 18.75 17 20.24 17 22"/>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+        </svg>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-3">¡Estudio tomográfico completado!</h2>
+
+        <div class="bg-[#0d131f] border border-slate-700/90 rounded-xl px-6 py-4 mb-5 w-full max-w-sm space-y-1.5">
+          <p class="text-sm sm:text-base text-slate-300">
+            Nivel: <strong id="win-level" class="text-white font-bold">Básico</strong> · <span id="win-deck-label" class="text-teal-300">Ventanas TC</span>
+          </p>
+          <p class="text-sm sm:text-base text-slate-300">
+            Tiempo sobrante: <strong id="win-time" class="font-mono-num text-emerald-400 font-bold text-lg">00:00</strong>
+          </p>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Evaluadas: <strong id="win-moves" class="font-mono-num text-teal-300 font-semibold">0</strong>
+          </p>
+        </div>
+
+        <p id="win-message" class="max-w-md text-sm sm:text-base text-teal-100 leading-relaxed mb-7"></p>
+
+        <div class="flex flex-col sm:flex-row items-center gap-3">
+          <button id="btn-win-repeat" type="button" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm sm:text-base transition-colors whitespace-nowrap">
+            <span>Repetir Nivel</span>
+          </button>
+          <button id="btn-win-next" type="button" class="hidden inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-extrabold text-sm sm:text-base transition-colors whitespace-nowrap">
+            <span>Subir de Nivel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Overlay de Tiempo Agotado -->
+      <div id="gameover-overlay" class="hidden absolute inset-0 z-20 bg-[#06090f]/95 backdrop-blur-md rounded-2xl border-2 border-red-500/40 flex flex-col items-center justify-center p-6 text-center modal-pop">
+        <svg class="w-16 h-16 sm:w-20 sm:h-20 text-red-500 mb-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 2h4"/>
+          <path d="m14 14-3.5-3.5"/>
+          <path d="M7.4 7.4 5.6 5.6"/>
+          <path d="m16.6 7.4 1.8-1.8"/>
+          <path d="M4.34 4.34A10 10 0 0 0 22 17.66"/>
+          <path d="M21.11 21.11A10 10 0 0 0 2.89 2.89"/>
+          <path d="m2 2 20 20"/>
+        </svg>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-3">¡Tiempo Agotado!</h2>
+
+        <div class="bg-[#0d131f] border border-slate-700/90 rounded-xl px-6 py-4 mb-5 w-full max-w-sm space-y-1.5">
+          <p class="text-sm sm:text-base text-slate-300">
+            Nivel: <strong id="gameover-level" class="text-white font-bold">Básico</strong>
+          </p>
+          <p class="text-sm sm:text-base text-slate-300">
+            Pares logrados: <strong id="gameover-pairs" class="font-mono-num text-teal-400 font-bold">0 / 6</strong>
+          </p>
+        </div>
+
+        <p class="max-w-md text-sm sm:text-base text-slate-300 italic leading-relaxed mb-7">
+          "Reconocer al instante la ventana WW/WL, el plano MPR y la fase del bolo de contraste se entrena corte a corte. ¡Vuelve a intentarlo!"
+        </p>
+
+        <button id="btn-gameover-retry" type="button" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm sm:text-base transition-colors whitespace-nowrap">
+          <span>Sigue Entrenando</span>
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Modal de Guía Rápida TC (Escala Hounsfield, Ventanas, MPR y Fases de Contraste) -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="bg-[#0d131f] border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-2xl modal-pop">
+      <div class="flex items-center justify-between gap-4 px-5 py-4 border-b border-slate-800">
+        <div>
+          <h2 id="guide-modal-title" class="text-base sm:text-lg font-extrabold text-white">Guía Rápida de Tomografía Computarizada</h2>
+          <p class="text-xs text-slate-400">Escala de Hounsfield (UH) · Ventanas WW/WL · Planos MPR/3D · Tiempos de Contraste EV</p>
+        </div>
+        <button id="btn-close-guide" type="button" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition-colors" aria-label="Cerrar guía">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6 6 18"/>
+            <path d="m6 6 12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-6 text-xs sm:text-sm">
+        <!-- Escala Hounsfield -->
+        <div class="space-y-2.5">
+          <h3 class="font-bold text-teal-300">01. Escala de Atenuación Hounsfield (UH)</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono-num text-xs">
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Aire</div>
+              <div class="text-white font-bold">-1000 UH</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Pulmón</div>
+              <div class="text-white font-bold">-700 a -500</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Grasa</div>
+              <div class="text-white font-bold">-120 a -50</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Agua pura</div>
+              <div class="text-teal-300 font-bold">0 UH</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">LCR / Líquido</div>
+              <div class="text-white font-bold">0 a +15</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Partes blandas</div>
+              <div class="text-white font-bold">+30 a +60</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Sangre aguda</div>
+              <div class="text-amber-300 font-bold">+55 a +80</div>
+            </div>
+            <div class="bg-[#070b13] border border-slate-800 rounded-lg p-2.5">
+              <div class="text-slate-400">Hueso cortical</div>
+              <div class="text-white font-bold">+700 a +1000</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ventanas Clásicas -->
+        <div class="space-y-2">
+          <h3 class="font-bold text-teal-300">02. Ventanas Diagnósticas (Ancho WW / Nivel WL)</h3>
+          <div class="overflow-x-auto border border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#070b13] text-slate-400 border-b border-slate-800">
+                  <th class="py-2 px-3 font-semibold">Ventana</th>
+                  <th class="py-2 px-3 font-semibold font-mono-num">WW / WL (UH)</th>
+                  <th class="py-2 px-3 font-semibold">Aplicación Clínica</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tr><td class="py-2 px-3 font-semibold text-white">Pulmonar</td><td class="py-2 px-3 font-mono-num text-teal-300">1500 / -600</td><td class="py-2 px-3">Parénquima aireado, nódulos, intersticio y vía aérea.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Mediastino</td><td class="py-2 px-3 font-mono-num text-teal-300">350 / +40</td><td class="py-2 px-3">Corazón, aorta, adenopatías y pleura (pulmón negro).</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Ósea</td><td class="py-2 px-3 font-mono-num text-teal-300">2500 / +500</td><td class="py-2 px-3">Cortical, hueso trabecular y fracturas finas.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Cerebral</td><td class="py-2 px-3 font-mono-num text-teal-300">80 / +40</td><td class="py-2 px-3">Diferenciación sustancia gris/blanca e isquemia aguda.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Subdural</td><td class="py-2 px-3 font-mono-num text-teal-300">200 / +75</td><td class="py-2 px-3">Despeja hematomas laminares pegados a la tabla interna.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Abdomen</td><td class="py-2 px-3 font-mono-num text-teal-300">400 / +50</td><td class="py-2 px-3">Hígado, bazo, páncreas, riñones y grasa visceral.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Fases de Contraste -->
+        <div class="space-y-2">
+          <h3 class="font-bold text-teal-300">03. Cronología de Fases de Contraste Yodado EV</h3>
+          <div class="overflow-x-auto border border-slate-800 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#070b13] text-slate-400 border-b border-slate-800">
+                  <th class="py-2 px-3 font-semibold">Fase</th>
+                  <th class="py-2 px-3 font-semibold font-mono-num">Tiempo</th>
+                  <th class="py-2 px-3 font-semibold">Clave Visual</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                <tr><td class="py-2 px-3 font-semibold text-white">Basal (Sin Contraste)</td><td class="py-2 px-3 font-mono-num text-amber-300">0 s</td><td class="py-2 px-3">Aorta ~45 UH; ideal para litiasis, calcio y hemorragia.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Arterial Precoz (Angio)</td><td class="py-2 px-3 font-mono-num text-amber-300">20–25 s</td><td class="py-2 px-3">Aorta hiperdensa (~340 UH); porta e hígado aún sin realce.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Corticomedular</td><td class="py-2 px-3 font-mono-num text-amber-300">35–40 s</td><td class="py-2 px-3">Corteza renal brillante, médula oscura y bazo atigrado.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Venosa Portal</td><td class="py-2 px-3 font-mono-num text-amber-300">65–75 s</td><td class="py-2 px-3">Máximo realce hepático homogéneo y vena porta brillante.</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Nefrográfica</td><td class="py-2 px-3 font-mono-num text-amber-300">90–100 s</td><td class="py-2 px-3">Corteza y médula renal igualan su densidad (~150 UH).</td></tr>
+                <tr><td class="py-2 px-3 font-semibold text-white">Excretora / Tardía</td><td class="py-2 px-3 font-mono-num text-amber-300">5–10 min</td><td class="py-2 px-3">Contraste denso en cálices, pelvis renal y uréteres (Uro-TC).</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Niveles de dificultad (adaptados para mazos de 6 pares y Protocolo Completo de 18 pares)
+    const DIFFICULTIES = {
+      basico: { name: 'Básico', time6: 90, time18: 270 },
+      medio: { name: 'Medio', time6: 60, time18: 180 },
+      dificil: { name: 'Difícil', time6: 45, time18: 135 },
+      experto: { name: 'Experto', time6: 30, time18: 95 },
+      profecerda: { name: 'Profecerda', time6: 22, time18: 65 },
+    };
+    const DIFFICULTY_KEYS = Object.keys(DIFFICULTIES);
+
+    const DECK_LABELS = {
+      windows: 'Ventanas TC',
+      sections: 'Planos y MPR',
+      contrast: 'Fases de Contraste',
+      full: 'Protocolo Completo',
+    };
+
+    // Base de datos de 18 conceptos clave de Tomografía Computarizada
+    // 6 Ventanas HD (imágenes generadas) + 6 Planos/Reconstrucciones MPR/3D + 6 Fases de Contraste Yodado
+    const CT_DATABASE = [
+      // === MAZO 1: VENTANAS TC (6 pares con imágenes TC diagnósticas reales) ===
+      {
+        id: 'ct_win_pulmon',
+        deck: 'windows',
+        deckTag: 'Ventana TC',
+        name: 'Ventana Pulmonar',
+        region: 'Tórax · Parénquima',
+        params: 'WW 1500 · WL -600 UH',
+        keyDetail: 'Aire alveolar (-800 UH) con trama vascular y bronquial nítida',
+        clinicalNote: 'Evalúa parénquima pulmonar, nódulos, enfisema, patrón intersticial y neumotórax.',
+        imageUrl: '/src/assets/images/ct_ventana_pulmonar_1797551591903.jpg',
+        dicomOverlay: 'W:1500 L:-600',
+        promptHint: '¿Qué ventana es?',
+        svgType: 'fallback_window',
+      },
+      {
+        id: 'ct_win_mediastino',
+        deck: 'windows',
+        deckTag: 'Ventana TC',
+        name: 'Ventana Mediastino',
+        region: 'Tórax · Partes Blandas',
+        params: 'WW 350 · WL +40 UH',
+        keyDetail: 'Grandes vasos, corazón y ganglios; pulmón negro sólido',
+        clinicalNote: 'Contraste óptimo para mediastino, derrame pleural, pared torácica y adenopatías.',
+        imageUrl: '/src/assets/images/ct_ventana_mediastino_1797551591474.jpg',
+        dicomOverlay: 'W:350 L:+40',
+        promptHint: '¿Qué ventana es?',
+        svgType: 'fallback_window',
+      },
+      {
+        id: 'ct_win_osea',
+        deck: 'windows',
+        deckTag: 'Ventana TC',
+        name: 'Ventana Ósea',
+        region: 'Columna · Esqueleto',
+        params: 'WW 2500 · WL +500 UH',
+        keyDetail: 'Cortical blanca nítida y arquitectura trabecular interna',
+        clinicalNote: 'Ventana ancha con algoritmo de alta resolución espacial para fracturas y lesiones líticas.',
+        imageUrl: '/src/assets/images/ct_ventana_osea_1797551593782.jpg',
+        dicomOverlay: 'W:2500 L:+500',
+        promptHint: '¿Qué ventana es?',
+        svgType: 'fallback_window',
+      },
+      {
+        id: 'ct_win_cerebro',
+        deck: 'windows',
+        deckTag: 'Ventana TC',
+        name: 'Ventana Cerebral',
+        region: 'Encéfalo · Parénquima',
+        params: 'WW 80 · WL +40 UH',
+        keyDetail: 'Diferenciación sustancia gris (35 UH) y blanca (25 UH)',
+        clinicalNote: 'Ventana estrecha de alto contraste para ACV isquémico agudo, edema, surcos y ventrículos.',
+        imageUrl: '/src/assets/images/ct_ventana_cerebro_1797551592523.jpg',
+        imgFilter: 'contrast(1.16) brightness(1.04)',
+        dicomOverlay: 'W:80 L:+40',
+        promptHint: '¿Qué ventana es?',
+        svgType: 'fallback_window',
+      },
+      {
+        id: 'ct_win_abdomen',
+        deck: 'windows',
+        deckTag: 'Ventana TC',
+        name: 'Ventana Abdominal',
+        region: 'Abdomen · Vísceras',
+        params: 'WW 400 · WL +50 UH',
+        keyDetail: 'Hígado, bazo, páncreas, riñones y grasa visceral (-100 UH)',
+        clinicalNote: 'Ventana estándar de partes blandas abdominales para vísceras sólidas y retroperitoneo.',
+        imageUrl: '/src/assets/images/ct_ventana_abdomen_1797551594445.jpg',
+        dicomOverlay: 'W:400 L:+50',
+        promptHint: '¿Qué ventana es?',
+        svgType: 'fallback_window',
+      },
+      {
+        id: 'ct_win_subdural',
+        deck: 'windows',
+        deckTag: 'Ventana TC',
+        name: 'Ventana Subdural',
+        region: 'Cráneo · Trauma TEC',
+        params: 'WW 200 · WL +75 UH',
+        keyDetail: 'Separa la tabla interna ósea de hematomas extraaxiales',
+        clinicalNote: 'Evita que un hematoma subdural agudo hiperdenso se mimetice con el hueso de la calota.',
+        imageUrl: '/src/assets/images/ct_ventana_subdural_1797551593953.jpg',
+        imgFilter: 'brightness(0.72) contrast(0.84)',
+        dicomOverlay: 'W:200 L:+75',
+        promptHint: '¿Qué ventana es?',
+        svgType: 'fallback_window',
+      },
+
+      // === MAZO 2: PLANOS, SECCIONES Y RECONSTRUCCIONES MPR / 3D (6 pares) ===
+      {
+        id: 'ct_sec_axial',
+        deck: 'sections',
+        deckTag: 'Plano / MPR',
+        name: 'Corte Axial (Transversal)',
+        region: 'Plano Transversal Z',
+        params: 'Divide Superior ↔ Inferior · Vista podálica',
+        keyDetail: 'Plano primario; derecha del paciente a la izquierda del monitor',
+        clinicalNote: 'Convención PACS: se visualiza desde los pies hacia la cabeza (Anterior arriba, Posterior abajo).',
+        dicomOverlay: 'AXIAL · Z',
+        promptHint: '¿Qué plano/MPR es?',
+        svgType: 'sec_axial',
+      },
+      {
+        id: 'ct_sec_coronal',
+        deck: 'sections',
+        deckTag: 'Plano / MPR',
+        name: 'Reconstrucción Coronal',
+        region: 'Plano Frontal Y',
+        params: 'MPR Isotrópico · Anterior ↔ Posterior',
+        keyDetail: 'Vista anatómica frontal de pulmones, tráquea, aorta y riñones',
+        clinicalNote: 'Clave en tórax, senos paranasales, hilios pulmonares, mesenterio y eje craneocaudal.',
+        dicomOverlay: 'MPR · COR',
+        promptHint: '¿Qué plano/MPR es?',
+        svgType: 'sec_coronal',
+      },
+      {
+        id: 'ct_sec_sagital',
+        deck: 'sections',
+        deckTag: 'Plano / MPR',
+        name: 'Reconstrucción Sagital',
+        region: 'Plano Mediano X',
+        params: 'MPR Isotrópico · Derecha ↔ Izquierda',
+        keyDetail: 'Perfil de columna vertebral, esternón, aorta y línea media',
+        clinicalNote: 'Imprescindible para fracturas vertebrales, alineación espinal, cuerpo calloso y tronco celíaco.',
+        dicomOverlay: 'MPR · SAG',
+        promptHint: '¿Qué plano/MPR es?',
+        svgType: 'sec_sagital',
+      },
+      {
+        id: 'ct_sec_mip',
+        deck: 'sections',
+        deckTag: 'Postproceso',
+        name: 'Proyección MIP',
+        region: 'Máxima Intensidad',
+        params: 'Maximum Intensity Projection · Slab 10–30 mm',
+        keyDetail: 'Proyecta el vóxel de mayor UH: resalta vasos contrastados',
+        clinicalNote: 'Estándar en Angio-TC (aorta, arterias renales, Willis) y detección de micronódulos pulmonares.',
+        dicomOverlay: 'MIP · MAX UH',
+        promptHint: '¿Qué reconstrucción es?',
+        svgType: 'sec_mip',
+      },
+      {
+        id: 'ct_sec_minip',
+        deck: 'sections',
+        deckTag: 'Postproceso',
+        name: 'Proyección MinIP',
+        region: 'Mínima Intensidad',
+        params: 'Minimum Intensity Projection · Menor UH',
+        keyDetail: 'Destaca estructuras aéreas (-1000 UH): tráquea y bronquios',
+        clinicalNote: 'Excelente para estenosis traqueobronquial, enfisema, atrapamiento aéreo y vía biliar dilatada.',
+        dicomOverlay: 'MinIP · MIN UH',
+        promptHint: '¿Qué reconstrucción es?',
+        svgType: 'sec_minip',
+      },
+      {
+        id: 'ct_sec_vr3d',
+        deck: 'sections',
+        deckTag: 'Reconstrucción 3D',
+        name: 'Volume Rendering (VR 3D)',
+        region: 'Volumen Tridimensional',
+        params: 'Mapa de Color + Opacidad por rango UH',
+        keyDetail: 'Modelo 3D óseo y vascular con profundidad y sombreado',
+        clinicalNote: 'Fundamental en trauma maxilofacial/pélvico complejo, anomalías vasculares y planificación quirúrgica.',
+        dicomOverlay: 'VR · 3D',
+        promptHint: '¿Qué reconstrucción es?',
+        svgType: 'sec_vr3d',
+      },
+
+      // === MAZO 3: FASES DE CONTRASTE YODADO EV (6 pares fisiológicos) ===
+      {
+        id: 'ct_fase_basal',
+        deck: 'contrast',
+        deckTag: 'Fase Contraste',
+        name: 'Fase Basal (Sin Contraste)',
+        region: '0 s · Pre-Inyección',
+        params: 'Sin yodo EV · Aorta ~45 UH · Hígado ~55 UH',
+        keyDetail: 'Vasos y vísceras en atenuación nativa sin realce yodado',
+        clinicalNote: 'Detecta litiasis renal/biliar, calcificaciones y hemorragia aguda; fija la línea base (ΔUH).',
+        dicomOverlay: '0 s · BASAL',
+        promptHint: '¿Qué fase es?',
+        svgType: 'fase_basal',
+      },
+      {
+        id: 'ct_fase_arterial',
+        deck: 'contrast',
+        deckTag: 'Fase Contraste',
+        name: 'Fase Arterial Precoz',
+        region: '20–25 s · Angio-TC',
+        params: 'Aorta ~340 UH · Porta ~55 UH · Hígado ~60 UH',
+        keyDetail: 'Aorta y ramas arteriales muy brillantes; porta aún oscura',
+        clinicalNote: 'Disparada por Bolus Tracking; ideal para Angio-TC, disección aórtica, TEP y sangrado activo.',
+        dicomOverlay: '20–25 s · ART',
+        promptHint: '¿Qué fase es?',
+        svgType: 'fase_arterial',
+      },
+      {
+        id: 'ct_fase_corticomedular',
+        deck: 'contrast',
+        deckTag: 'Fase Contraste',
+        name: 'Fase Corticomedular',
+        region: '35–40 s · Arterial Tardía',
+        params: 'Corteza ~220 UH · Médula ~60 UH · Bazo atigrado',
+        keyDetail: 'Corteza renal muy brillante con pirámides medulares oscuras',
+        clinicalNote: 'Bazo con patrón atigrado normal; óptima para tumores hepáticos hipervasculares (CHC) y páncreas.',
+        dicomOverlay: '35–40 s · CM',
+        promptHint: '¿Qué fase es?',
+        svgType: 'fase_corticomedular',
+      },
+      {
+        id: 'ct_fase_portal',
+        deck: 'contrast',
+        deckTag: 'Fase Contraste',
+        name: 'Fase Venosa Portal',
+        region: '65–75 s · Estándar Abd.',
+        params: 'Porta ~180 UH · Hígado ~125 UH · Bazo homogéneo',
+        keyDetail: 'Pico máximo de realce hepático homogéneo y vena porta brillante',
+        clinicalNote: 'Fase fundamental del TC abdominal: máxima sensibilidad para metástasis hepáticas hipovasculares.',
+        dicomOverlay: '65–75 s · PORTAL',
+        promptHint: '¿Qué fase es?',
+        svgType: 'fase_portal',
+      },
+      {
+        id: 'ct_fase_nefrografica',
+        deck: 'contrast',
+        deckTag: 'Fase Contraste',
+        name: 'Fase Nefrográfica',
+        region: '90–100 s · Parénquima Renal',
+        params: 'Corteza = Médula (~150 UH) · Sin excreción',
+        keyDetail: 'Parénquima renal completamente homogéneo; sin contraste en pelvis',
+        clinicalNote: 'Desaparece la diferenciación corticomedular; es la fase más sensible para detectar masas renales.',
+        dicomOverlay: '90–100 s · NEFRO',
+        promptHint: '¿Qué fase es?',
+        svgType: 'fase_nefrografica',
+      },
+      {
+        id: 'ct_fase_excretora',
+        deck: 'contrast',
+        deckTag: 'Fase Contraste',
+        name: 'Fase Excretora (Uro-TC)',
+        region: '5–10 min · Tardía',
+        params: 'Cálices y Pelvis >600 UH · Vasos en lavado',
+        keyDetail: 'Contraste blanco intenso en sistema colector renal y uréteres',
+        clinicalNote: 'Evalúa tumores uroteliales, obstrucción urinaria, fugas y realce fibroso tardío hepático.',
+        dicomOverlay: '5–10 min · EXCR',
+        promptHint: '¿Qué fase es?',
+        svgType: 'fase_excretora',
+      },
+    ];
+
+    const STORAGE_KEY = 'radplay_memorice_tc_records_v1';
+
+    const state = {
+      deck: 'windows', // 'windows' | 'sections' | 'contrast' | 'full'
+      mode: 'classic', // 'classic' | 'technical'
+      selectedDifficulty: 'basico',
+      cards: [],
+      totalPairs: 6,
+      flippedIndices: [],
+      matchedIds: new Set(),
+      moves: 0,
+      isLocked: false,
+      gameWon: false,
+      gameOver: false,
+      timeLeft: DIFFICULTIES.basico.time6,
+      isTimerActive: false,
+      timerInterval: null,
+      mismatchTimeout: null,
+      winTimeout: null,
+      audioEnabled: true,
+    };
+
+    const dom = {
+      grid: document.getElementById('cards-grid'),
+      difficultySelect: document.getElementById('difficulty-select'),
+      timerBox: document.getElementById('timer-box'),
+      timerIcon: document.getElementById('timer-icon'),
+      timerDisplay: document.getElementById('timer-display'),
+      timerWarningLabel: document.getElementById('timer-warning-label'),
+      movesDisplay: document.getElementById('moves-display'),
+      pairsDisplay: document.getElementById('pairs-display'),
+      clinicalPearl: document.getElementById('clinical-pearl'),
+      bestRecordDisplay: document.getElementById('best-record-display'),
+      modeHelperText: document.getElementById('mode-helper-text'),
+      deckBtns: document.querySelectorAll('.deck-btn'),
+      modeBtns: document.querySelectorAll('.mode-btn'),
+      winOverlay: document.getElementById('win-overlay'),
+      winLevel: document.getElementById('win-level'),
+      winDeckLabel: document.getElementById('win-deck-label'),
+      winTime: document.getElementById('win-time'),
+      winMoves: document.getElementById('win-moves'),
+      winMessage: document.getElementById('win-message'),
+      btnWinRepeat: document.getElementById('btn-win-repeat'),
+      btnWinNext: document.getElementById('btn-win-next'),
+      gameoverOverlay: document.getElementById('gameover-overlay'),
+      gameoverLevel: document.getElementById('gameover-level'),
+      gameoverPairs: document.getElementById('gameover-pairs'),
+      btnGameoverRetry: document.getElementById('btn-gameover-retry'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnAudio: document.getElementById('btn-audio'),
+      iconAudioOn: document.getElementById('icon-audio-on'),
+      iconAudioOff: document.getElementById('icon-audio-off'),
+      btnGuide: document.getElementById('btn-guide'),
+      guideModal: document.getElementById('guide-modal'),
+      btnCloseGuide: document.getElementById('btn-close-guide'),
+    };
+
+    // Audio Web API sutil
+    let audioCtx = null;
+    function playTone(freq, duration, type = 'sine', gainVal = 0.055, delay = 0) {
+      if (!state.audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const start = audioCtx.currentTime + delay;
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(gainVal, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      } catch (_err) {
+        // Sin audio si el navegador bloquea autoplay
+      }
+    }
+
+    function playSound(kind) {
+      if (kind === 'flip') {
+        playTone(510, 0.06, 'triangle', 0.045);
+      } else if (kind === 'match') {
+        playTone(587.33, 0.11, 'sine', 0.065, 0);
+        playTone(880, 0.17, 'sine', 0.065, 0.09);
+      } else if (kind === 'mismatch') {
+        playTone(220, 0.14, 'sawtooth', 0.032, 0);
+      } else if (kind === 'win') {
+        playTone(523.25, 0.13, 'triangle', 0.065, 0);
+        playTone(659.25, 0.13, 'triangle', 0.065, 0.1);
+        playTone(783.99, 0.15, 'triangle', 0.065, 0.2);
+        playTone(1046.5, 0.3, 'triangle', 0.075, 0.32);
+      } else if (kind === 'gameover') {
+        playTone(300, 0.18, 'sawtooth', 0.04, 0);
+        playTone(210, 0.3, 'sawtooth', 0.045, 0.16);
+      }
+    }
+
+    // Generador SVG diagnóstico de alta precisión para Fases de Contraste Abdominal/Renal
+    function buildContrastPhaseSvg(phaseType, uid) {
+      // Escala de grises fisiológica en UH para cada órgano en el mismo corte abdominal-renal
+      const profiles = {
+        fase_basal: {
+          liver: '#575d66',
+          spleen: '#50565f',
+          spleenStripe: false,
+          aorta: '#4e545d',
+          ivc: '#444a52',
+          portal: '#484e57',
+          cortex: '#4a5059',
+          medulla: '#434952',
+          pelvis: '#252930',
+          excretion: false,
+          arterialBranches: '#4e545d',
+          curveX: 16,
+          curveColor: '#94a3b8',
+        },
+        fase_arterial: {
+          liver: '#5c626b',
+          spleen: '#646b75',
+          spleenStripe: false,
+          aorta: '#ffffff',
+          ivc: '#484e57',
+          portal: '#515861',
+          cortex: '#7c838f',
+          medulla: '#454b54',
+          pelvis: '#242830',
+          excretion: false,
+          arterialBranches: '#f8fafc',
+          curveX: 34,
+          curveColor: '#f87171',
+        },
+        fase_corticomedular: {
+          liver: '#757d88',
+          spleen: '#8d96a3',
+          spleenStripe: true,
+          aorta: '#e2e8f0',
+          ivc: '#6e7580',
+          portal: '#9ba4b2',
+          cortex: '#e5ebf2',
+          medulla: '#434a54',
+          pelvis: '#232830',
+          excretion: false,
+          arterialBranches: '#cbd5e1',
+          curveX: 52,
+          curveColor: '#fb923c',
+        },
+        fase_portal: {
+          liver: '#b8c1cc',
+          spleen: '#b4bdc9',
+          spleenStripe: false,
+          aorta: '#cbd4df',
+          ivc: '#a4aebc',
+          portal: '#f4f7fb',
+          cortex: '#ced7e2',
+          medulla: '#88929f',
+          pelvis: '#252a33',
+          excretion: false,
+          arterialBranches: '#adb7c4',
+          curveX: 74,
+          curveColor: '#38bdf8',
+        },
+        fase_nefrografica: {
+          liver: '#9aa3b0',
+          spleen: '#949eab',
+          spleenStripe: false,
+          aorta: '#a6b0bd',
+          ivc: '#909aa7',
+          portal: '#b6c0cc',
+          cortex: '#dce4ed',
+          medulla: '#d4dce6',
+          pelvis: '#222730',
+          excretion: false,
+          arterialBranches: '#8f99a6',
+          curveX: 94,
+          curveColor: '#2dd4bf',
+        },
+        fase_excretora: {
+          liver: '#707782',
+          spleen: '#69707a',
+          spleenStripe: false,
+          aorta: '#727985',
+          ivc: '#686f7a',
+          portal: '#767e8a',
+          cortex: '#7d8591',
+          medulla: '#767e8a',
+          pelvis: '#ffffff',
+          excretion: true,
+          arterialBranches: '#6b727d',
+          curveX: 122,
+          curveColor: '#facc15',
+        },
+      };
+
+      const p = profiles[phaseType] || profiles.fase_basal;
+
+      return `
+        <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Corte TC de fase de contraste">
+          <defs>
+            <radialGradient id="fov_${uid}" cx="50%" cy="48%" r="48%">
+              <stop offset="0%" stop-color="#141820"/>
+              <stop offset="85%" stop-color="#05070a"/>
+              <stop offset="100%" stop-color="#000000"/>
+            </radialGradient>
+            <pattern id="zebra_${uid}" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+              <rect width="9" height="9" fill="#6b7380"/>
+              <path d="M0 3 Q4.5 0 9 3 L9 6 Q4.5 9 0 6 Z" fill="#cfd8e3" opacity="0.72"/>
+            </pattern>
+            <filter id="glow_${uid}" x="-35%" y="-35%" width="170%" height="170%">
+              <feGaussianBlur stdDeviation="1.6" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- Fondo FOV circular PACS -->
+          <rect width="140" height="140" fill="#000000"/>
+          <circle cx="70" cy="64" r="59" fill="url(#fov_${uid})" stroke="#1e293b" stroke-width="0.8"/>
+
+          <!-- Contorno corporal abdominal (piel + grasa subcutánea oscura + musculatura) -->
+          <ellipse cx="70" cy="65" rx="52" ry="41" fill="#2c323b" stroke="#47505c" stroke-width="1.8"/>
+          <ellipse cx="70" cy="65" rx="47" ry="36" fill="#0d1015" stroke="#363d47" stroke-width="2.2"/>
+
+          <!-- Costillas corticales brillantes -->
+          <g fill="#e2e8f0" opacity="0.9">
+            <ellipse cx="22" cy="56" rx="1.7" ry="4.5" transform="rotate(-12 22 56)"/>
+            <ellipse cx="26" cy="76" rx="1.6" ry="4.2" transform="rotate(18 26 76)"/>
+            <ellipse cx="118" cy="56" rx="1.7" ry="4.5" transform="rotate(12 118 56)"/>
+            <ellipse cx="114" cy="76" rx="1.6" ry="4.2" transform="rotate(-18 114 76)"/>
+          </g>
+
+          <!-- Hígado (lado izquierdo de la imagen = derecha anatómica del paciente) -->
+          <path d="M25 56 C25 38 45 31 67 34 C72 35 73 43 66 47 C58 51 56 62 52 72 C46 82 28 79 25 56 Z"
+                fill="${p.liver}" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+
+          <!-- Vena Porta intrahepática y tronco portal -->
+          <path d="M40 54 Q52 51 60 54 Q53 57 46 61" fill="none" stroke="${p.portal}" stroke-width="3.6" stroke-linecap="round"
+                ${phaseType === 'fase_portal' ? `filter="url(#glow_${uid})"` : ''}/>
+          <circle cx="61" cy="55" r="3.4" fill="${p.portal}" ${phaseType === 'fase_portal' ? `filter="url(#glow_${uid})"` : ''}/>
+
+          <!-- Estómago anterior con gas negro -->
+          <path d="M74 35 C88 33 102 38 103 48 C103 55 88 57 76 53 C70 50 69 38 74 35 Z" fill="#2b3038" stroke="#47505c" stroke-width="0.9"/>
+          <path d="M77 37 C87 35 97 38 98 44 L76 44 Z" fill="#030406"/>
+
+          <!-- Bazo (lado derecho de la imagen = izquierda anatómica) -->
+          <path d="M107 49 C115 54 115 74 106 81 C99 84 96 76 98 66 C100 56 101 47 107 49 Z"
+                fill="${p.spleenStripe ? `url(#zebra_${uid})` : p.spleen}" stroke="rgba(255,255,255,0.12)" stroke-width="0.8"/>
+
+          <!-- Riñón Derecho (izquierda de imagen) -->
+          <g transform="translate(46, 78) rotate(-14)">
+            <!-- Corteza renal -->
+            <ellipse cx="0" cy="0" rx="10.5" ry="12.5" fill="${p.cortex}" stroke="rgba(255,255,255,0.15)" stroke-width="0.7"/>
+            <!-- Pirámides medulares -->
+            <ellipse cx="-2.8" cy="-4.5" rx="3" ry="2.4" fill="${p.medulla}"/>
+            <ellipse cx="-4.2" cy="0.5" rx="3.2" ry="2.4" fill="${p.medulla}"/>
+            <ellipse cx="-2.4" cy="5.2" rx="3" ry="2.3" fill="${p.medulla}"/>
+            <!-- Seno y pelvis renal (cálices) -->
+            <path d="M1 -4.5 Q6 0 1 4.5 Q3 0 1 -4.5 Z" fill="${p.pelvis}" ${p.excretion ? `filter="url(#glow_${uid})"` : ''}/>
+            <circle cx="4.5" cy="0" r="${p.excretion ? '3.5' : '2.7'}" fill="${p.pelvis}" ${p.excretion ? `filter="url(#glow_${uid})"` : ''}/>
+          </g>
+
+          <!-- Riñón Izquierdo (derecha de imagen) -->
+          <g transform="translate(94, 78) rotate(14)">
+            <ellipse cx="0" cy="0" rx="10.5" ry="12.5" fill="${p.cortex}" stroke="rgba(255,255,255,0.15)" stroke-width="0.7"/>
+            <ellipse cx="2.8" cy="-4.5" rx="3" ry="2.4" fill="${p.medulla}"/>
+            <ellipse cx="4.2" cy="0.5" rx="3.2" ry="2.4" fill="${p.medulla}"/>
+            <ellipse cx="2.4" cy="5.2" rx="3" ry="2.3" fill="${p.medulla}"/>
+            <path d="M-1 -4.5 Q-6 0 -1 4.5 Q-3 0 -1 -4.5 Z" fill="${p.pelvis}" ${p.excretion ? `filter="url(#glow_${uid})"` : ''}/>
+            <circle cx="-4.5" cy="0" r="${p.excretion ? '3.5' : '2.7'}" fill="${p.pelvis}" ${p.excretion ? `filter="url(#glow_${uid})"` : ''}/>
+          </g>
+
+          <!-- Ramas arteriales renales desde la aorta -->
+          <path d="M67 69 Q59 73 53 76 M77 69 Q84 73 88 76" fill="none" stroke="${p.arterialBranches}" stroke-width="1.9" stroke-linecap="round"/>
+
+          <!-- Vena Cava Inferior (VCI) -->
+          <ellipse cx="61" cy="68" rx="4.4" ry="3.6" fill="${p.ivc}" stroke="rgba(255,255,255,0.15)" stroke-width="0.6"/>
+
+          <!-- Aorta Abdominal -->
+          <circle cx="73" cy="68" r="5.3" fill="${p.aorta}" stroke="rgba(255,255,255,0.28)" stroke-width="0.8"
+                  ${phaseType === 'fase_arterial' ? `filter="url(#glow_${uid})"` : ''}/>
+
+          <!-- Cuerpo vertebral lumbar (hueso cortical blanco + esponjoso) -->
+          <path d="M62 78 Q70 74 78 78 L79 89 Q70 92 61 89 Z" fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.8"/>
+          <circle cx="70" cy="91" r="3.8" fill="#181c24" stroke="#e2e8f0" stroke-width="1.5"/>
+          <path d="M70 95 L70 101 M62 89 L56 92 M78 89 L84 92" stroke="#f8fafc" stroke-width="1.8" stroke-linecap="round"/>
+
+          <!-- Mini barra cronológica de curva de realce (sin texto spoiler) -->
+          <g transform="translate(0, 121)">
+            <rect x="10" y="3" width="120" height="12" rx="4" fill="#070b13" stroke="#1e293b" stroke-width="0.8"/>
+            <!-- Curva arterial + portal -->
+            <path d="M16 12 Q28 12 34 5 Q44 9 62 7 Q88 8 124 11" fill="none" stroke="#334155" stroke-width="1.2"/>
+            <!-- Marcador de momento de adquisición -->
+            <line x1="${p.curveX}" y1="4.5" x2="${p.curveX}" y2="13.5" stroke="${p.curveColor}" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="${p.curveX}" cy="9" r="2.4" fill="${p.curveColor}"/>
+          </g>
+        </svg>
+      `;
+    }
+
+    // Generador SVG diagnóstico para Planos, Secciones MPR y Reconstrucciones 3D
+    function buildSectionSvg(svgType, uid) {
+      switch (svgType) {
+        case 'sec_axial':
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Corte Axial TC">
+              <rect width="140" height="140" fill="#000"/>
+              <circle cx="70" cy="70" r="58" fill="#090d14" stroke="#1e293b" stroke-width="0.9"/>
+              <!-- Corte axial torácico estilizado con precisión -->
+              <ellipse cx="70" cy="72" rx="48" ry="37" fill="#3a424d" stroke="#7c8796" stroke-width="1.6"/>
+              <path d="M32 68 C32 45 50 40 62 49 C64 60 61 84 52 94 C39 95 32 84 32 68 Z" fill="#06080b" stroke="#525c69" stroke-width="1"/>
+              <path d="M108 68 C108 45 90 40 78 49 C76 60 79 84 88 94 C101 95 108 84 108 68 Z" fill="#06080b" stroke="#525c69" stroke-width="1"/>
+              <!-- Vasos pulmonares finos -->
+              <path d="M58 66 L44 58 M56 72 L40 75 M82 66 L96 58 M84 72 L100 75" stroke="#64748b" stroke-width="1.2" opacity="0.6"/>
+              <!-- Corazón / Mediastino + Aorta -->
+              <ellipse cx="73" cy="64" rx="13" ry="15" fill="#94a0b0" stroke="#cbd5e1" stroke-width="0.8"/>
+              <circle cx="67" cy="56" r="5" fill="#cbd5e1"/>
+              <circle cx="75" cy="76" r="4.5" fill="#cbd5e1"/>
+              <!-- Esternón y Vértebra -->
+              <rect x="65" y="36" width="10" height="4.5" rx="1.5" fill="#f8fafc"/>
+              <rect x="63" y="83" width="14" height="11" rx="3" fill="#e2e8f0" stroke="#ffffff" stroke-width="1.2"/>
+              <circle cx="70" cy="96" r="3" fill="#0f172a" stroke="#f8fafc" stroke-width="1.4"/>
+              <!-- Indicadores PACS de orientación Axial (A/P/R/L) -->
+              <g fill="#2dd4bf" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" text-anchor="middle">
+                <text x="70" y="13">A</text>
+                <text x="70" y="134">P</text>
+                <text x="10" y="73">R</text>
+                <text x="130" y="73">L</text>
+              </g>
+              <!-- Mini ícono de corte horizontal en esquina -->
+              <g transform="translate(106, 102)" opacity="0.9">
+                <rect x="0" y="0" width="24" height="24" rx="4" fill="#070b13" stroke="#334155" stroke-width="0.9"/>
+                <circle cx="12" cy="6" r="2.2" fill="#94a3b8"/>
+                <rect x="8" y="9.5" width="8" height="11" rx="2.5" fill="#475569"/>
+                <line x1="3" y1="14" x2="21" y2="14" stroke="#2dd4bf" stroke-width="1.8"/>
+              </g>
+            </svg>
+          `;
+
+        case 'sec_coronal':
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Reconstrucción Coronal MPR">
+              <rect width="140" height="140" fill="#000"/>
+              <rect x="12" y="12" width="116" height="116" rx="8" fill="#090d14" stroke="#1e293b" stroke-width="0.9"/>
+              <!-- Contorno torso coronal -->
+              <path d="M32 28 C34 18 106 18 108 28 L112 118 L28 118 Z" fill="#323943" stroke="#64748b" stroke-width="1.2"/>
+              <!-- Tráquea y carina negras (aire) -->
+              <path d="M67 20 L67 45 L56 54 M73 20 L73 45 L84 54" fill="none" stroke="#020305" stroke-width="4.5" stroke-linecap="round"/>
+              <!-- Campos pulmonares bilaterales -->
+              <path d="M38 76 C36 46 44 29 62 32 L63 72 C53 71 45 73 38 76 Z" fill="#06080c" stroke="#475569" stroke-width="1"/>
+              <path d="M102 79 C104 46 96 29 78 32 L77 62 C88 64 96 71 102 79 Z" fill="#06080c" stroke="#475569" stroke-width="1"/>
+              <!-- Silueta cardíaca y arco aórtico -->
+              <path d="M64 48 C76 46 91 58 92 75 C82 78 67 77 62 72 Z" fill="#9ca8b8" stroke="#cbd5e1" stroke-width="0.9"/>
+              <!-- Hígado (derecha anatómica = izq pantalla) y bazo -->
+              <path d="M34 80 C46 74 62 77 68 85 C63 99 44 104 34 99 Z" fill="#828d9c"/>
+              <path d="M96 84 C105 83 108 94 103 101 C96 102 93 93 96 84 Z" fill="#7d8796"/>
+              <!-- Riñones bilaterales inferiores -->
+              <ellipse cx="52" cy="108" rx="7" ry="10" fill="#a5b0be" stroke="#e2e8f0" stroke-width="0.8"/>
+              <ellipse cx="88" cy="106" rx="7" ry="10" fill="#a5b0be" stroke="#e2e8f0" stroke-width="0.8"/>
+              <!-- Aorta descendente central -->
+              <rect x="68" y="76" width="5" height="39" rx="2" fill="#cbd5e1"/>
+              <!-- Indicadores PACS Coronal (S/I/R/L) -->
+              <g fill="#2dd4bf" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" text-anchor="middle">
+                <text x="70" y="10">S</text>
+                <text x="70" y="136">I</text>
+                <text x="7" y="73">R</text>
+                <text x="133" y="73">L</text>
+              </g>
+              <!-- Mini ícono de corte frontal -->
+              <g transform="translate(106, 102)" opacity="0.9">
+                <rect x="0" y="0" width="24" height="24" rx="4" fill="#070b13" stroke="#334155" stroke-width="0.9"/>
+                <circle cx="12" cy="6" r="2.2" fill="#94a3b8"/>
+                <rect x="9" y="9.5" width="6" height="11" rx="2" fill="#475569"/>
+                <line x1="12" y1="2.5" x2="12" y2="21.5" stroke="#2dd4bf" stroke-width="1.8" stroke-dasharray="2.5 1.5"/>
+              </g>
+            </svg>
+          `;
+
+        case 'sec_sagital':
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Reconstrucción Sagital MPR">
+              <rect width="140" height="140" fill="#000"/>
+              <rect x="12" y="12" width="116" height="116" rx="8" fill="#090d14" stroke="#1e293b" stroke-width="0.9"/>
+              <!-- Perfil corporal toracoabdominal (Anterior izq, Posterior der) -->
+              <path d="M40 20 C34 45 36 82 40 120 L104 120 C108 82 104 42 96 20 Z" fill="#2c333d" stroke="#64748b" stroke-width="1.1"/>
+              <!-- Pulmón retroesternal oscuro -->
+              <path d="M48 30 C64 28 74 44 74 72 C62 76 50 72 46 60 Z" fill="#070a0f"/>
+              <!-- Esternón anterior -->
+              <path d="M43 32 L46 67" stroke="#f1f5f9" stroke-width="3.6" stroke-linecap="round"/>
+              <!-- Corazón + Aorta torácica/abdominal -->
+              <ellipse cx="56" cy="64" rx="11" ry="13" fill="#8b96a6"/>
+              <path d="M58 54 C60 36 74 36 74 54 L72 118" fill="none" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>
+              <!-- Cuerpos vertebrales en perfil sagital (curvatura cifótica/lordótica) -->
+              <g fill="#cbd5e1" stroke="#f8fafc" stroke-width="1.2">
+                <rect x="77" y="24" width="12" height="9" rx="1.5"/>
+                <rect x="79" y="36" width="12" height="9" rx="1.5"/>
+                <rect x="81" y="48" width="12" height="9" rx="1.5"/>
+                <rect x="81" y="60" width="12" height="10" rx="1.5"/>
+                <rect x="79" y="73" width="13" height="10" rx="1.5"/>
+                <rect x="76" y="86" width="14" height="11" rx="1.5"/>
+                <rect x="75" y="100" width="14" height="11" rx="1.5"/>
+              </g>
+              <!-- Canal medular oscuro + apófisis espinosas posteriores -->
+              <path d="M93 26 C97 48 97 74 92 111" fill="none" stroke="#11161f" stroke-width="4"/>
+              <g stroke="#e2e8f0" stroke-width="2" stroke-linecap="round">
+                <line x1="95" y1="30" x2="103" y2="34"/>
+                <line x1="97" y1="42" x2="105" y2="47"/>
+                <line x1="98" y1="54" x2="106" y2="60"/>
+                <line x1="98" y1="67" x2="106" y2="73"/>
+                <line x1="96" y1="80" x2="105" y2="85"/>
+                <line x1="95" y1="93" x2="104" y2="97"/>
+                <line x1="94" y1="106" x2="103" y2="109"/>
+              </g>
+              <!-- Indicadores PACS Sagital (S/I/A/P) -->
+              <g fill="#2dd4bf" font-family="JetBrains Mono, monospace" font-size="8.5" font-weight="700" text-anchor="middle">
+                <text x="70" y="10">S</text>
+                <text x="70" y="136">I</text>
+                <text x="7" y="73">A</text>
+                <text x="133" y="73">P</text>
+              </g>
+              <!-- Mini ícono de corte lateral -->
+              <g transform="translate(106, 102)" opacity="0.9">
+                <rect x="0" y="0" width="24" height="24" rx="4" fill="#070b13" stroke="#334155" stroke-width="0.9"/>
+                <circle cx="12" cy="6" r="2.2" fill="#94a3b8"/>
+                <rect x="8" y="9.5" width="8" height="11" rx="2.5" fill="#475569"/>
+                <line x1="12" y1="2.5" x2="12" y2="21.5" stroke="#f59e0b" stroke-width="1.8"/>
+              </g>
+            </svg>
+          `;
+
+        case 'sec_mip':
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Proyección de Máxima Intensidad MIP">
+              <defs>
+                <filter id="mipGlow_${uid}" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="2" result="blur"/>
+                  <feMerge>
+                    <feMergeNode in="blur"/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+              <rect width="140" height="140" fill="#020305"/>
+              <rect x="10" y="10" width="120" height="120" rx="8" fill="#05070b" stroke="#1e293b" stroke-width="0.9"/>
+              <!-- Fondo visceral tenue atenuado para destacar solo los vóxeles de máxima UH -->
+              <ellipse cx="70" cy="70" rx="46" ry="50" fill="#0c1017"/>
+              <!-- Árbol vascular contrastado hiperdenso (Aorta + Celíaco + Renales + Ilíacas) -->
+              <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round" filter="url(#mipGlow_${uid})">
+                <!-- Aorta principal -->
+                <path d="M68 18 C69 44 68 68 69 92" stroke-width="7.5"/>
+                <!-- Tronco celíaco y esplénica/hepática -->
+                <path d="M68 38 C56 36 44 41 34 36 M68 38 C82 35 95 40 107 34" stroke-width="3.2"/>
+                <path d="M44 39 L37 48 M92 38 L101 46" stroke-width="1.8"/>
+                <!-- Arterias renales derecha e izquierda + arborización intrarrenal -->
+                <path d="M68 58 C55 60 44 62 34 65" stroke-width="3.8"/>
+                <path d="M36 64 L26 57 M35 65 L24 68 M36 66 L29 77" stroke-width="1.8"/>
+                <path d="M69 57 C82 59 94 61 105 64" stroke-width="3.8"/>
+                <path d="M103 63 L113 56 M104 64 L116 67 M103 65 L110 76" stroke-width="1.8"/>
+                <!-- Arteria mesentérica inferior -->
+                <path d="M69 78 C77 82 84 89 92 94" stroke-width="2"/>
+                <!-- Bifurcación ilíaca -->
+                <path d="M69 91 C61 102 52 114 45 124" stroke-width="5.2"/>
+                <path d="M69 91 C77 102 86 114 94 124" stroke-width="5.2"/>
+                <!-- Ilíacas internas -->
+                <path d="M58 106 L62 120 M80 106 L76 120" stroke-width="2.2"/>
+              </g>
+              <!-- Flecha de máxima densidad en esquina -->
+              <g transform="translate(106, 16)">
+                <rect x="0" y="0" width="18" height="18" rx="3" fill="#0b111b" stroke="#334155" stroke-width="0.8"/>
+                <path d="M9 14 L9 4 M5.5 7.5 L9 4 L12.5 7.5" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          `;
+
+        case 'sec_minip':
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Proyección de Mínima Intensidad MinIP">
+              <rect width="140" height="140" fill="#020305"/>
+              <rect x="10" y="10" width="120" height="120" rx="8" fill="#181e27" stroke="#1e293b" stroke-width="0.9"/>
+              <!-- Fondo pulmonar atenuado medio-gris (clásico MinIP que realza estructuras negras de aire) -->
+              <path d="M22 44 C26 24 52 18 70 20 C88 18 114 24 118 44 L116 112 C102 120 38 120 24 112 Z" fill="#46505e" opacity="0.68"/>
+              <path d="M28 50 C31 31 50 26 62 32 L63 108 C45 112 31 105 28 88 Z" fill="#2c3440"/>
+              <path d="M112 50 C109 31 90 26 78 32 L77 108 C95 112 109 105 112 88 Z" fill="#2c3440"/>
+              <!-- Árbol traqueobronquial negro puro (-1000 UH) con borde sutil -->
+              <g fill="none" stroke="#000000" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Tráquea -->
+                <path d="M70 16 L70 54" stroke-width="10"/>
+                <!-- Bronquios fuente derecho e izquierdo -->
+                <path d="M70 53 L50 66" stroke-width="7.5"/>
+                <path d="M70 53 L92 69" stroke-width="7"/>
+                <!-- Bronquios lobares y segmentarios -->
+                <path d="M54 63 L38 50 M38 50 L30 40 M38 50 L44 37" stroke-width="4.2"/>
+                <path d="M50 66 L36 78 M36 78 L27 88 M36 78 L42 94" stroke-width="4.2"/>
+                <path d="M50 66 L54 88 M54 88 L49 104 M54 88 L60 102" stroke-width="3.4"/>
+                <path d="M88 66 L104 51 M104 51 L111 41 M104 51 L97 38" stroke-width="4"/>
+                <path d="M92 69 L106 82 M106 82 L113 94 M106 82 L98 96" stroke-width="4"/>
+                <path d="M92 69 L86 90 M86 90 L82 105 M86 90 L93 105" stroke-width="3.2"/>
+              </g>
+              <!-- Halo fino en pared bronquial -->
+              <path d="M65 18 L65 51 L48 62 M75 18 L75 51 L93 64" fill="none" stroke="rgba(226,232,240,0.32)" stroke-width="0.9"/>
+              <!-- Flecha de mínima densidad en esquina -->
+              <g transform="translate(106, 16)">
+                <rect x="0" y="0" width="18" height="18" rx="3" fill="#070b13" stroke="#475569" stroke-width="0.8"/>
+                <path d="M9 4 L9 14 M5.5 10.5 L9 14 L12.5 10.5" fill="none" stroke="#2dd4bf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </g>
+            </svg>
+          `;
+
+        case 'sec_vr3d':
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Renderizado Volumétrico VR 3D">
+              <defs>
+                <linearGradient id="bone3d_${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fef3c7"/>
+                  <stop offset="45%" stop-color="#d6b482"/>
+                  <stop offset="100%" stop-color="#7c5b34"/>
+                </linearGradient>
+                <linearGradient id="vessel3d_${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#fca5a5"/>
+                  <stop offset="42%" stop-color="#dc2626"/>
+                  <stop offset="100%" stop-color="#7f1d1d"/>
+                </linearGradient>
+                <radialGradient id="kidney3d_${uid}" cx="35%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#f59e0b"/>
+                  <stop offset="60%" stop-color="#b45309"/>
+                  <stop offset="100%" stop-color="#451a03"/>
+                </radialGradient>
+              </defs>
+              <rect width="140" height="140" fill="#020305"/>
+              <rect x="10" y="10" width="120" height="120" rx="8" fill="#05070c" stroke="#1e293b" stroke-width="0.9"/>
+              <!-- Columna vertebral 3D sombreada (marfil/dorado) -->
+              <g fill="url(#bone3d_${uid})" stroke="#451a03" stroke-width="0.6">
+                <rect x="57" y="18" width="26" height="13" rx="3"/>
+                <rect x="56" y="33" width="28" height="13" rx="3"/>
+                <rect x="56" y="48" width="28" height="14" rx="3"/>
+                <rect x="55" y="64" width="30" height="14" rx="3"/>
+                <rect x="54" y="80" width="32" height="14" rx="3"/>
+                <!-- Pelvis superior / crestas ilíacas 3D -->
+                <path d="M54 96 L86 96 L98 118 C82 122 58 122 42 118 Z"/>
+              </g>
+              <!-- Costillas inferiores flotantes 3D -->
+              <g fill="none" stroke="url(#bone3d_${uid})" stroke-width="4.2" stroke-linecap="round">
+                <path d="M57 24 C40 28 29 38 24 50"/>
+                <path d="M83 24 C100 28 111 38 116 50"/>
+                <path d="M56 39 C41 44 33 52 29 61"/>
+                <path d="M84 39 C99 44 107 52 111 61"/>
+              </g>
+              <!-- Riñones volumétricos 3D traslúcidos -->
+              <ellipse cx="38" cy="74" rx="11" ry="15" transform="rotate(-12 38 74)" fill="url(#kidney3d_${uid})" opacity="0.92"/>
+              <ellipse cx="102" cy="72" rx="11" ry="15" transform="rotate(12 102 72)" fill="url(#kidney3d_${uid})" opacity="0.92"/>
+              <!-- Aorta y ramas vasculares 3D rojo brillante con reflejo especular -->
+              <g fill="none" stroke="url(#vessel3d_${uid})" stroke-linecap="round">
+                <path d="M72 16 L72 91" stroke-width="8.5"/>
+                <path d="M72 68 L44 73 M72 67 L96 71" stroke-width="3.6"/>
+                <path d="M72 90 L53 122 M72 90 L91 122" stroke-width="5.8"/>
+              </g>
+              <!-- Brillo especular sobre aorta -->
+              <path d="M70 20 L70 88" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" stroke-linecap="round"/>
+              <!-- Cubo de orientación 3D en esquina -->
+              <g transform="translate(105, 16)" stroke="#fbbf24" stroke-width="1.1" fill="none">
+                <polygon points="9,2 16,6 9,10 2,6" fill="rgba(251,191,36,0.18)"/>
+                <polygon points="2,6 9,10 9,17 2,13"/>
+                <polygon points="16,6 9,10 9,17 16,13"/>
+              </g>
+            </svg>
+          `;
+
+        default:
+          return `
+            <svg viewBox="0 0 140 140" class="w-full h-full" role="img" aria-label="Imagen TC">
+              <rect width="140" height="140" fill="#020305"/>
+              <circle cx="70" cy="70" r="46" fill="none" stroke="#2dd4bf" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <circle cx="70" cy="70" r="24" fill="rgba(45,212,191,0.14)" stroke="#94a3b8" stroke-width="1.5"/>
+            </svg>
+          `;
+      }
+    }
+
+    function getVisualSvgMarkup(card, uid) {
+      if (card.deck === 'contrast') {
+        return buildContrastPhaseSvg(card.svgType, uid);
+      }
+      return buildSectionSvg(card.svgType, uid);
+    }
+
+    function getActiveItems() {
+      if (state.deck === 'full') return CT_DATABASE;
+      return CT_DATABASE.filter((item) => item.deck === state.deck);
+    }
+
+    function getTimeForCurrentConfig(diffKey = state.selectedDifficulty) {
+      const diff = DIFFICULTIES[diffKey];
+      return state.deck === 'full' ? diff.time18 : diff.time6;
+    }
+
+    function formatTime(seconds) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function getNextLevel(diffKey) {
+      const idx = DIFFICULTY_KEYS.indexOf(diffKey);
+      return idx >= 0 && idx < DIFFICULTY_KEYS.length - 1 ? DIFFICULTY_KEYS[idx + 1] : null;
+    }
+
+    function getRecordKey() {
+      return `${state.deck}_${state.mode}_${state.selectedDifficulty}`;
+    }
+
+    function loadRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch (_err) {
+        return {};
+      }
+    }
+
+    function saveRecord(timeLeft, moves) {
+      try {
+        const records = loadRecords();
+        const key = getRecordKey();
+        const prev = records[key];
+        if (!prev || timeLeft > prev.timeLeft || (timeLeft === prev.timeLeft && moves < prev.moves)) {
+          records[key] = { timeLeft, moves };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        }
+      } catch (_err) {
+        // Ignorar errores de almacenamiento
+      }
+      renderBestRecord();
+    }
+
+    function renderBestRecord() {
+      const records = loadRecords();
+      const rec = records[getRecordKey()];
+      const diffName = DIFFICULTIES[state.selectedDifficulty].name;
+      if (!rec) {
+        dom.bestRecordDisplay.textContent = `Mejor marca (${diffName}): —`;
+      } else {
+        dom.bestRecordDisplay.textContent = `Mejor marca (${diffName}): ${formatTime(rec.timeLeft)} sobrante · ${rec.moves} eval.`;
+      }
+    }
+
+    function updateDifficultyOptionLabels() {
+      Array.from(dom.difficultySelect.options).forEach((opt) => {
+        const key = opt.value;
+        const diff = DIFFICULTIES[key];
+        const secs = state.deck === 'full' ? diff.time18 : diff.time6;
+        opt.textContent = `${diff.name} (${formatTime(secs)})`;
+      });
+    }
+
+    function updateToggleStyles() {
+      dom.deckBtns.forEach((btn) => {
+        const active = btn.dataset.deck === state.deck;
+        btn.className = `deck-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+          active ? 'bg-teal-400 text-slate-950' : 'text-slate-400 hover:text-white'
+        }`;
+      });
+
+      dom.modeBtns.forEach((btn) => {
+        const active = btn.dataset.mode === state.mode;
+        btn.className = `mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+          active ? 'bg-amber-400 text-slate-950' : 'text-slate-400 hover:text-white'
+        }`;
+      });
+
+      if (state.mode === 'technical') {
+        dom.modeHelperText.textContent = 'Modo Desafío: empareja cada corte tomográfico (sin etiquetas) con su ficha técnica de ventana WW/WL, plano MPR o fase de contraste.';
+      } else {
+        dom.modeHelperText.textContent = 'Modo Clásico: empareja ventanas Hounsfield, planos MPR/3D y fases de contraste idénticas antes de que termine el tiempo.';
+      }
+    }
+
+    function clearTimers() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      if (state.mismatchTimeout) {
+        clearTimeout(state.mismatchTimeout);
+        state.mismatchTimeout = null;
+      }
+      if (state.winTimeout) {
+        clearTimeout(state.winTimeout);
+        state.winTimeout = null;
+      }
+    }
+
+    function updateHUD() {
+      dom.timerDisplay.textContent = formatTime(state.timeLeft);
+      dom.movesDisplay.textContent = String(state.moves);
+      dom.pairsDisplay.textContent = `${state.matchedIds.size} / ${state.totalPairs}`;
+      dom.difficultySelect.value = state.selectedDifficulty;
+      dom.difficultySelect.disabled = state.isTimerActive && !state.gameWon && !state.gameOver;
+
+      const isUrgent = state.timeLeft <= 10 && !state.gameWon && !state.gameOver;
+      if (isUrgent) {
+        dom.timerBox.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg transition-colors bg-red-950/70 text-red-400 border border-red-500/60';
+        dom.timerIcon.classList.remove('text-teal-400');
+        dom.timerIcon.classList.add('text-red-400');
+        dom.timerWarningLabel.classList.remove('hidden');
+      } else {
+        dom.timerBox.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg transition-colors text-teal-200';
+        dom.timerIcon.classList.remove('text-red-400');
+        dom.timerIcon.classList.add('text-teal-400');
+        dom.timerWarningLabel.classList.add('hidden');
+      }
+    }
+
+    function startTimer() {
+      if (state.isTimerActive || state.gameWon || state.gameOver) return;
+      state.isTimerActive = true;
+      updateHUD();
+
+      state.timerInterval = setInterval(() => {
+        if (state.timeLeft <= 1) {
+          state.timeLeft = 0;
+          state.isTimerActive = false;
+          state.gameOver = true;
+          clearTimers();
+          updateHUD();
+          showGameOverModal();
+          playSound('gameover');
+          return;
+        }
+        state.timeLeft -= 1;
+        updateHUD();
+      }, 1000);
+    }
+
+    function showWinModal() {
+      const diffInfo = DIFFICULTIES[state.selectedDifficulty];
+      const nextLevelKey = getNextLevel(state.selectedDifficulty);
+
+      dom.winLevel.textContent = diffInfo.name;
+      dom.winDeckLabel.textContent = DECK_LABELS[state.deck];
+      dom.winTime.textContent = formatTime(state.timeLeft);
+      dom.winMoves.textContent = String(state.moves);
+
+      if (nextLevelKey) {
+        const nextName = DIFFICULTIES[nextLevelKey].name;
+        dom.winMessage.innerHTML = `¡Excelente lectura tomográfica! Dominaste el nivel ${diffInfo.name}. ¿Aceptas el reto en <strong class="text-teal-300 uppercase">${nextName}</strong>?`;
+        dom.btnWinNext.classList.remove('hidden');
+        dom.btnWinNext.dataset.nextLevel = nextLevelKey;
+      } else {
+        dom.winMessage.textContent = '¡Nivel Profecerda superado! Dominas las ventanas Hounsfield, los planos MPR/3D y las fases de contraste yodado a ritmo de guardia.';
+        dom.btnWinNext.classList.add('hidden');
+      }
+
+      dom.winOverlay.classList.remove('hidden');
+      saveRecord(state.timeLeft, state.moves);
+      playSound('win');
+    }
+
+    function showGameOverModal() {
+      dom.gameoverLevel.textContent = DIFFICULTIES[state.selectedDifficulty].name;
+      dom.gameoverPairs.textContent = `${state.matchedIds.size} / ${state.totalPairs}`;
+      dom.gameoverOverlay.classList.remove('hidden');
+    }
+
+    function syncCardStates() {
+      const cardEls = dom.grid.querySelectorAll('[data-card-index]');
+      cardEls.forEach((el) => {
+        const idx = Number(el.dataset.cardIndex);
+        const card = state.cards[idx];
+        const isMatched = state.matchedIds.has(card.id);
+        const isFlipped = state.flippedIndices.includes(idx) || isMatched;
+
+        const inner = el.querySelector('.card-inner');
+        const frontFace = el.querySelector('.card-front');
+        const visualBox = el.querySelector('.card-visual-box');
+
+        el.setAttribute('aria-pressed', String(isFlipped));
+        el.setAttribute('aria-label', isFlipped ? `Carta descubierta: ${card.name}` : `Carta oculta ${idx + 1}`);
+
+        if (isFlipped) {
+          inner.classList.add('rotate-y-180');
+        } else {
+          inner.classList.remove('rotate-y-180');
+        }
+
+        if (isMatched) {
+          frontFace.classList.remove('border-slate-700', 'border-amber-500/45');
+          frontFace.classList.add('border-emerald-400', 'shadow-[0_0_16px_rgba(52,211,153,0.28)]');
+          if (visualBox) visualBox.classList.add('ring-2', 'ring-emerald-400/80');
+        } else {
+          frontFace.classList.remove('border-emerald-400', 'shadow-[0_0_16px_rgba(52,211,153,0.28)]');
+          frontFace.classList.add(card.faceType === 'spec' ? 'border-amber-500/45' : 'border-slate-700');
+          if (visualBox) visualBox.classList.remove('ring-2', 'ring-emerald-400/80');
+        }
+      });
+    }
+
+    function handleCardClick(index) {
+      if (state.gameWon || state.gameOver) return;
+
+      if (!state.isTimerActive && state.matchedIds.size === 0) {
+        startTimer();
+      }
+
+      const card = state.cards[index];
+      if (
+        state.isLocked ||
+        state.flippedIndices.includes(index) ||
+        state.matchedIds.has(card.id)
+      ) {
+        return;
+      }
+
+      playSound('flip');
+      state.flippedIndices.push(index);
+      syncCardStates();
+
+      if (state.flippedIndices.length === 2) {
+        state.isLocked = true;
+        state.moves += 1;
+        updateHUD();
+
+        const [firstIdx, secondIdx] = state.flippedIndices;
+        const firstCard = state.cards[firstIdx];
+        const secondCard = state.cards[secondIdx];
+
+        if (firstCard.id === secondCard.id) {
+          state.matchedIds.add(firstCard.id);
+          state.flippedIndices = [];
+          state.isLocked = false;
+          playSound('match');
+
+          dom.clinicalPearl.innerHTML = `<strong class="text-emerald-400">${firstCard.name}</strong> · <span class="font-mono-num text-teal-300">${firstCard.params}</span> — ${firstCard.clinicalNote}`;
+
+          syncCardStates();
+          updateHUD();
+
+          if (state.matchedIds.size === state.totalPairs) {
+            state.isTimerActive = false;
+            clearTimers();
+            updateHUD();
+            state.winTimeout = setTimeout(() => {
+              state.gameWon = true;
+              updateHUD();
+              showWinModal();
+            }, 420);
+          }
+        } else {
+          state.mismatchTimeout = setTimeout(() => {
+            playSound('mismatch');
+            state.flippedIndices = [];
+            state.isLocked = false;
+            syncCardStates();
+          }, 920);
+        }
+      }
+    }
+
+    function buildFrontFace(card, index) {
+      const front = document.createElement('div');
+
+      if (card.faceType === 'spec') {
+        // Carta Ficha Técnica TC (Modo Desafío)
+        front.className = 'card-front absolute inset-0 bg-[#0b1220] rounded-xl border-2 border-amber-500/45 flex flex-col justify-between p-2.5 sm:p-3 backface-hidden rotate-y-180 overflow-hidden text-left';
+        front.innerHTML = `
+          <div class="flex items-center justify-between gap-1 border-b border-slate-800 pb-1.5">
+            <span class="text-[9px] sm:text-[10px] font-mono-num font-bold text-amber-400 truncate">${card.region}</span>
+            <span class="text-[9px] sm:text-[10px] font-mono-num text-slate-500 shrink-0">TC</span>
+          </div>
+          <div class="my-auto py-1 space-y-1.5">
+            <div class="text-xs sm:text-sm font-extrabold text-white leading-tight">${card.name}</div>
+            <div class="text-[10px] sm:text-[11px] font-mono-num text-teal-300 font-semibold leading-snug">${card.params}</div>
+            <div class="text-[10px] text-slate-400 leading-snug line-clamp-3">${card.keyDetail}</div>
+          </div>
+          <div class="pt-1.5 border-t border-slate-800 text-[9px] sm:text-[10px] text-slate-500 truncate">
+            ${card.deckTag}
+          </div>
+        `;
+        return front;
+      }
+
+      // Carta Visual (Corte TC HD o Esquema PACS de Plano / Fase de Contraste)
+      front.className = 'card-front absolute inset-0 bg-black rounded-xl border-2 border-slate-700 flex flex-col items-center justify-between p-1.5 sm:p-2 backface-hidden rotate-y-180 overflow-hidden';
+
+      const visualBox = document.createElement('div');
+      visualBox.className = 'card-visual-box relative w-full flex-1 rounded-lg overflow-hidden bg-black pacs-viewport';
+
+      const uid = `${card.id}_${index}`;
+
+      if (card.imageUrl) {
+        const img = document.createElement('img');
+        img.src = card.imageUrl;
+        img.alt = `Tomografía Computarizada ${card.name}`;
+        img.referrerPolicy = 'no-referrer';
+        img.loading = 'eager';
+        img.decoding = 'async';
+        img.className = 'w-full h-full object-contain object-center bg-black pointer-events-none select-none';
+        if (card.imgFilter) {
+          img.style.filter = card.imgFilter;
+        }
+        img.addEventListener('error', () => {
+          visualBox.innerHTML = getVisualSvgMarkup(card, uid);
+        }, { once: true });
+        visualBox.appendChild(img);
+      } else {
+        visualBox.innerHTML = getVisualSvgMarkup(card, uid);
+      }
+
+      // En Modo Clásico mostramos una discreta superposición DICOM WW/WL o Tiempo; en Modo Desafío se oculta para no regalar la respuesta
+      if (state.mode === 'classic' && card.dicomOverlay) {
+        const dicomTag = document.createElement('span');
+        dicomTag.className = 'absolute top-1 left-1 font-mono-num text-[9px] font-bold text-teal-300/95 bg-black/75 px-1.5 py-0.5 rounded select-none pointer-events-none';
+        dicomTag.textContent = card.dicomOverlay;
+        visualBox.appendChild(dicomTag);
+      }
+
+      front.appendChild(visualBox);
+
+      const caption = document.createElement('span');
+      if (state.mode === 'technical') {
+        caption.className = 'mt-1.5 text-slate-400 font-mono-num text-[10px] font-semibold tracking-wide text-center leading-tight w-full select-none';
+        caption.textContent = card.promptHint || '¿Qué estudio TC es?';
+      } else {
+        caption.className = 'mt-1.5 text-teal-100 text-[10px] sm:text-xs font-semibold tracking-wide text-center leading-tight w-full px-0.5 select-none line-clamp-2';
+        caption.textContent = card.name;
+      }
+      front.appendChild(caption);
+
+      return front;
+    }
+
+    function renderBoard() {
+      dom.grid.innerHTML = '';
+
+      if (state.deck === 'full') {
+        dom.grid.className = 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 sm:gap-2.5 lg:gap-3 perspective-1000';
+      } else {
+        dom.grid.className = 'grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto w-full perspective-1000';
+      }
+
+      const fragment = document.createDocumentFragment();
+
+      state.cards.forEach((card, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.cardIndex = String(index);
+        btn.className = 'card-shell relative w-full aspect-[3/4] cursor-pointer group perspective-1000 text-left bg-transparent border-0 p-0';
+        btn.setAttribute('aria-pressed', 'false');
+        btn.setAttribute('aria-label', `Carta oculta ${index + 1}`);
+
+        const inner = document.createElement('div');
+        inner.className = 'card-inner w-full h-full relative preserve-3d';
+
+        // Reverso estilo Gantry TC
+        const back = document.createElement('div');
+        back.className = 'absolute inset-0 bg-slate-800/95 hover:bg-slate-700/90 ct-back-pattern rounded-xl border border-slate-600/90 group-hover:border-teal-400/75 flex flex-col items-center justify-center transition-colors backface-hidden shadow-md';
+        back.innerHTML = `
+          <div class="w-11 h-11 sm:w-14 sm:h-14 border-2 border-slate-500 group-hover:border-teal-400 rounded-full flex items-center justify-center bg-[#070b13] transition-colors">
+            <span class="text-teal-400 font-extrabold text-sm sm:text-lg tracking-wider select-none">TC</span>
+          </div>
+          ${state.mode === 'technical' ? `<span class="mt-2 font-mono-num text-[9px] text-slate-400 tracking-wider uppercase select-none">${card.faceType === 'spec' ? 'Ficha' : 'Corte'}</span>` : ''}
+        `;
+
+        const front = buildFrontFace(card, index);
+
+        inner.appendChild(back);
+        inner.appendChild(front);
+        btn.appendChild(inner);
+
+        btn.addEventListener('click', () => handleCardClick(index));
+        fragment.appendChild(btn);
+      });
+
+      dom.grid.appendChild(fragment);
+    }
+
+    function initializeGame(difficultyKey = state.selectedDifficulty) {
+      clearTimers();
+
+      const items = getActiveItems();
+      state.selectedDifficulty = difficultyKey;
+      state.totalPairs = items.length;
+      state.flippedIndices = [];
+      state.matchedIds = new Set();
+      state.moves = 0;
+      state.isLocked = false;
+      state.gameWon = false;
+      state.gameOver = false;
+      state.timeLeft = getTimeForCurrentConfig(difficultyKey);
+      state.isTimerActive = false;
+
+      const deck = [];
+      items.forEach((item) => {
+        if (state.mode === 'technical') {
+          deck.push({ ...item, faceType: 'visual', uniqueId: `${item.id}_vis` });
+          deck.push({ ...item, faceType: 'spec', uniqueId: `${item.id}_spec` });
+        } else {
+          deck.push({ ...item, faceType: 'visual', uniqueId: `${item.id}_a` });
+          deck.push({ ...item, faceType: 'visual', uniqueId: `${item.id}_b` });
+        }
+      });
+
+      // Barajar con Fisher-Yates
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      state.cards = deck;
+
+      dom.winOverlay.classList.add('hidden');
+      dom.gameoverOverlay.classList.add('hidden');
+      dom.clinicalPearl.innerHTML = state.mode === 'technical'
+        ? 'Modo <strong class="text-amber-300">Desafío</strong> activo: empareja cada corte TC sin etiqueta con su ficha de ventana WW/WL, plano MPR o fase de contraste.'
+        : 'Haz clic en cualquier carta para iniciar el reloj. Cada par revela sus parámetros técnicos en UH, reconstrucción o tiempo de retardo.';
+
+      updateDifficultyOptionLabels();
+      updateToggleStyles();
+      renderBoard();
+      updateHUD();
+      renderBestRecord();
+    }
+
+    // Eventos UI
+    dom.difficultySelect.addEventListener('change', (e) => {
+      initializeGame(e.target.value);
+    });
+
+    dom.deckBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextDeck = btn.dataset.deck;
+        if (nextDeck && nextDeck !== state.deck) {
+          state.deck = nextDeck;
+          initializeGame(state.selectedDifficulty);
+        }
+      });
+    });
+
+    dom.modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.mode;
+        if (nextMode && nextMode !== state.mode) {
+          state.mode = nextMode;
+          initializeGame(state.selectedDifficulty);
+        }
+      });
+    });
+
+    dom.btnRestart.addEventListener('click', () => initializeGame(state.selectedDifficulty));
+    dom.btnWinRepeat.addEventListener('click', () => initializeGame(state.selectedDifficulty));
+    dom.btnGameoverRetry.addEventListener('click', () => initializeGame(state.selectedDifficulty));
+
+    dom.btnWinNext.addEventListener('click', () => {
+      const nextKey = dom.btnWinNext.dataset.nextLevel;
+      if (nextKey && DIFFICULTIES[nextKey]) {
+        initializeGame(nextKey);
+      }
+    });
+
+    dom.btnAudio.addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      dom.iconAudioOn.classList.toggle('hidden', !state.audioEnabled);
+      dom.iconAudioOff.classList.toggle('hidden', state.audioEnabled);
+      if (state.audioEnabled) playSound('flip');
+    });
+
+    // Modal de Guía UH
+    function closeGuideModal() {
+      dom.guideModal.classList.add('hidden');
+    }
+
+    dom.btnGuide.addEventListener('click', () => {
+      dom.guideModal.classList.remove('hidden');
+    });
+
+    dom.btnCloseGuide.addEventListener('click', closeGuideModal);
+
+    dom.guideModal.addEventListener('click', (e) => {
+      if (e.target === dom.guideModal) closeGuideModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !dom.guideModal.classList.contains('hidden')) {
+        closeGuideModal();
+      }
+    });
+
+    // Arrancar partida inicial
+    initializeGame('basico');
+  </script>
+</body>
+</html>

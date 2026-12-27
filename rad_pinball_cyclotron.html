@@ -3,950 +3,1960 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Rad-Pinball: Acelerador Ciclotrón</title>
+    <title>Rad-X Lab | Formación de Rayos X e Interacción con la Materia</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Orbitron:wght@700;900&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg-main: #070b14;
+            --bg-surface: #0e1525;
+            --border-subtle: #1e293b;
+        }
         body {
-            font-family: 'Nunito', sans-serif;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-main);
+            color: #e2e8f0;
             user-select: none;
             -webkit-user-select: none;
-            touch-action: none;
         }
-        .font-dmd {
-            font-family: 'Press Start 2P', monospace, cursive;
+        .font-mono-tab {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
         }
-        .font-orbitron {
-            font-family: 'Orbitron', monospace, sans-serif;
+        /* Precision Range Sliders */
+        input[type="range"].lab-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: #1e293b;
+            outline: none;
+            cursor: pointer;
         }
-        .pinball-glass {
-            box-shadow: 0 0 35px rgba(6, 182, 212, 0.3), inset 0 0 20px rgba(0, 0, 0, 0.8);
+        input[type="range"].lab-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #070b14;
+            box-shadow: 0 0 0 1px #38bdf8;
+            transition: transform 0.12s ease, background-color 0.12s ease;
         }
-        .dmd-screen {
-            background-color: #110500;
-            color: #f97316;
-            text-shadow: 0 0 6px #ea580c;
+        input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+            background: #7dd3fc;
         }
+        input[type="range"].lab-slider.amber-slider::-webkit-slider-thumb {
+            background: #f59e0b;
+            box-shadow: 0 0 0 1px #f59e0b;
+        }
+        input[type="range"].lab-slider.emerald-slider::-webkit-slider-thumb {
+            background: #10b981;
+            box-shadow: 0 0 0 1px #10b981;
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #070b14; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
     </style>
 </head>
-<body class="bg-black text-slate-100 h-screen w-screen overflow-hidden flex flex-col justify-between">
+<body class="min-h-screen lg:h-screen w-screen lg:overflow-hidden flex flex-col bg-[#070b14] text-slate-100">
 
-    <!-- BARRA SUPERIOR ARCADE -->
-    <header class="bg-slate-950 border-b border-cyan-900/60 px-4 py-2 flex items-center justify-between z-20">
-        <div class="flex items-center space-x-3">
-            <a href="index.html" class="bg-slate-900 hover:bg-cyan-950 text-cyan-400 hover:text-white px-3 py-1.5 rounded-lg border border-cyan-700/60 text-xs font-bold flex items-center transition">
-                <span>◀ Hub</span>
+    <!-- BARRA SUPERIOR DE LABORATORIO (CONTRATO 3 ZONAS) -->
+    <header class="shrink-0 h-13 py-2 px-4 lg:px-6 bg-[#0b1120] border-b border-slate-800 flex items-center justify-between gap-4 z-20">
+        <!-- Zona 1: Marca / Volver -->
+        <div class="flex items-center gap-4 min-w-0">
+            <a href="index.html" class="text-xs font-medium text-slate-400 hover:text-sky-300 transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5">
+                <span aria-hidden="true">&#8592;</span>
+                <span>Hub</span>
             </a>
-            <div class="border-l border-slate-800 h-6"></div>
-            <div>
-                <h1 class="text-xs md:text-sm font-orbitron text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 tracking-wider flex items-center gap-2">
-                    <span>⚡</span> RAD-PINBALL: <span class="text-cyan-400 text-xs font-black uppercase">Cyclotron Accelerator</span>
-                </h1>
-            </div>
+            <div class="h-4 w-px bg-slate-800 shrink-0"></div>
+            <h1 class="text-sm md:text-base font-bold tracking-tight text-white whitespace-nowrap truncate">
+                Simulador de Formación de Rayos X <span class="text-slate-400 font-normal hidden sm:inline">· Física e Interacción con la Materia</span>
+            </h1>
         </div>
 
-        <!-- PANTALLA DMD DOT MATRIX (SCORE & STATUS) -->
-        <div class="flex items-center space-x-4">
-            <div class="dmd-screen border-2 border-amber-900/80 px-4 py-1.5 rounded-lg font-dmd text-center shadow-inner">
-                <div class="text-[8px] text-amber-500 uppercase tracking-widest mb-0.5">SCORE / BALL <span id="ball-num">1</span></div>
-                <div id="dmd-score" class="text-sm md:text-base font-bold tracking-widest text-orange-400">000,000</div>
-            </div>
-            <div class="hidden sm:block dmd-screen border-2 border-amber-900/80 px-3 py-1.5 rounded-lg font-dmd text-center">
-                <div class="text-[8px] text-amber-500 uppercase tracking-widest mb-0.5">HIGH SCORE</div>
-                <div id="dmd-high-score" class="text-xs md:text-sm font-bold text-amber-400">250,000</div>
-            </div>
-        </div>
-
-        <!-- CONTROLES -->
-        <div class="flex items-center space-x-2">
-            <button id="btn-sound" class="bg-slate-900 text-cyan-300 p-2 rounded-lg border border-slate-800 text-xs">
-                <span id="sound-icon">🔊</span>
+        <!-- Zona 2: Selector de Modo (Misiones vs Laboratorio Libre) -->
+        <div class="flex items-center gap-1 p-1 bg-slate-950 border border-slate-800 rounded-lg shrink-0">
+            <button id="tab-missions" data-mode="missions" class="mode-tab px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-600 text-slate-950 transition-colors whitespace-nowrap">
+                Misiones Clínicas
             </button>
-            <button id="btn-new-game" class="bg-amber-950 hover:bg-amber-900 text-amber-300 px-3 py-1.5 rounded-lg border border-amber-600 text-xs font-bold transition">
-                NUEVA BOLA
+            <button id="tab-sandbox" data-mode="sandbox" class="mode-tab px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-colors whitespace-nowrap">
+                Laboratorio Libre
+            </button>
+        </div>
+
+        <!-- Zona 3: Acciones -->
+        <div class="flex items-center gap-3 shrink-0">
+            <div class="hidden md:flex items-center gap-2 text-xs font-mono-tab text-slate-400">
+                <span>Completadas</span>
+                <span id="header-progress" class="text-emerald-400 font-bold">0 / 6</span>
+            </div>
+            <button id="btn-sound" title="Activar o silenciar audio" aria-label="Sonido" class="h-8 w-8 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center justify-center transition-colors">
+                <span id="sound-icon" class="text-xs">🔊</span>
+            </button>
+            <button id="btn-reset" class="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-medium whitespace-nowrap transition-colors">
+                Reiniciar
             </button>
         </div>
     </header>
 
-    <!-- ÁREA DE JUEGO PRINCIPAL -->
-    <main class="relative flex-1 w-full h-full flex flex-col items-center justify-center bg-black overflow-hidden p-1">
-        
-        <!-- MESA DE PINBALL (CANVAS) -->
-        <div class="relative flex items-center justify-center max-w-full max-h-full">
-            <canvas id="pinballCanvas" class="block rounded-3xl border-4 border-slate-800 pinball-glass bg-slate-950"></canvas>
+    <!-- ESPACIO DE TRABAJO PRINCIPAL (CONSOLA ASIMÉTRICA CIENTÍFICA) -->
+    <main class="flex-1 min-h-0 w-full max-w-[1600px] mx-auto flex flex-col lg:flex-row gap-4 p-3 lg:p-4 lg:overflow-hidden">
 
-            <!-- OVERLAY DE INICIO / GAME OVER -->
-            <div id="game-overlay" class="hidden absolute inset-0 bg-black/85 backdrop-blur-sm flex flex-col items-center justify-center z-30 p-4 text-center">
-                <div class="text-6xl mb-2">⚡🧲⚡</div>
-                <h2 id="overlay-title" class="font-orbitron text-2xl md:text-3xl text-amber-400 font-black mb-1">PARTICLE DRAIN</h2>
-                <p id="overlay-desc" class="text-xs text-slate-300 max-w-sm mb-4 font-dmd leading-relaxed">
-                    Tus 3 protones se han desintegrado.
+        <!-- COLUMNA IZQUIERDA: CONSOLA DE PARÁMETROS (kVp, mA, Tiempo, Filtración, Materia) + MISIONES -->
+        <aside class="w-full lg:w-[345px] xl:w-[370px] shrink-0 bg-[#0e1525] border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2.5 lg:overflow-y-auto">
+
+            <!-- BLOQUE DE MISIÓN ACTIVA (Visible en modo Misiones) -->
+            <div id="mission-panel" class="space-y-2 pb-2.5 border-b border-slate-800">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 font-mono-tab text-[11px]">
+                        <span id="mission-index" class="font-semibold text-sky-400">Misión 1 de 6</span>
+                        <span class="text-slate-600">·</span>
+                        <span id="mission-attempt-label" class="text-slate-400">Intento 0</span>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-prev-mission" class="h-6 w-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed" title="Misión anterior">&#8249;</button>
+                        <button id="btn-next-mission" class="h-6 w-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs flex items-center justify-center disabled:opacity-35 disabled:cursor-not-allowed" title="Completa esta misión para avanzar">&#8250;</button>
+                    </div>
+                </div>
+                <h2 id="mission-title" class="text-xs sm:text-sm font-bold text-white leading-snug">1. Solo Radiación de Frenado (Sin picos K)</h2>
+                <p id="mission-desc" class="text-[11px] text-slate-300 leading-relaxed">
+                    Dispara con kVp menor a la energía de enlace de la capa K del Tungsteno (69.5 keV) para producir únicamente Bremsstrahlung continuo.
                 </p>
+                <!-- Criterios en vivo -->
+                <ul id="mission-criteria" class="space-y-0.5 text-[11px] font-mono-tab text-slate-400">
+                    <!-- Inyectado dinámicamente -->
+                </ul>
+                <div id="mission-success-bar" class="hidden pt-1.5 flex items-center justify-between gap-2 border-t border-emerald-900/60">
+                    <span class="text-xs font-semibold text-emerald-400">✓ Misión aprobada</span>
+                    <button id="btn-advance-mission" class="px-2.5 py-1 rounded-md bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-[11px] whitespace-nowrap transition-colors">
+                        Siguiente misión →
+                    </button>
+                </div>
+            </div>
 
-                <div class="bg-slate-900 border border-slate-700 rounded-2xl p-4 mb-5 max-w-xs w-full text-center font-dmd text-xs space-y-2">
-                    <div class="text-slate-400">Puntaje Final:</div>
-                    <div id="final-score-display" class="text-lg text-emerald-400 font-bold">0</div>
+            <!-- BLOQUE DE CONTROLES DEL TUBO DE RAYOS X -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-semibold text-slate-200 tracking-wide">Consola del Tubo (Ánodo W · Z=74)</h3>
+                    <span id="kedge-status" class="font-mono-tab text-[11px] text-amber-400">Capa K: 69.5 keV</span>
                 </div>
 
-                <button id="btn-start-overlay" class="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-orbitron font-black text-sm px-6 py-3 rounded-xl shadow-lg transition transform hover:scale-105 active:scale-95">
-                    LANZAR PROTÓN ⚡
-                </button>
+                <!-- 1. KILOVOLTAJE (kVp) -->
+                <div class="space-y-0.5">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-kvp" class="text-xs text-slate-300 font-medium">Kilovoltaje pico</label>
+                        <div class="font-mono-tab">
+                            <span id="val-kvp" class="text-sm font-bold text-amber-400">80</span>
+                            <span class="text-[11px] text-slate-400 ml-0.5">kVp</span>
+                        </div>
+                    </div>
+                    <input id="slider-kvp" type="range" min="30" max="150" step="1" value="80" class="lab-slider amber-slider">
+                    <div class="flex justify-between text-[10px] font-mono-tab text-slate-500">
+                        <span>30 kVp</span>
+                        <span id="kvp-threshold-hint" class="text-emerald-400">● Supera umbral K (69.5)</span>
+                        <span>150 kVp</span>
+                    </div>
+                </div>
+
+                <!-- 2. CORRIENTE (mA) -->
+                <div class="space-y-0.5">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-ma" class="text-xs text-slate-300 font-medium">Corriente de filamento</label>
+                        <div class="font-mono-tab">
+                            <span id="val-ma" class="text-sm font-bold text-sky-400">200</span>
+                            <span class="text-[11px] text-slate-400 ml-0.5">mA</span>
+                        </div>
+                    </div>
+                    <input id="slider-ma" type="range" min="25" max="500" step="25" value="200" class="lab-slider">
+                    <div class="flex justify-between text-[10px] font-mono-tab text-slate-500">
+                        <span>25 mA</span>
+                        <span>Flujo de e⁻ / s</span>
+                        <span>500 mA</span>
+                    </div>
+                </div>
+
+                <!-- 3. TIEMPO DE EXPOSICIÓN (s) -->
+                <div class="space-y-0.5">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-time" class="text-xs text-slate-300 font-medium">Tiempo de exposición</label>
+                        <div class="font-mono-tab">
+                            <span id="val-time" class="text-sm font-bold text-sky-300">0.20</span>
+                            <span class="text-[11px] text-slate-400 ml-0.5">s</span>
+                        </div>
+                    </div>
+                    <input id="slider-time" type="range" min="0.05" max="1.00" step="0.05" value="0.20" class="lab-slider">
+                    <div class="flex justify-between text-[10px] font-mono-tab text-slate-500">
+                        <span>0.05 s</span>
+                        <span>Duración del pulso</span>
+                        <span>1.00 s</span>
+                    </div>
+                </div>
+
+                <!-- 4. FILTRACIÓN (mm Al) -->
+                <div class="space-y-0.5">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-filter" class="text-xs text-slate-300 font-medium">Filtración total</label>
+                        <div class="font-mono-tab">
+                            <span id="val-filter" class="text-sm font-bold text-emerald-400">2.5</span>
+                            <span class="text-[11px] text-slate-400 ml-0.5">mm Al</span>
+                        </div>
+                    </div>
+                    <input id="slider-filter" type="range" min="0" max="5" step="0.5" value="2.5" class="lab-slider emerald-slider">
+                </div>
+
+                <!-- MÉTRICAS DERIVADAS EN TIEMPO REAL (mAs, E_max, Calor) -->
+                <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-slate-800/80 font-mono-tab text-center">
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg py-1 px-1">
+                        <span class="block text-[10px] text-slate-400">Carga mAs</span>
+                        <span id="calc-mas" class="text-xs font-bold text-white">40.0</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg py-1 px-1">
+                        <span class="block text-[10px] text-slate-400">E máx</span>
+                        <span id="calc-emax" class="text-xs font-bold text-amber-400">80 keV</span>
+                    </div>
+                    <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg py-1 px-1">
+                        <span class="block text-[10px] text-slate-400">Calor Ánodo</span>
+                        <span id="calc-hu" class="text-xs font-bold text-rose-400">3.2 kHU</span>
+                    </div>
+                </div>
+
+                <!-- 5. SELECTOR DE MATERIA / PACIENTE -->
+                <div class="space-y-1">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-300 font-medium">Materia irradiada</span>
+                        <span id="matter-z-label" class="font-mono-tab text-[11px] text-slate-400">Z = 13.8 · ρ = 1.85</span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1 p-1 bg-slate-950 border border-slate-800 rounded-lg">
+                        <button data-matter="tissue" class="matter-btn py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors">Tejido</button>
+                        <button data-matter="bone" class="matter-btn py-1 rounded text-[11px] font-semibold bg-slate-800 text-white transition-colors">Hueso</button>
+                        <button data-matter="iodine" class="matter-btn py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors">Yodo</button>
+                        <button data-matter="lead" class="matter-btn py-1 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors">Plomo</button>
+                    </div>
+                </div>
             </div>
-        </div>
 
-        <!-- CONTROLES TÁCTILES VIRTUALES INFERIORES -->
-        <div class="w-full max-w-md px-4 pb-2 grid grid-cols-3 gap-3 z-20 mt-1">
-            <button id="touch-flipper-left" class="bg-cyan-950 active:bg-cyan-600 border-2 border-cyan-500 hover:border-cyan-300 text-cyan-300 active:text-white rounded-2xl py-3 font-orbitron font-black text-sm shadow-lg flex flex-col items-center justify-center">
-                <span>◀ FLIPPER IZQ</span>
-                <span class="text-[9px] opacity-75 font-mono">Tecla A / ⬅️</span>
-            </button>
-            <button id="touch-plunger" class="bg-amber-950 active:bg-amber-600 border-2 border-amber-500 hover:border-amber-300 text-amber-300 active:text-white rounded-2xl py-3 font-orbitron font-black text-sm shadow-lg flex flex-col items-center justify-center">
-                <span>🚀 LANZADOR</span>
-                <span class="text-[9px] opacity-75 font-mono">Espacio / ⬇️</span>
-            </button>
-            <button id="touch-flipper-right" class="bg-cyan-950 active:bg-cyan-600 border-2 border-cyan-500 hover:border-cyan-300 text-cyan-300 active:text-white rounded-2xl py-3 font-orbitron font-black text-sm shadow-lg flex flex-col items-center justify-center">
-                <span>FLIPPER DER ▶</span>
-                <span class="text-[9px] opacity-75 font-mono">Tecla D / ➡️</span>
-            </button>
-        </div>
+            <!-- BOTONES DE DISPARO ANCLADOS AL PIE -->
+            <div class="space-y-1.5 pt-2 border-t border-slate-800">
+                <button id="btn-fire-exposure" class="w-full py-2 px-4 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2">
+                    <span>Disparar Exposición</span>
+                    <span id="fire-btn-summary" class="font-mono-tab text-[11px] opacity-80">(80 kVp · 40 mAs)</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="btn-fire-single" class="py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300 text-xs font-semibold transition-colors whitespace-nowrap">
+                        1 Electrón (Lento)
+                    </button>
+                    <button id="btn-clear-data" class="py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-medium transition-colors whitespace-nowrap">
+                        Limpiar Espectro
+                    </button>
+                </div>
+            </div>
+        </aside>
 
+        <!-- COLUMNA DERECHA: CÁMARA DE FÍSICA DE RAYOS X (ARRIBA) + ESPECTRO Y TELEMETRÍA (ABAJO) -->
+        <section class="flex-1 min-h-0 flex flex-col gap-3.5 overflow-hidden">
+
+            <!-- PANEL SUPERIOR: SIMULACIÓN VISUAL EN TIEMPO REAL (TUBO → FILTRO → MATERIA → DETECTOR) -->
+            <div class="flex-[1.35] min-h-[290px] bg-[#0a101d] border border-slate-800 rounded-xl relative overflow-hidden flex flex-col">
+                <!-- Etiqueta superior de etapas físicas -->
+                <div class="shrink-0 h-8 px-4 border-b border-slate-800/80 bg-[#0d1424] flex items-center justify-between text-[11px] font-mono-tab text-slate-400">
+                    <div class="flex items-center gap-4 truncate">
+                        <span class="text-sky-400 font-semibold">1. Cátodo (e⁻)</span>
+                        <span class="text-slate-600">→</span>
+                        <span class="text-amber-400 font-semibold">2. Ánodo W (Frenado / Kα)</span>
+                        <span class="text-slate-600">→</span>
+                        <span class="text-emerald-400 font-semibold">3. Filtro Al</span>
+                        <span class="text-slate-600">→</span>
+                        <span class="text-violet-300 font-semibold">4. Materia &amp; Detector</span>
+                    </div>
+                    <div id="exposure-status" class="text-slate-400 whitespace-nowrap shrink-0">● En espera</div>
+                </div>
+
+                <!-- Canvas principal de la simulación -->
+                <div id="sim-container" class="relative flex-1 min-h-0 w-full">
+                    <canvas id="simCanvas" class="w-full h-full block"></canvas>
+
+                    <!-- PANEL DE RETROALIMENTACIÓN POST-IRRADIADO -->
+                    <div id="post-feedback-overlay" class="hidden absolute inset-0 bg-[#060a14]/92 backdrop-blur-sm z-20 flex items-center justify-center p-4 overflow-y-auto">
+                        <div class="w-full max-w-xl bg-[#0e1525] border border-slate-700 rounded-xl p-4 sm:p-5 space-y-3.5 shadow-2xl">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <div class="flex items-center gap-2 font-mono-tab text-[11px]">
+                                        <span id="fb-verdict-tag" class="font-bold text-rose-400">✖ EVALUACIÓN POST-IRRADIADO</span>
+                                        <span class="text-slate-600">·</span>
+                                        <span id="fb-attempt-num" class="text-slate-400">Intento #1</span>
+                                    </div>
+                                    <h3 id="fb-title" class="text-base font-bold text-white mt-0.5">Error en los parámetros de exposición</h3>
+                                </div>
+                                <span id="fb-shot-summary" class="font-mono-tab text-[11px] text-slate-300 shrink-0">80 kVp · 40 mAs</span>
+                            </div>
+
+                            <p id="fb-lead" class="text-xs text-slate-300 leading-relaxed"></p>
+
+                            <!-- Diagnóstico punto por punto -->
+                            <ul id="fb-diagnostics" class="space-y-2 text-xs border-t border-b border-slate-800 py-3">
+                                <!-- Inyectado dinámicamente -->
+                            </ul>
+
+                            <!-- Acciones obligatorias según resultado -->
+                            <div class="flex items-center justify-end gap-2.5 pt-0.5">
+                                <button id="fb-btn-retry" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap transition-colors">
+                                    Corregir parámetros y repetir
+                                </button>
+                                <button id="fb-btn-next" class="hidden px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs whitespace-nowrap transition-colors">
+                                    Siguiente misión →
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Barra contextual del último evento físico -->
+                <div class="shrink-0 px-4 py-2 border-t border-slate-800/80 bg-[#0b111f] flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="live-event-badge" class="font-mono-tab text-[11px] font-bold text-amber-400 whitespace-nowrap">SISTEMA LISTO</span>
+                        <span class="text-slate-600">·</span>
+                        <span id="live-event-text" class="text-slate-300 truncate">Ajusta kVp, mA y Tiempo y presiona Disparar Exposición (o tecla Espacio) para iniciar.</span>
+                    </div>
+                    <span id="live-event-formula" class="font-mono-tab text-[11px] text-sky-300 whitespace-nowrap shrink-0">mAs = mA × t · E_max = kVp</span>
+                </div>
+            </div>
+
+            <!-- PANEL INFERIOR: GRÁFICO DEL ESPECTRO DE RAYOS X + RESULTADOS EN LA MATERIA -->
+            <div class="flex-1 min-h-[225px] grid grid-cols-1 xl:grid-cols-12 gap-3.5">
+
+                <!-- ESPECTRO DE EMISIÓN DE RAYOS X (7 cols) -->
+                <div class="xl:col-span-7 bg-[#0e1525] border border-slate-800 rounded-xl p-3.5 flex flex-col min-h-0">
+                    <div class="flex items-center justify-between gap-2 mb-2 shrink-0">
+                        <div>
+                            <h3 class="text-xs font-semibold text-white">Espectro de Emisión de Rayos X (Intensidad vs Energía keV)</h3>
+                            <div class="flex items-center gap-3 text-[11px] text-slate-400 mt-0.5 font-mono-tab">
+                                <span class="text-amber-400">■ Frenado (Bremsstrahlung)</span>
+                                <span class="text-emerald-400">■ Característico (Kα/Kβ)</span>
+                                <span class="text-slate-300">┄ Curva teórica</span>
+                            </div>
+                        </div>
+                        <div id="spectrum-hover-readout" class="font-mono-tab text-[11px] text-slate-400 text-right whitespace-nowrap">
+                            Pasa el cursor sobre el gráfico
+                        </div>
+                    </div>
+                    <div id="spectrum-wrap" class="relative flex-1 min-h-[145px] bg-[#070b14] border border-slate-800/90 rounded-lg overflow-hidden">
+                        <canvas id="spectrumCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                    </div>
+                </div>
+
+                <!-- BALANCE DE INTERACCIÓN CON LA MATERIA Y DETECTOR (5 cols) -->
+                <div class="xl:col-span-5 bg-[#0e1525] border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between gap-2.5 min-h-0 overflow-y-auto">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-semibold text-white">Interacción con la Materia y Detector</h3>
+                        <span id="detector-quality-label" class="font-mono-tab text-[11px] text-slate-400">Sin exposición</span>
+                    </div>
+
+                    <!-- Barras proporcionales de destino de los fotones en la materia -->
+                    <div class="space-y-2 text-xs font-mono-tab">
+                        <div class="space-y-1">
+                            <div class="flex justify-between">
+                                <span class="text-rose-400">Absorción Fotoeléctrica (Contraste / Dosis)</span>
+                                <span id="metric-photo-pct" class="text-white font-semibold">0% (0)</span>
+                            </div>
+                            <div class="h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
+                                <div id="bar-photo" class="h-full bg-rose-500 transition-all duration-200" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <div class="flex justify-between">
+                                <span class="text-violet-400">Dispersión Compton (Radiación dispersa)</span>
+                                <span id="metric-compton-pct" class="text-white font-semibold">0% (0)</span>
+                            </div>
+                            <div class="h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
+                                <div id="bar-compton" class="h-full bg-violet-500 transition-all duration-200" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1">
+                            <div class="flex justify-between">
+                                <span class="text-sky-400">Transmisión al Detector (Haz primario)</span>
+                                <span id="metric-trans-pct" class="text-white font-semibold">0% (0)</span>
+                            </div>
+                            <div class="h-1.5 w-full bg-slate-900 rounded-full overflow-hidden">
+                                <div id="bar-trans" class="h-full bg-sky-400 transition-all duration-200" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resumen numérico tabular inferior -->
+                    <div class="grid grid-cols-4 gap-2 pt-2 border-t border-slate-800/80 font-mono-tab text-[11px]">
+                        <div>
+                            <span class="block text-slate-500 text-[10px]">Frenado</span>
+                            <span id="count-brem" class="text-amber-400 font-bold text-xs">0</span>
+                        </div>
+                        <div>
+                            <span class="block text-slate-500 text-[10px]">Caract. K</span>
+                            <span id="count-char" class="text-emerald-400 font-bold text-xs">0</span>
+                        </div>
+                        <div>
+                            <span class="block text-slate-500 text-[10px]">E media</span>
+                            <span id="metric-mean-e" class="text-slate-200 font-bold text-xs">0 keV</span>
+                        </div>
+                        <div>
+                            <span class="block text-slate-500 text-[10px]">Dosis est.</span>
+                            <span id="metric-dose" class="text-rose-300 font-bold text-xs">0.0 mGy</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
     </main>
 
-    <!-- MOTOR FÍSICO DE PINBALL COMPLETO -->
     <script>
     /* ==========================================================================
-       RAD-PINBALL: CYCLOTRON PARTICLE ACCELERATOR
-       Motor de física de pinball 2D, paletas rotacionales, resortes y Web Audio.
+       RAD-X LAB: SIMULADOR FÍSICO DE FORMACIÓN DE RAYOS X E INTERACCIÓN
+       Modela:
+       1. Cátodo (mA, Tiempo s -> mAs -> flujo de electrones termoiónicos)
+       2. Aceleración (kVp -> energía cinética máxima E = kVp keV)
+       3. Ánodo de Tungsteno (Z=74, E_K=69.5 keV):
+          - Radiación de Frenado (Bremsstrahlung, ley de Kramers)
+          - Radiación Característica (Kα=59.3 keV, Kβ=67.2 keV si kVp >= 69.5)
+       4. Filtración de Aluminio (endurecimiento del haz, atenúa bajas energías)
+       5. Interacción en Materia (Fotoeléctrico ∝ Z³/E³, Compton, Transmisión)
        ========================================================================== */
 
-    // --- SÍNTESIS DE AUDIO PROCEDURAL (PINBALL FX) ---
-    class PinballAudioEngine {
+    const TUNGSTEN_K_EDGE = 69.5; // keV
+    const TUNGSTEN_K_ALPHA = 59.3; // keV
+    const TUNGSTEN_K_BETA = 67.2;  // keV
+
+    const MATTER_PROFILES = {
+        tissue: {
+            id: 'tissue',
+            name: 'Tejido Blando',
+            Z: 7.4,
+            density: 1.0,
+            kEdge: 0.54,
+            photoScale: 0.42,
+            comptonScale: 0.65,
+            tint: 'rgba(56, 189, 248, 0.08)',
+            border: '#0284c7',
+            atomColor: '#38bdf8'
+        },
+        bone: {
+            id: 'bone',
+            name: 'Hueso (Calcio)',
+            Z: 13.8,
+            density: 1.85,
+            kEdge: 4.0,
+            photoScale: 1.65,
+            comptonScale: 0.78,
+            tint: 'rgba(226, 232, 240, 0.09)',
+            border: '#94a3b8',
+            atomColor: '#e2e8f0'
+        },
+        iodine: {
+            id: 'iodine',
+            name: 'Contraste Yodado',
+            Z: 53,
+            density: 2.2,
+            kEdge: 33.2,
+            photoScale: 3.1,
+            comptonScale: 0.72,
+            tint: 'rgba(167, 139, 250, 0.09)',
+            border: '#8b5cf6',
+            atomColor: '#c4b5fd'
+        },
+        lead: {
+            id: 'lead',
+            name: 'Blindaje Plomo',
+            Z: 82,
+            density: 11.3,
+            kEdge: 88.0,
+            photoScale: 7.5,
+            comptonScale: 1.15,
+            tint: 'rgba(244, 63, 94, 0.08)',
+            border: '#f43f5e',
+            atomColor: '#fda4af'
+        }
+    };
+
+    const MISSIONS = [
+        {
+            id: 1,
+            title: '1. Solo Radiación de Frenado (Sin picos K)',
+            desc: 'Dispara con kVp menor a la energía de enlace de la capa K del Tungsteno (69.5 keV) para producir únicamente Bremsstrahlung continuo.',
+            successSummary: 'Excelente. Al mantener el kilovoltaje por debajo de 69.5 keV, ningún electrón pudo arrancar un electrón de la capa K del Tungsteno y el espectro mostró únicamente radiación de frenado (Bremsstrahlung).',
+            check: (s) => [
+                {
+                    label: 'Ajustar kVp ≤ 69 kVp (< 69.5 keV)',
+                    ok: s.kvp <= 69,
+                    hint: `Usaste ${s.kvp} kVp (≥ 69.5 keV). Al superar la energía de enlace de la capa K se generan rayos X característicos. Baja el kilovoltaje a 69 kVp o menos.`
+                },
+                {
+                    label: 'Generar ≥ 15 fotones de frenado útiles',
+                    ok: s.bremCount >= 15,
+                    hint: `Solo llegaron ${s.bremCount} fotones útiles tras la filtración. Aumenta la corriente (mA) o el tiempo (s) para incrementar el mAs y emitir más electrones.`
+                },
+                {
+                    label: '0 fotones característicos K en el espectro',
+                    ok: s.charCount === 0 && s.bremCount > 0,
+                    hint: `Se detectaron ${s.charCount} fotones característicos K. Repite el disparo con kVp ≤ 69 kVp para eliminar los picos Kα y Kβ.`
+                }
+            ]
+        },
+        {
+            id: 2,
+            title: '2. Alcanzar el Umbral Característico Kα',
+            desc: 'Supera los 69.5 kVp para arrancar electrones de la capa K del Tungsteno y observar los picos discretos Kα (59.3 keV) y Kβ (67.2 keV) en el gráfico.',
+            successSummary: 'Correcto. Al superar el umbral de 69.5 keV con suficientes mAs, los electrones ionizaron la capa K del Tungsteno y la cascada orbital generó los picos discretos Kα (59.3 keV) y Kβ (67.2 keV).',
+            check: (s) => [
+                {
+                    label: 'Ajustar kVp ≥ 75 kVp',
+                    ok: s.kvp >= 75,
+                    hint: `Usaste ${s.kvp} kVp. Para producir radiación característica K eficiente en Tungsteno necesitas superar con holgura los 69.5 keV (ajusta kVp ≥ 75).`
+                },
+                {
+                    label: 'Registrar ≥ 8 fotones característicos K',
+                    ok: s.charCount >= 8,
+                    hint: `Solo se registraron ${s.charCount} fotones característicos K. Sube el kVp (por ejemplo 90–110 kVp) y aumenta el mAs (mA × t) para incrementar la producción de picos K.`
+                },
+                {
+                    label: 'Ver picos en el espectro (≥ 30 fotones totales)',
+                    ok: (s.bremCount + s.charCount) >= 30,
+                    hint: `El espectro tuvo ${s.bremCount + s.charCount} fotones útiles. Incrementa mA o tiempo (s) para aumentar la carga mAs y poblar el espectro.`
+                }
+            ]
+        },
+        {
+            id: 3,
+            title: '3. Contraste Óseo (Efecto Fotoeléctrico)',
+            desc: 'Irradia Hueso con un kVp moderado (50–68 kVp) para favorecer el efecto fotoeléctrico (∝ Z³/E³) y generar alto contraste anatómico.',
+            successSummary: 'Muy bien. El hueso (Z = 13.8) con energía fotónica moderada maximiza la absorción fotoeléctrica proporcional a Z³/E³, generando alto contraste radiográfico respecto al tejido blando.',
+            check: (s) => [
+                {
+                    label: 'Seleccionar materia: Hueso',
+                    ok: s.matterId === 'bone',
+                    hint: `Irradiaste ${MATTER_PROFILES[s.matterId].name}. Cambia la materia irradiada a Hueso (Z = 13.8).`
+                },
+                {
+                    label: 'kVp entre 50 y 68 kVp',
+                    ok: s.kvp >= 50 && s.kvp <= 68,
+                    hint: s.kvp > 68
+                        ? `Usaste ${s.kvp} kVp (muy alto): al elevar E disminuye rápidamente el efecto fotoeléctrico (∝ 1/E³) y se pierde contraste. Baja a 50–68 kVp.`
+                        : `Usaste ${s.kvp} kVp (muy bajo): sube el kilovoltaje al rango 50–68 kVp.`
+                },
+                {
+                    label: 'Absorción fotoeléctrica ≥ 40% (≥ 20 eventos)',
+                    ok: s.matterTotal >= 20 && s.photoPct >= 40,
+                    hint: `Obtuviste ${Math.round(s.photoPct)}% fotoeléctrico con ${s.matterTotal} fotones en materia. Asegúrate de usar suficiente mAs (≥ 35 mAs) con Hueso y kVp 50–68.`
+                }
+            ]
+        },
+        {
+            id: 4,
+            title: '4. Penetración de Tórax (Alto kVp)',
+            desc: 'Irradia Tejido Blando con alto kilovoltaje (110–135 kVp) y exposición breve (≤ 0.15 s) para lograr alta penetración directa al detector.',
+            successSummary: 'Excelente técnica de tórax. El alto kVp aumentó la energía del haz reduciendo la absorción fotoeléctrica en tejido blando, mientras el tiempo breve minimizó el borrosidad por movimiento.',
+            check: (s) => [
+                {
+                    label: 'Seleccionar materia: Tejido',
+                    ok: s.matterId === 'tissue',
+                    hint: `Irradiaste ${MATTER_PROFILES[s.matterId].name}. Selecciona Tejido Blando (Z = 7.4) para simular parénquima torácico.`
+                },
+                {
+                    label: 'kVp entre 110 y 135 kVp',
+                    ok: s.kvp >= 110 && s.kvp <= 135,
+                    hint: `Usaste ${s.kvp} kVp. Para lograr alta penetración en tórax ajusta el kilovoltaje entre 110 y 135 kVp.`
+                },
+                {
+                    label: 'Tiempo ≤ 0.15 s y Transmisión ≥ 50%',
+                    ok: s.time <= 0.151 && s.matterTotal >= 15 && s.transPct >= 50,
+                    hint: s.time > 0.151
+                        ? `El tiempo (${s.time.toFixed(2)} s) es demasiado largo para tórax. Redúcelo a ≤ 0.15 s y sube el mA si faltan fotones.`
+                        : `La transmisión fue ${Math.round(s.transPct)}% (${s.matterTotal} eventos). Usa alto kVp (110–135) y suficiente mA para alcanzar ≥ 50% de transmisión al detector.`
+                }
+            ]
+        },
+        {
+            id: 5,
+            title: '5. Ley de Reciprocidad (mA × t = mAs)',
+            desc: 'Para congelar el movimiento del paciente, mantén una carga de 40 mAs (± 2) usando un tiempo muy corto (≤ 0.10 s) y subiendo la corriente mA.',
+            successSummary: 'Ley de reciprocidad dominada. Reducir el tiempo de exposición y elevar proporcionalmente el mA conserva idéntica cantidad de electrones y fotones (mAs = mA × t), evitando artefactos de movimiento.',
+            check: (s) => {
+                const mas = s.ma * s.time;
+                return [
+                    {
+                        label: 'Tiempo ≤ 0.10 s (alta velocidad)',
+                        ok: s.time <= 0.101,
+                        hint: `Usaste ${s.time.toFixed(2)} s. Reduce el tiempo a 0.10 s o 0.05 s para congelar el movimiento del paciente.`
+                    },
+                    {
+                        label: 'Carga mAs entre 38 y 42 mAs',
+                        ok: mas >= 38 && mas <= 42,
+                        hint: `Tu carga fue ${mas.toFixed(1)} mAs (${s.ma} mA × ${s.time.toFixed(2)} s). Combina mA y tiempo para obtener ~40 mAs (por ejemplo: 400 mA × 0.10 s = 40 mAs).`
+                    },
+                    {
+                        label: 'Ejecutar disparo (≥ 25 fotones útiles)',
+                        ok: (s.bremCount + s.charCount) >= 25,
+                        hint: `Llegaron ${s.bremCount + s.charCount} fotones útiles. Si la filtración es muy alta o el kVp muy bajo, muchos fotones se frenan en el filtro; usa ≥ 70 kVp.`
+                    }
+                ];
+            }
+        },
+        {
+            id: 6,
+            title: '6. Endurecimiento del Haz (ALARA)',
+            desc: 'Con ≥ 90 kVp, añade filtración de aluminio (≥ 3.0 mm Al) para absorber los fotones blandos de baja energía y elevar la energía media del haz.',
+            successSummary: 'Principio ALARA aplicado correctamente. La filtración de aluminio absorbió los fotones blandos que solo habrían depositado dosis superficial, elevando la energía media del haz útil.',
+            check: (s) => [
+                {
+                    label: 'Filtración ≥ 3.0 mm Al',
+                    ok: s.filterMm >= 3.0,
+                    hint: `La filtración fue ${s.filterMm.toFixed(1)} mm Al. Sube el filtro de aluminio a 3.0 mm o más para absorber los fotones de baja energía.`
+                },
+                {
+                    label: 'kVp ≥ 90 kVp',
+                    ok: s.kvp >= 90,
+                    hint: `Usaste ${s.kvp} kVp. Sube el kilovoltaje a 90 kVp o superior.`
+                },
+                {
+                    label: 'Energía media ≥ 48 keV (≥ 25 fotones)',
+                    ok: (s.bremCount + s.charCount) >= 25 && s.meanEnergy >= 48,
+                    hint: `Energía media: ${s.meanEnergy.toFixed(1)} keV (${s.bremCount + s.charCount} fotones). Sube ligeramente el kVp o la filtración Al y asegura suficientes mAs.`
+                }
+            ]
+        }
+    ];
+
+    // --- MOTOR DE AUDIO PROCEDURAL ---
+    class XRayAudio {
         constructor() {
             this.ctx = null;
             this.muted = false;
         }
-
         init() {
             if (!this.ctx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                this.ctx = new AudioContext();
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) this.ctx = new Ctx();
             }
-            if (this.ctx.state === 'suspended') {
-                this.ctx.resume();
-            }
+            if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
         }
-
-        // Activación de paleta (Flipper clack mecánico)
-        playFlipper() {
+        beep(f1, f2, dur, type = 'sine', vol = 0.1) {
             if (this.muted) return;
             this.init();
+            if (!this.ctx) return;
             const t = this.ctx.currentTime;
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
-
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(320, t);
-            osc.frequency.exponentialRampToValueAtTime(80, t + 0.05);
-
-            gain.gain.setValueAtTime(0.25, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, t);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), t + dur);
+            gain.gain.setValueAtTime(vol, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
             osc.connect(gain);
             gain.connect(this.ctx.destination);
             osc.start(t);
-            osc.stop(t + 0.05);
+            osc.stop(t + dur);
         }
-
-        // Bumper electromagnético (Campanada de 100 puntos)
-        playBumper(freq = 880) {
-            if (this.muted) return;
-            this.init();
-            const t = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, t);
-            osc.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.12);
-
-            gain.gain.setValueAtTime(0.35, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.12);
+        playExposureStart(duration) {
+            this.beep(820, 820, Math.min(0.35, duration), 'sine', 0.08);
         }
-
-        // Resorte del lanzador (Plunger release)
-        playPlunger() {
-            if (this.muted) return;
-            this.init();
-            const t = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(90, t);
-            osc.frequency.exponentialRampToValueAtTime(350, t + 0.18);
-
-            gain.gain.setValueAtTime(0.35, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.18);
+        playBrem(keV) {
+            const f = 320 + (keV / 150) * 520;
+            this.beep(f, f * 0.65, 0.06, 'triangle', 0.045);
         }
-
-        // Slingshot elástico
-        playSlingshot() {
-            if (this.muted) return;
-            this.init();
-            const t = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-
-            osc.type = 'triangle';
-            osc.frequency.setValueAtTime(520, t);
-            osc.frequency.exponentialRampToValueAtTime(140, t + 0.07);
-
-            gain.gain.setValueAtTime(0.3, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.07);
+        playChar() {
+            this.beep(1180, 1420, 0.09, 'sine', 0.075);
         }
-
-        // Pérdida de bola (Drain)
-        playDrain() {
-            if (this.muted) return;
-            this.init();
-            const t = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const gain = this.ctx.createGain();
-
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(300, t);
-            osc.frequency.linearRampToValueAtTime(60, t + 0.5);
-
-            gain.gain.setValueAtTime(0.3, t);
-            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
-
-            osc.connect(gain);
-            gain.connect(this.ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.5);
+        playMissionComplete() {
+            [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.beep(f, f * 1.02, 0.14, 'triangle', 0.12), i * 75));
         }
-
-        // Multiball o Gran Bono
-        playMultiball() {
-            if (this.muted) return;
-            this.init();
-            [440, 554, 659, 880, 1108].forEach((f, i) => {
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(f, this.ctx.currentTime + i * 0.08);
-                gain.gain.setValueAtTime(0.22, this.ctx.currentTime + i * 0.08);
-                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + i * 0.08 + 0.2);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(this.ctx.currentTime + i * 0.08);
-                osc.stop(this.ctx.currentTime + i * 0.08 + 0.2);
-            });
+        playMissionError() {
+            this.beep(260, 180, 0.16, 'sawtooth', 0.09);
+            setTimeout(() => this.beep(200, 140, 0.22, 'sawtooth', 0.09), 140);
         }
     }
 
-    const audio = new PinballAudioEngine();
+    const audio = new XRayAudio();
 
-    // --- CLASE: BOLA DEL PINBALL (PROTÓN) ---
-    class PinballBall {
-        constructor(x, y, radius = 9.5) {
+    // --- ENTIDADES FÍSICAS DE LA SIMULACIÓN ---
+    class CathodeElectron {
+        constructor(x, y, kvp, slowMo = false) {
             this.x = x;
             this.y = y;
-            this.vx = 0;
-            this.vy = 0;
-            this.radius = radius;
+            this.kvp = kvp;
+            this.slowMo = slowMo;
+            // Velocidad proporcional a sqrt(kVp)
+            const speedScale = slowMo ? 0.32 : 1.0;
+            const baseSpeed = (220 + Math.sqrt(kvp) * 38) * speedScale;
+            this.vx = baseSpeed;
+            this.vy = (Math.random() - 0.5) * (slowMo ? 8 : 26);
             this.alive = true;
+            this.interacted = false;
             this.trail = [];
         }
-
-        update(dt, gravity) {
-            if (!this.alive) return;
-
-            // Gravedad
-            this.vy += gravity * dt;
-
-            // Fricción aérea y rodadura mínima
-            this.vx *= 0.998;
-            this.vy *= 0.998;
-
-            // Límite de velocidad terminal para evitar tunelado cuántico a través de muros
-            const maxSpeed = 1600;
-            const curSpeed = Math.hypot(this.vx, this.vy);
-            if (curSpeed > maxSpeed) {
-                this.vx = (this.vx / curSpeed) * maxSpeed;
-                this.vy = (this.vy / curSpeed) * maxSpeed;
-            }
-
+        update(dt) {
             this.x += this.vx * dt;
             this.y += this.vy * dt;
-
-            // Rastro de brillo
-            this.trail.push({ x: this.x, y: this.y, alpha: 1.0 });
-            if (this.trail.length > 8) this.trail.shift();
+            this.trail.push({ x: this.x, y: this.y });
+            if (this.trail.length > (this.slowMo ? 18 : 8)) this.trail.shift();
         }
-
         draw(ctx) {
-            if (!this.alive) return;
-
-            // Rastro
             ctx.save();
             for (let i = 0; i < this.trail.length; i++) {
-                const pt = this.trail[i];
-                const alpha = (i / this.trail.length) * 0.35;
+                const a = (i / this.trail.length) * 0.45;
+                ctx.fillStyle = `rgba(56, 189, 248, ${a})`;
                 ctx.beginPath();
-                ctx.arc(pt.x, pt.y, this.radius * 0.7, 0, Math.PI * 2);
-                ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+                ctx.arc(this.trail[i].x, this.trail[i].y, this.slowMo ? 3.5 : 2.2, 0, Math.PI * 2);
                 ctx.fill();
             }
-            ctx.restore();
-
-            // Bola metálica cromada de alta refracción
-            ctx.save();
-            ctx.translate(this.x, this.y);
-
-            // Sombra
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.fillStyle = '#e0f2fe';
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 8;
             ctx.beginPath();
-            ctx.ellipse(2, 3, this.radius, this.radius * 0.7, 0, 0, Math.PI * 2);
+            ctx.arc(this.x, this.y, this.slowMo ? 5.5 : 3.4, 0, Math.PI * 2);
             ctx.fill();
-
-            // Esfera metálica cromada
-            const grad = ctx.createRadialGradient(
-                -this.radius * 0.35, -this.radius * 0.35, 1,
-                0, 0, this.radius
-            );
-            grad.addColorStop(0, '#ffffff');
-            grad.addColorStop(0.3, '#cbd5e1');
-            grad.addColorStop(0.8, '#475569');
-            grad.addColorStop(1, '#0f172a');
-            ctx.fillStyle = grad;
-            ctx.beginPath();
-            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Reflejo central
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(-this.radius * 0.3, -this.radius * 0.3, this.radius * 0.25, 0, Math.PI * 2);
-            ctx.fill();
-
+            if (this.slowMo) {
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '700 10px "JetBrains Mono", monospace';
+                ctx.fillText(`e⁻ ${this.kvp} keV`, this.x - 24, this.y - 10);
+            }
             ctx.restore();
         }
     }
 
-    // --- CLASE: PALETA / FLIPPER ROTACIONAL ---
-    class Flipper {
-        constructor(pivotX, pivotY, length, isLeft) {
-            this.pivotX = pivotX;
-            this.pivotY = pivotY;
-            this.length = length;
-            this.isLeft = isLeft;
-
-            // Ángulos de reposo y activo
-            if (isLeft) {
-                this.restAngle = (30 * Math.PI) / 180;
-                this.upAngle = (-25 * Math.PI) / 180;
-            } else {
-                this.restAngle = (150 * Math.PI) / 180;
-                this.upAngle = (205 * Math.PI) / 180;
-            }
-
-            this.angle = this.restAngle;
-            this.prevAngle = this.angle;
-            this.angularVelocity = 0;
-            this.isEngaged = false;
-            this.thickness = 11;
+    class XRayPhoton {
+        constructor(x, y, angle, energyKeV, originType, slowMo = false) {
+            this.x = x;
+            this.y = y;
+            this.angle = angle;
+            this.energyKeV = Math.max(4, Math.min(150, energyKeV));
+            this.originType = originType; // 'brem' | 'char' | 'compton'
+            this.slowMo = slowMo;
+            const spd = (slowMo ? 175 : 430);
+            this.vx = Math.cos(angle) * spd;
+            this.vy = Math.sin(angle) * spd;
+            this.alive = true;
+            this.passedFilter = false;
+            this.interactedMatter = false;
+            this.matterDepthRatio = 0.14 + Math.random() * 0.74;
+            this.phase = Math.random() * Math.PI * 2;
+            this.wavelength = Math.max(5.5, 19 - (this.energyKeV / 150) * 12.5);
+            this.tailLen = slowMo ? 42 : 26;
         }
-
+        getColor() {
+            if (this.originType === 'char') return '#10b981';
+            if (this.originType === 'compton') return '#a78bfa';
+            return '#f59e0b';
+        }
         update(dt) {
-            this.prevAngle = this.angle;
-            const targetAngle = this.isEngaged ? this.upAngle : this.restAngle;
-            const flipSpeed = 38.0; // radianes por segundo
-
-            if (this.isLeft) {
-                if (this.isEngaged && this.angle > targetAngle) {
-                    this.angle -= flipSpeed * dt;
-                    if (this.angle < targetAngle) this.angle = targetAngle;
-                } else if (!this.isEngaged && this.angle < targetAngle) {
-                    this.angle += flipSpeed * 0.65 * dt;
-                    if (this.angle > targetAngle) this.angle = targetAngle;
-                }
-            } else {
-                if (this.isEngaged && this.angle < targetAngle) {
-                    this.angle += flipSpeed * dt;
-                    if (this.angle > targetAngle) this.angle = targetAngle;
-                } else if (!this.isEngaged && this.angle > targetAngle) {
-                    this.angle -= flipSpeed * 0.65 * dt;
-                    if (this.angle < targetAngle) this.angle = targetAngle;
-                }
-            }
-
-            this.angularVelocity = (this.angle - this.prevAngle) / (dt || 0.001);
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+            this.phase += dt * (this.slowMo ? 20 : 38);
         }
-
         draw(ctx) {
+            const col = this.getColor();
             ctx.save();
-            ctx.translate(this.pivotX, this.pivotY);
+            ctx.translate(this.x, this.y);
             ctx.rotate(this.angle);
-
-            // Cuerpo del flipper con goma amarilla / naranja
-            ctx.fillStyle = '#f59e0b';
+            ctx.strokeStyle = col;
+            ctx.lineWidth = this.slowMo ? 2.4 : 1.7;
+            ctx.shadowColor = col;
+            ctx.shadowBlur = this.slowMo ? 10 : 6;
             ctx.beginPath();
-            ctx.arc(0, 0, this.thickness, Math.PI / 2, -Math.PI / 2);
-            ctx.arc(this.length, 0, this.thickness * 0.45, -Math.PI / 2, Math.PI / 2);
+            const steps = 16;
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const px = -t * this.tailLen;
+                const env = Math.sin(t * Math.PI);
+                const py = Math.sin((px / this.wavelength) * Math.PI * 2 + this.phase) * (this.slowMo ? 4.5 : 3.1) * env;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(4, 0);
+            ctx.lineTo(-2.5, -2.5);
+            ctx.lineTo(-2.5, 2.5);
             ctx.closePath();
             ctx.fill();
 
-            // Borde reforzado
-            ctx.strokeStyle = '#d97706';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            // Pivote circular central
-            ctx.fillStyle = '#0f172a';
-            ctx.beginPath();
-            ctx.arc(0, 0, 5, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-        }
-
-        // Comprueba y resuelve colisión dinámica con la bola
-        resolveCollision(ball) {
-            // Transformar la posición de la bola al sistema local del flipper
-            const dx = ball.x - this.pivotX;
-            const dy = ball.y - this.pivotY;
-            const cos = Math.cos(-this.angle);
-            const sin = Math.sin(-this.angle);
-
-            const localX = cos * dx - sin * dy;
-            const localY = sin * dx + cos * dy;
-
-            // Proyección sobre el segmento del flipper [0, this.length] en Y=0
-            const clampedX = Math.max(0, Math.min(this.length, localX));
-            const distX = localX - clampedX;
-            const distY = localY;
-            const distSq = distX * distX + distY * distY;
-
-            const radiusSum = ball.radius + this.thickness * (1 - (clampedX / this.length) * 0.5);
-
-            if (distSq < radiusSum * radiusSum) {
-                const dist = Math.sqrt(distSq) || 1;
-                const overlap = radiusSum - dist;
-
-                // Normal en espacio local
-                const normLocalX = distX / dist;
-                const normLocalY = distY / dist;
-
-                // Normal en espacio global
-                const normGlobalX = Math.cos(this.angle) * normLocalX - Math.sin(this.angle) * normLocalY;
-                const normGlobalY = Math.sin(this.angle) * normLocalX + Math.cos(this.angle) * normLocalY;
-
-                // Separar bola
-                ball.x += normGlobalX * overlap;
-                ball.y += normGlobalY * overlap;
-
-                // Velocidad lineal de la pala en el punto de contacto: V = w * r
-                const rArm = clampedX;
-                const paddleVelLocalY = this.angularVelocity * rArm;
-                const paddleVelGlobalX = -Math.sin(this.angle) * paddleVelLocalY;
-                const paddleVelGlobalY = Math.cos(this.angle) * paddleVelLocalY;
-
-                // Velocidad relativa
-                const relVx = ball.vx - paddleVelGlobalX;
-                const relVy = ball.vy - paddleVelGlobalY;
-                const velAlongNorm = relVx * normGlobalX + relVy * normGlobalY;
-
-                if (velAlongNorm < 0) {
-                    const restitution = 0.72;
-                    let impulse = -(1 + restitution) * velAlongNorm;
-
-                    // Si el flipper se está moviendo hacia arriba activamente, aplicar patada adicional
-                    if (Math.abs(this.angularVelocity) > 4) {
-                        impulse += Math.abs(this.angularVelocity) * 35;
-                    }
-
-                    ball.vx += impulse * normGlobalX;
-                    ball.vy += impulse * normGlobalY;
-
-                    audio.playFlipper();
-                }
+            if (this.slowMo) {
+                ctx.rotate(-this.angle);
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = col;
+                ctx.font = '700 10px "JetBrains Mono", monospace';
+                const tag = this.originType === 'char' ? 'γ Kα' : (this.originType === 'compton' ? "γ'" : 'γ Brem');
+                ctx.fillText(`${tag} ${this.energyKeV.toFixed(0)} keV`, -18, -11);
             }
+            ctx.restore();
         }
     }
 
-    // --- CLASE: BUMPER ELECTROMAGNÉTICO (BOBINA RF) ---
-    class Bumper {
-        constructor(x, y, radius = 24, pts = 100, freq = 880) {
+    class SparkEffect {
+        constructor(x, y, color, text = '', angle = null) {
             this.x = x;
             this.y = y;
-            this.radius = radius;
-            this.pts = pts;
-            this.freq = freq;
-            this.flashTimer = 0;
+            this.color = color;
+            this.text = text;
+            this.angle = angle;
+            this.age = 0;
+            this.maxAge = text ? 1.05 : 0.42;
+            this.alive = true;
+            this.vx = angle !== null ? Math.cos(angle) * 110 : 0;
+            this.vy = angle !== null ? Math.sin(angle) * 110 : 0;
         }
-
         update(dt) {
-            if (this.flashTimer > 0) this.flashTimer -= dt;
+            this.age += dt;
+            this.x += this.vx * dt;
+            this.y += this.vy * dt;
+            if (this.age >= this.maxAge) this.alive = false;
         }
-
         draw(ctx) {
+            const p = this.age / this.maxAge;
+            const alpha = Math.max(0, 1 - p);
             ctx.save();
-            ctx.translate(this.x, this.y);
-
-            const isFlashing = this.flashTimer > 0;
-
-            // Halo de luz
-            if (isFlashing) {
-                ctx.fillStyle = 'rgba(6, 182, 212, 0.4)';
+            ctx.globalAlpha = alpha;
+            if (this.angle !== null) {
+                // Fotoelectrón / electrón de retroceso eyectado
+                ctx.fillStyle = this.color;
                 ctx.beginPath();
-                ctx.arc(0, 0, this.radius * 1.5, 0, Math.PI * 2);
+                ctx.arc(this.x, this.y, 2.8, 0, Math.PI * 2);
                 ctx.fill();
+            } else {
+                // Onda expansiva de impacto
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 4 + p * 22, 0, Math.PI * 2);
+                ctx.stroke();
             }
-
-            // Cuerpo del bumper
-            ctx.fillStyle = isFlashing ? '#67e8f9' : '#0891b2';
-            ctx.beginPath();
-            ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Anillo exterior de bobina
-            ctx.strokeStyle = isFlashing ? '#ffffff' : '#06b6d4';
-            ctx.lineWidth = 3.5;
-            ctx.stroke();
-
-            // Núcleo central
-            ctx.fillStyle = '#0f172a';
-            ctx.beginPath();
-            ctx.arc(0, 0, this.radius * 0.45, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#fbbf24';
-            ctx.font = 'bold 9px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('RF', 0, 0);
-
+            if (this.text) {
+                ctx.fillStyle = this.color;
+                ctx.font = '700 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(this.text, this.x, this.y - 10 - p * 16);
+            }
             ctx.restore();
-        }
-
-        resolveCollision(ball, game) {
-            const dx = ball.x - this.x;
-            const dy = ball.y - this.y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = ball.radius + this.radius;
-
-            if (dist < minDist && dist > 0) {
-                const nx = dx / dist;
-                const ny = dy / dist;
-
-                // Separar bola
-                ball.x = this.x + nx * minDist;
-                ball.y = this.y + ny * minDist;
-
-                // Impulso enérgico hacia afuera
-                const kickSpeed = 650;
-                ball.vx = nx * kickSpeed;
-                ball.vy = ny * kickSpeed;
-
-                this.flashTimer = 0.15;
-                audio.playBumper(this.freq);
-                game.addScore(this.pts);
-            }
         }
     }
 
-    // --- CONTROLADOR PRINCIPAL DE LA MESA DE PINBALL ---
-    class RadPinballGame {
+    // --- MOTOR PRINCIPAL DE RAD-X LAB ---
+    class XRayPhysicsLab {
         constructor() {
-            this.canvas = document.getElementById('pinballCanvas');
-            this.ctx = this.canvas.getContext('2d');
+            this.simCanvas = document.getElementById('simCanvas');
+            this.simCtx = this.simCanvas.getContext('2d');
+            this.specCanvas = document.getElementById('spectrumCanvas');
+            this.specCtx = this.specCanvas.getContext('2d');
 
-            // Dimensiones de la mesa
-            this.width = 460;
-            this.height = 720;
-            this.gravity = 620; // Gravedad constante hacia abajo
+            // Parámetros de la consola
+            this.kvp = 80;
+            this.ma = 200;
+            this.time = 0.20;
+            this.filterMm = 2.5;
+            this.matterId = 'bone';
+            this.mode = 'missions';
+            this.currentMissionIdx = 0;
+            this.highestUnlockedMissionIdx = 0;
+            this.completedMissions = new Set();
+            this.attemptCount = 0;
+            this.pendingMissionAudit = false;
+            this.auditDelay = 0;
 
-            this.score = 0;
-            this.highScore = parseInt(localStorage.getItem('radpinball_high') || '250000');
-            this.ballCount = 3;
-            this.currentBallNum = 1;
+            // Estado de exposición activa
+            this.exposing = false;
+            this.exposureRemaining = 0;
+            this.electronSpawnAccum = 0;
 
-            this.balls = [];
-            this.flippers = [];
-            this.bumpers = [];
-            this.walls = [];
+            // Entidades activas
+            this.electrons = [];
+            this.photons = [];
+            this.sparks = [];
+            this.anodeAtoms = [];
+            this.matterAtoms = [];
+            this.detectorHits = new Array(24).fill(0);
 
-            // Resorte del lanzador (Plunger)
-            this.plungerPower = 0;
-            this.plungerCharging = false;
-            this.plungerX = 435;
-            this.plungerY = 660;
+            // Contadores físicos empíricos
+            this.resetTelemetryData();
+
+            // Interacción hover en espectro
+            this.hoverKeV = null;
 
             this.lastTime = performance.now();
-
-            this.initTable();
-            this.resize();
             this.bindEvents();
-            this.updateHud();
+            this.resize();
+            this.updateConsoleReadouts();
+            this.renderMission();
             this.loop();
         }
 
-        initTable() {
-            // 1. PALETAS (FLIPPERS)
-            const flipperLength = 58;
-            this.leftFlipper = new Flipper(145, 625, flipperLength, true);
-            this.rightFlipper = new Flipper(275, 625, flipperLength, false);
-            this.flippers = [this.leftFlipper, this.rightFlipper];
-
-            // 2. BUMPERS ELECTROMAGNÉTICOS SUPERIORES
-            this.bumpers = [
-                new Bumper(170, 200, 24, 100, 880),
-                new Bumper(250, 200, 24, 100, 1046),
-                new Bumper(210, 270, 24, 100, 659)
-            ];
-
-            // 3. MUROS, RAMPAS Y GUÍAS PERIMETRALES
-            this.walls = [
-                // Pared izquierda exterior
-                { x1: 20, y1: 180, x2: 20, y2: 560 },
-                // Pared derecha del canal del lanzador
-                { x1: 415, y1: 180, x2: 415, y2: 660 },
-                { x1: 450, y1: 180, x2: 450, y2: 660 },
-                // Fondo inferior del plunger
-                { x1: 415, y1: 660, x2: 450, y2: 660 },
-
-                // Cúpula superior arqueada (aproximación por segmentos)
-                { x1: 20, y1: 180, x2: 50, y2: 100 },
-                { x1: 50, y1: 100, x2: 120, y2: 40 },
-                { x1: 120, y1: 40, x2: 230, y2: 20 },
-                { x1: 230, y1: 20, x2: 340, y2: 40 },
-                { x1: 340, y1: 40, x2: 415, y2: 100 },
-                { x1: 415, y1: 100, x2: 450, y2: 180 },
-
-                // Guías inclinadas hacia los flippers
-                { x1: 20, y1: 560, x2: 145, y2: 625 },
-                { x1: 415, y1: 560, x2: 275, y2: 625 },
-
-                // Slingshots triangulares elásticos
-                { x1: 85, y1: 450, x2: 85, y2: 535 },
-                { x1: 85, y1: 535, x2: 135, y2: 565 },
-                { x1: 135, y1: 565, x2: 85, y2: 450 },
-
-                { x1: 335, y1: 450, x2: 335, y2: 535 },
-                { x1: 335, y1: 535, x2: 285, y2: 565 },
-                { x1: 285, y1: 565, x2: 335, y2: 450 }
-            ];
-
-            // Cargar la primera bola en el canal de lanzamiento
-            this.spawnBall();
+        resetTelemetryData() {
+            this.bremBins = new Array(30).fill(0); // 5 keV por bin (0-150 keV)
+            this.charBins = new Array(30).fill(0);
+            this.bremCount = 0;
+            this.charCount = 0;
+            this.filteredOutCount = 0;
+            this.photoCount = 0;
+            this.comptonCount = 0;
+            this.transCount = 0;
+            this.energySum = 0;
+            this.energySamples = 0;
+            this.doseMgy = 0;
+            this.detectorHits.fill(0);
         }
 
-        spawnBall() {
-            // Colocar en el canal del lanzador derecho
-            const b = new PinballBall(432, 620);
-            this.balls = [b];
+        // Coordenadas relativas de las 4 regiones en el canvas de simulación
+        getLayout() {
+            const w = this.simW || 800;
+            const h = this.simH || 340;
+            return {
+                w, h,
+                cathodeX: w * 0.08,
+                anodeX: w * 0.36,
+                filterX: w * 0.50,
+                matterX1: w * 0.58,
+                matterX2: w * 0.85,
+                detectorX: w * 0.92
+            };
+        }
+
+        buildAtoms() {
+            const L = this.getLayout();
+            this.anodeAtoms = [];
+            const rows = 4;
+            const top = L.h * 0.20;
+            const bottom = L.h * 0.80;
+            for (let r = 0; r < rows; r++) {
+                const y = top + (r / (rows - 1)) * (bottom - top);
+                this.anodeAtoms.push({
+                    x: L.anodeX + (r % 2 === 0 ? 0 : 18),
+                    y,
+                    flash: 0,
+                    flashColor: '#f59e0b',
+                    orbitAngle: Math.random() * Math.PI * 2
+                });
+            }
+
+            this.matterAtoms = [];
+            const cols = 4;
+            const mRows = 4;
+            for (let c = 0; c < cols; c++) {
+                for (let r = 0; r < mRows; r++) {
+                    const x = L.matterX1 + 22 + (c / (cols - 1)) * (L.matterX2 - L.matterX1 - 44);
+                    const y = L.h * 0.18 + (r / (mRows - 1)) * (L.h * 0.64) + (c % 2 === 0 ? -6 : 6);
+                    this.matterAtoms.push({ x, y, flash: 0, flashColor: '#f43f5e' });
+                }
+            }
         }
 
         resize() {
-            const scale = Math.min(
-                (window.innerWidth - 24) / this.width,
-                (window.innerHeight - 150) / this.height
-            );
-            this.canvas.width = this.width * scale;
-            this.canvas.height = this.height * scale;
-            this.scale = scale;
-        }
-
-        addScore(pts) {
-            this.score += pts;
-            if (this.score > this.highScore) {
-                this.highScore = this.score;
-                localStorage.setItem('radpinball_high', this.highScore);
+            const simWrap = document.getElementById('sim-container');
+            if (simWrap) {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.simW = Math.max(320, simWrap.clientWidth);
+                this.simH = Math.max(220, simWrap.clientHeight);
+                this.simCanvas.width = Math.floor(this.simW * dpr);
+                this.simCanvas.height = Math.floor(this.simH * dpr);
+                this.simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                this.buildAtoms();
             }
-            this.updateHud();
+
+            const specWrap = document.getElementById('spectrum-wrap');
+            if (specWrap) {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.specW = Math.max(280, specWrap.clientWidth);
+                this.specH = Math.max(130, specWrap.clientHeight);
+                this.specCanvas.width = Math.floor(this.specW * dpr);
+                this.specCanvas.height = Math.floor(this.specH * dpr);
+                this.specCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                this.drawSpectrum();
+            }
         }
 
-        updateHud() {
-            document.getElementById('dmd-score').textContent = this.score.toString().padStart(6, '0');
-            document.getElementById('dmd-high-score').textContent = this.highScore.toString().padStart(6, '0');
-            document.getElementById('ball-num').textContent = this.currentBallNum;
+        // --- CÁLCULO TEÓRICO DEL ESPECTRO DE RAYOS X (KRAMERS + FILTRACIÓN + PICOS K) ---
+        computeTheoreticalSpectrum(E) {
+            if (E <= 2 || E >= this.kvp) return 0;
+            const mas = this.ma * this.time;
+            // Ley de Kramers: I(E) ∝ Z * mAs * (E_max - E)
+            let intensity = (this.kvp - E) * (mas / 40) * 0.015;
+
+            // Atenuación exponencial por filtración inherente (0.8mm) + añadida (filterMm)
+            const totalAl = 0.8 + this.filterMm;
+            // Coeficiente aproximado de atenuación del Aluminio ∝ (24/E)^2.7
+            const muAl = 0.32 * Math.pow(24 / Math.max(6, E), 2.75);
+            intensity *= Math.exp(-muAl * totalAl);
+
+            // Picos característicos Kα (59.3 keV) y Kβ (67.2 keV) solo si kVp >= 69.5 keV
+            if (this.kvp >= TUNGSTEN_K_EDGE) {
+                const overVoltage = Math.pow((this.kvp - TUNGSTEN_K_EDGE) / 45, 1.35);
+                const kAlphaPeak = 1.65 * overVoltage * (mas / 40) * Math.exp(-Math.pow((E - TUNGSTEN_K_ALPHA) / 1.5, 2));
+                const kBetaPeak = 0.45 * overVoltage * (mas / 40) * Math.exp(-Math.pow((E - TUNGSTEN_K_BETA) / 1.4, 2));
+                intensity += kAlphaPeak + kBetaPeak;
+            }
+            return intensity;
         }
 
+        // --- INTERACCIÓN DE UN ELECTRÓN EN EL ÁNODO DE TUNGSTENO ---
+        resolveAnodeInteraction(e) {
+            const L = this.getLayout();
+            e.interacted = true;
+            e.alive = false;
+
+            // Buscar átomo más cercano del ánodo para efecto visual
+            let nearest = this.anodeAtoms[0];
+            let bestDist = Infinity;
+            for (const a of this.anodeAtoms) {
+                const d = Math.hypot(a.x - e.x, a.y - e.y);
+                if (d < bestDist) { bestDist = d; nearest = a; }
+            }
+
+            const canIonizeK = e.kvp >= TUNGSTEN_K_EDGE;
+            // Probabilidad de radiación característica (crece sobre 69.5 kVp, aprox 15%–28%)
+            const charProb = canIonizeK ? Math.min(0.32, 0.14 + ((e.kvp - TUNGSTEN_K_EDGE) / 150) * 0.28) : 0;
+            const isChar = Math.random() < charProb;
+
+            let photonKeV;
+            let originType;
+            let color;
+
+            if (isChar) {
+                // Salto orbital L->K (Kα 59.3 keV) o M->K (Kβ 67.2 keV)
+                const isAlpha = Math.random() < 0.78;
+                photonKeV = isAlpha ? TUNGSTEN_K_ALPHA : TUNGSTEN_K_BETA;
+                originType = 'char';
+                color = '#10b981';
+                audio.playChar();
+
+                if (nearest) { nearest.flash = 1.0; nearest.flashColor = color; }
+                this.sparks.push(new SparkEffect(e.x, e.y, color, isAlpha ? 'Kα 59.3 keV' : 'Kβ 67.2 keV'));
+                this.sparks.push(new SparkEffect(e.x, e.y, '#38bdf8', '', (Math.random() - 0.5) * 2.2));
+                this.setLiveEvent(
+                    'RADIACIÓN CARACTERÍSTICA',
+                    `El electrón (${e.kvp} keV) superó E_K = 69.5 keV, ionizó la capa K y la cascada orbital liberó un fotón discreto de ${photonKeV} keV.`,
+                    `hν = E_K − E_L = ${photonKeV} keV`,
+                    '#10b981'
+                );
+            } else {
+                // Radiación de Frenado (Bremsstrahlung): distribución triangular (Kramers)
+                // Más fotones de baja-media energía, tope estricto en E_max = kVp
+                const u = 1 - Math.sqrt(Math.random());
+                photonKeV = Math.max(8, Math.min(e.kvp - 0.5, 8 + u * (e.kvp - 9)));
+                originType = 'brem';
+                color = '#f59e0b';
+                audio.playBrem(photonKeV);
+
+                if (nearest) { nearest.flash = 1.0; nearest.flashColor = color; }
+                const label = e.slowMo
+                    ? (canIonizeK ? `Frenado ${photonKeV.toFixed(0)} keV` : `Frenado (<69.5 sin Kα)`)
+                    : (Math.random() < 0.25 ? `Brem ${photonKeV.toFixed(0)}` : '');
+                this.sparks.push(new SparkEffect(e.x, e.y, color, label));
+                this.setLiveEvent(
+                    'BREMSSTRAHLUNG (FRENADO)',
+                    canIonizeK
+                        ? `Desaceleración coulombiana junto al núcleo de Tungsteno (Z=74), emitiendo un fotón continuo de ${photonKeV.toFixed(1)} keV.`
+                        : `Frenado nuclear (${photonKeV.toFixed(1)} keV). Con ${e.kvp} kVp (< 69.5 keV) no hay energía suficiente para radiación característica K.`,
+                    `0 < hν ≤ ${e.kvp} keV  ·  I ∝ Z·E²`,
+                    '#f59e0b'
+                );
+            }
+
+            // Emitir fotón hacia la derecha (hacia filtro Al y materia)
+            const emitAngle = (Math.random() - 0.5) * 0.22;
+            const photon = new XRayPhoton(e.x + 4, e.y, emitAngle, photonKeV, originType, e.slowMo);
+            this.photons.push(photon);
+            if (this.photons.length > 160) this.photons.shift();
+        }
+
+        // --- INTERACCIÓN DEL FOTÓN EN EL FILTRO DE ALUMINIO ---
+        resolveFilterPassage(p) {
+            p.passedFilter = true;
+            // Filtración inherente (0.8 mm) + añadida (filterMm)
+            const totalAl = 0.8 + this.filterMm;
+            const muAl = 0.28 * Math.pow(24 / Math.max(8, p.energyKeV), 2.7);
+            const absorbProb = 1 - Math.exp(-muAl * totalAl);
+            if (Math.random() < absorbProb) {
+                p.alive = false;
+                this.filteredOutCount++;
+                this.sparks.push(new SparkEffect(p.x, p.y, '#10b981', p.slowMo ? 'Filtrado (Al)' : ''));
+                if (p.slowMo) {
+                    this.setLiveEvent(
+                        'FILTRACIÓN DE ALUMINIO',
+                        `Fotón blando de ${p.energyKeV.toFixed(1)} keV absorbido por el filtro (${this.filterMm.toFixed(1)} mm Al), endureciendo el haz útil.`,
+                        `Endurecimiento del haz · Al ${this.filterMm.toFixed(1)} mm`,
+                        '#10b981'
+                    );
+                }
+                return;
+            }
+
+            // Fotón sobrevive al filtro → se registra en el espectro útil del haz
+            const bin = Math.min(29, Math.floor(p.energyKeV / 5));
+            if (p.originType === 'char') {
+                this.charCount++;
+                this.charBins[bin]++;
+            } else {
+                this.bremCount++;
+                this.bremBins[bin]++;
+            }
+            this.energySum += p.energyKeV;
+            this.energySamples++;
+            this.updateTelemetryUI();
+        }
+
+        // --- INTERACCIÓN DEL FOTÓN CON LA MATERIA (FOTOELÉCTRICO, COMPTON, TRANSMISIÓN) ---
+        resolveMatterInteraction(p) {
+            p.interactedMatter = true;
+            const mat = MATTER_PROFILES[this.matterId];
+            const E = Math.max(12, p.energyKeV);
+
+            // Probabilidad física relativa: Fotoeléctrico ∝ Z^3 / E^3 (+ salto en K-edge)
+            const kEdgeBoost = (mat.kEdge > 10 && E >= mat.kEdge && E <= mat.kEdge + 28) ? 2.2 : 1.0;
+            const pPhotoRaw = mat.photoScale * Math.pow(52 / E, 2.75) * kEdgeBoost;
+            // Compton depende poco de Z y decae lentamente con E
+            const pComptonRaw = mat.comptonScale * Math.pow(65 / E, 0.45);
+
+            const totalMu = pPhotoRaw + pComptonRaw;
+            const interactProb = 1 - Math.exp(-totalMu * 0.62);
+
+            if (Math.random() < interactProb) {
+                const isPhoto = Math.random() < (pPhotoRaw / totalMu);
+                // Iluminar átomo cercano en la materia
+                let nearest = this.matterAtoms[0];
+                let bestD = Infinity;
+                for (const a of this.matterAtoms) {
+                    const d = Math.hypot(a.x - p.x, a.y - p.y);
+                    if (d < bestD) { bestD = d; nearest = a; }
+                }
+
+                if (isPhoto) {
+                    // Absorción total (Fotoeléctrico) → Dosis + Contraste
+                    p.alive = false;
+                    this.photoCount++;
+                    this.doseMgy += (E / 1000) * 0.48;
+                    if (nearest) { nearest.flash = 1.0; nearest.flashColor = '#f43f5e'; }
+                    this.sparks.push(new SparkEffect(p.x, p.y, '#f43f5e', p.slowMo ? 'Fotoeléctrico' : ''));
+                    this.sparks.push(new SparkEffect(p.x, p.y, '#38bdf8', '', (Math.random() - 0.5) * 2.4));
+                    if (p.slowMo || Math.random() < 0.2) {
+                        this.setLiveEvent(
+                            'EFECTO FOTOELÉCTRICO',
+                            `Fotón (${E.toFixed(0)} keV) absorbido totalmente en ${mat.name} (Z=${mat.Z}). Genera contraste radiográfico y deposita dosis.`,
+                            `P_foto ∝ Z³ / E³  ·  E_e⁻ = hν − E_b`,
+                            '#f43f5e'
+                        );
+                    }
+                } else {
+                    // Dispersión Compton → Desvío con pérdida de energía + electrón de retroceso
+                    this.comptonCount++;
+                    const scatterTheta = (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 1.45);
+                    const EPrime = E / (1 + (E / 511) * (1 - Math.cos(scatterTheta)));
+                    const recoilE = E - EPrime;
+                    this.doseMgy += (recoilE / 1000) * 0.42;
+
+                    p.angle += scatterTheta;
+                    const spd = Math.hypot(p.vx, p.vy);
+                    p.vx = Math.cos(p.angle) * spd;
+                    p.vy = Math.sin(p.angle) * spd;
+                    p.energyKeV = EPrime;
+                    p.originType = 'compton';
+
+                    if (nearest) { nearest.flash = 1.0; nearest.flashColor = '#a78bfa'; }
+                    this.sparks.push(new SparkEffect(p.x, p.y, '#a78bfa', p.slowMo ? `Compton ${EPrime.toFixed(0)} keV` : ''));
+                    this.sparks.push(new SparkEffect(p.x, p.y, '#38bdf8', '', p.angle - scatterTheta * 1.1));
+                    if (p.slowMo || Math.random() < 0.2) {
+                        const deg = Math.round(Math.abs(scatterTheta * 180 / Math.PI));
+                        this.setLiveEvent(
+                            `DISPERSIÓN COMPTON (θ=${deg}°)`,
+                            `Fotón desviado en ${mat.name} con menor energía (${EPrime.toFixed(1)} keV). Produce radiación dispersa (velo) y electrón de retroceso.`,
+                            `Δλ = (h/mₑc)(1 − cos ${deg}°)`,
+                            '#a78bfa'
+                        );
+                    }
+                }
+            }
+            this.updateTelemetryUI();
+        }
+
+        // --- DISPARO DE EXPOSICIÓN (CONTROLADO POR mA Y TIEMPO s) ---
+        startExposure() {
+            audio.init();
+            this.hidePostFeedback();
+
+            // En modo Misiones, cada disparo es un intento limpio para evitar mezclar datos de intentos fallidos
+            if (this.mode === 'missions') {
+                this.electrons = [];
+                this.photons = [];
+                this.sparks = [];
+                this.resetTelemetryData();
+                this.updateTelemetryUI();
+                this.attemptCount++;
+                this.pendingMissionAudit = true;
+                this.auditDelay = 0.28;
+                document.getElementById('mission-attempt-label').textContent = `Intento #${this.attemptCount}`;
+            }
+
+            this.exposing = true;
+            this.exposureRemaining = this.time;
+            this.electronSpawnAccum = 0;
+            audio.playExposureStart(this.time);
+            document.getElementById('exposure-status').textContent = '● Irradiando haz';
+            document.getElementById('exposure-status').className = 'text-amber-400 font-semibold whitespace-nowrap shrink-0';
+        }
+
+        hidePostFeedback() {
+            const ov = document.getElementById('post-feedback-overlay');
+            if (ov) ov.classList.add('hidden');
+        }
+
+        showPostIrradiationFeedback() {
+            if (this.mode !== 'missions') return;
+            const m = MISSIONS[this.currentMissionIdx];
+            const snap = this.getMissionStateSnapshot();
+            const checks = m.check(snap);
+            const allOk = checks.every(c => c.ok);
+            const mas = (snap.ma * snap.time).toFixed(1);
+
+            const overlay = document.getElementById('post-feedback-overlay');
+            const tagEl = document.getElementById('fb-verdict-tag');
+            const attemptEl = document.getElementById('fb-attempt-num');
+            const titleEl = document.getElementById('fb-title');
+            const summaryEl = document.getElementById('fb-shot-summary');
+            const leadEl = document.getElementById('fb-lead');
+            const diagEl = document.getElementById('fb-diagnostics');
+            const retryBtn = document.getElementById('fb-btn-retry');
+            const nextBtn = document.getElementById('fb-btn-next');
+
+            attemptEl.textContent = `Intento #${this.attemptCount}`;
+            summaryEl.textContent = `${snap.kvp} kVp · ${mas} mAs · Al ${snap.filterMm.toFixed(1)}mm`;
+
+            if (allOk) {
+                if (!this.completedMissions.has(m.id)) {
+                    this.completedMissions.add(m.id);
+                }
+                if (this.currentMissionIdx + 1 > this.highestUnlockedMissionIdx && this.currentMissionIdx + 1 < MISSIONS.length) {
+                    this.highestUnlockedMissionIdx = this.currentMissionIdx + 1;
+                }
+                audio.playMissionComplete();
+
+                tagEl.textContent = '✓ EVALUACIÓN POST-IRRADIADO APROBADA';
+                tagEl.className = 'font-bold text-emerald-400';
+                titleEl.textContent = `Objetivo cumplido: ${m.title}`;
+                leadEl.textContent = m.successSummary;
+
+                retryBtn.textContent = 'Repetir ejercicio';
+                retryBtn.className = 'px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs whitespace-nowrap transition-colors';
+
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = this.currentMissionIdx < MISSIONS.length - 1
+                    ? 'Siguiente misión →'
+                    : 'Ir a Laboratorio Libre →';
+            } else {
+                audio.playMissionError();
+
+                tagEl.textContent = '✖ ERROR EN LA EXPOSICIÓN — REPETIR EJERCICIO';
+                tagEl.className = 'font-bold text-rose-400';
+                titleEl.textContent = 'Resultado fuera de los parámetros esperados';
+                leadEl.textContent = 'Revisa el diagnóstico físico abajo, corrige los controles en la consola y vuelve a irradiar hasta cumplir todos los criterios.';
+
+                retryBtn.textContent = 'Corregir parámetros y repetir';
+                retryBtn.className = 'px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs whitespace-nowrap transition-colors';
+                nextBtn.classList.add('hidden');
+            }
+
+            diagEl.innerHTML = checks.map(c => `
+                <li class="flex items-start gap-2.5">
+                    <span class="font-mono-tab font-bold mt-0.5 ${c.ok ? 'text-emerald-400' : 'text-rose-400'}">${c.ok ? '✓' : '✖'}</span>
+                    <div class="space-y-0.5">
+                        <div class="font-mono-tab font-semibold ${c.ok ? 'text-emerald-300' : 'text-white'}">${c.label}</div>
+                        ${!c.ok ? `<p class="text-[11px] text-amber-200/90 leading-snug">${c.hint}</p>` : ''}
+                    </div>
+                </li>
+            `).join('');
+
+            overlay.classList.remove('hidden');
+            this.evaluateMission();
+            this.updateMissionNavButtons();
+        }
+
+        fireSingleSlowElectron() {
+            audio.init();
+            const L = this.getLayout();
+            const y = L.h * (0.35 + Math.random() * 0.30);
+            this.electrons.push(new CathodeElectron(L.cathodeX + 10, y, this.kvp, true));
+            this.setLiveEvent(
+                'ELECTRÓN EN CÁMARA LENTA',
+                `Acelerando 1 electrón a ${this.kvp} kVp hacia el ánodo de Tungsteno (Z=74, capa K = 69.5 keV). Observa su colisión y el destino del fotón.`,
+                `E_cin = ${this.kvp} keV`,
+                '#38bdf8'
+            );
+        }
+
+        setLiveEvent(badge, text, formula, color) {
+            const bEl = document.getElementById('live-event-badge');
+            bEl.textContent = badge;
+            bEl.style.color = color;
+            document.getElementById('live-event-text').textContent = text;
+            document.getElementById('live-event-formula').textContent = formula;
+        }
+
+        // --- ACTUALIZACIÓN DE CONTROLES Y TELEMETRÍA ---
+        updateConsoleReadouts() {
+            const mas = this.ma * this.time;
+            const hu = (this.kvp * this.ma * this.time) / 1000;
+
+            document.getElementById('val-kvp').textContent = this.kvp;
+            document.getElementById('val-ma').textContent = this.ma;
+            document.getElementById('val-time').textContent = this.time.toFixed(2);
+            document.getElementById('val-filter').textContent = this.filterMm.toFixed(1);
+
+            document.getElementById('calc-mas').textContent = mas.toFixed(1);
+            document.getElementById('calc-emax').textContent = `${this.kvp} keV`;
+            document.getElementById('calc-hu').textContent = `${hu.toFixed(1)} kHU`;
+            document.getElementById('fire-btn-summary').textContent = `(${this.kvp} kVp · ${mas.toFixed(0)} mAs)`;
+
+            const hint = document.getElementById('kvp-threshold-hint');
+            if (this.kvp >= TUNGSTEN_K_EDGE) {
+                hint.textContent = '● Supera capa K (69.5 keV)';
+                hint.className = 'text-emerald-400';
+            } else {
+                hint.textContent = '▲ < 69.5 keV (Solo Frenado)';
+                hint.className = 'text-amber-400';
+            }
+
+            const mat = MATTER_PROFILES[this.matterId];
+            document.getElementById('matter-z-label').textContent = `Z = ${mat.Z} · ρ = ${mat.density}`;
+
+            this.drawSpectrum();
+            this.evaluateMission();
+        }
+
+        updateTelemetryUI() {
+            const matterTotal = this.photoCount + this.comptonCount + this.transCount;
+            const photoPct = matterTotal ? Math.round((this.photoCount / matterTotal) * 100) : 0;
+            const comptonPct = matterTotal ? Math.round((this.comptonCount / matterTotal) * 100) : 0;
+            const transPct = matterTotal ? Math.round((this.transCount / matterTotal) * 100) : 0;
+            const meanE = this.energySamples ? (this.energySum / this.energySamples) : 0;
+
+            document.getElementById('metric-photo-pct').textContent = `${photoPct}% (${this.photoCount})`;
+            document.getElementById('metric-compton-pct').textContent = `${comptonPct}% (${this.comptonCount})`;
+            document.getElementById('metric-trans-pct').textContent = `${transPct}% (${this.transCount})`;
+
+            document.getElementById('bar-photo').style.width = `${photoPct}%`;
+            document.getElementById('bar-compton').style.width = `${comptonPct}%`;
+            document.getElementById('bar-trans').style.width = `${transPct}%`;
+
+            document.getElementById('count-brem').textContent = this.bremCount;
+            document.getElementById('count-char').textContent = this.charCount;
+            document.getElementById('metric-mean-e').textContent = `${meanE.toFixed(1)} keV`;
+            document.getElementById('metric-dose').textContent = `${this.doseMgy.toFixed(2)} mGy`;
+
+            const qualEl = document.getElementById('detector-quality-label');
+            if (matterTotal === 0) {
+                qualEl.textContent = 'Sin exposición';
+                qualEl.className = 'font-mono-tab text-[11px] text-slate-400';
+            } else if (transPct < 15) {
+                qualEl.textContent = '▲ Subexpuesto (Alta atenuación)';
+                qualEl.className = 'font-mono-tab text-[11px] text-rose-400';
+            } else if (comptonPct > 50) {
+                qualEl.textContent = '▲ Alto velo disperso (Compton)';
+                qualEl.className = 'font-mono-tab text-[11px] text-violet-400';
+            } else {
+                qualEl.textContent = '● Señal diagnóstica activa';
+                qualEl.className = 'font-mono-tab text-[11px] text-emerald-400';
+            }
+
+            this.drawSpectrum();
+            this.evaluateMission();
+        }
+
+        // --- SISTEMA DE MISIONES ---
+        getMissionStateSnapshot() {
+            const matterTotal = this.photoCount + this.comptonCount + this.transCount;
+            return {
+                kvp: this.kvp,
+                ma: this.ma,
+                time: this.time,
+                filterMm: this.filterMm,
+                matterId: this.matterId,
+                bremCount: this.bremCount,
+                charCount: this.charCount,
+                matterTotal,
+                photoPct: matterTotal ? (this.photoCount / matterTotal) * 100 : 0,
+                transPct: matterTotal ? (this.transCount / matterTotal) * 100 : 0,
+                meanEnergy: this.energySamples ? (this.energySum / this.energySamples) : 0
+            };
+        }
+
+        updateMissionNavButtons() {
+            const prevBtn = document.getElementById('btn-prev-mission');
+            const nextBtn = document.getElementById('btn-next-mission');
+            if (prevBtn) {
+                prevBtn.disabled = this.currentMissionIdx <= 0;
+            }
+            if (nextBtn) {
+                const locked = this.currentMissionIdx >= this.highestUnlockedMissionIdx || this.currentMissionIdx >= MISSIONS.length - 1;
+                nextBtn.disabled = locked;
+                nextBtn.title = locked
+                    ? 'Completa esta misión correctamente para desbloquear la siguiente'
+                    : 'Siguiente misión';
+            }
+        }
+
+        renderMission() {
+            const m = MISSIONS[this.currentMissionIdx];
+            this.attemptCount = 0;
+            this.pendingMissionAudit = false;
+            this.hidePostFeedback();
+            document.getElementById('mission-index').textContent = `Misión ${m.id} de ${MISSIONS.length}`;
+            document.getElementById('mission-attempt-label').textContent = 'Intento 0';
+            document.getElementById('mission-title').textContent = m.title;
+            document.getElementById('mission-desc').textContent = m.desc;
+            this.updateMissionNavButtons();
+            this.evaluateMission();
+        }
+
+        evaluateMission() {
+            if (this.mode !== 'missions') return;
+            const m = MISSIONS[this.currentMissionIdx];
+            const checks = m.check(this.getMissionStateSnapshot());
+            const ul = document.getElementById('mission-criteria');
+            ul.innerHTML = checks.map(c => `
+                <li class="flex items-center gap-2 ${c.ok ? 'text-emerald-400' : 'text-slate-400'}">
+                    <span>${c.ok ? '✓' : '○'}</span>
+                    <span>${c.label}</span>
+                </li>
+            `).join('');
+
+            const isCompleted = this.completedMissions.has(m.id);
+            const successBar = document.getElementById('mission-success-bar');
+            if (isCompleted) {
+                successBar.classList.remove('hidden');
+            } else {
+                successBar.classList.add('hidden');
+            }
+
+            document.getElementById('header-progress').textContent = `${this.completedMissions.size} / ${MISSIONS.length}`;
+            this.updateMissionNavButtons();
+        }
+
+        // --- DIBUJO DEL ESPECTRO DE RAYOS X (TEÓRICO + EMPÍRICO + CROSSHAIR) ---
+        drawSpectrum() {
+            if (!this.specCtx || !this.specW) return;
+            const ctx = this.specCtx;
+            const w = this.specW;
+            const h = this.specH;
+            const padL = 34, padR = 36, padT = 16, padB = 24;
+            const plotW = w - padL - padR;
+            const plotH = h - padT - padB;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Cuadrícula de energía (cada 30 keV)
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.10)';
+            ctx.lineWidth = 1;
+            ctx.font = '500 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#64748b';
+            ctx.textAlign = 'center';
+
+            for (let e = 0; e <= 150; e += 30) {
+                const x = padL + (e / 150) * plotW;
+                ctx.beginPath();
+                ctx.moveTo(x, padT);
+                ctx.lineTo(x, h - padB);
+                ctx.stroke();
+                ctx.fillText(`${e}`, x, h - 8);
+            }
+            ctx.textAlign = 'right';
+            ctx.fillText('keV', w - 6, h - 8);
+
+            // Línea de umbral K del Tungsteno (69.5 keV)
+            const kEdgeX = padL + (TUNGSTEN_K_EDGE / 150) * plotW;
+            ctx.strokeStyle = this.kvp >= TUNGSTEN_K_EDGE ? 'rgba(16, 185, 129, 0.45)' : 'rgba(245, 158, 11, 0.35)';
+            ctx.setLineDash([3, 3]);
+            ctx.beginPath();
+            ctx.moveTo(kEdgeX, padT);
+            ctx.lineTo(kEdgeX, h - padB);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = this.kvp >= TUNGSTEN_K_EDGE ? '#10b981' : '#f59e0b';
+            ctx.textAlign = 'center';
+            ctx.fillText('E_K 69.5', kEdgeX, padT - 4);
+
+            // Línea vertical de E_max = kVp
+            const kvpX = padL + (this.kvp / 150) * plotW;
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+            ctx.beginPath();
+            ctx.moveTo(kvpX, padT + 8);
+            ctx.lineTo(kvpX, h - padB);
+            ctx.stroke();
+
+            // Escala vertical compartida para histograma empírico
+            let maxEmp = 6;
+            for (let i = 0; i < 30; i++) {
+                maxEmp = Math.max(maxEmp, this.bremBins[i] + this.charBins[i]);
+            }
+
+            // 1. Histograma empírico en vivo (Bremsstrahlung + Característico apilado)
+            const barW = plotW / 30;
+            for (let i = 0; i < 30; i++) {
+                const bCount = this.bremBins[i];
+                const cCount = this.charBins[i];
+                if (bCount === 0 && cCount === 0) continue;
+
+                const bx = padL + i * barW + 1;
+                const bH = (bCount / maxEmp) * (plotH * 0.88);
+                const cH = (cCount / maxEmp) * (plotH * 0.88);
+
+                if (bCount > 0) {
+                    ctx.fillStyle = 'rgba(245, 158, 11, 0.65)';
+                    ctx.fillRect(bx, h - padB - bH, Math.max(2, barW - 2), bH);
+                }
+                if (cCount > 0) {
+                    ctx.fillStyle = 'rgba(16, 185, 129, 0.88)';
+                    ctx.fillRect(bx, h - padB - bH - cH, Math.max(2, barW - 2), cH);
+                }
+            }
+
+            // 2. Curva teórica de Kramers + picos característicos
+            let maxTheo = 0.01;
+            const samples = 150;
+            const theoVals = [];
+            for (let e = 0; e <= samples; e++) {
+                const v = this.computeTheoreticalSpectrum(e);
+                theoVals.push(v);
+                if (v > maxTheo) maxTheo = v;
+            }
+            // Escala absoluta normalizada con un techo de referencia (150 kVp, 200 mAs) para que se note crecer con mAs y kVp!
+            const refCeiling = Math.max(maxTheo, 3.8);
+
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            for (let e = 0; e <= samples; e++) {
+                const x = padL + (e / 150) * plotW;
+                const y = (h - padB) - (theoVals[e] / refCeiling) * (plotH * 0.92);
+                if (e === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Ejes X e Y
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(padL, padT);
+            ctx.lineTo(padL, h - padB);
+            ctx.lineTo(w - padR, h - padB);
+            ctx.stroke();
+
+            // Crosshair interactivo al pasar el cursor
+            if (this.hoverKeV !== null) {
+                const hx = padL + (this.hoverKeV / 150) * plotW;
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(hx, padT);
+                ctx.lineTo(hx, h - padB);
+                ctx.stroke();
+            }
+        }
+
+        // --- ACTUALIZACIÓN FÍSICA DEL LOOP ---
+        update(dt) {
+            const L = this.getLayout();
+
+            // Generación de electrones en el cátodo estrictamente proporcional a mA (exacta ley de reciprocidad mAs = mA × t)
+            if (this.exposing) {
+                const stepDt = Math.min(dt, this.exposureRemaining);
+                this.exposureRemaining -= stepDt;
+                const spawnRate = this.ma * 1.15;
+                this.electronSpawnAccum += spawnRate * stepDt;
+                while (this.electronSpawnAccum >= 1) {
+                    this.electronSpawnAccum -= 1;
+                    const y = L.h * (0.24 + Math.random() * 0.52);
+                    this.electrons.push(new CathodeElectron(L.cathodeX + 10, y, this.kvp, false));
+                }
+                if (this.exposureRemaining <= 0.0001) {
+                    this.exposing = false;
+                    document.getElementById('exposure-status').textContent = '● Exposición completada';
+                    document.getElementById('exposure-status').className = 'text-emerald-400 whitespace-nowrap shrink-0';
+                }
+            }
+
+            // Actualizar átomos
+            this.anodeAtoms.forEach(a => {
+                a.orbitAngle += dt * 2.4;
+                if (a.flash > 0) a.flash = Math.max(0, a.flash - dt * 3.5);
+            });
+            this.matterAtoms.forEach(a => {
+                if (a.flash > 0) a.flash = Math.max(0, a.flash - dt * 3.2);
+            });
+
+            // Actualizar electrones acelerados del cátodo al ánodo
+            for (let i = this.electrons.length - 1; i >= 0; i--) {
+                const e = this.electrons[i];
+                e.update(dt);
+                if (!e.interacted && e.x >= L.anodeX - 6) {
+                    this.resolveAnodeInteraction(e);
+                }
+                if (!e.alive || e.x > L.w) this.electrons.splice(i, 1);
+            }
+
+            // Actualizar fotones de Rayos X (Ánodo -> Filtro Al -> Materia -> Detector)
+            for (let i = this.photons.length - 1; i >= 0; i--) {
+                const p = this.photons[i];
+                p.update(dt);
+
+                if (!p.passedFilter && p.x >= L.filterX) {
+                    this.resolveFilterPassage(p);
+                }
+                const sampleX = L.matterX1 + (L.matterX2 - L.matterX1) * p.matterDepthRatio;
+                if (p.alive && !p.interactedMatter && p.x >= sampleX) {
+                    this.resolveMatterInteraction(p);
+                }
+                // Impacto en detector digital (solo haz primario o disperso que llegue)
+                if (p.alive && p.x >= L.detectorX) {
+                    p.alive = false;
+                    if (p.originType !== 'compton') {
+                        this.transCount++;
+                    }
+                    const slot = Math.min(this.detectorHits.length - 1, Math.max(0, Math.floor((p.y / L.h) * this.detectorHits.length)));
+                    this.detectorHits[slot] = Math.min(25, this.detectorHits[slot] + 1);
+                    this.sparks.push(new SparkEffect(L.detectorX, p.y, '#38bdf8', p.slowMo ? 'Detectado!' : ''));
+                    this.updateTelemetryUI();
+                }
+
+                if (!p.alive || p.x < 0 || p.x > L.w || p.y < 0 || p.y > L.h) {
+                    this.photons.splice(i, 1);
+                }
+            }
+
+            // Actualizar destellos y etiquetas
+            for (let i = this.sparks.length - 1; i >= 0; i--) {
+                this.sparks[i].update(dt);
+                if (!this.sparks[i].alive) this.sparks.splice(i, 1);
+            }
+
+            // Disparar evaluación post-irradiado automáticamente al finalizar el paso de todos los fotones
+            if (this.pendingMissionAudit && !this.exposing && this.electrons.length === 0 && this.photons.length === 0) {
+                this.auditDelay -= dt;
+                if (this.auditDelay <= 0) {
+                    this.pendingMissionAudit = false;
+                    this.showPostIrradiationFeedback();
+                }
+            }
+        }
+
+        // --- DIBUJO DE LA CÁMARA FÍSICA ---
+        drawSim() {
+            const ctx = this.simCtx;
+            const L = this.getLayout();
+            const mat = MATTER_PROFILES[this.matterId];
+            ctx.clearRect(0, 0, L.w, L.h);
+
+            // 1. Envolvente de vidrio del Tubo de Rayos X (Cátodo a Ánodo)
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(L.cathodeX - 24, L.h * 0.10, (L.anodeX - L.cathodeX) + 66, L.h * 0.80, 18);
+            ctx.fill();
+            ctx.stroke();
+
+            // Líneas de campo eléctrico proporcionales al kVp
+            const fieldAlpha = 0.08 + ((this.kvp - 30) / 120) * 0.22;
+            ctx.strokeStyle = `rgba(245, 158, 11, ${fieldAlpha})`;
+            ctx.setLineDash([6, 6]);
+            for (let row = 0.25; row <= 0.75; row += 0.165) {
+                ctx.beginPath();
+                ctx.moveTo(L.cathodeX + 18, L.h * row);
+                ctx.lineTo(L.anodeX - 22, L.h * row);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+
+            // 2. Filamento Catódico (brillo proporcional a mA)
+            const heat = (this.ma - 25) / 475;
+            const filGlow = this.exposing ? Math.min(1, 0.55 + heat * 0.45) : 0.25 + heat * 0.45;
+            ctx.strokeStyle = `rgba(251, 146, 60, ${filGlow})`;
+            ctx.lineWidth = 3.5;
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 6 + heat * 16;
+            ctx.beginPath();
+            const fy1 = L.h * 0.34, fy2 = L.h * 0.66;
+            for (let y = fy1; y <= fy2; y += 8) {
+                const x = L.cathodeX + (((y - fy1) / 8) % 2 === 0 ? -5 : 5);
+                if (y === fy1) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('CÁTODO (−)', L.cathodeX, L.h * 0.96);
+            ctx.fillText(`+${this.kvp} kVp`, (L.cathodeX + L.anodeX) / 2, L.h * 0.16);
+
+            // 3. Ánodo de Tungsteno (W, Z=74) con átomos interactivos
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.08)';
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(L.anodeX - 18, L.h * 0.14, 52, L.h * 0.72, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            for (const a of this.anodeAtoms) {
+                // Capa L y Capa K
+                ctx.strokeStyle = a.flash > 0 ? a.flashColor : 'rgba(148, 163, 184, 0.22)';
+                ctx.lineWidth = a.flash > 0 ? 1.8 : 1;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, 16, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, 9, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Electrón orbital K
+                const ex = a.x + Math.cos(a.orbitAngle) * 9;
+                const ey = a.y + Math.sin(a.orbitAngle) * 9;
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(ex, ey, 2.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Núcleo de Tungsteno
+                ctx.fillStyle = a.flash > 0 ? '#ffffff' : '#f59e0b';
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#fbbf24';
+            ctx.fillText('ÁNODO W (Z=74)', L.anodeX + 8, L.h * 0.96);
+
+            // 4. Filtro de Aluminio (grosor visual proporcional a mm Al)
+            if (this.filterMm > 0) {
+                const fw = 3 + this.filterMm * 2.2;
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 1.4;
+                ctx.fillRect(L.filterX - fw / 2, L.h * 0.16, fw, L.h * 0.68);
+                ctx.strokeRect(L.filterX - fw / 2, L.h * 0.16, fw, L.h * 0.68);
+            }
+            ctx.fillStyle = '#34d399';
+            ctx.fillText(`Al ${this.filterMm.toFixed(1)}mm`, L.filterX, L.h * 0.96);
+
+            // 5. Bloque de Materia / Paciente
+            ctx.fillStyle = mat.tint;
+            ctx.strokeStyle = mat.border;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(L.matterX1, L.h * 0.12, L.matterX2 - L.matterX1, L.h * 0.76, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            for (const a of this.matterAtoms) {
+                ctx.fillStyle = a.flash > 0 ? a.flashColor : `${mat.atomColor}44`;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, a.flash > 0 ? 5.2 : 3.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillText(`${mat.name.toUpperCase()} (Z=${mat.Z})`, (L.matterX1 + L.matterX2) / 2, L.h * 0.96);
+
+            // 6. Detector Digital (Receptor de imagen con perfil de exposición)
+            const detW = 14;
+            const detTop = L.h * 0.12;
+            const detH = L.h * 0.76;
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(L.detectorX, detTop, detW, detH);
+            ctx.strokeRect(L.detectorX, detTop, detW, detH);
+
+            const cellH = detH / this.detectorHits.length;
+            for (let i = 0; i < this.detectorHits.length; i++) {
+                const hits = this.detectorHits[i];
+                if (hits > 0) {
+                    const lum = Math.min(1, hits / 8);
+                    ctx.fillStyle = `rgba(56, 189, 248, ${0.18 + lum * 0.82})`;
+                    ctx.fillRect(L.detectorX + 2, detTop + i * cellH + 1, detW - 4, Math.max(2, cellH - 2));
+                }
+            }
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText('DETECTOR', L.detectorX + 6, L.h * 0.96);
+
+            // 7. Partículas activas (Electrones, Fotones γ y Destellos)
+            this.electrons.forEach(e => e.draw(ctx));
+            this.photons.forEach(p => p.draw(ctx));
+            this.sparks.forEach(s => s.draw(ctx));
+
+            ctx.restore();
+        }
+
+        // --- ENLACE DE EVENTOS UI ---
         bindEvents() {
             window.addEventListener('resize', () => this.resize());
 
-            // Teclado
-            window.addEventListener('keydown', (e) => {
-                if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
-                    this.leftFlipper.isEngaged = true;
-                }
-                if (e.code === 'KeyD' || e.code === 'ArrowRight') {
-                    this.rightFlipper.isEngaged = true;
-                }
-                if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
-                    e.preventDefault();
-                    this.plungerCharging = true;
-                }
+            document.getElementById('slider-kvp').addEventListener('input', (e) => {
+                this.kvp = parseInt(e.target.value, 10);
+                this.updateConsoleReadouts();
+            });
+            document.getElementById('slider-ma').addEventListener('input', (e) => {
+                this.ma = parseInt(e.target.value, 10);
+                this.updateConsoleReadouts();
+            });
+            document.getElementById('slider-time').addEventListener('input', (e) => {
+                this.time = parseFloat(e.target.value);
+                this.updateConsoleReadouts();
+            });
+            document.getElementById('slider-filter').addEventListener('input', (e) => {
+                this.filterMm = parseFloat(e.target.value);
+                this.updateConsoleReadouts();
             });
 
-            window.addEventListener('keyup', (e) => {
-                if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
-                    this.leftFlipper.isEngaged = false;
-                }
-                if (e.code === 'KeyD' || e.code === 'ArrowRight') {
-                    this.rightFlipper.isEngaged = false;
-                }
-                if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') {
-                    this.releasePlunger();
-                }
+            document.querySelectorAll('.matter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    this.matterId = btn.dataset.matter;
+                    document.querySelectorAll('.matter-btn').forEach(b => {
+                        const active = b.dataset.matter === this.matterId;
+                        b.className = active
+                            ? 'matter-btn py-1.5 rounded text-[11px] font-semibold bg-slate-800 text-white transition-colors'
+                            : 'matter-btn py-1.5 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors';
+                    });
+                    this.updateConsoleReadouts();
+                });
             });
 
-            // Controles táctiles
-            const bindTouchFlipper = (btnId, flipper) => {
-                const btn = document.getElementById(btnId);
-                btn.addEventListener('pointerdown', (e) => { e.preventDefault(); flipper.isEngaged = true; });
-                btn.addEventListener('pointerup', () => { flipper.isEngaged = false; });
-                btn.addEventListener('pointerleave', () => { flipper.isEngaged = false; });
-            };
-
-            bindTouchFlipper('touch-flipper-left', this.leftFlipper);
-            bindTouchFlipper('touch-flipper-right', this.rightFlipper);
-
-            const pBtn = document.getElementById('touch-plunger');
-            pBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.plungerCharging = true; });
-            pBtn.addEventListener('pointerup', () => { this.releasePlunger(); });
-
-            // Botones de UI
-            document.getElementById('btn-new-game').addEventListener('click', () => this.startNewGame());
-            document.getElementById('btn-start-overlay').addEventListener('click', () => this.startNewGame());
+            document.getElementById('btn-fire-exposure').addEventListener('click', () => this.startExposure());
+            document.getElementById('btn-fire-single').addEventListener('click', () => this.fireSingleSlowElectron());
+            document.getElementById('btn-clear-data').addEventListener('click', () => {
+                this.resetTelemetryData();
+                this.updateTelemetryUI();
+            });
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                this.electrons = [];
+                this.photons = [];
+                this.sparks = [];
+                this.exposing = false;
+                this.pendingMissionAudit = false;
+                this.hidePostFeedback();
+                this.resetTelemetryData();
+                this.updateTelemetryUI();
+            });
 
             document.getElementById('btn-sound').addEventListener('click', () => {
                 audio.muted = !audio.muted;
                 document.getElementById('sound-icon').textContent = audio.muted ? '🔇' : '🔊';
             });
-        }
 
-        releasePlunger() {
-            if (!this.plungerCharging) return;
-            this.plungerCharging = false;
-            audio.init();
+            // Selector de modo Misiones / Laboratorio Libre
+            const switchMode = (newMode) => {
+                this.mode = newMode;
+                this.pendingMissionAudit = false;
+                this.hidePostFeedback();
+                document.querySelectorAll('.mode-tab').forEach(t => {
+                    const active = t.dataset.mode === this.mode;
+                    t.className = active
+                        ? 'mode-tab px-3 py-1.5 rounded-md text-xs font-semibold bg-sky-600 text-slate-950 transition-colors whitespace-nowrap'
+                        : 'mode-tab px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-colors whitespace-nowrap';
+                });
+                document.getElementById('mission-panel').classList.toggle('hidden', this.mode !== 'missions');
+            };
+            document.querySelectorAll('.mode-tab').forEach(tab => {
+                tab.addEventListener('click', () => switchMode(tab.dataset.mode));
+            });
 
-            // Impulso hacia arriba al protón si está en el canal
-            for (let b of this.balls) {
-                if (b.x > 415 && b.y > 550) {
-                    const launchVel = -Math.max(450, this.plungerPower * 1100);
-                    b.vy = launchVel;
-                    b.vx = (Math.random() - 0.5) * 40;
-                    audio.playPlunger();
+            // Navegación de misiones (respetando desbloqueo progresivo)
+            const goMission = (targetIdx) => {
+                if (targetIdx < 0 || targetIdx >= MISSIONS.length) return;
+                if (targetIdx > this.highestUnlockedMissionIdx) return;
+                this.currentMissionIdx = targetIdx;
+                this.electrons = [];
+                this.photons = [];
+                this.sparks = [];
+                this.exposing = false;
+                this.resetTelemetryData();
+                this.updateTelemetryUI();
+                this.renderMission();
+            };
+            document.getElementById('btn-prev-mission').addEventListener('click', () => goMission(this.currentMissionIdx - 1));
+            document.getElementById('btn-next-mission').addEventListener('click', () => goMission(this.currentMissionIdx + 1));
+            document.getElementById('btn-advance-mission').addEventListener('click', () => {
+                if (this.currentMissionIdx < MISSIONS.length - 1) goMission(this.currentMissionIdx + 1);
+                else switchMode('sandbox');
+            });
+
+            // Botones del panel post-irradiado
+            document.getElementById('fb-btn-retry').addEventListener('click', () => {
+                this.hidePostFeedback();
+                this.resetTelemetryData();
+                this.updateTelemetryUI();
+                document.getElementById('exposure-status').textContent = '● Corrige parámetros y dispara';
+                document.getElementById('exposure-status').className = 'text-amber-400 whitespace-nowrap shrink-0';
+            });
+            document.getElementById('fb-btn-next').addEventListener('click', () => {
+                this.hidePostFeedback();
+                if (this.currentMissionIdx < MISSIONS.length - 1) {
+                    goMission(this.currentMissionIdx + 1);
+                } else {
+                    switchMode('sandbox');
                 }
-            }
-            this.plungerPower = 0;
-        }
+            });
 
-        startNewGame() {
-            audio.init();
-            this.score = 0;
-            this.currentBallNum = 1;
-            this.spawnBall();
-            document.getElementById('game-overlay').classList.add('hidden');
-            this.updateHud();
-        }
-
-        handleDrain() {
-            audio.playDrain();
-            this.currentBallNum++;
-
-            if (this.currentBallNum > this.ballCount) {
-                // Fin de partida
-                document.getElementById('game-overlay').classList.remove('hidden');
-                document.getElementById('final-score-display').textContent = this.score.toLocaleString();
-            } else {
-                this.spawnBall();
-                this.updateHud();
-            }
-        }
-
-        update(dt) {
-            // Carga de resorte del lanzador
-            if (this.plungerCharging) {
-                this.plungerPower = Math.min(1.0, this.plungerPower + dt * 1.5);
-            }
-
-            // Actualizar paletas
-            this.flippers.forEach(f => f.update(dt));
-
-            // Actualizar bumpers
-            this.bumpers.forEach(b => b.update(dt));
-
-            // Subpasos de física para evitar atravieses de bolas a alta velocidad
-            const subSteps = 4;
-            const subDt = dt / subSteps;
-
-            for (let s = 0; s < subSteps; s++) {
-                for (let i = this.balls.length - 1; i >= 0; i--) {
-                    const b = this.balls[i];
-                    if (!b.alive) continue;
-
-                    b.update(subDt, this.gravity);
-
-                    // Colisiones con paletas (Flippers)
-                    this.flippers.forEach(f => f.resolveCollision(b));
-
-                    // Colisiones con bumpers electromagnéticos
-                    this.bumpers.forEach(bump => bump.resolveCollision(b, this));
-
-                    // Colisiones con muros y segmentos de línea
-                    for (let w of this.walls) {
-                        this.resolveSegmentCollision(b, w.x1, w.y1, w.x2, w.y2);
-                    }
-
-                    // Caída por el desagüe inferior (Drain)
-                    if (b.y > this.height + 30) {
-                        b.alive = false;
-                        this.balls.splice(i, 1);
-                        if (this.balls.length === 0) {
-                            this.handleDrain();
-                        }
-                    }
+            // Atajo de teclado Espacio para disparar exposición
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'BUTTON') {
+                    e.preventDefault();
+                    this.startExposure();
                 }
-            }
-        }
+            });
 
-        resolveSegmentCollision(ball, x1, y1, x2, y2) {
-            const dx = x2 - x1;
-            const dy = y2 - y1;
-            const lenSq = dx * dx + dy * dy;
-            if (lenSq === 0) return;
-
-            // Proyección sobre el segmento
-            let t = ((ball.x - x1) * dx + (ball.y - y1) * dy) / lenSq;
-            t = Math.max(0, Math.min(1, t));
-
-            const closestX = x1 + t * dx;
-            const closestY = y1 + t * dy;
-
-            const distX = ball.x - closestX;
-            const distY = ball.y - closestY;
-            const distSq = distX * distX + distY * distY;
-
-            if (distSq < ball.radius * ball.radius && distSq > 0) {
-                const dist = Math.sqrt(distSq);
-                const nx = distX / dist;
-                const ny = distY / dist;
-
-                // Separar bola
-                ball.x = closestX + nx * ball.radius;
-                ball.y = closestY + ny * ball.radius;
-
-                // Reflejo elástico
-                const velAlongNorm = ball.vx * nx + ball.vy * ny;
-                if (velAlongNorm < 0) {
-                    const restitution = 0.65;
-                    ball.vx -= (1 + restitution) * velAlongNorm * nx;
-                    ball.vy -= (1 + restitution) * velAlongNorm * ny;
-                }
-            }
-        }
-
-        draw() {
-            const ctx = this.ctx;
-            ctx.save();
-            ctx.scale(this.scale, this.scale);
-
-            ctx.clearRect(0, 0, this.width, this.height);
-
-            // 1. FONDO DE MESA: TÚNEL DE CICLOTRÓN SCI-FI
-            const bgGrad = ctx.createRadialGradient(
-                this.width / 2, this.height * 0.4, 40,
-                this.width / 2, this.height * 0.5, this.width * 0.8
-            );
-            bgGrad.addColorStop(0, '#042f2e');
-            bgGrad.addColorStop(0.7, '#0f172a');
-            bgGrad.addColorStop(1, '#020617');
-            ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, 0, this.width, this.height);
-
-            // Anillos magnéticos concéntricos decorativos del acelerador
-            ctx.strokeStyle = 'rgba(6, 182, 212, 0.12)';
-            ctx.lineWidth = 1.5;
-            for (let r = 80; r < 360; r += 55) {
-                ctx.beginPath();
-                ctx.arc(this.width / 2 - 10, 240, r, 0, Math.PI * 2);
-                ctx.stroke();
-            }
-
-            // 2. DIBUJAR MUROS, GUÍAS Y RAMPAS
-            ctx.strokeStyle = '#0284c7';
-            ctx.lineWidth = 4;
-            ctx.lineCap = 'round';
-            for (let w of this.walls) {
-                ctx.beginPath();
-                ctx.moveTo(w.x1, w.y1);
-                ctx.lineTo(w.x2, w.y2);
-                ctx.stroke();
-            }
-
-            // 3. SLINGSHOTS ILUMINADOS (TRIÁNGULOS SOBRE FLIPPERS)
-            ctx.fillStyle = 'rgba(245, 158, 11, 0.2)';
-            ctx.beginPath();
-            ctx.moveTo(85, 450); ctx.lineTo(85, 535); ctx.lineTo(135, 565); ctx.closePath();
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(335, 450); ctx.lineTo(335, 535); ctx.lineTo(285, 565); ctx.closePath();
-            ctx.fill();
-
-            // 4. BUMPERS ELECTROMAGNÉTICOS
-            this.bumpers.forEach(b => b.draw(ctx));
-
-            // 5. RESORTE DEL LANZADOR (PLUNGER)
-            const compress = this.plungerPower * 28;
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(422, 635 + compress, 22, 25);
-            ctx.strokeStyle = '#ef4444';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(422, 635 + compress, 22, 25);
-
-            // 6. PALETAS (FLIPPERS)
-            this.flippers.forEach(f => f.draw(ctx));
-
-            // 7. PROTONES / BOLAS EN JUEGO
-            this.balls.forEach(b => b.draw(ctx));
-
-            ctx.restore();
+            // Crosshair interactivo en el espectro
+            this.specCanvas.addEventListener('mousemove', (e) => {
+                const rect = this.specCanvas.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const padL = 34, padR = 36;
+                const plotW = this.specW - padL - padR;
+                const keV = Math.max(0, Math.min(150, ((x - padL) / plotW) * 150));
+                this.hoverKeV = keV;
+                const bin = Math.min(29, Math.floor(keV / 5));
+                const empTotal = this.bremBins[bin] + this.charBins[bin];
+                const note = Math.abs(keV - TUNGSTEN_K_ALPHA) < 3 ? ' · Pico Kα (59.3)' :
+                             (Math.abs(keV - TUNGSTEN_K_BETA) < 3 ? ' · Pico Kβ (67.2)' :
+                             (Math.abs(keV - TUNGSTEN_K_EDGE) < 3 ? ' · Umbral K (69.5)' : ''));
+                document.getElementById('spectrum-hover-readout').textContent =
+                    `E = ${keV.toFixed(1)} keV · Empírico: ${empTotal} γ${note}`;
+                this.drawSpectrum();
+            });
+            this.specCanvas.addEventListener('mouseleave', () => {
+                this.hoverKeV = null;
+                document.getElementById('spectrum-hover-readout').textContent = 'Pasa el cursor sobre el gráfico';
+                this.drawSpectrum();
+            });
         }
 
         loop() {
             const now = performance.now();
-            const dt = Math.min((now - this.lastTime) / 1000, 0.04);
+            const dt = Math.min((now - this.lastTime) / 1000, 0.033);
             this.lastTime = now;
 
             this.update(dt);
-            this.draw();
+            this.drawSim();
 
             requestAnimationFrame(() => this.loop());
         }
     }
 
-    // --- ARRANQUE AUTOMÁTICO ---
-    let game;
     window.addEventListener('DOMContentLoaded', () => {
-        game = new RadPinballGame();
+        new XRayPhysicsLab();
     });
     </script>
 </body>

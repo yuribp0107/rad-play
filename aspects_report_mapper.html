@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ASPECTS Report Mapper — Del Informe de TC al TAC | Rad-Play</title>
+  <meta name="description" content="Lee informes reales de TC cerebral simple, identifica hallazgos agudos y marca los territorios ASPECTS y pc-ASPECTS directamente sobre los 5 cortes axiales de TAC." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-pacs: #050a14;
+      --card-pacs: rgba(12, 22, 40, 0.94);
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-pacs);
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    .font-mono-med {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tarjetas estilo consola PACS / RIS */
+    .pacs-card {
+      background: linear-gradient(180deg, rgba(15, 27, 48, 0.95) 0%, rgba(8, 15, 29, 0.98) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    /* Frases interactivas del informe radiológico */
+    .report-sentence {
+      display: inline;
+      padding: 0.14rem 0.32rem;
+      border-radius: 0.35rem;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+      line-height: 1.75;
+    }
+
+    .report-sentence:hover {
+      background-color: rgba(56, 189, 248, 0.16);
+    }
+
+    .report-sentence.user-hl {
+      background-color: rgba(250, 204, 21, 0.22);
+      color: #fef08a;
+      box-shadow: inset 0 -2px 0 rgba(250, 204, 21, 0.65);
+    }
+
+    .report-sentence.rev-hit {
+      background-color: rgba(16, 185, 129, 0.24) !important;
+      color: #a7f3d0 !important;
+      box-shadow: inset 0 -2px 0 #10b981;
+    }
+
+    .report-sentence.rev-miss {
+      background-color: rgba(245, 158, 11, 0.25) !important;
+      color: #fde68a !important;
+      box-shadow: inset 0 -2px 0 #f59e0b;
+    }
+
+    .report-sentence.rev-distractor {
+      background-color: rgba(100, 116, 139, 0.22) !important;
+      color: #cbd5e1 !important;
+    }
+
+    /* Lienzo de corte axial TAC */
+    .ct-slice-canvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      display: block;
+      cursor: crosshair;
+      touch-action: manipulation;
+      background: #020408;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    label:focus-visible {
+      outline: 2px solid #38bdf8;
+      outline-offset: 2px;
+    }
+
+    /* Scrollbars suaves */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.42); border-radius: 99px; }
+  </style>
+</head>
+<body data-state="lobby" class="flex flex-col min-h-screen antialiased bg-[radial-gradient(ellipse_at_top,_rgba(16,42,84,0.45)_0%,_rgba(5,10,20,1)_68%)]">
+
+  <!-- ========================================================= -->
+  <!-- BARRA SUPERIOR DE NAVEGACIÓN                              -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-40 pacs-card border-t-0 border-x-0 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-2.5">
+      <a
+        href="index.html"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-slate-200 hover:text-sky-300 text-xs font-bold inline-flex items-center gap-1.5 transition shrink-0"
+        title="Volver al Hub de Rad-Play"
+      >
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span class="hidden md:inline">Hub</span>
+      </a>
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500/25 to-indigo-600/35 border border-sky-400/50 flex items-center justify-center shadow-[0_0_16px_rgba(56,189,248,0.28)] shrink-0 text-sky-300">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+          <polyline points="14 2 14 8 20 8" />
+          <line x1="16" y1="13" x2="8" y2="13" />
+          <line x1="16" y1="17" x2="8" y2="17" />
+          <line x1="10" y1="9" x2="8" y2="9" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-extrabold text-sm sm:text-base md:text-lg tracking-tight text-white leading-tight">
+          ASPECTS <span class="text-sky-400">REPORT MAPPER</span>
+        </h1>
+        <p class="text-[10px] sm:text-xs text-slate-400 leading-none mt-0.5">
+          Lee el Informe de TC Cerebral y marca la escala en el TAC
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button id="btnBackLobby" type="button" class="hidden px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold items-center gap-1.5 transition active:scale-95">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+        <span>Menú</span>
+      </button>
+      <button id="btnOpenImgMgr" type="button" aria-label="Imágenes TAC" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/50 text-indigo-200 text-xs font-bold flex items-center gap-1.5 transition active:scale-95" title="Ver o personalizar las 5 imágenes de TAC">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+          <circle cx="8.5" cy="8.5" r="1.5" />
+          <polyline points="21 15 16 10 5 21" />
+        </svg>
+        <span class="hidden sm:inline">Imágenes TAC</span>
+        <span id="hdrImgCount" class="px-1.5 py-0.5 rounded bg-slate-950/80 font-mono-med text-[10px] text-sky-300">0/5</span>
+      </button>
+      <button id="btnOpenRef" type="button" aria-label="Guía Anatómica" class="px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-sky-500/35 text-sky-300 text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </svg>
+        <span class="hidden sm:inline">Guía Anatómica</span>
+      </button>
+      <button id="btnAudio" type="button" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-sky-300 transition active:scale-95" aria-label="Activar o silenciar sonido" title="Activar / Silenciar sonido">
+        <svg id="audioIconOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="audioIconOff" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="22" y1="9" x2="16" y2="15" />
+          <line x1="16" y1="9" x2="22" y2="15" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Contenedor de Toast -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none" aria-live="polite"></div>
+
+  <!-- ========================================================= -->
+  <!-- CONTENIDO PRINCIPAL                                       -->
+  <!-- ========================================================= -->
+  <main class="flex-1 w-full max-w-[1440px] mx-auto p-3 sm:p-5 flex flex-col gap-4">
+
+    <!-- ===================================================== -->
+    <!-- PANTALLA 1: MENÚ PRINCIPAL / LOBBY                    -->
+    <!-- ===================================================== -->
+    <section id="lobbyScreen" class="w-full max-w-4xl mx-auto my-auto pacs-card rounded-2xl p-5 sm:p-8 flex flex-col gap-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-700/70 pb-5">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[11px] font-bold tracking-wider uppercase mb-2">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+              <path d="M6 12v5c3 3 9 3 12 0v-5" />
+            </svg>
+            ENTRENAMIENTO EN NEURORRADIOLOGÍA
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            Del Informe Radiológico al Mapa ASPECTS
+          </h2>
+          <p class="text-sm text-slate-300 mt-1.5 max-w-2xl leading-relaxed">
+            Lee un <strong class="text-sky-300">informe real de TC cerebral simple</strong>, identifica qué hallazgos son isquemia aguda (y descarta distractores crónicos) y marca los territorios exactos directamente sobre los cortes del TAC respetando la convención <strong class="text-amber-300">R / L</strong>.
+          </p>
+        </div>
+        <div class="bg-slate-950/75 border border-emerald-500/30 rounded-2xl p-4 text-center shrink-0 min-w-[150px]">
+          <div class="text-[10px] font-mono-med text-slate-400 uppercase tracking-widest">RÉCORD EXAMEN</div>
+          <div id="lobbyBestScore" class="font-mono-med font-extrabold text-2xl text-emerald-400 mt-0.5">0</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">pts máx.</div>
+        </div>
+      </div>
+
+      <!-- Configuración: Escala y Nivel Académico -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Filtro de escala -->
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 flex flex-col gap-2.5">
+          <div class="text-xs font-bold text-sky-300 uppercase tracking-wider flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="12 2 2 7 12 12 22 7 12 2" />
+              <polyline points="2 17 12 22 22 17" />
+              <polyline points="2 12 12 17 22 12" />
+            </svg>
+            1. Escala a Practicar
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-scale="MIXED" class="scale-opt-btn py-2.5 px-2 rounded-xl border border-sky-400 bg-sky-500/20 text-sky-200 font-bold text-xs transition">
+              Mixto (14)
+            </button>
+            <button type="button" data-scale="ANTERIOR" class="scale-opt-btn py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white font-bold text-xs transition">
+              ASPECTS (8)
+            </button>
+            <button type="button" data-scale="POSTERIOR" class="scale-opt-btn py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white font-bold text-xs transition">
+              pc-ASPECTS (6)
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400 leading-snug">
+            <strong>ASPECTS:</strong> 2 cortes (Ganglios Basales y Corona Radiata) con lateralidad Der/Izq. <strong>pc-ASPECTS:</strong> 3 cortes (Talámico, Mesencefálico y Puente/Cerebelo).
+          </p>
+        </div>
+
+        <!-- Nivel académico -->
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 flex flex-col gap-2.5">
+          <div class="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            2. Nivel Académico
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-level="estudiante" class="level-opt-btn py-2.5 px-2 rounded-xl border border-amber-400 bg-amber-500/20 text-amber-200 font-bold text-xs transition">
+              Estudiante
+            </button>
+            <button type="button" data-level="residente" class="level-opt-btn py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white font-bold text-xs transition">
+              Residente
+            </button>
+            <button type="button" data-level="especialista" class="level-opt-btn py-2.5 px-2 rounded-xl border border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white font-bold text-xs transition">
+              Especialista
+            </button>
+          </div>
+          <p id="levelDescText" class="text-[11px] text-slate-400 leading-snug">
+            <strong>Estudiante:</strong> Muestra cuadrícula anatómica, etiquetas (C, L, M1–M6) y láminas a color. Ideal para aprender la correspondencia entre el informe y cada corte.
+          </p>
+        </div>
+      </div>
+
+      <!-- Panel rápido de las 5 láminas de TAC -->
+      <div class="bg-indigo-950/35 border border-indigo-400/35 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center shrink-0 text-indigo-300">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-indigo-200 uppercase tracking-wider">5 Cortes Reales de TAC Integrados (ASPECTS + pc-ASPECTS)</span>
+              <span id="lobbyImgStatus" class="px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 font-mono-med text-[10px] text-amber-300">Cargando...</span>
+            </div>
+            <p class="text-[11px] text-slate-300 mt-0.5 leading-snug">
+              Ganglios Basales, Corona Radiata, Nivel Talámico, Mesencéfalo y Puente/Cerebelo vienen precargados y alineados con los polígonos interactivos. También puedes reemplazarlos por tus propias imágenes.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <label for="lobbyMultiImgInput" class="cursor-pointer px-3.5 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-extrabold text-xs transition active:scale-95 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Subir TAC</span>
+          </label>
+          <input type="file" id="lobbyMultiImgInput" accept="image/*" multiple class="hidden" />
+          <button id="btnLobbyManageImgs" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs transition active:scale-95">
+            Ver 5 Cortes
+          </button>
+        </div>
+      </div>
+
+      <!-- Botones de inicio -->
+      <div class="flex flex-col sm:flex-row gap-3 pt-1">
+        <button id="btnStartChallenge" type="button" data-start="true" class="flex-1 py-3.5 px-6 rounded-xl bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-sm sm:text-base tracking-wide shadow-[0_0_24px_rgba(56,189,248,0.4)] transition transform hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3" />
+          </svg>
+          <span>INICIAR DESAFÍO (6 INFORMES)</span>
+        </button>
+        <button id="btnStartFree" type="button" class="sm:w-auto py-3.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-sky-500/35 text-sky-200 font-bold text-sm transition flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18.178 8c5.096 0 5.096 8 0 8-5.095 0-7.133-8-12.739-8-4.585 0-4.585 8 0 8 5.606 0 7.644-8 12.74-8z" />
+          </svg>
+          <span>Práctica Sin Límite</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- PANTALLA 2: ÁREA DE JUEGO (INFORME RIS + VISOR TAC)   -->
+    <!-- ===================================================== -->
+    <section id="gameScreen" class="hidden flex-col gap-4">
+
+      <!-- Barra de progreso y telemetría -->
+      <div class="pacs-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span id="gameCaseCounter" class="px-3 py-1 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200 font-mono-med font-bold text-xs">
+            INFORME 1 / 6
+          </span>
+          <span id="gameScaleBadge" class="px-2.5 py-1 rounded-lg bg-purple-500/20 border border-purple-400/40 text-purple-200 font-mono-med font-bold text-xs">
+            ASPECTS (ANTERIOR)
+          </span>
+          <span id="gameLevelBadge" class="hidden sm:inline-block px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 font-mono-med text-xs">
+            ESTUDIANTE
+          </span>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="text-center px-2.5 py-1 rounded-lg bg-slate-950/80 border border-amber-500/30">
+            <span class="text-[9px] font-mono-med text-amber-400 block leading-none">RACHA</span>
+            <span id="gameStreakText" class="font-mono-med font-extrabold text-sm text-amber-300">0x</span>
+          </div>
+          <div class="text-center px-3 py-1 rounded-lg bg-slate-950/80 border border-emerald-500/30 min-w-[78px]">
+            <span class="text-[9px] font-mono-med text-emerald-400 block leading-none">PUNTOS</span>
+            <span id="gamePointsText" class="font-mono-med font-extrabold text-sm text-emerald-300">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Principal: Informe Radiológico (Izquierda) + Visor TAC Interactivo (Derecha) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+        <!-- ================================================= -->
+        <!-- COLUMNA IZQUIERDA (5 cols): INFORME DE TC CEREBRO -->
+        <!-- ================================================= -->
+        <div class="xl:col-span-5 flex flex-col gap-3">
+          <article class="pacs-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3.5">
+            <!-- Cabecera estilo RIS -->
+            <div class="border-b border-slate-700/80 pb-3 flex flex-col gap-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-mono-med tracking-widest text-sky-400 uppercase flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 6v4m0 0v4m0-4h4m-4 0H8" />
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                  </svg>
+                  INFORME RADIOLÓGICO · TC CEREBRO SIN CONTRASTE
+                </span>
+                <span id="reportStudyId" class="text-[10px] font-mono-med text-slate-400">#TC-01</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 mt-1">
+                <div>
+                  <span class="text-slate-400 text-[10px] block">PACIENTE</span>
+                  <span id="reportPatient" class="font-bold text-white">Varón, 68 años</span>
+                </div>
+                <div>
+                  <span class="text-slate-400 text-[10px] block">MOTIVO / CLÍNICA</span>
+                  <span id="reportIndication" class="font-medium text-sky-200">Código Ictus — NIHSS 14</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cuerpo del Informe (Hallazgos clicables para resaltar) -->
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-xs font-mono-med font-bold text-slate-300 uppercase tracking-wider">HALLAZGOS:</h3>
+                <span class="text-[10px] text-amber-300/90 flex items-center gap-1">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m9 11-6 6v3h9l3-3" />
+                    <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+                  </svg>
+                  Haz clic en frases para subrayar
+                </span>
+              </div>
+              <div id="reportSentencesBox" class="bg-slate-950/75 border border-slate-800 rounded-xl p-3.5 text-sm text-slate-200 space-y-1.5">
+                <!-- Frases generadas dinámicamente -->
+              </div>
+            </div>
+
+            <!-- Impresión diagnóstica parcial -->
+            <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-3 text-xs text-slate-300">
+              <span class="font-mono-med font-bold text-sky-300 uppercase mr-1">IMPRESIÓN:</span>
+              <span id="reportImpression">Signos de isquemia cerebral aguda según hallazgos descritos. Determinar puntuación ASPECTS.</span>
+            </div>
+
+            <!-- Puntaje calculado en vivo según lo que marca el estudiante -->
+            <div class="rounded-xl bg-slate-950/85 border border-slate-700/80 p-3.5 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div id="liveScoreRing" class="w-16 h-16 rounded-full border-4 border-emerald-500 bg-emerald-950/40 flex flex-col items-center justify-center shrink-0 transition-colors">
+                  <span id="liveScoreNum" data-testid="live-score" class="font-mono-med text-2xl font-extrabold text-emerald-400 leading-none">10</span>
+                  <span class="text-[9px] font-mono-med text-slate-400">/10</span>
+                </div>
+                <div>
+                  <div class="text-[10px] font-mono-med text-slate-400 uppercase tracking-wider">TU PUNTAJE CALCULADO</div>
+                  <div id="liveMarkedSummary" class="text-xs font-semibold text-slate-200 mt-0.5">
+                    Ningún territorio marcado aún.
+                  </div>
+                  <div id="hemiWarningBadge" class="hidden text-[11px] text-amber-300 mt-1 font-medium">
+                    ⚠ ASPECTS anterior es unilateral: revisa qué hemisferio indica el informe.
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chips de territorios marcados -->
+            <div id="markedChipsBox" data-testid="marked-chips" class="flex flex-wrap gap-1.5 min-h-[26px]"></div>
+
+            <!-- Botones de Acción -->
+            <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+              <button id="btnValidate" type="button" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-sky-500 via-blue-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-sm tracking-wide shadow-[0_0_20px_rgba(56,189,248,0.35)] transition active:scale-[0.98] flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+                <span>VALIDAR MAPEO</span>
+              </button>
+              <button id="btnNextReport" type="button" class="hidden flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm tracking-wide shadow-[0_0_20px_rgba(16,185,129,0.4)] transition active:scale-[0.98] flex items-center justify-center gap-2">
+                <span id="btnNextReportLabel">SIGUIENTE INFORME</span>
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </button>
+            </div>
+          </article>
+
+          <!-- Panel de Retroalimentación Post-Validación -->
+          <div id="feedbackPanel" data-testid="feedback-panel" class="hidden pacs-card rounded-2xl p-4 border-2 border-sky-400/50 flex flex-col gap-2.5">
+            <div class="flex items-center gap-3">
+              <div id="fbIcon" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-400/50">✓</div>
+              <div>
+                <h4 id="fbTitle" class="font-extrabold text-sm sm:text-base text-white">¡Mapeo 100% Exacto!</h4>
+                <p id="fbSub" class="text-xs font-mono-med text-sky-300">Tu Score: 7/10 · Real: 7/10 · +500 pts</p>
+              </div>
+            </div>
+            <div id="fbPearl" class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-xs sm:text-sm text-slate-200 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- ================================================= -->
+        <!-- COLUMNA DERECHA (7 cols): VISOR TAC INTERACTIVO   -->
+        <!-- ================================================= -->
+        <div class="xl:col-span-7 flex flex-col gap-3">
+          <div class="pacs-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+            <!-- Barra de herramientas del visor -->
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                <span id="viewerTitleText" class="font-mono-med text-xs font-bold text-sky-200 uppercase">
+                  MAPA TAC INTERACTIVO — CONVENCIÓN RADIOLÓGICA (R | L)
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnToggleGray" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95" title="Cambiar entre imagen original a color o escala de grises estilo TC">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" />
+                  </svg>
+                  <span id="grayBtnTxt">TAC: Color</span>
+                </button>
+                <button id="btnToggleCrop" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95" title="Recortar automáticamente el título y pie de texto de las imágenes">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6.13 1 6 16a2 2 0 0 0 2 2h15" />
+                    <path d="M1 6.13 16 6a2 2 0 0 1 2 2v15" />
+                  </svg>
+                  <span id="cropBtnTxt">Recorte: ON</span>
+                </button>
+                <button id="btnToggleGrid" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" />
+                    <rect x="14" y="3" width="7" height="7" />
+                    <rect x="14" y="14" width="7" height="7" />
+                    <rect x="3" y="14" width="7" height="7" />
+                  </svg>
+                  <span id="gridBtnTxt">Guía: ON</span>
+                </button>
+                <button id="btnToggleLabels" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                    <line x1="7" y1="7" x2="7.01" y2="7" />
+                  </svg>
+                  <span id="labelsBtnTxt">Etiquetas: ON</span>
+                </button>
+                <button id="btnClearMarks" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-300 text-[11px] font-bold flex items-center gap-1 transition active:scale-95">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+                    <path d="M22 21H7" />
+                    <path d="m5 11 9 9" />
+                  </svg>
+                  <span>Limpiar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Contenedor dinámico de cortes axiales (2 para ASPECTS, 3 para pc-ASPECTS) -->
+            <div id="slicesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Generado dinámicamente -->
+            </div>
+
+            <!-- Pie informativo de hover y leyenda de corrección -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-950/80 rounded-xl px-3 py-2 border border-slate-800">
+              <div id="hoverInfoText" class="text-slate-300 flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="22" y1="12" x2="18" y2="12" />
+                  <line x1="6" y1="12" x2="2" y2="12" />
+                  <line x1="12" y1="6" x2="12" y2="2" />
+                  <line x1="12" y1="22" x2="12" y2="18" />
+                </svg>
+                <span>Haz clic sobre el territorio anatómico en el TAC (recuerda: <strong>R = Derecha</strong> a la izq., <strong>L = Izquierda</strong> a la der.).</span>
+              </div>
+              <div id="correctionLegend" class="hidden items-center gap-3 font-mono-med text-[10px]">
+                <span class="flex items-center gap-1 text-emerald-300"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></span>Acierto</span>
+                <span class="flex items-center gap-1 text-amber-300"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>Omitido</span>
+                <span class="flex items-center gap-1 text-rose-300"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></span>Error</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- PANTALLA 3: RESUMEN FINAL DEL DESAFÍO                 -->
+    <!-- ===================================================== -->
+    <section id="summaryScreen" class="hidden w-full max-w-2xl mx-auto my-auto pacs-card rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center gap-5">
+      <div class="text-xs font-mono-med tracking-[0.25em] text-sky-400 uppercase">EVALUACIÓN COMPLETADA</div>
+      <div id="sumRankLetter" class="font-mono-med font-black text-7xl text-amber-400 drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] leading-none">S</div>
+      <div id="sumRankTitle" class="px-5 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-300 font-bold text-sm">
+        NEURORRADIÓLOGO EXPERTO
+      </div>
+
+      <div class="w-full grid grid-cols-2 sm:grid-cols-4 gap-3 mt-1">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[10px] font-mono-med text-slate-400">PUNTOS</div>
+          <div id="sumPoints" class="font-mono-med font-extrabold text-xl text-emerald-400 mt-1">0</div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[10px] font-mono-med text-slate-400">EXACTOS</div>
+          <div id="sumExact" class="font-mono-med font-extrabold text-xl text-sky-400 mt-1">0/6</div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[10px] font-mono-med text-slate-400">PRECISIÓN</div>
+          <div id="sumAcc" class="font-mono-med font-extrabold text-xl text-purple-300 mt-1">0%</div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3">
+          <div class="text-[10px] font-mono-med text-slate-400">RACHA MÁX.</div>
+          <div id="sumBestStreak" class="font-mono-med font-extrabold text-xl text-amber-300 mt-1">0x</div>
+        </div>
+      </div>
+
+      <div class="w-full flex flex-col sm:flex-row gap-3 pt-2">
+        <button id="btnReplayChallenge" type="button" class="flex-1 py-3 px-6 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-extrabold text-sm transition active:scale-95">
+          ↻ NUEVO DESAFÍO
+        </button>
+        <button id="btnReturnMenu" type="button" class="flex-1 py-3 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm transition active:scale-95">
+          ☰ VOLVER AL MENÚ
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MODAL GUÍA ANATÓMICA RÁPIDA                               -->
+  <!-- ========================================================= -->
+  <div id="refModal" role="dialog" aria-modal="true" aria-labelledby="refModalTitle" class="hidden fixed inset-0 z-50 bg-slate-950/85 p-4 flex items-center justify-center">
+    <div class="pacs-card rounded-2xl max-w-3xl w-full max-h-[88vh] overflow-y-auto custom-scroll p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div>
+          <div class="text-[10px] font-mono-med tracking-widest text-sky-400 uppercase">CHULETA ANATÓMICA DEL ESTUDIANTE</div>
+          <h3 id="refModalTitle" class="font-extrabold text-lg text-white">Equivalencias entre Informe Radiológico y Escala ASPECTS</h3>
+        </div>
+        <button id="btnCloseRef" type="button" aria-label="Cerrar guía anatómica" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm text-slate-300">
+        <div class="bg-slate-950/75 rounded-xl p-4 border border-sky-500/25 flex flex-col gap-2">
+          <h4 class="font-bold text-sky-300">ASPECTS — Circulación Anterior (ACM)</h4>
+          <ul class="space-y-1.5 text-xs">
+            <li><strong>C (Caudado):</strong> Cabeza del núcleo caudado junto al asta frontal.</li>
+            <li><strong>L (Lenticular):</strong> Putamen y globo pálido (forma de cuña lateral a la cápsula interna).</li>
+            <li><strong>IC / CI (Cápsula Interna):</strong> Brazo posterior y rodilla entre caudado/tálamo y lenticular.</li>
+            <li><strong>I (Cinta Insular):</strong> Corteza insular (pérdida de diferenciación en la cisura de Silvio).</li>
+            <li><strong>M1 / M2 / M3 (Nivel Ganglionar):</strong> Corteza frontal inferior (M1), opercular/temporal lateral (M2) y temporal posterior (M3).</li>
+            <li><strong>M4 / M5 / M6 (Nivel Corona Radiata):</strong> Territorios corticales superiores sobre M1, M2 y M3.</li>
+          </ul>
+        </div>
+
+        <div class="bg-slate-950/75 rounded-xl p-4 border border-purple-500/25 flex flex-col gap-2">
+          <h4 class="font-bold text-purple-300">pc-ASPECTS — Circulación Posterior</h4>
+          <ul class="space-y-1.5 text-xs">
+            <li><strong>T (Tálamo, −1 pt c/lado):</strong> Tálamo derecho o izquierdo (Corte 1).</li>
+            <li><strong>OL (Occipital / ACP, −1 pt c/lado):</strong> Lóbulo occipital o temporal medial (Corte 1).</li>
+            <li><strong>M (Mesencéfalo, −2 pts):</strong> Cualquier porción del mesencéfalo (Corte 2).</li>
+            <li><strong>P (Puente, −2 pts):</strong> Cualquier porción de la protuberancia (Corte 3).</li>
+            <li><strong>C (Cerebelo, −1 pt c/lado):</strong> Hemisferio cerebeloso derecho o izquierdo (Corte 3).</li>
+          </ul>
+          <div class="mt-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px]">
+            <strong>¡Ojo con los distractores!</strong> No puntúes lesiones <em>crónicas</em> (infartos lacunares antiguos, leucoaraiosis), calcificaciones fisiológicas ni artefactos de endurecimiento del haz.
+          </div>
+        </div>
+      </div>
+
+      <button id="btnCloseRefBottom" type="button" class="self-end px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+        ENTENDIDO
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL GESTOR DE LAS 5 IMÁGENES DE TAC                     -->
+  <!-- ========================================================= -->
+  <div id="imgMgrModal" role="dialog" aria-modal="true" aria-labelledby="imgMgrTitle" class="hidden fixed inset-0 z-50 bg-slate-950/85 p-4 flex items-center justify-center">
+    <div class="pacs-card rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto custom-scroll p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+        <div>
+          <div class="text-[10px] font-mono-med tracking-widest text-indigo-400 uppercase">GESTOR DE CORTES AXIALES TAC</div>
+          <h3 id="imgMgrTitle" class="font-extrabold text-lg text-white">5 Imágenes de ASPECTS y pc-ASPECTS</h3>
+        </div>
+        <button id="btnCloseImgMgr" type="button" aria-label="Cerrar gestor de imágenes" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
+      </div>
+
+      <!-- Zona de carga múltiple -->
+      <div id="multiDropZone" class="rounded-xl border-2 border-dashed border-indigo-400/60 bg-indigo-950/25 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 transition">
+        <div class="text-xs text-slate-300">
+          <div class="font-bold text-indigo-200 text-sm mb-0.5">Personalización opcional: arrastra o elige nuevas imágenes</div>
+          <p class="text-[11px] text-slate-400">
+            Los 5 cortes originales de ASPECTS y pc-ASPECTS ya vienen integrados. Si deseas sustituirlos, selecciona nuevos archivos o arrastra cualquier imagen sobre un corte mientras juegas.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <label for="modalMultiImgInput" class="cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-slate-950 font-extrabold text-xs transition active:scale-95 flex items-center gap-1.5">
+            <span>Elegir Archivos</span>
+          </label>
+          <input type="file" id="modalMultiImgInput" accept="image/*" multiple class="hidden" />
+          <button id="btnResetAllImgs" type="button" class="px-3 py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-bold text-xs transition active:scale-95">
+            Restaurar originales
+          </button>
+        </div>
+      </div>
+
+      <!-- Tarjetas individuales para cada uno de los 5 cortes -->
+      <div id="imgSlotsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <!-- Generado dinámicamente -->
+      </div>
+
+      <div class="flex items-center justify-between border-t border-slate-800 pt-3">
+        <span class="text-[11px] text-slate-400">Las imágenes personalizadas se guardan localmente en tu navegador (IndexedDB).</span>
+        <button id="btnCloseImgMgrBottom" type="button" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs">
+          LISTO
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LÓGICA DE INTERFAZ Y RENDERIZADO DEL JUEGO                -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import {
+      mirrorX,
+      BASE_ANT_S1,
+      SLICE_IMAGE_SPECS,
+      SLICE_SPEC_MAP,
+      REGION_CATALOG,
+      getRegionsForSlice,
+      polyCenter,
+      hitTestSlice,
+      getCaseTargets,
+      computeScoreFromRegionIds,
+      hasMixedHemispheres,
+      evaluateSubmission,
+      buildReportQueue,
+      computeRank,
+      hexToRgba,
+    } from './src/aspects_report_mapper_logic.js';
+
+    // =============================================================
+    // 1. AUDIO SINTETIZADO SUAVE (WEB AUDIO API)
+    // =============================================================
+    class MapperAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+      init() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AC();
+          }
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+        } catch {
+          // Audio unavailable
+        }
+      }
+      tone(freq, dur, type = 'sine', vol = 0.1, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(vol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+      mark() { this.tone(620, 0.05, 'triangle', 0.09); }
+      unmark() { this.tone(420, 0.05, 'sine', 0.07); }
+      perfect() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.11, i * 0.07)); }
+      partial() { this.tone(440, 0.12, 'triangle', 0.1); this.tone(554.37, 0.16, 'triangle', 0.1, 0.09); }
+      error() { this.tone(190, 0.16, 'sawtooth', 0.09); this.tone(145, 0.22, 'sawtooth', 0.09, 0.12); }
+    }
+    const sfx = new MapperAudio();
+
+    // =============================================================
+    // 2. GESTIÓN DE LAS 5 IMÁGENES REALES DE TAC + INDEXEDDB
+    // =============================================================
+    const loadedCTImages = {}; // key -> { img, url, source: 'file'|'builtin' }
+
+    const ctImageDB = {
+      dbName: 'aspects_tac_images_db',
+      storeName: 'slices',
+      open() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) return resolve(null);
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(this.storeName)) {
+              db.createObjectStore(this.storeName);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        });
+      },
+      async saveBlob(key, blob) {
+        try {
+          const db = await this.open();
+          if (!db) return;
+          const tx = db.transaction(this.storeName, 'readwrite');
+          tx.objectStore(this.storeName).put(blob, key);
+        } catch {
+          // Ignore storage error
+        }
+      },
+      async loadAllBlobs() {
+        const out = {};
+        try {
+          const db = await this.open();
+          if (!db) return out;
+          await Promise.all(
+            SLICE_IMAGE_SPECS.map(
+              (sp) =>
+                new Promise((res) => {
+                  const tx = db.transaction(this.storeName, 'readonly');
+                  const req = tx.objectStore(this.storeName).get(sp.key);
+                  req.onsuccess = () => {
+                    if (req.result) out[sp.key] = req.result;
+                    res();
+                  };
+                  req.onerror = () => res();
+                })
+            )
+          );
+        } catch {
+          // Ignore storage error
+        }
+        return out;
+      },
+      async clearAll() {
+        try {
+          const db = await this.open();
+          if (!db) return;
+          const tx = db.transaction(this.storeName, 'readwrite');
+          tx.objectStore(this.storeName).clear();
+        } catch {
+          // Ignore storage error
+        }
+      },
+    };
+
+    function loadImageFromURL(key, url, source = 'builtin') {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          if (loadedCTImages[key]?.source === 'file' && loadedCTImages[key].url) {
+            try { URL.revokeObjectURL(loadedCTImages[key].url); } catch { /* ignore */ }
+          }
+          loadedCTImages[key] = { img, url, source };
+          resolve(true);
+        };
+        img.onerror = () => resolve(false);
+        img.src = url;
+      });
+    }
+
+    async function assignFileToSlice(key, file, persist = true) {
+      if (!file || !file.type.startsWith('image/')) return false;
+      const objectUrl = URL.createObjectURL(file);
+      const ok = await loadImageFromURL(key, objectUrl, 'file');
+      if (ok && persist) {
+        await ctImageDB.saveBlob(key, file);
+      }
+      return ok;
+    }
+
+    async function initCTImages() {
+      const savedBlobs = await ctImageDB.loadAllBlobs();
+      await Promise.all(
+        SLICE_IMAGE_SPECS.map(async (sp) => {
+          if (savedBlobs[sp.key]) {
+            const url = URL.createObjectURL(savedBlobs[sp.key]);
+            const ok = await loadImageFromURL(sp.key, url, 'file');
+            if (!ok) {
+              await loadImageFromURL(sp.key, sp.defaultFile, 'builtin');
+            }
+          } else {
+            await loadImageFromURL(sp.key, sp.defaultFile, 'builtin');
+          }
+        })
+      );
+      updateImageStatusUI();
+      redrawAllSlices();
+    }
+
+    // =============================================================
+    // 3. MOTOR DE DIBUJO DE CORTES TAC (IMÁGENES REALES + FALLBACK)
+    // =============================================================
+    const ctNoiseCanvas = document.createElement('canvas');
+    ctNoiseCanvas.width = 180;
+    ctNoiseCanvas.height = 180;
+    (function buildNoise() {
+      const nctx = ctNoiseCanvas.getContext('2d');
+      const img = nctx.createImageData(180, 180);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = 128 + (Math.random() - 0.5) * 42;
+        img.data[i] = v;
+        img.data[i + 1] = v;
+        img.data[i + 2] = v;
+        img.data[i + 3] = 26;
+      }
+      nctx.putImageData(img, 0, 0);
+    })();
+
+    function tracePoly(ctx, poly, toPx) {
+      ctx.beginPath();
+      poly.forEach((pt, idx) => {
+        const [x, y] = toPx(pt);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+    }
+
+    function drawCTSliceCanvas(canvas, scale, sliceNum) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const rad = w * 0.44;
+      const toPx = ([nx, ny]) => [cx + nx * rad, cy + ny * rad];
+
+      ctx.fillStyle = '#020408';
+      ctx.fillRect(0, 0, w, h);
+
+      const sliceKey = `${scale}-${sliceNum}`;
+      const customImgEntry = loadedCTImages[sliceKey];
+      const spec = SLICE_SPEC_MAP[sliceKey];
+
+      ctx.save();
+
+      if (customImgEntry && customImgEntry.img) {
+        const img = customImgEntry.img;
+        const iw = img.naturalWidth || img.width;
+        const ih = img.naturalHeight || img.height;
+
+        ctx.save();
+        if (state.grayscaleCT) {
+          ctx.filter = 'grayscale(100%) contrast(1.12) brightness(0.98)';
+        }
+
+        if (state.autoCropCT && spec && spec.crop) {
+          const [sx, sy, sw, sh] = spec.crop;
+          ctx.drawImage(img, iw * sx, ih * sy, iw * sw, ih * sh, 0, 0, w, h);
+        } else {
+          ctx.drawImage(img, 0, 0, iw, ih, 0, 0, w, h);
+        }
+        ctx.restore();
+      } else {
+        // Fallback procedural CT slice
+        const rx = scale === 'posterior' && sliceNum === 3 ? rad * 0.89 : rad * 0.84;
+        const ry = scale === 'posterior' && sliceNum === 3 ? rad * 0.90 : rad * 0.96;
+
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx + 7, ry + 7, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(105, 118, 136, 0.38)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#e8eef6';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx - 10, ry - 10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#10151e';
+        ctx.fill();
+        ctx.clip();
+
+        const parenGrad = ctx.createRadialGradient(cx, cy, rad * 0.14, cx, cy, rad * 0.85);
+        parenGrad.addColorStop(0, 'rgb(90,92,96)');
+        parenGrad.addColorStop(0.7, 'rgb(98,100,104)');
+        parenGrad.addColorStop(0.87, 'rgb(122,125,130)');
+        parenGrad.addColorStop(1, 'rgb(112,115,120)');
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx - 14, ry - 14, 0, 0, Math.PI * 2);
+        ctx.fillStyle = parenGrad;
+        ctx.fill();
+
+        if (scale === 'anterior') {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - ry);
+          ctx.lineTo(cx, cy + ry);
+          ctx.strokeStyle = 'rgba(18, 24, 34, 0.85)';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+
+          if (sliceNum === 1) {
+            [-1, 1].forEach((s) => {
+              ctx.fillStyle = 'rgba(138, 142, 152, 0.46)';
+              tracePoly(ctx, mirrorX(BASE_ANT_S1.C, s), toPx); ctx.fill();
+              tracePoly(ctx, mirrorX(BASE_ANT_S1.L, s), toPx); ctx.fill();
+              tracePoly(ctx, mirrorX(BASE_ANT_S1.I, s), toPx); ctx.fill();
+            });
+          }
+        }
+        ctx.globalAlpha = 0.36;
+        ctx.drawImage(ctNoiseCanvas, 0, 0, w, h);
+        ctx.globalAlpha = 1.0;
+      }
+
+      // Capas interactivas de territorios
+      const sliceRegions = getRegionsForSlice(scale, sliceNum);
+      const trueTargets = state.currentCase ? getCaseTargets(state.currentCase) : new Set();
+
+      sliceRegions.forEach((reg) => {
+        const isMarked = state.markedRegions.has(reg.id);
+        const isHovered = state.hoveredRegionId === reg.id;
+        const isTruth = trueTargets.has(reg.id);
+
+        if (state.submitted) {
+          if (isTruth && isMarked) {
+            tracePoly(ctx, reg.poly, toPx);
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.44)';
+            ctx.fill();
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+          } else if (isTruth && !isMarked) {
+            tracePoly(ctx, reg.poly, toPx);
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.46)';
+            ctx.fill();
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+          } else if (!isTruth && isMarked) {
+            tracePoly(ctx, reg.poly, toPx);
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.46)';
+            ctx.fill();
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+          } else if (state.showGrid) {
+            tracePoly(ctx, reg.poly, toPx);
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        } else if (isMarked) {
+          tracePoly(ctx, reg.poly, toPx);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.44)';
+          ctx.fill();
+          ctx.strokeStyle = '#f87171';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        } else if (isHovered) {
+          tracePoly(ctx, reg.poly, toPx);
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+          ctx.fill();
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+        } else if (state.showGrid) {
+          tracePoly(ctx, reg.poly, toPx);
+          const isClean = Boolean(spec?.cleanBase && customImgEntry?.source !== 'file');
+          ctx.fillStyle = hexToRgba(reg.color, isClean ? 0.24 : customImgEntry ? 0.08 : 0.14);
+          ctx.fill();
+          ctx.strokeStyle = hexToRgba(reg.color, isClean ? 0.85 : 0.65);
+          if (!isClean) ctx.setLineDash([3, 3]);
+          ctx.lineWidth = isClean ? 1.8 : 1.3;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        const shouldShowLabel = state.showLabels || isMarked || (state.submitted && isTruth);
+        if (shouldShowLabel) {
+          const [mx, my] = toPx(polyCenter(reg.poly));
+          ctx.font = '800 11px JetBrains Mono, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = 'rgba(2, 6, 14, 0.88)';
+          ctx.fillText(reg.code, mx + 1, my + 1);
+          if (state.submitted && isTruth && isMarked) ctx.fillStyle = '#a7f3d0';
+          else if (state.submitted && isTruth && !isMarked) ctx.fillStyle = '#fde68a';
+          else if (state.submitted && !isTruth && isMarked) ctx.fillStyle = '#fecdd3';
+          else ctx.fillStyle = isMarked ? '#fee2e2' : '#e0f2fe';
+          ctx.fillText(reg.code, mx, my);
+        }
+      });
+
+      ctx.restore();
+    }
+
+    // =============================================================
+    // 4. ESTADO GLOBAL Y REFERENCIAS DOM
+    // =============================================================
+    const state = {
+      screen: 'lobby',
+      mode: 'challenge',
+      scaleFilter: 'MIXED',
+      level: 'estudiante',
+      showGrid: true,
+      showLabels: true,
+      grayscaleCT: false,
+      autoCropCT: true,
+      queue: [],
+      caseIdx: 0,
+      currentCase: null,
+      markedRegions: new Set(),
+      highlightedSentences: new Set(),
+      hoveredRegionId: null,
+      submitted: false,
+      points: 0,
+      streak: 0,
+      bestStreak: 0,
+      exactCount: 0,
+      accSum: 0,
+      completedCount: 0,
+      bestScore: parseInt(localStorage.getItem('aspects_mapper_best') || '0', 10),
+      activeCanvases: [],
+    };
+
+    const dom = {
+      btnBackLobby: document.getElementById('btnBackLobby'),
+      btnOpenImgMgr: document.getElementById('btnOpenImgMgr'),
+      hdrImgCount: document.getElementById('hdrImgCount'),
+      lobbyImgStatus: document.getElementById('lobbyImgStatus'),
+      lobbyMultiImgInput: document.getElementById('lobbyMultiImgInput'),
+      btnLobbyManageImgs: document.getElementById('btnLobbyManageImgs'),
+      btnOpenRef: document.getElementById('btnOpenRef'),
+      btnAudio: document.getElementById('btnAudio'),
+      audioIconOn: document.getElementById('audioIconOn'),
+      audioIconOff: document.getElementById('audioIconOff'),
+      toastContainer: document.getElementById('toastContainer'),
+      lobbyScreen: document.getElementById('lobbyScreen'),
+      gameScreen: document.getElementById('gameScreen'),
+      summaryScreen: document.getElementById('summaryScreen'),
+      lobbyBestScore: document.getElementById('lobbyBestScore'),
+      levelDescText: document.getElementById('levelDescText'),
+      btnStartChallenge: document.getElementById('btnStartChallenge'),
+      btnStartFree: document.getElementById('btnStartFree'),
+      gameCaseCounter: document.getElementById('gameCaseCounter'),
+      gameScaleBadge: document.getElementById('gameScaleBadge'),
+      gameLevelBadge: document.getElementById('gameLevelBadge'),
+      gameStreakText: document.getElementById('gameStreakText'),
+      gamePointsText: document.getElementById('gamePointsText'),
+      reportStudyId: document.getElementById('reportStudyId'),
+      reportPatient: document.getElementById('reportPatient'),
+      reportIndication: document.getElementById('reportIndication'),
+      reportSentencesBox: document.getElementById('reportSentencesBox'),
+      reportImpression: document.getElementById('reportImpression'),
+      liveScoreRing: document.getElementById('liveScoreRing'),
+      liveScoreNum: document.getElementById('liveScoreNum'),
+      liveMarkedSummary: document.getElementById('liveMarkedSummary'),
+      hemiWarningBadge: document.getElementById('hemiWarningBadge'),
+      markedChipsBox: document.getElementById('markedChipsBox'),
+      btnValidate: document.getElementById('btnValidate'),
+      btnNextReport: document.getElementById('btnNextReport'),
+      btnNextReportLabel: document.getElementById('btnNextReportLabel'),
+      feedbackPanel: document.getElementById('feedbackPanel'),
+      fbIcon: document.getElementById('fbIcon'),
+      fbTitle: document.getElementById('fbTitle'),
+      fbSub: document.getElementById('fbSub'),
+      fbPearl: document.getElementById('fbPearl'),
+      btnToggleGray: document.getElementById('btnToggleGray'),
+      grayBtnTxt: document.getElementById('grayBtnTxt'),
+      btnToggleCrop: document.getElementById('btnToggleCrop'),
+      cropBtnTxt: document.getElementById('cropBtnTxt'),
+      btnToggleGrid: document.getElementById('btnToggleGrid'),
+      gridBtnTxt: document.getElementById('gridBtnTxt'),
+      btnToggleLabels: document.getElementById('btnToggleLabels'),
+      labelsBtnTxt: document.getElementById('labelsBtnTxt'),
+      btnClearMarks: document.getElementById('btnClearMarks'),
+      slicesGrid: document.getElementById('slicesGrid'),
+      hoverInfoText: document.getElementById('hoverInfoText'),
+      correctionLegend: document.getElementById('correctionLegend'),
+      sumRankLetter: document.getElementById('sumRankLetter'),
+      sumRankTitle: document.getElementById('sumRankTitle'),
+      sumPoints: document.getElementById('sumPoints'),
+      sumExact: document.getElementById('sumExact'),
+      sumAcc: document.getElementById('sumAcc'),
+      sumBestStreak: document.getElementById('sumBestStreak'),
+      btnReplayChallenge: document.getElementById('btnReplayChallenge'),
+      btnReturnMenu: document.getElementById('btnReturnMenu'),
+      refModal: document.getElementById('refModal'),
+      btnCloseRef: document.getElementById('btnCloseRef'),
+      btnCloseRefBottom: document.getElementById('btnCloseRefBottom'),
+      imgMgrModal: document.getElementById('imgMgrModal'),
+      btnCloseImgMgr: document.getElementById('btnCloseImgMgr'),
+      btnCloseImgMgrBottom: document.getElementById('btnCloseImgMgrBottom'),
+      multiDropZone: document.getElementById('multiDropZone'),
+      modalMultiImgInput: document.getElementById('modalMultiImgInput'),
+      btnResetAllImgs: document.getElementById('btnResetAllImgs'),
+      imgSlotsGrid: document.getElementById('imgSlotsGrid'),
+    };
+
+    // =============================================================
+    // 5. UTILIDADES DE INTERFAZ Y GESTOR DE IMÁGENES
+    // =============================================================
+    function showToast(msg, type = 'info') {
+      const cls = {
+        info: 'bg-slate-900/95 border-sky-400/60 text-sky-200',
+        success: 'bg-emerald-950/95 border-emerald-400/70 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-400/70 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-400/70 text-rose-200',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium transition-all duration-300 ${cls[type] || cls.info}`;
+      el.textContent = msg;
+      dom.toastContainer.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 260);
+      }, 3000);
+    }
+
+    function updateImageStatusUI() {
+      const count = SLICE_IMAGE_SPECS.filter((sp) => Boolean(loadedCTImages[sp.key])).length;
+      dom.hdrImgCount.textContent = `${count}/5`;
+      dom.hdrImgCount.className =
+        count === 5
+          ? 'px-1.5 py-0.5 rounded bg-emerald-950/90 font-mono-med text-[10px] text-emerald-300'
+          : 'px-1.5 py-0.5 rounded bg-slate-950/80 font-mono-med text-[10px] text-sky-300';
+
+      dom.lobbyImgStatus.textContent =
+        count === 5 ? '✓ 5/5 TAC reales activas' : `${count}/5 cargadas`;
+      dom.lobbyImgStatus.className =
+        count === 5
+          ? 'px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/50 font-mono-med text-[10px] text-emerald-300'
+          : 'px-2 py-0.5 rounded-full bg-slate-900 border border-slate-700 font-mono-med text-[10px] text-amber-300';
+
+      renderImageManagerSlots();
+    }
+
+    function renderImageManagerSlots() {
+      if (!dom.imgSlotsGrid) return;
+      dom.imgSlotsGrid.innerHTML = '';
+
+      SLICE_IMAGE_SPECS.forEach((sp) => {
+        const entry = loadedCTImages[sp.key];
+        const card = document.createElement('div');
+        card.className = `rounded-xl border p-2.5 flex flex-col gap-2 bg-slate-950/75 transition ${
+          entry ? 'border-emerald-500/50' : 'border-slate-700/80'
+        }`;
+
+        const thumbHTML = entry
+          ? `<img src="${entry.url}" alt="${sp.title}" class="w-full aspect-square object-cover rounded-lg border border-slate-700 bg-black" />`
+          : `<div class="w-full aspect-square rounded-lg border border-dashed border-slate-700 bg-slate-900/70 flex flex-col items-center justify-center text-center p-2 text-slate-500">
+               <span class="text-[10px] font-mono-med">Sin imagen</span>
+             </div>`;
+
+        const inputId = `slotInput-${sp.key}`;
+        const statusTxt = entry
+          ? entry.source === 'file'
+            ? '✓ Personalizada'
+            : '✓ Integrada'
+          : 'Sin cargar';
+
+        card.innerHTML = `
+          <div class="text-[11px] font-bold text-sky-300 leading-tight truncate" title="${sp.title}">${sp.title}</div>
+          <div class="text-[10px] font-mono-med text-slate-400 truncate">${sp.sub}</div>
+          ${thumbHTML}
+          <div class="flex items-center justify-between gap-1.5 mt-auto">
+            <span class="text-[10px] font-mono-med ${entry ? 'text-emerald-400' : 'text-slate-500'} truncate">${statusTxt}</span>
+            <label for="${inputId}" class="cursor-pointer px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 text-[10px] font-bold transition shrink-0">
+              ${entry ? 'Cambiar' : 'Subir'}
+            </label>
+            <input type="file" id="${inputId}" accept="image/*" class="hidden" />
+          </div>
+        `;
+
+        const fileInput = card.querySelector(`#${inputId}`);
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const ok = await assignFileToSlice(sp.key, file, true);
+          if (ok) {
+            sfx.mark();
+            updateImageStatusUI();
+            redrawAllSlices();
+            showToast(`Imagen cargada en: ${sp.title}`, 'success');
+          }
+          fileInput.value = '';
+        });
+
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          card.classList.add('border-sky-400', 'bg-sky-950/30');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('border-sky-400', 'bg-sky-950/30');
+        });
+        card.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          card.classList.remove('border-sky-400', 'bg-sky-950/30');
+          const file = e.dataTransfer.files && e.dataTransfer.files[0];
+          if (!file) return;
+          const ok = await assignFileToSlice(sp.key, file, true);
+          if (ok) {
+            sfx.mark();
+            updateImageStatusUI();
+            redrawAllSlices();
+            showToast(`Imagen asignada a: ${sp.title}`, 'success');
+          }
+        });
+
+        dom.imgSlotsGrid.appendChild(card);
+      });
+    }
+
+    async function handleMultiImageFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+      if (files.length === 0) {
+        showToast('No se detectaron archivos de imagen válidos.', 'warn');
+        return;
+      }
+
+      const usedKeys = new Set();
+      const unmatched = [];
+      let loadedCount = 0;
+
+      for (const f of files) {
+        const lname = f.name.toLowerCase();
+        const match = SLICE_IMAGE_SPECS.find(
+          (sp) => !usedKeys.has(sp.key) && sp.matchTokens.some((tok) => lname.includes(tok))
+        );
+        if (match) {
+          usedKeys.add(match.key);
+          if (await assignFileToSlice(match.key, f, true)) loadedCount++;
+        } else {
+          unmatched.push(f);
+        }
+      }
+
+      unmatched.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const remainingSpecs = SLICE_IMAGE_SPECS.filter((sp) => !usedKeys.has(sp.key));
+      for (let i = 0; i < unmatched.length && i < remainingSpecs.length; i++) {
+        if (await assignFileToSlice(remainingSpecs[i].key, unmatched[i], true)) loadedCount++;
+      }
+
+      if (loadedCount > 0) {
+        sfx.perfect();
+        updateImageStatusUI();
+        redrawAllSlices();
+        showToast(
+          `¡${loadedCount} imagen${loadedCount > 1 ? 'es' : ''} de TAC cargada${loadedCount > 1 ? 's' : ''} y alineada${loadedCount > 1 ? 's' : ''}!`,
+          'success'
+        );
+      }
+    }
+
+    // =============================================================
+    // 6. CONSTRUCCIÓN DINÁMICA DE LOS CORTES TAC Y SU INTERACCIÓN
+    // =============================================================
+    function buildSliceCards(scale) {
+      dom.slicesGrid.innerHTML = '';
+      state.activeCanvases = [];
+
+      const sliceConfigs =
+        scale === 'anterior'
+          ? [
+              { num: 1, title: 'Corte 1: Nivel Ganglios Basales', sub: 'C · L · CI · I · M1 · M2 · M3' },
+              { num: 2, title: 'Corte 2: Nivel Corona Radiata', sub: 'M4 · M5 · M6' },
+            ]
+          : [
+              { num: 1, title: 'Corte 1: Nivel Talámico', sub: 'T (−1) · OL / ACP (−1)' },
+              { num: 2, title: 'Corte 2: Nivel Mesencefálico', sub: 'Mesencéfalo M (−2 pts)' },
+              { num: 3, title: 'Corte 3: Nivel Puente y Cerebelo', sub: 'Puente P (−2) · Cerebelo C (−1)' },
+            ];
+
+      dom.slicesGrid.className =
+        scale === 'anterior'
+          ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3';
+
+      sliceConfigs.forEach((cfg) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col gap-1.5';
+
+        wrapper.innerHTML = `
+          <div class="flex items-center justify-between px-1 gap-1">
+            <span class="text-xs font-bold text-sky-300 truncate">${cfg.title}</span>
+            <span class="text-[10px] font-mono-med text-slate-400 shrink-0">${cfg.sub}</span>
+          </div>
+          <div class="relative rounded-xl overflow-hidden border border-slate-700/85 bg-black shadow-inner">
+            <canvas width="380" height="380" data-testid="ct-slice-${scale}-${cfg.num}" class="ct-slice-canvas" aria-label="${cfg.title}"></canvas>
+            <span class="pointer-events-none absolute top-2 left-2 font-mono-med font-bold text-[11px] text-sky-300 bg-black/75 border border-sky-500/30 px-1.5 py-0.5 rounded">R (Der)</span>
+            <span class="pointer-events-none absolute top-2 right-2 font-mono-med font-bold text-[11px] text-sky-300 bg-black/75 border border-sky-500/30 px-1.5 py-0.5 rounded">L (Izq)</span>
+          </div>
+        `;
+
+        const canvas = wrapper.querySelector('canvas');
+        bindSliceCanvasEvents(canvas, scale, cfg.num);
+        state.activeCanvases.push({ canvas, scale, sliceNum: cfg.num });
+        dom.slicesGrid.appendChild(wrapper);
+      });
+
+      redrawAllSlices();
+    }
+
+    function bindSliceCanvasEvents(canvas, scale, sliceNum) {
+      const getNorm = (clientX, clientY) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = ((clientX - rect.left) / rect.width) * canvas.width;
+        const y = ((clientY - rect.top) / rect.height) * canvas.height;
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const rad = canvas.width * 0.44;
+        return [(x - cx) / rad, (y - cy) / rad];
+      };
+
+      canvas.addEventListener('mousemove', (e) => {
+        const [nx, ny] = getNorm(e.clientX, e.clientY);
+        const found = hitTestSlice(scale, sliceNum, nx, ny);
+        const newId = found ? found.id : null;
+        if (newId !== state.hoveredRegionId) {
+          state.hoveredRegionId = newId;
+          if (found) {
+            dom.hoverInfoText.innerHTML = `<span class="text-sky-400 font-bold">⌖</span> <span>Territorio: <strong class="text-white">${found.fullName}</strong> (${found.shortLabel} · −${found.points} pt${found.points > 1 ? 's' : ''})</span>`;
+          } else {
+            dom.hoverInfoText.innerHTML = `<span>Haz clic sobre el territorio anatómico en el TAC (<strong>R = Derecha</strong>, <strong>L = Izquierda</strong>).</span>`;
+          }
+          redrawAllSlices();
+        }
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        if (state.hoveredRegionId !== null) {
+          state.hoveredRegionId = null;
+          redrawAllSlices();
+        }
+      });
+
+      canvas.addEventListener('click', (e) => {
+        if (state.submitted) return;
+        const [nx, ny] = getNorm(e.clientX, e.clientY);
+        const found = hitTestSlice(scale, sliceNum, nx, ny);
+        if (!found) return;
+        toggleRegionMark(found);
+      });
+
+      canvas.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        canvas.style.outline = '2px solid #38bdf8';
+      });
+      canvas.addEventListener('dragleave', () => {
+        canvas.style.outline = 'none';
+      });
+      canvas.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        canvas.style.outline = 'none';
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        const key = `${scale}-${sliceNum}`;
+        const ok = await assignFileToSlice(key, file, true);
+        if (ok) {
+          sfx.mark();
+          updateImageStatusUI();
+          redrawAllSlices();
+          showToast(`Imagen TAC aplicada al corte ${SLICE_SPEC_MAP[key]?.title || key}`, 'success');
+        }
+      });
+    }
+
+    function redrawAllSlices() {
+      state.activeCanvases.forEach(({ canvas, scale, sliceNum }) => {
+        drawCTSliceCanvas(canvas, scale, sliceNum);
+      });
+    }
+
+    // =============================================================
+    // 7. MARCAJE DE TERRITORIOS, INFORME CLICABLE Y VALIDACIÓN
+    // =============================================================
+    function toggleRegionMark(regObj) {
+      if (state.submitted) return;
+      if (state.markedRegions.has(regObj.id)) {
+        state.markedRegions.delete(regObj.id);
+        sfx.unmark();
+      } else {
+        state.markedRegions.add(regObj.id);
+        sfx.mark();
+      }
+      updateLiveScoreAndChips();
+      redrawAllSlices();
+    }
+
+    function updateLiveScoreAndChips() {
+      const ids = Array.from(state.markedRegions);
+      const score = computeScoreFromRegionIds(ids);
+
+      dom.liveScoreNum.textContent = String(score);
+
+      dom.liveScoreRing.className =
+        'w-16 h-16 rounded-full border-4 flex flex-col items-center justify-center shrink-0 transition-colors ';
+      dom.liveScoreNum.className = 'font-mono-med text-2xl font-extrabold leading-none ';
+
+      if (score >= 8) {
+        dom.liveScoreRing.className += 'border-emerald-500 bg-emerald-950/40';
+        dom.liveScoreNum.className += 'text-emerald-400';
+      } else if (score >= 5) {
+        dom.liveScoreRing.className += 'border-amber-400 bg-amber-950/35';
+        dom.liveScoreNum.className += 'text-amber-300';
+      } else {
+        dom.liveScoreRing.className += 'border-rose-500 bg-rose-950/40';
+        dom.liveScoreNum.className += 'text-rose-400';
+      }
+
+      const mixedHemi = state.currentCase
+        ? hasMixedHemispheres(state.currentCase.scale, ids)
+        : false;
+      dom.hemiWarningBadge.classList.toggle('hidden', !mixedHemi);
+
+      dom.liveMarkedSummary.textContent =
+        ids.length === 0
+          ? 'Ningún territorio marcado (Normal 10/10).'
+          : `${ids.length} territorio${ids.length > 1 ? 's' : ''} marcado${ids.length > 1 ? 's' : ''} en el TAC.`;
+
+      dom.markedChipsBox.innerHTML = '';
+      ids.forEach((id) => {
+        const r = REGION_CATALOG[id];
+        if (!r) return;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className =
+          'px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/50 text-rose-200 font-mono-med text-[11px] font-bold flex items-center gap-1 transition';
+        chip.setAttribute('aria-label', `Quitar territorio ${r.fullName}`);
+        chip.innerHTML = `<span>${r.shortLabel} (−${r.points})</span>${state.submitted ? '' : '<span class="text-rose-300">×</span>'}`;
+        if (!state.submitted) {
+          chip.addEventListener('click', () => toggleRegionMark(r));
+        }
+        dom.markedChipsBox.appendChild(chip);
+      });
+    }
+
+    function renderReportSentences() {
+      const c = state.currentCase;
+      if (!c) return;
+      dom.reportSentencesBox.innerHTML = '';
+
+      c.sentences.forEach((sent, idx) => {
+        const p = document.createElement('p');
+        p.className = 'm-0';
+
+        if (state.submitted) {
+          const span = document.createElement('span');
+          span.className = 'report-sentence';
+          const tIds = sent.targets || [];
+          if (tIds.length > 0) {
+            const allHit = tIds.every((id) => state.markedRegions.has(id));
+            span.classList.add(allHit ? 'rev-hit' : 'rev-miss');
+            const badges = tIds.map((id) => `[${REGION_CATALOG[id]?.shortLabel || id}]`).join(' ');
+            span.innerHTML = `${sent.text} <strong class="font-mono-med text-[11px] ml-1">${badges}</strong>`;
+          } else if (sent.distractor) {
+            span.classList.add('rev-distractor');
+            span.innerHTML = `${sent.text} <span class="font-mono-med text-[10px] text-slate-400 ml-1">[Distractor · 0 pts]</span>`;
+          } else {
+            span.textContent = sent.text;
+          }
+          p.appendChild(span);
+        } else {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'report-sentence';
+          const isHl = state.highlightedSentences.has(idx);
+          if (isHl) btn.classList.add('user-hl');
+          btn.setAttribute('aria-pressed', String(isHl));
+          btn.textContent = sent.text;
+          btn.addEventListener('click', () => {
+            if (state.highlightedSentences.has(idx)) state.highlightedSentences.delete(idx);
+            else state.highlightedSentences.add(idx);
+            renderReportSentences();
+          });
+          p.appendChild(btn);
+        }
+
+        dom.reportSentencesBox.appendChild(p);
+      });
+    }
+
+    function validateCurrentReport() {
+      if (state.submitted || !state.currentCase) return;
+      state.submitted = true;
+
+      const c = state.currentCase;
+      const res = evaluateSubmission({
+        caseObj: c,
+        markedIds: state.markedRegions,
+        level: state.level,
+        currentStreak: state.streak,
+      });
+
+      state.streak = res.nextStreak;
+      if (res.exact) state.exactCount++;
+      state.points += res.earned;
+      state.bestStreak = Math.max(state.bestStreak, state.streak);
+      state.accSum += res.caseAcc;
+      state.completedCount++;
+
+      dom.gameStreakText.textContent = `${state.streak}x`;
+      dom.gamePointsText.textContent = state.points.toLocaleString('es-ES');
+
+      if (res.exact) {
+        dom.fbIcon.textContent = '✓';
+        dom.fbIcon.className =
+          'w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shrink-0 bg-emerald-500/20 text-emerald-300 border border-emerald-400/50';
+        dom.fbTitle.textContent = '¡Mapeo Anatómico 100% Exacto!';
+        sfx.perfect();
+      } else if (res.caseAcc >= 60) {
+        dom.fbIcon.textContent = '≈';
+        dom.fbIcon.className =
+          'w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shrink-0 bg-amber-500/20 text-amber-300 border border-amber-400/50';
+        dom.fbTitle.textContent = 'Casi exacto — Revisa las zonas en amarillo/rojo';
+        sfx.partial();
+      } else {
+        dom.fbIcon.textContent = '✕';
+        dom.fbIcon.className =
+          'w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold shrink-0 bg-rose-500/20 text-rose-300 border border-rose-400/50';
+        dom.fbTitle.textContent = 'Discrepancia en el mapeo del informe';
+        sfx.error();
+      }
+
+      dom.fbSub.textContent = `Tu Score: ${res.playerScore}/10 · Real: ${res.trueScore}/10 · Precisión: ${res.caseAcc}% · +${res.earned} pts`;
+
+      const truthNames =
+        res.truthSet.size > 0
+          ? Array.from(res.truthSet)
+              .map((id) => REGION_CATALOG[id]?.shortLabel || id)
+              .join(', ')
+          : 'Ninguno (Normal 10/10)';
+      dom.fbPearl.innerHTML = `
+        <div class="text-xs font-mono-med text-sky-300 mb-1.5"><strong>Territorios reales del informe:</strong> ${truthNames}</div>
+        <div>${c.pearl}</div>
+      `;
+
+      dom.feedbackPanel.classList.remove('hidden');
+      dom.btnValidate.classList.add('hidden');
+      dom.btnNextReport.classList.remove('hidden');
+      dom.correctionLegend.classList.remove('hidden');
+      dom.correctionLegend.classList.add('flex');
+
+      if (state.mode === 'challenge' && state.caseIdx >= state.queue.length - 1) {
+        dom.btnNextReportLabel.textContent = 'VER RESULTADOS FINALES';
+      } else {
+        dom.btnNextReportLabel.textContent = 'SIGUIENTE INFORME';
+      }
+
+      renderReportSentences();
+      updateLiveScoreAndChips();
+      redrawAllSlices();
+    }
+
+    // =============================================================
+    // 8. FLUJO DE PANTALLAS Y CARGA DE INFORMES
+    // =============================================================
+    function showScreen(name) {
+      state.screen = name;
+      document.body.dataset.state = name === 'game' ? 'playing' : name;
+      dom.lobbyScreen.classList.toggle('hidden', name !== 'lobby');
+      dom.gameScreen.classList.toggle('hidden', name !== 'game');
+      dom.gameScreen.classList.toggle('flex', name === 'game');
+      dom.summaryScreen.classList.toggle('hidden', name !== 'summary');
+
+      const inLobby = name === 'lobby';
+      dom.btnBackLobby.classList.toggle('hidden', inLobby);
+      dom.btnBackLobby.classList.toggle('flex', !inLobby);
+    }
+
+    function startSession(mode) {
+      state.mode = mode;
+      state.queue = buildReportQueue(state.scaleFilter, mode);
+      state.caseIdx = 0;
+      state.points = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.exactCount = 0;
+      state.accSum = 0;
+      state.completedCount = 0;
+
+      if (state.level === 'estudiante') {
+        state.showGrid = true;
+        state.showLabels = true;
+        state.grayscaleCT = false;
+      } else if (state.level === 'residente') {
+        state.showGrid = true;
+        state.showLabels = false;
+        state.grayscaleCT = true;
+      } else {
+        state.showGrid = false;
+        state.showLabels = false;
+        state.grayscaleCT = true;
+      }
+      updateViewerToggleButtons();
+
+      showScreen('game');
+      loadReportCase(state.queue[0]);
+    }
+
+    function loadReportCase(caseObj) {
+      state.currentCase = caseObj;
+      state.markedRegions = new Set();
+      state.highlightedSentences = new Set();
+      state.hoveredRegionId = null;
+      state.submitted = false;
+
+      dom.gameCaseCounter.textContent =
+        state.mode === 'challenge'
+          ? `INFORME ${state.caseIdx + 1} / ${state.queue.length}`
+          : `PRÁCTICA #${state.completedCount + 1}`;
+      dom.gameScaleBadge.textContent =
+        caseObj.scale === 'anterior' ? 'ASPECTS (ANTERIOR)' : 'pc-ASPECTS (POSTERIOR)';
+      dom.gameLevelBadge.textContent = state.level.toUpperCase();
+      dom.gameStreakText.textContent = `${state.streak}x`;
+      dom.gamePointsText.textContent = state.points.toLocaleString('es-ES');
+
+      dom.reportStudyId.textContent = `#${caseObj.id}`;
+      dom.reportPatient.textContent = caseObj.patient;
+      dom.reportIndication.textContent = caseObj.indication;
+      dom.reportImpression.textContent = caseObj.impression;
+
+      dom.feedbackPanel.classList.add('hidden');
+      dom.btnValidate.classList.remove('hidden');
+      dom.btnNextReport.classList.add('hidden');
+      dom.correctionLegend.classList.add('hidden');
+      dom.correctionLegend.classList.remove('flex');
+
+      renderReportSentences();
+      updateLiveScoreAndChips();
+      buildSliceCards(caseObj.scale);
+    }
+
+    function goNextReport() {
+      if (state.mode === 'challenge') {
+        if (state.caseIdx >= state.queue.length - 1) {
+          showSummaryScreen();
+          return;
+        }
+        state.caseIdx++;
+        loadReportCase(state.queue[state.caseIdx]);
+      } else {
+        state.caseIdx = (state.caseIdx + 1) % state.queue.length;
+        if (state.caseIdx === 0) state.queue = buildReportQueue(state.scaleFilter, 'free');
+        loadReportCase(state.queue[state.caseIdx]);
+      }
+    }
+
+    function showSummaryScreen() {
+      showScreen('summary');
+      const avgAcc =
+        state.completedCount > 0 ? Math.round(state.accSum / state.completedCount) : 0;
+
+      if (state.points > state.bestScore) {
+        state.bestScore = state.points;
+        localStorage.setItem('aspects_mapper_best', String(state.bestScore));
+        dom.lobbyBestScore.textContent = state.bestScore.toLocaleString('es-ES');
+      }
+
+      const { rank, title, colorClass } = computeRank(
+        avgAcc,
+        state.exactCount,
+        state.completedCount
+      );
+      if (rank === 'S' || rank === 'A') sfx.perfect();
+
+      dom.sumRankLetter.textContent = rank;
+      dom.sumRankLetter.className = `font-mono-med font-black text-7xl drop-shadow-[0_0_24px_rgba(56,189,248,0.45)] leading-none ${colorClass}`;
+      dom.sumRankTitle.textContent = title;
+      dom.sumPoints.textContent = state.points.toLocaleString('es-ES');
+      dom.sumExact.textContent = `${state.exactCount}/${state.completedCount}`;
+      dom.sumAcc.textContent = `${avgAcc}%`;
+      dom.sumBestStreak.textContent = `${state.bestStreak}x`;
+    }
+
+    function updateViewerToggleButtons() {
+      dom.grayBtnTxt.textContent = state.grayscaleCT ? 'TAC: B&N' : 'TAC: Color';
+      dom.btnToggleGray.className = state.grayscaleCT
+        ? 'px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400 text-amber-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95';
+
+      dom.cropBtnTxt.textContent = state.autoCropCT ? 'Recorte: ON' : 'Recorte: OFF';
+      dom.btnToggleCrop.className = state.autoCropCT
+        ? 'px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-400 text-[11px] font-bold flex items-center gap-1 transition active:scale-95';
+
+      dom.gridBtnTxt.textContent = state.showGrid ? 'Guía: ON' : 'Guía: OFF';
+      dom.btnToggleGrid.className = state.showGrid
+        ? 'px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-400 text-[11px] font-bold flex items-center gap-1 transition active:scale-95';
+
+      dom.labelsBtnTxt.textContent = state.showLabels ? 'Etiquetas: ON' : 'Etiquetas: OFF';
+      dom.btnToggleLabels.className = state.showLabels
+        ? 'px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition active:scale-95'
+        : 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-400 text-[11px] font-bold flex items-center gap-1 transition active:scale-95';
+    }
+
+    // =============================================================
+    // 9. EVENT LISTENERS E INICIO
+    // =============================================================
+    function setScaleFilter(scale) {
+      state.scaleFilter = scale;
+      document.querySelectorAll('.scale-opt-btn').forEach((b) => {
+        const active = b.dataset.scale === scale;
+        b.className = `scale-opt-btn py-2.5 px-2 rounded-xl border font-bold text-xs transition ${
+          active
+            ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+            : 'border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white'
+        }`;
+      });
+    }
+
+    const LEVEL_DESCS = {
+      estudiante:
+        '<strong>Estudiante:</strong> Muestra cuadrícula anatómica, etiquetas (C, L, M1–M6) y láminas a color. Ideal para aprender la correspondencia entre el informe y cada corte.',
+      residente:
+        '<strong>Residente (×1.2 pts):</strong> TAC en escala de grises con contornos anatómicos visibles pero sin etiquetas de texto.',
+      especialista:
+        '<strong>Especialista (×1.5 pts):</strong> TAC en escala de grises limpio, sin guía ni etiquetas. ¡Mapeo anatómico puro a partir del informe!',
+    };
+
+    function setLevel(level) {
+      if (!LEVEL_DESCS[level]) return;
+      state.level = level;
+      dom.levelDescText.innerHTML = LEVEL_DESCS[level];
+      document.querySelectorAll('.level-opt-btn').forEach((b) => {
+        const active = b.dataset.level === level;
+        b.className = `level-opt-btn py-2.5 px-2 rounded-xl border font-bold text-xs transition ${
+          active
+            ? 'border-amber-400 bg-amber-500/20 text-amber-200'
+            : 'border-slate-700 bg-slate-900/80 text-slate-400 hover:text-white'
+        }`;
+      });
+    }
+
+    document.querySelectorAll('.scale-opt-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.mark();
+        setScaleFilter(btn.dataset.scale);
+      });
+    });
+
+    document.querySelectorAll('.level-opt-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.mark();
+        setLevel(btn.dataset.level);
+      });
+    });
+
+    dom.btnStartChallenge.addEventListener('click', () => startSession('challenge'));
+    dom.btnStartFree.addEventListener('click', () => startSession('free'));
+    dom.btnBackLobby.addEventListener('click', () => showScreen('lobby'));
+    dom.btnReplayChallenge.addEventListener('click', () => startSession('challenge'));
+    dom.btnReturnMenu.addEventListener('click', () => showScreen('lobby'));
+
+    dom.btnValidate.addEventListener('click', validateCurrentReport);
+    dom.btnNextReport.addEventListener('click', goNextReport);
+
+    dom.btnToggleGray.addEventListener('click', () => {
+      sfx.mark();
+      state.grayscaleCT = !state.grayscaleCT;
+      updateViewerToggleButtons();
+      redrawAllSlices();
+    });
+
+    dom.btnToggleCrop.addEventListener('click', () => {
+      sfx.mark();
+      state.autoCropCT = !state.autoCropCT;
+      updateViewerToggleButtons();
+      redrawAllSlices();
+    });
+
+    dom.btnToggleGrid.addEventListener('click', () => {
+      sfx.mark();
+      state.showGrid = !state.showGrid;
+      updateViewerToggleButtons();
+      redrawAllSlices();
+    });
+
+    dom.btnToggleLabels.addEventListener('click', () => {
+      sfx.mark();
+      state.showLabels = !state.showLabels;
+      updateViewerToggleButtons();
+      redrawAllSlices();
+    });
+
+    dom.btnClearMarks.addEventListener('click', () => {
+      if (state.submitted) return;
+      sfx.unmark();
+      state.markedRegions.clear();
+      updateLiveScoreAndChips();
+      redrawAllSlices();
+    });
+
+    // Modal Guía Anatómica
+    dom.btnOpenRef.addEventListener('click', () => dom.refModal.classList.remove('hidden'));
+    dom.btnCloseRef.addEventListener('click', () => dom.refModal.classList.add('hidden'));
+    dom.btnCloseRefBottom.addEventListener('click', () => dom.refModal.classList.add('hidden'));
+    dom.refModal.addEventListener('click', (e) => {
+      if (e.target === dom.refModal) dom.refModal.classList.add('hidden');
+    });
+
+    // Modal Gestor de Imágenes TAC
+    const openImgMgr = () => {
+      renderImageManagerSlots();
+      dom.imgMgrModal.classList.remove('hidden');
+    };
+    dom.btnOpenImgMgr.addEventListener('click', openImgMgr);
+    dom.btnLobbyManageImgs.addEventListener('click', openImgMgr);
+    dom.btnCloseImgMgr.addEventListener('click', () => dom.imgMgrModal.classList.add('hidden'));
+    dom.btnCloseImgMgrBottom.addEventListener('click', () => dom.imgMgrModal.classList.add('hidden'));
+    dom.imgMgrModal.addEventListener('click', (e) => {
+      if (e.target === dom.imgMgrModal) dom.imgMgrModal.classList.add('hidden');
+    });
+
+    dom.lobbyMultiImgInput.addEventListener('change', async (e) => {
+      await handleMultiImageFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    dom.modalMultiImgInput.addEventListener('change', async (e) => {
+      await handleMultiImageFiles(e.target.files);
+      e.target.value = '';
+    });
+
+    dom.multiDropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dom.multiDropZone.classList.add('border-sky-300', 'bg-sky-950/40');
+    });
+    dom.multiDropZone.addEventListener('dragleave', () => {
+      dom.multiDropZone.classList.remove('border-sky-300', 'bg-sky-950/40');
+    });
+    dom.multiDropZone.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dom.multiDropZone.classList.remove('border-sky-300', 'bg-sky-950/40');
+      await handleMultiImageFiles(e.dataTransfer.files);
+    });
+
+    dom.btnResetAllImgs.addEventListener('click', async () => {
+      await ctImageDB.clearAll();
+      Object.keys(loadedCTImages).forEach((k) => {
+        if (loadedCTImages[k]?.source === 'file' && loadedCTImages[k]?.url) {
+          try { URL.revokeObjectURL(loadedCTImages[k].url); } catch { /* ignore */ }
+        }
+        delete loadedCTImages[k];
+      });
+      sfx.unmark();
+      await initCTImages();
+      showToast('Se restauraron las 5 imágenes originales de TAC.', 'info');
+    });
+
+    dom.btnAudio.addEventListener('click', () => {
+      sfx.muted = !sfx.muted;
+      dom.audioIconOn.classList.toggle('hidden', sfx.muted);
+      dom.audioIconOff.classList.toggle('hidden', !sfx.muted);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        dom.refModal.classList.add('hidden');
+        dom.imgMgrModal.classList.add('hidden');
+      }
+    });
+
+    // Arranque inicial (con soporte ?autostart=1&scale=...&level=...)
+    async function bootstrap() {
+      dom.lobbyBestScore.textContent = state.bestScore.toLocaleString('es-ES');
+      const params = new URLSearchParams(window.location.search);
+      const scaleParam = (params.get('scale') || '').toUpperCase();
+      if (['MIXED', 'ANTERIOR', 'POSTERIOR'].includes(scaleParam)) {
+        setScaleFilter(scaleParam);
+      }
+      const levelParam = (params.get('level') || '').toLowerCase();
+      if (['estudiante', 'residente', 'especialista'].includes(levelParam)) {
+        setLevel(levelParam);
+      }
+
+      showScreen('lobby');
+      await initCTImages();
+
+      if (params.get('autostart') === '1') {
+        startSession('challenge');
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

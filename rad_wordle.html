@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rad-Wordle: Anatomía en 5 Letras | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #070b14;
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    @keyframes popIn {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+    .tile-pop { animation: popIn 0.14s ease-out; }
+    @keyframes flipReveal {
+      0% { transform: rotateX(0deg); }
+      48% { transform: rotateX(88deg); }
+      100% { transform: rotateX(0deg); }
+    }
+    .tile-flip { animation: flipReveal 0.36s ease-in-out forwards; }
+    @keyframes shakeRow {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .row-shake { animation: shakeRow 0.28s ease-in-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .tile-pop, .tile-flip, .row-shake { animation: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#070b14] text-slate-100 select-none">
+
+  <!-- Top Bar -->
+  <header class="w-full border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <span class="text-base sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+        Rad-Wordle
+      </span>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="soundToggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition whitespace-nowrap shrink-0">
+          <span id="soundLabel">Sonido: On</span>
+        </button>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition whitespace-nowrap shrink-0">
+          Hub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Board -->
+  <main class="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-5 sm:py-7 flex flex-col items-center justify-center">
+
+    <!-- Header & Stats Strip (unboxed text) -->
+    <div class="w-full flex flex-wrap items-end justify-between gap-3 mb-4 pb-3 border-b border-slate-800/80">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Anatomía y Radiología en 5 Letras</h1>
+        <p class="text-xs text-slate-400 mt-0.5">6 intentos · Verde = posición exacta · Amarillo = otra posición</p>
+      </div>
+      <div class="flex items-center gap-3 text-xs text-slate-400">
+        <span>Aciertos <strong id="statWins" class="mono text-emerald-400">0</strong></span>
+        <span aria-hidden="true">·</span>
+        <span>Racha <strong id="statStreak" class="mono text-amber-400">0</strong></span>
+        <span aria-hidden="true">·</span>
+        <span>Mejor <strong id="statBest" class="mono text-cyan-400">0</strong></span>
+      </div>
+    </div>
+
+    <!-- Clue Bar -->
+    <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-4 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+      <div class="text-slate-300">
+        <span class="text-slate-400">Área:</span> <strong id="wdArea" class="text-cyan-300">Cardiovascular</strong>
+        <span id="wdClueText" class="hidden text-slate-300 ml-2"></span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="btnToggleClue" type="button" class="text-amber-300 hover:text-amber-200 font-semibold underline underline-offset-4 transition whitespace-nowrap">
+          Ver pista
+        </button>
+        <button id="btnNewWord" type="button" class="text-slate-400 hover:text-white font-semibold underline underline-offset-4 transition whitespace-nowrap">
+          Cambiar palabra
+        </button>
+      </div>
+    </div>
+
+    <!-- 6x5 Wordle Grid -->
+    <div id="wdGrid" class="grid grid-rows-6 gap-2 p-3 sm:p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-2xl mb-4"></div>
+
+    <!-- Feedback / Result Banner -->
+    <div id="wdResultBar" class="w-full min-h-[52px] mb-4 px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <p id="wdFeedback" class="text-xs sm:text-sm text-slate-300">Escribe una palabra de 5 letras y pulsa Enter.</p>
+      <button id="btnNextWord" type="button" class="hidden shrink-0 py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition whitespace-nowrap">
+        Siguiente palabra →
+      </button>
+    </div>
+
+    <!-- On-screen QWERTY Keyboard -->
+    <div id="wdKeyboard" class="w-full max-w-lg flex flex-col gap-1.5 items-center"></div>
+
+  </main>
+
+  <script>
+    (() => {
+      // =====================================================================
+      // VERIFIED 5-LETTER SPANISH ANATOMY & RADIOLOGY WORDS (18 words)
+      // =====================================================================
+      const WORDS = [
+        { word: "AORTA", area: "Cardiovascular", clue: "Arteria principal que nace del ventrículo izquierdo.", def: "Gran arteria elástica principal del cuerpo, origen de la circulación sistémica." },
+        { word: "FEMUR", area: "Musculoesquelético", clue: "Hueso más largo del cuerpo, clave en radiografía de cadera.", def: "Hueso largo del muslo cuya fractura de cuello es clásica en adultos mayores." },
+        { word: "RADIO", area: "Musculoesquelético", clue: "Hueso lateral del antebrazo afectado en la fractura de Colles.", def: "Hueso lateral del antebrazo; su metáfisis distal es la fractura más frecuente de muñeca." },
+        { word: "COLON", area: "Abdomen", clue: "Intestino grueso evaluable en colonografía por TAC.", def: "Segmento del tubo digestivo con haustras, evaluable en enema baritado y TAC." },
+        { word: "CALIZ", area: "Urorradiología", clue: "Estructura del sistema colector renal visible en Uro-TAC.", def: "Cavidad renal en forma de copa que recoge la orina desde las papilas hacia la pelvis renal." },
+        { word: "HILIO", area: "Tórax", clue: "Región medial pulmonar por donde ingresan bronquios y vasos.", def: "Zona anatómica de entrada y salida de vasos pulmonares, bronquios principales y ganglios." },
+        { word: "TIBIA", area: "Musculoesquelético", clue: "Hueso medial de la pierna que soporta la mayor carga axial.", def: "Hueso principal de la pierna articulado con el fémur arriba y el astrágalo abajo." },
+        { word: "SACRO", area: "Columna", clue: "Hueso triangular formado por cinco vértebras fusionadas.", def: "Base ósea de la columna vertebral articulada con ambos huesos ilíacos." },
+        { word: "PUBIS", area: "Pelvis", clue: "Porción anterior del hueso coxal unida por una sínfisis.", def: "Hueso anterior de la pelvis evaluado en trauma pélvico y pubalgia por RM." },
+        { word: "ILION", area: "Pelvis", clue: "Porción superior y más amplia del hueso coxal.", def: "Hueso en abanico de la pelvis que forma la cresta ilíaca y parte del acetábulo." },
+        { word: "CLIVO", area: "Neurorradiología", clue: "Pendiente ósea de la base craneal anterior al tronco encefálico.", def: "Superficie ósea esfeno-occipital clave en el estudio de cordomas por RM." },
+        { word: "SURCO", area: "Neurorradiología", clue: "Hendidura cortical cerebral que separa dos circunvoluciones.", def: "Pliegue cortical lleno de LCR; su borramiento sugiere edema cerebral o hemorragia." },
+        { word: "BULBO", area: "Neurorradiología", clue: "Porción inferior del tronco encefálico que continúa con la médula.", def: "Médula oblongada ubicada en la fosa posterior, evaluable con precisión en RM." },
+        { word: "TORAX", area: "Tórax", clue: "Región anatómica evaluada en la radiografía más solicitada del hospital.", def: "Cavidad delimitada por la parrilla costal que aloja pulmones, corazón y mediastino." },
+        { word: "ATRIO", area: "Cardiovascular", clue: "Cavidad cardíaca superior receptora de retorno venoso.", def: "Aurícula cardíaca derecha o izquierda, evaluable en angio-TAC y cardio-RM." },
+        { word: "AXIAL", area: "Física de Imagen", clue: "Plano anatómico transversal base de la tomografía computarizada.", def: "Corte perpendicular al eje longitudinal del cuerpo que divide en superior e inferior." },
+        { word: "RENAL", area: "Urorradiología", clue: "Adjetivo anatómico referido al órgano retroperitoneal filtrador.", def: "Relativo al riñón (arteria renal, parénquima renal, quiste renal)." },
+        { word: "NASAL", area: "Cabeza y Cuello", clue: "Relativo a los huesos propios o cavidad respiratoria facial.", def: "Estructura facial evaluada en radiografía de huesos propios y TAC de cavidades paranasales." }
+      ];
+
+      // =====================================================================
+      // SOUND ENGINE
+      // =====================================================================
+      let audioCtx = null;
+      let soundOn = true;
+
+      function tone(freq, dur = 0.06, type = 'sine', vol = 0.1, delay = 0) {
+        if (!soundOn) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      const sfx = {
+        key: () => tone(520, 0.03, 'triangle', 0.06),
+        del: () => tone(360, 0.03, 'triangle', 0.05),
+        invalid: () => tone(190, 0.12, 'sawtooth', 0.1),
+        win: () => { tone(523, 0.08, 'triangle', 0.14, 0); tone(659, 0.09, 'triangle', 0.14, 0.07); tone(784, 0.16, 'triangle', 0.15, 0.15); },
+        lose: () => { tone(220, 0.14, 'sawtooth', 0.12, 0); tone(160, 0.22, 'sawtooth', 0.12, 0.1); }
+      };
+
+      // =====================================================================
+      // STATS & STATE
+      // =====================================================================
+      const STATS_KEY = 'radplay_radwordle_stats_v1';
+      function loadStats() {
+        try { return JSON.parse(localStorage.getItem(STATS_KEY)) || { wins: 0, streak: 0, best: 0 }; }
+        catch { return { wins: 0, streak: 0, best: 0 }; }
+      }
+      function saveStats(st) {
+        try { localStorage.setItem(STATS_KEY, JSON.stringify(st)); } catch {}
+      }
+
+      let stats = loadStats();
+      let wordOrder = [];
+      let orderPos = 0;
+      let currentTarget = WORDS[0];
+      let row = 0;
+      let col = 0;
+      let board = [];
+      let active = true;
+      let keyStates = {}; // letter -> 'exact' | 'present' | 'absent'
+
+      const wdGrid = document.getElementById('wdGrid');
+      const wdKeyboard = document.getElementById('wdKeyboard');
+      const wdFeedback = document.getElementById('wdFeedback');
+      const wdResultBar = document.getElementById('wdResultBar');
+      const wdArea = document.getElementById('wdArea');
+      const wdClueText = document.getElementById('wdClueText');
+      const btnToggleClue = document.getElementById('btnToggleClue');
+      const btnNextWord = document.getElementById('btnNextWord');
+
+      function updateStatsUI() {
+        document.getElementById('statWins').textContent = stats.wins;
+        document.getElementById('statStreak').textContent = stats.streak;
+        document.getElementById('statBest').textContent = stats.best;
+      }
+
+      function refillOrder() {
+        wordOrder = WORDS.map((_, i) => i);
+        for (let i = wordOrder.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [wordOrder[i], wordOrder[j]] = [wordOrder[j], wordOrder[i]];
+        }
+        orderPos = 0;
+      }
+
+      function initWord() {
+        if (wordOrder.length === 0 || orderPos >= wordOrder.length) refillOrder();
+        currentTarget = WORDS[wordOrder[orderPos++]];
+        row = 0;
+        col = 0;
+        active = true;
+        keyStates = {};
+        board = Array.from({ length: 6 }, () => Array(5).fill(''));
+
+        wdArea.textContent = currentTarget.area;
+        wdClueText.textContent = `· ${currentTarget.clue}`;
+        wdClueText.classList.add('hidden');
+        btnToggleClue.textContent = 'Ver pista';
+        btnNextWord.classList.add('hidden');
+        wdResultBar.className = 'w-full min-h-[52px] mb-4 px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+        wdFeedback.textContent = 'Escribe una palabra de 5 letras y pulsa Enter.';
+
+        renderGrid();
+        renderKeyboard();
+      }
+
+      function renderGrid() {
+        wdGrid.innerHTML = '';
+        for (let r = 0; r < 6; r++) {
+          const rowEl = document.createElement('div');
+          rowEl.id = `wdRow_${r}`;
+          rowEl.className = 'grid grid-cols-5 gap-2';
+          for (let c = 0; c < 5; c++) {
+            const tile = document.createElement('div');
+            tile.id = `wdTile_${r}_${c}`;
+            tile.className = 'mono w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-slate-700/90 bg-slate-950 flex items-center justify-center font-extrabold text-xl sm:text-2xl text-white transition-colors';
+            tile.textContent = board[r][c];
+            rowEl.appendChild(tile);
+          }
+          wdGrid.appendChild(rowEl);
+        }
+      }
+
+      function renderKeyboard() {
+        wdKeyboard.innerHTML = '';
+        const rows = [
+          'QWERTYUIOP'.split(''),
+          'ASDFGHJKLÑ'.split(''),
+          ['ENTER', ...'ZXCVBNM'.split(''), '⌫']
+        ];
+        rows.forEach(keys => {
+          const rDiv = document.createElement('div');
+          rDiv.className = 'flex gap-1.5 justify-center w-full';
+          keys.forEach(k => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = `wdKey_${k}`;
+            const isAction = k === 'ENTER' || k === '⌫';
+            const st = keyStates[k];
+            let colorCls = isAction
+              ? 'bg-slate-700 hover:bg-slate-600 text-cyan-200 px-2.5 sm:px-3.5'
+              : 'bg-slate-800 hover:bg-slate-700 text-white w-8 sm:w-10';
+            if (st === 'exact') colorCls = 'bg-emerald-600 text-white w-8 sm:w-10';
+            else if (st === 'present') colorCls = 'bg-amber-600 text-white w-8 sm:w-10';
+            else if (st === 'absent') colorCls = 'bg-slate-900 text-slate-500 border border-slate-800 w-8 sm:w-10';
+
+            btn.className = `mono h-11 rounded-lg font-bold text-xs sm:text-sm transition active:scale-95 flex items-center justify-center ${colorCls}`;
+            btn.textContent = k;
+            btn.addEventListener('click', () => handleInput(k));
+            rDiv.appendChild(btn);
+          });
+          wdKeyboard.appendChild(rDiv);
+        });
+      }
+
+      // Accurate Wordle evaluation handling duplicate letters cleanly
+      function evaluateGuess(guess, secret) {
+        const result = Array(5).fill('absent');
+        const remaining = {};
+        for (let i = 0; i < 5; i++) {
+          if (guess[i] === secret[i]) {
+            result[i] = 'exact';
+          } else {
+            remaining[secret[i]] = (remaining[secret[i]] || 0) + 1;
+          }
+        }
+        for (let i = 0; i < 5; i++) {
+          if (result[i] === 'exact') continue;
+          const ch = guess[i];
+          if (remaining[ch] > 0) {
+            result[i] = 'present';
+            remaining[ch]--;
+          }
+        }
+        return result;
+      }
+
+      function handleInput(k) {
+        if (!active) return;
+        if (k === '⌫' || k === 'BACKSPACE') {
+          if (col > 0) {
+            col--;
+            board[row][col] = '';
+            const tile = document.getElementById(`wdTile_${row}_${col}`);
+            tile.textContent = '';
+            tile.classList.remove('border-slate-500');
+            sfx.del();
+          }
+          return;
+        }
+        if (k === 'ENTER') {
+          if (col < 5) {
+            sfx.invalid();
+            const rowEl = document.getElementById(`wdRow_${row}`);
+            rowEl.classList.remove('row-shake');
+            void rowEl.offsetWidth;
+            rowEl.classList.add('row-shake');
+            wdFeedback.textContent = 'Completa las 5 letras antes de enviar.';
+            return;
+          }
+          submitRow();
+          return;
+        }
+        if (/^[A-ZÑ]$/.test(k) && col < 5) {
+          board[row][col] = k;
+          const tile = document.getElementById(`wdTile_${row}_${col}`);
+          tile.textContent = k;
+          tile.classList.add('border-slate-500', 'tile-pop');
+          setTimeout(() => tile.classList.remove('tile-pop'), 150);
+          col++;
+          sfx.key();
+        }
+      }
+
+      function submitRow() {
+        const guess = board[row].join('');
+        const secret = currentTarget.word;
+        const evals = evaluateGuess(guess, secret);
+        const rank = { absent: 1, present: 2, exact: 3 };
+
+        evals.forEach((st, i) => {
+          const tile = document.getElementById(`wdTile_${row}_${i}`);
+          const ch = guess[i];
+          if (!keyStates[ch] || rank[st] > rank[keyStates[ch]]) {
+            keyStates[ch] = st;
+          }
+          setTimeout(() => {
+            tile.classList.add('tile-flip');
+            tile.classList.remove('bg-slate-950', 'border-slate-700/90', 'border-slate-500');
+            if (st === 'exact') tile.classList.add('bg-emerald-600', 'border-emerald-500', 'text-white');
+            else if (st === 'present') tile.classList.add('bg-amber-600', 'border-amber-500', 'text-white');
+            else tile.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-400');
+          }, i * 70);
+        });
+
+        setTimeout(() => {
+          renderKeyboard();
+          if (guess === secret) {
+            active = false;
+            stats.wins++;
+            stats.streak++;
+            stats.best = Math.max(stats.best, stats.streak);
+            saveStats(stats);
+            updateStatsUI();
+            sfx.win();
+            wdResultBar.className = 'w-full min-h-[52px] mb-4 px-4 py-2.5 rounded-xl border border-emerald-500/60 bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+            wdFeedback.innerHTML = `<strong class="text-emerald-300">${currentTarget.word}:</strong> ${currentTarget.def}`;
+            btnNextWord.classList.remove('hidden');
+          } else {
+            row++;
+            col = 0;
+            if (row >= 6) {
+              active = false;
+              stats.streak = 0;
+              saveStats(stats);
+              updateStatsUI();
+              sfx.lose();
+              wdResultBar.className = 'w-full min-h-[52px] mb-4 px-4 py-2.5 rounded-xl border border-rose-500/60 bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+              wdFeedback.innerHTML = `<strong class="text-rose-300">Era ${currentTarget.word}:</strong> ${currentTarget.def}`;
+              btnNextWord.classList.remove('hidden');
+            } else {
+              wdFeedback.textContent = `Intento ${row + 1} de 6 · Sigue probando.`;
+            }
+          }
+        }, 380);
+      }
+
+      // Bindings
+      btnToggleClue.addEventListener('click', () => {
+        sfx.key();
+        const hidden = wdClueText.classList.toggle('hidden');
+        btnToggleClue.textContent = hidden ? 'Ver pista' : 'Ocultar pista';
+      });
+      document.getElementById('btnNewWord').addEventListener('click', () => { sfx.key(); initWord(); });
+      btnNextWord.addEventListener('click', () => { sfx.key(); initWord(); });
+
+      document.getElementById('soundToggle').addEventListener('click', () => {
+        soundOn = !soundOn;
+        document.getElementById('soundLabel').textContent = soundOn ? 'Sonido: On' : 'Sonido: Off';
+        if (soundOn) sfx.key();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = e.key.toUpperCase();
+        if (!active && k === 'ENTER') {
+          e.preventDefault();
+          initWord();
+          return;
+        }
+        if (k === 'ENTER' || k === 'BACKSPACE' || /^[A-ZÑ]$/.test(k)) {
+          e.preventDefault();
+          handleInput(k);
+        }
+      });
+
+      updateStatsUI();
+      initWord();
+    })();
+  </script>
+</body>
+</html>

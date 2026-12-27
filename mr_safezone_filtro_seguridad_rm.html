@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MR SafeZone: Filtro de Seguridad RM (Zonas I a IV) | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      touch-action: none;
+    }
+    .overcooked-badge {
+      transform: skewX(-5deg);
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.6), 0 10px 20px rgba(0, 0, 0, 0.4);
+    }
+    .overcooked-badge > * {
+      transform: skewX(5deg);
+    }
+    .ticket-card {
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+    .touch-btn {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .touch-btn:active {
+      transform: scale(0.92);
+    }
+    @keyframes pulseDanger {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8); }
+      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+    .danger-pulse {
+      animation: pulseDanger 0.9s infinite;
+    }
+    @keyframes alarmVignette {
+      0%, 100% { box-shadow: inset 0 0 30px rgba(239, 68, 68, 0); }
+      50% { box-shadow: inset 0 0 100px rgba(239, 68, 68, 0.65); }
+    }
+    .vignette-flash {
+      animation: alarmVignette 0.55s ease-in-out 3;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950">
+
+  <!-- Main Game Viewport -->
+  <div id="game-wrapper" class="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center bg-slate-950">
+    <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+    <!-- Red Vignette Overlay for FMD / Projectile / Unsafe Alarms -->
+    <div id="alert-vignette" class="pointer-events-none absolute inset-0 z-10"></div>
+
+    <!-- TOP-LEFT: Active Patient Tickets -->
+    <div id="tickets-bar" class="pointer-events-none absolute top-2 left-2 right-44 sm:right-56 flex flex-wrap gap-1.5 items-start z-20"></div>
+
+    <!-- TOP-RIGHT: Utility Buttons -->
+    <div class="absolute top-2 right-2 flex items-center gap-1.5 z-30">
+      <a href="index.html" title="Volver al Hub de Rad-Play" class="h-9 px-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-100 text-xs font-extrabold shadow-lg border border-slate-600/70 flex items-center gap-1 transition">
+        <span>🏠</span><span class="hidden sm:inline">Hub</span>
+      </a>
+      <button id="btn-mute" title="Silenciar / Activar sonido" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-sm font-bold shadow-lg border border-slate-600/70 flex items-center justify-center transition">
+        🔊
+      </button>
+      <button id="btn-help" title="Guía ACR y Controles" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-sm font-extrabold shadow-lg border border-slate-600/70 flex items-center justify-center transition">
+        ?
+      </button>
+      <button id="btn-pause" title="Pausa (P)" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-sm font-extrabold shadow-lg border border-slate-600/70 flex items-center justify-center transition">
+        ⏸
+      </button>
+    </div>
+
+    <!-- CENTER-TOP: Toast / FMD / Intruder Alert -->
+    <div id="toast-box" class="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 transition-all duration-200 opacity-0 scale-95 max-w-[92vw]">
+      <div id="toast-inner" class="px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold shadow-2xl border-2 text-center bg-slate-900/95 text-white border-amber-400"></div>
+    </div>
+
+    <!-- BOTTOM-LEFT: Score + Streak + Safety Index + Escorted Patient Card -->
+    <div class="pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-end gap-2">
+      <div class="overcooked-badge bg-gradient-to-b from-indigo-600 to-blue-800 border-2 border-indigo-300/75 rounded-xl px-3 py-1.5 min-w-[126px]">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-[9px] font-bold uppercase tracking-wider text-indigo-100">Puntos</span>
+          <span id="hud-shift-name" class="text-[9px] font-extrabold text-amber-200">Turno 1</span>
+        </div>
+        <div id="hud-score" class="text-xl sm:text-2xl font-black leading-none text-white drop-shadow">0</div>
+        <div class="mt-1 flex items-center gap-1.5">
+          <span id="hud-streak" class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black">RACHA x1</span>
+          <span id="hud-safety" class="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/60 text-emerald-200 text-[9px] font-black">SEG 100%</span>
+        </div>
+      </div>
+
+      <!-- Escorted Patient Card -->
+      <div id="escort-card" class="hidden sm:block bg-slate-950/95 border-2 border-sky-400/70 rounded-xl px-2.5 py-1.5 shadow-2xl w-52">
+        <div class="flex items-center justify-between gap-1 text-[9px] font-extrabold uppercase tracking-wider">
+          <span id="escort-exam" class="text-sky-300 truncate">SIN PACIENTE</span>
+          <span id="escort-acr" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">❓</span>
+        </div>
+        <div id="escort-finding" class="text-[11px] font-bold text-white truncate mt-0.5">Acércate a Zona I</div>
+        <div id="escort-next" class="text-[10px] font-extrabold text-amber-300 truncate mt-0.5">▶ Tomar paciente en espera</div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-RIGHT: Timer & Dash -->
+    <div class="pointer-events-none absolute bottom-2.5 right-2.5 z-20 flex items-end gap-2">
+      <div class="hidden sm:flex flex-col items-end bg-slate-900/90 border border-slate-600/80 rounded-xl px-2.5 py-1.5 shadow-lg">
+        <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-300">Dash (Shift)</span>
+        <div class="mt-1 w-14 h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-dash-bar" class="h-full bg-sky-400 transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+      <div class="overcooked-badge bg-gradient-to-b from-indigo-600 to-blue-800 border-2 border-indigo-300/75 rounded-xl px-3.5 py-1.5 min-w-[106px]">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-indigo-100 text-right">Turno</div>
+        <div id="hud-timer" class="text-xl sm:text-2xl font-black leading-none text-white text-right tabular-nums drop-shadow">02:30</div>
+        <div class="mt-1 w-full h-1.5 bg-slate-900/60 rounded-full overflow-hidden">
+          <div id="hud-timer-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ON-SCREEN TOUCH / MOUSE CONTROLS -->
+    <div id="touch-controls" class="absolute bottom-20 left-2.5 right-2.5 flex items-end justify-between pointer-events-none z-20 sm:bottom-2.5 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto sm:justify-center">
+      <!-- Mobile D-Pad -->
+      <div id="dpad-cluster" class="pointer-events-auto grid grid-cols-3 gap-1 w-28 h-28 sm:hidden opacity-90">
+        <div></div>
+        <button data-dir="up" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">▲</button>
+        <div></div>
+        <button data-dir="left" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">◀</button>
+        <div class="rounded-lg bg-slate-900/50 border border-slate-700/50"></div>
+        <button data-dir="right" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">▶</button>
+        <div></div>
+        <button data-dir="down" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">▼</button>
+        <div></div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="pointer-events-auto flex items-center gap-1.5 bg-slate-900/85 backdrop-blur px-2 py-1.5 rounded-2xl border border-slate-600/60 shadow-xl">
+        <button id="btn-act-space" class="touch-btn px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>📋 Acción/Filtro</span>
+          <span class="text-[8px] font-bold opacity-80">ESPACIO</span>
+        </button>
+        <button id="btn-act-e" class="touch-btn px-2.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>✋ Alto/Soltar</span>
+          <span class="text-[8px] font-bold opacity-90">TECLA E</span>
+        </button>
+        <button id="btn-act-dash" class="touch-btn px-2.5 py-1.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>⚡ Dash</span>
+          <span class="text-[8px] font-bold opacity-80">SHIFT</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- START / SHIFT SELECT MODAL -->
+    <div id="modal-start" class="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+      <div class="bg-slate-900 border-2 border-indigo-400/50 rounded-3xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl my-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[11px] font-extrabold tracking-wider uppercase border border-purple-400/40">Estándar ACR de Seguridad en Resonancia Magnética</span>
+            <h1 class="text-2xl sm:text-3xl font-black text-white mt-1 tracking-tight">MR SafeZone: Filtro de Seguridad RM</h1>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <div class="text-3xl sm:text-4xl">🧲🛡️🚨</div>
+            <a href="index.html" title="Volver al Hub de Rad-Play" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-extrabold border border-slate-600 flex items-center gap-1 transition">
+              <span>🏠</span><span>Hub</span>
+            </a>
+          </div>
+        </div>
+
+        <p class="text-slate-300 text-xs sm:text-sm mb-3 leading-relaxed">
+          Eres el <strong>Tecnólogo Médico</strong> a cargo del Filtro de Seguridad (Zonas I a IV). Evalúa pacientes en <strong>Encuesta</strong>, retira metales en <strong>Locker</strong>, valida implantes en <strong>Check Condicional</strong>, deriva casos <strong>MR Unsafe</strong> y bloquea intrusos ferromagnéticos antes de que crucen la <strong>Línea de 5 Gauss</strong>.
+        </p>
+
+        <!-- ACR Classification & Intruders -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3.5">
+          <div class="rounded-2xl bg-slate-800/90 border border-emerald-500/40 p-2.5">
+            <div class="text-xs font-black text-emerald-300 mb-1">🟩 MR Safe / 🟨 Conditional</div>
+            <p class="text-[11px] text-slate-200 leading-snug">
+              <strong>1. Encuesta:</strong> Revela metales e implantes.<br/>
+              <strong>2. Locker:</strong> Retira llaves, celular, parches.<br/>
+              <strong>3. Check Cond.:</strong> Valida 1.5T/3.0T y SAR.<br/>
+              <strong>4. Zona IV:</strong> Ingresa a la Camilla RM.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-slate-800/90 border border-rose-500/50 p-2.5">
+            <div class="text-xs font-black text-rose-300 mb-1">🟥 MR Unsafe (Prohibido)</div>
+            <p class="text-[11px] text-slate-200 leading-snug">
+              Cuerpo extraño ocular metálico, clip antiguo, esquirla o marcapasos no condicional.<br/>
+              <strong>¡NUNCA</strong> los metas a Zona IV! Llévalos a <strong>Derivar a TAC</strong> en Zona I (+180 pts).
+            </p>
+          </div>
+          <div class="rounded-2xl bg-slate-800/90 border border-amber-400/50 p-2.5">
+            <div class="text-xs font-black text-amber-300 mb-1">🚨 Intrusos y Efecto Proyectil</div>
+            <p class="text-[11px] text-slate-200 leading-snug">
+              Aseo (🧹), balón O₂ (🧯) y familiares (♿) intentarán cruzar el <strong>Arco FMD</strong>.<br/>
+              Pulsa <strong>E</strong> cerca de ellos para detenerlos (+120 pts) antes de la <strong>Línea 5 Gauss</strong>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Shift Selection -->
+        <div class="mb-3.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Selecciona el Turno de Resonancia</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="shift-selector">
+            <button data-shift="0" class="shift-opt rounded-xl p-2.5 border-2 border-indigo-400 bg-indigo-500/20 text-left transition">
+              <div class="text-xs font-black text-white">Turno 1 • Resonador 1.5T</div>
+              <div class="text-[10px] text-sky-200 font-bold">Flujo Base • 2:30</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Mayoría Safe/Metales, 1 intruso ocasional.</div>
+            </button>
+            <button data-shift="1" class="shift-opt rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/80 hover:border-slate-500 text-left transition">
+              <div class="text-xs font-black text-white">Turno 2 • Resonador 3.0T</div>
+              <div class="text-[10px] text-amber-300 font-bold">Alta Complejidad • 3:00</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Más Condicionales y Unsafe, intrusos frecuentes.</div>
+            </button>
+            <button data-shift="2" class="shift-opt rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/80 hover:border-slate-500 text-left transition">
+              <div class="text-xs font-black text-white">Turno 3 • Urgencia 3.0T</div>
+              <div class="text-[10px] text-rose-300 font-bold">Caos Clínico • 3:00</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Parches metálicos, esquirlas e intrusos simultáneos.</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Controls strip -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 bg-slate-800/75 rounded-xl px-3 py-2 mb-3.5 border border-slate-700">
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">WASD / ↑↓←→</kbd> Mover</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">Espacio</kbd> Escoltar / Procesar / Ingresar</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">E</kbd> ¡ALTO! Intruso / Soltar Paciente</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">Shift</kbd> Dash</span>
+        </div>
+
+        <button id="btn-start-game" class="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-sky-500 hover:from-indigo-400 hover:to-sky-400 text-white font-black text-base shadow-xl transition active:scale-[0.99]">
+          ¡INICIAR FILTRO DE SEGURIDAD RM!
+        </button>
+      </div>
+    </div>
+
+    <!-- PAUSE / HELP MODAL -->
+    <div id="modal-pause" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border-2 border-slate-600 rounded-3xl max-w-md w-full p-5 shadow-2xl">
+        <h2 id="pause-title" class="text-xl font-black text-white mb-2">Turno en Pausa</h2>
+        <div class="space-y-2 text-xs text-slate-300 mb-5 leading-relaxed">
+          <p><strong>1. Sigue el brillo dorado:</strong> Al escoltar un paciente, la siguiente estación que necesita parpadea en amarillo.</p>
+          <p><strong>2. Estaciones de Zona II:</strong> <strong>📋 Encuesta</strong> (revela estado), <strong>👕 Locker</strong> (retira metales) y <strong>⚙️ Check Condicional</strong> (valida implantes amarillos).</p>
+          <p><strong>3. Pacientes 🟥 MR Unsafe:</strong> Llévalos a <strong>🚫 Derivar a TAC</strong> (esquina inferior izquierda en Zona I). Nunca los ingreses a Zona IV.</p>
+          <p><strong>4. Intrusos ferromagnéticos:</strong> Pulsa <kbd class="px-1 rounded bg-slate-700 text-white">E</kbd> cerca de ellos para detenerlos. Si llevas un paciente, pulsa <kbd class="px-1 rounded bg-slate-700 text-white">E</kbd> para soltarlo temporalmente y correr con <kbd class="px-1 rounded bg-slate-700 text-white">Shift</kbd>.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-resume" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">Continuar</button>
+          <button id="btn-restart-from-pause" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">Reiniciar</button>
+          <button id="btn-menu-from-pause" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-slate-600">Menú</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- END OF SHIFT CLINICAL AUDIT MODAL -->
+    <div id="modal-end" class="hidden absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-slate-900 border-2 border-amber-400/70 rounded-3xl max-w-lg w-full p-5 shadow-2xl text-center my-auto">
+        <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">Auditoría Clínica ACR • Fin de Turno</div>
+        <h2 id="end-title" class="text-xl font-black text-white mt-0.5">Turno Completado</h2>
+        <div id="end-stars" class="text-4xl my-2 tracking-widest">⭐⭐⭐</div>
+
+        <div class="grid grid-cols-3 gap-2 my-3 text-left">
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Puntaje Final</div>
+            <div id="end-score" class="text-xl font-black text-sky-300">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Seguridad ACR</div>
+            <div id="end-safety" class="text-xl font-black text-emerald-400">100%</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Escaneos Seguros</div>
+            <div id="end-scanned" class="text-xl font-black text-white">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">MR Unsafe Deriv.</div>
+            <div id="end-unsafe" class="text-xl font-black text-amber-300">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Proyectiles Evit.</div>
+            <div id="end-intercepts" class="text-xl font-black text-indigo-300">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Incidentes Crít.</div>
+            <div id="end-incidents" class="text-xl font-black text-rose-400">0</div>
+          </div>
+        </div>
+
+        <!-- Dynamic Clinical Recommendation -->
+        <div class="bg-slate-800/80 border border-indigo-400/40 rounded-2xl p-3 text-left mb-4">
+          <div class="text-[10px] font-black uppercase tracking-wider text-indigo-300 mb-0.5">💡 Consejo Clínico del Auditor</div>
+          <p id="end-tip" class="text-xs text-slate-200 leading-relaxed"></p>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btn-play-again" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">Repetir Turno</button>
+          <button id="btn-next-shift" class="flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-sm">Siguiente Turno</button>
+        </div>
+        <button id="btn-back-menu" class="mt-2 w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700">Volver al Menú</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. WEB AUDIO API SYNTHESIZED SOUND ENGINE
+  // =========================================================================
+  class SoundFX {
+    constructor() { this.ctx = null; this.muted = false; }
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    }
+    tone(freq, dur, type = 'sine', vol = 0.12, delay = 0) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+    pickup() { this.tone(520, 0.06, 'triangle', 0.12); this.tone(720, 0.08, 'triangle', 0.11, 0.04); }
+    drop() { this.tone(340, 0.07, 'sine', 0.1); }
+    screenDone() { this.tone(660, 0.07, 'sine', 0.13); this.tone(880, 0.1, 'triangle', 0.13, 0.05); }
+    lockerDone() { this.tone(420, 0.06, 'square', 0.08); this.tone(760, 0.1, 'triangle', 0.12, 0.05); }
+    condDone() { this.tone(587, 0.07, 'triangle', 0.12, 0); this.tone(784, 0.07, 'triangle', 0.12, 0.06); this.tone(1046, 0.14, 'sine', 0.13, 0.12); }
+    fmdAlarm() { this.tone(980, 0.09, 'sawtooth', 0.11, 0); this.tone(740, 0.09, 'sawtooth', 0.11, 0.1); }
+    whistleStop() {
+      this.tone(1350, 0.08, 'sine', 0.14, 0);
+      this.tone(1680, 0.14, 'sine', 0.14, 0.07);
+    }
+    scanOk() {
+      this.tone(523.25, 0.09, 'triangle', 0.14, 0);
+      this.tone(659.25, 0.09, 'triangle', 0.14, 0.06);
+      this.tone(783.99, 0.1, 'triangle', 0.14, 0.12);
+      this.tone(1046.5, 0.22, 'triangle', 0.16, 0.18);
+    }
+    unsafeDivertOk() {
+      this.tone(440, 0.08, 'triangle', 0.14, 0);
+      this.tone(659, 0.12, 'triangle', 0.14, 0.07);
+      this.tone(880, 0.16, 'sine', 0.14, 0.15);
+    }
+    projectileCrash() {
+      this.tone(130, 0.25, 'sawtooth', 0.22, 0);
+      this.tone(92, 0.35, 'square', 0.2, 0.08);
+      this.tone(620, 0.15, 'sawtooth', 0.14, 0.22);
+      this.tone(440, 0.22, 'sawtooth', 0.14, 0.36);
+    }
+    error() { this.tone(190, 0.14, 'sawtooth', 0.14, 0); this.tone(140, 0.2, 'sawtooth', 0.14, 0.1); }
+    dash() { this.tone(260, 0.08, 'sawtooth', 0.06); this.tone(490, 0.08, 'triangle', 0.07, 0.03); }
+    countdown() { this.tone(900, 0.06, 'sine', 0.09); }
+    shiftEnd() {
+      this.tone(523.25, 0.13, 'triangle', 0.15, 0);
+      this.tone(659.25, 0.13, 'triangle', 0.15, 0.11);
+      this.tone(783.99, 0.13, 'triangle', 0.15, 0.22);
+      this.tone(1046.5, 0.35, 'triangle', 0.17, 0.34);
+    }
+  }
+  const sfx = new SoundFX();
+
+  // =========================================================================
+  // 2. CLINICAL DATA: EXAMS, ACR CASES, INTRUDERS & SHIFTS
+  // =========================================================================
+  const COLS = 16;
+  const ROWS = 10;
+
+  const EXAMS = ['RM Cerebro', 'RM Columna', 'RM Rodilla', 'AngioRM', 'RM Próstata'];
+
+  const CASES = [
+    // MR SAFE (No metals)
+    { acr: 'SAFE', hasMetal: false, finding: 'Sin implantes ni metales', minShift: 0, weight: 3 },
+    // MR SAFE (With removable metals)
+    { acr: 'SAFE', hasMetal: true,  finding: 'Llaves, monedas y celular', minShift: 0, weight: 4 },
+    { acr: 'SAFE', hasMetal: true,  finding: 'Smartwatch y horquillas', minShift: 0, weight: 3 },
+    { acr: 'SAFE', hasMetal: true,  finding: 'Parche transdérmico metálico', minShift: 1, weight: 3 },
+    // MR CONDITIONAL
+    { acr: 'COND', hasMetal: false, finding: 'Prótesis de Cadera Cond.', minShift: 0, weight: 2 },
+    { acr: 'COND', hasMetal: true,  finding: 'Stent Coronario + Reloj', minShift: 1, weight: 3 },
+    { acr: 'COND', hasMetal: false, finding: 'Marcapasos Condicional', minShift: 1, weight: 3 },
+    { acr: 'COND', hasMetal: true,  finding: 'Válvula Cardíaca + Celular', minShift: 1, weight: 2 },
+    { acr: 'COND', hasMetal: false, finding: 'Clip Aneurisma Condicional', minShift: 2, weight: 3 },
+    // MR UNSAFE
+    { acr: 'UNSAFE', hasMetal: false, finding: 'Cuerpo Extraño Ocular Metálico', minShift: 0, weight: 2 },
+    { acr: 'UNSAFE', hasMetal: false, finding: 'Clip Aneurisma Antiguo', minShift: 1, weight: 3 },
+    { acr: 'UNSAFE', hasMetal: false, finding: 'Marcapasos No Condicional', minShift: 1, weight: 3 },
+    { acr: 'UNSAFE', hasMetal: false, finding: 'Esquirla Ferromagnética', minShift: 2, weight: 3 }
+  ];
+
+  const INTRUDER_TYPES = [
+    { role: 'Aseo con Balde Metálico', icon: '🧹', objIcon: '🪣', color: '#f59e0b', speed: 1.55 },
+    { role: 'Camillero con Balón O₂',  icon: '👨‍⚕️', objIcon: '🧯', color: '#ef4444', speed: 1.8 },
+    { role: 'Familiar con Silla Ferro.', icon: '🧑', objIcon: '♿', color: '#ec4899', speed: 1.65 }
+  ];
+
+  const SHIFTS = [
+    {
+      name: 'Turno 1', label: 'Resonador 1.5T', duration: 150,
+      spawnInterval: 9.2, maxWaiting: 4, intruderInterval: 26, maxIntruders: 1,
+      patienceBase: 58, starTargets: [500, 950, 1400]
+    },
+    {
+      name: 'Turno 2', label: 'Resonador 3.0T', duration: 180,
+      spawnInterval: 7.6, maxWaiting: 4, intruderInterval: 19, maxIntruders: 2,
+      patienceBase: 50, starTargets: [800, 1450, 2100]
+    },
+    {
+      name: 'Turno 3', label: 'Urgencia 3.0T Caos', duration: 180,
+      spawnInterval: 6.4, maxWaiting: 4, intruderInterval: 14, maxIntruders: 2,
+      patienceBase: 44, starTargets: [1000, 1750, 2500]
+    }
+  ];
+
+  // =========================================================================
+  // 3. MAP LAYOUT (16x10 ACR ZONES I to IV)
+  // =========================================================================
+  function buildMap() {
+    const grid = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        let type = 'FLOOR';
+        if (r === 0) {
+          if (c >= 6 && c <= 9) type = 'MRI_GANTRY';
+          else type = 'WALL';
+        } else if (r === ROWS - 1) {
+          if (c === 1 || c === 2) type = 'ST_DERIVAR';
+          else if (c === 4 || c === 5) type = 'SEAT_0';
+          else if (c === 7 || c === 8) type = 'SEAT_1';
+          else if (c === 10 || c === 11) type = 'SEAT_2';
+          else if (c === 13 || c === 14) type = 'SEAT_3';
+          else type = 'WALL';
+        } else if (c === 0 || c === COLS - 1) {
+          type = 'WALL';
+        } else if (r === 1 && (c === 7 || c === 8)) {
+          type = 'RM_TABLE';
+        } else if (r === 2 && ((c >= 1 && c <= 4) || (c >= 11 && c <= 14))) {
+          type = 'WALL_Z4';
+        } else if (r === 3 && ((c === 2 || c === 3) || (c === 12 || c === 13))) {
+          type = 'CONSOLE';
+        } else if (r === 4) {
+          if ((c >= 1 && c <= 5) || (c >= 10 && c <= 14)) type = 'WALL_Z3';
+          else type = 'FMD_GATE'; // Walkable Ferromagnetic Detector Archway!
+        } else if (r === 5) {
+          if (c === 4 || c === 5) type = 'ST_LOCKER';
+          else if (c === 11 || c === 12) type = 'ST_COND';
+        } else if (r === 6) {
+          if (c === 2 || c === 3) type = 'ST_ENCUESTA';
+        }
+        row.push({ r, c, type });
+      }
+      grid.push(row);
+    }
+    return grid;
+  }
+
+  const SEAT_POS = [
+    { x: 5.0, y: 8.55 },
+    { x: 8.0, y: 8.55 },
+    { x: 11.0, y: 8.55 },
+    { x: 14.0, y: 8.55 }
+  ];
+
+  function isWalkable(tile) {
+    return tile && (tile.type === 'FLOOR' || tile.type === 'FMD_GATE');
+  }
+
+  // =========================================================================
+  // 4. GAME STATE
+  // =========================================================================
+  let selectedShiftIdx = 0;
+  let state = {
+    mode: 'MENU',
+    shiftIdx: 0,
+    grid: buildMap(),
+    player: null,
+    seats: [null, null, null, null],
+    parkedPatients: [], // patients temporarily dropped with E
+    intruders: [],
+    projectiles: [], // animated flying metal objects
+    particles: [],
+    popups: [],
+    nextPatId: 1,
+    score: 0,
+    streak: 1,
+    safetyIndex: 100,
+    scannedCount: 0,
+    unsafeDiverted: 0,
+    projectilesPrevented: 0,
+    criticalIncidents: 0,
+    unsafeEnteredCount: 0,
+    projectileHits: 0,
+    expiredCount: 0,
+    timeLeft: 150,
+    lastSecondTick: 150,
+    spawnTimer: 1.5,
+    intruderTimer: 18,
+    fmdFlashTime: 0,
+    fmdAlertTone: 'ok',
+    shakeTime: 0,
+    freezeClearTime: 0
+  };
+
+  function resetPlayer() {
+    state.player = {
+      x: 8.0, y: 7.2,
+      dirX: 0, dirY: -1,
+      escorting: null,
+      processing: null, // { station, timer, duration, label }
+      dashTime: 0, dashCd: 0,
+      walkPhase: 0,
+      lastFmdWarn: 0
+    };
+  }
+
+  function initShift(shiftIdx) {
+    state.shiftIdx = shiftIdx;
+    const cfg = SHIFTS[shiftIdx];
+    state.grid = buildMap();
+    resetPlayer();
+    state.seats = [null, null, null, null];
+    state.parkedPatients = [];
+    state.intruders = [];
+    state.projectiles = [];
+    state.particles = [];
+    state.popups = [];
+    state.nextPatId = 1;
+    state.score = 0;
+    state.streak = 1;
+    state.safetyIndex = 100;
+    state.scannedCount = 0;
+    state.unsafeDiverted = 0;
+    state.projectilesPrevented = 0;
+    state.criticalIncidents = 0;
+    state.unsafeEnteredCount = 0;
+    state.projectileHits = 0;
+    state.expiredCount = 0;
+    state.timeLeft = cfg.duration;
+    state.lastSecondTick = cfg.duration;
+    state.spawnTimer = 2.8;
+    state.intruderTimer = cfg.intruderInterval * 0.65;
+    state.fmdFlashTime = 0;
+    state.shakeTime = 0;
+    state.freezeClearTime = 0;
+    state.mode = 'PLAYING';
+
+    spawnPatient();
+    spawnPatient();
+    updateHUD();
+    renderTicketsDOM();
+  }
+
+  function pickWeightedCase() {
+    const pool = CASES.filter(c => c.minShift <= state.shiftIdx);
+    const total = pool.reduce((s, c) => s + c.weight, 0);
+    let r = Math.random() * total;
+    for (const c of pool) {
+      r -= c.weight;
+      if (r <= 0) return c;
+    }
+    return pool[0];
+  }
+
+  function spawnPatient() {
+    const emptyIdx = state.seats.findIndex(s => s === null);
+    if (emptyIdx === -1) return;
+    const cfg = SHIFTS[state.shiftIdx];
+    const tpl = pickWeightedCase();
+    const exam = EXAMS[Math.floor(Math.random() * EXAMS.length)];
+    const patColors = ['#38bdf8', '#a78bfa', '#34d399', '#f472b6', '#fbbf24'];
+
+    state.seats[emptyIdx] = {
+      id: state.nextPatId++,
+      seatIdx: emptyIdx,
+      exam,
+      acr: tpl.acr,
+      hasMetal: tpl.hasMetal,
+      finding: tpl.finding,
+      screened: false,
+      metalCleared: !tpl.hasMetal,
+      condCleared: tpl.acr !== 'COND',
+      maxPatience: cfg.patienceBase,
+      patience: cfg.patienceBase,
+      color: patColors[state.nextPatId % patColors.length]
+    };
+    renderTicketsDOM();
+  }
+
+  function spawnIntruder() {
+    const cfg = SHIFTS[state.shiftIdx];
+    if (state.intruders.length >= cfg.maxIntruders) return;
+    const tpl = INTRUDER_TYPES[Math.floor(Math.random() * INTRUDER_TYPES.length)];
+    const startX = 6.8 + Math.random() * 2.4;
+    state.intruders.push({
+      id: Date.now() + Math.random(),
+      ...tpl,
+      x: startX,
+      y: 8.4,
+      crossedFmd: false,
+      bob: 0
+    });
+    sfx.fmdAlarm();
+    showToast(`⚠️ ¡INTRUSO FERROMAGNÉTICO! ${tpl.role} avanza hacia Zona IV — ¡Pulsa E!`, 'amber');
+  }
+
+  function getNextStep(pat) {
+    if (!pat) return null;
+    if (!pat.screened) return { station: 'ST_ENCUESTA', label: 'Ir a 📋 ENCUESTA (Zona II)' };
+    if (pat.acr === 'UNSAFE') return { station: 'ST_DERIVAR', label: '🚫 DERIVAR A TAC (Zona I)' };
+    if (!pat.metalCleared) return { station: 'ST_LOCKER', label: 'Ir a 👕 LOCKER / BATA (Zona II)' };
+    if (!pat.condCleared) return { station: 'ST_COND', label: 'Ir a ⚙️ CHECK CONDICIONAL (Zona II)' };
+    return { station: 'RM_TABLE', label: '🧲 Ingresar a CAMILLA RM (Zona IV)' };
+  }
+
+  function triggerVignette() {
+    const el = document.getElementById('alert-vignette');
+    el.classList.remove('vignette-flash');
+    void el.offsetWidth;
+    el.classList.add('vignette-flash');
+  }
+
+  // =========================================================================
+  // 5. INPUT & ACTIONS
+  // =========================================================================
+  const keys = { up: false, down: false, left: false, right: false };
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space',' '].includes(e.key)) e.preventDefault();
+    sfx.init();
+    const k = e.key.toLowerCase();
+    if (k === 'w' || e.key === 'ArrowUp') keys.up = true;
+    if (k === 's' || e.key === 'ArrowDown') keys.down = true;
+    if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+    if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+
+    if (state.mode === 'PLAYING') {
+      if (e.code === 'Space') handleSpaceAction();
+      if (k === 'e' || k === 'f') handleEAction();
+      if (k === 'shift') handleDash();
+      if (k === 'p' || k === 'escape') togglePause();
+    } else if (state.mode === 'PAUSED') {
+      if (k === 'p' || k === 'escape') togglePause();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || e.key === 'ArrowUp') keys.up = false;
+    if (k === 's' || e.key === 'ArrowDown') keys.down = false;
+    if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+    if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+  });
+
+  function tryInterceptIntruder(p) {
+    for (let i = 0; i < state.intruders.length; i++) {
+      const intr = state.intruders[i];
+      if (Math.hypot(p.x - intr.x, p.y - intr.y) < 1.35) {
+        state.intruders.splice(i, 1);
+        state.projectilesPrevented++;
+        const pts = 120;
+        state.score += pts;
+        sfx.whistleStop();
+        spawnBurst(intr.x, intr.y, '#38bdf8', 14);
+        addPopup(intr.x, intr.y - 0.5, `✋ ¡ALTO! +${pts} pts`, '#4ade80');
+        showToast(`🛡️ ¡Cuasi-incidente evitado! Detuviste a: ${intr.role} (+${pts} pts)`, 'slate');
+        updateHUD();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function handleDash() {
+    if (state.mode !== 'PLAYING' || state.freezeClearTime > 0) return;
+    const p = state.player;
+    if (p.processing || p.dashCd > 0) return;
+    p.dashTime = 0.19;
+    p.dashCd = 0.7;
+    sfx.dash();
+    for (let i = 0; i < 6; i++) {
+      state.particles.push({
+        x: p.x, y: p.y + 0.15,
+        vx: -p.dirX * (1.2 + Math.random()) + (Math.random() - 0.5),
+        vy: -p.dirY * (1.2 + Math.random()) + (Math.random() - 0.5),
+        life: 0.3, maxLife: 0.3, color: '#38bdf8', size: 4
+      });
+    }
+  }
+
+  function handleEAction() {
+    if (state.mode !== 'PLAYING' || state.freezeClearTime > 0) return;
+    const p = state.player;
+    if (p.processing) return;
+
+    // Priority 1: Intercept nearby intruder!
+    if (tryInterceptIntruder(p)) return;
+
+    // Priority 2: Park / release escorted patient in Zona I-III
+    if (p.escorting) {
+      if (p.y < 3.0) {
+        sfx.error();
+        showToast('No puedes dejar un paciente solo dentro de Zona IV', 'amber');
+        return;
+      }
+      state.parkedPatients.push({ pat: p.escorting, x: p.x, y: p.y });
+      p.escorting = null;
+      sfx.drop();
+      addPopup(p.x, p.y - 0.5, 'Paciente en espera', '#94a3b8');
+      updateHUD();
+      renderTicketsDOM();
+    }
+  }
+
+  function getNearbyStation(p) {
+    const offsets = [
+      [p.dirX * 0.82, p.dirY * 0.82],
+      [0, -0.82], [0, 0.82], [-0.82, 0], [0.82, 0], [0, 1.05], [0, -1.05]
+    ];
+    for (const [dx, dy] of offsets) {
+      const tx = Math.floor(p.x + dx);
+      const ty = Math.floor(p.y + dy);
+      if (ty >= 0 && ty < ROWS && tx >= 0 && tx < COLS) {
+        const t = state.grid[ty][tx];
+        if (t.type.startsWith('ST_') || t.type.startsWith('SEAT_') || t.type === 'RM_TABLE') return t;
+      }
+    }
+    return null;
+  }
+
+  function handleSpaceAction() {
+    if (state.mode !== 'PLAYING' || state.freezeClearTime > 0) return;
+    const p = state.player;
+    if (p.processing) return;
+
+    // If hands free, first check intruder, then parked patient, then waiting seat
+    if (!p.escorting) {
+      if (tryInterceptIntruder(p)) return;
+
+      for (let i = 0; i < state.parkedPatients.length; i++) {
+        const pk = state.parkedPatients[i];
+        if (Math.hypot(p.x - pk.x, p.y - pk.y) < 1.05) {
+          p.escorting = pk.pat;
+          state.parkedPatients.splice(i, 1);
+          sfx.pickup();
+          updateHUD();
+          renderTicketsDOM();
+          return;
+        }
+      }
+
+      const tile = getNearbyStation(p);
+      if (tile && tile.type.startsWith('SEAT_')) {
+        const sIdx = Number(tile.type.replace('SEAT_', ''));
+        if (state.seats[sIdx]) {
+          p.escorting = state.seats[sIdx];
+          state.seats[sIdx] = null;
+          p.escorting.seatIdx = -1;
+          sfx.pickup();
+          addPopup(p.x, p.y - 0.5, `Escoltando: ${p.escorting.exam}`, '#38bdf8');
+          updateHUD();
+          renderTicketsDOM();
+        }
+      }
+      return;
+    }
+
+    // Escorting a patient -> interact with adjacent station
+    const tile = getNearbyStation(p);
+    if (!tile) return;
+    const pat = p.escorting;
+
+    if (tile.type === 'ST_ENCUESTA') {
+      if (pat.screened) {
+        showToast('Este paciente ya completó la Encuesta de Seguridad', 'slate');
+        return;
+      }
+      p.processing = { station: 'ST_ENCUESTA', timer: 0, duration: 0.8, label: 'Tamizaje ACR...' };
+      return;
+    }
+
+    if (tile.type === 'ST_LOCKER') {
+      if (!pat.screened) {
+        sfx.error();
+        showToast('Primero realiza la 📋 ENCUESTA en Zona II', 'amber');
+        return;
+      }
+      if (pat.metalCleared) {
+        showToast('Este paciente no porta metales removibles', 'slate');
+        return;
+      }
+      p.processing = { station: 'ST_LOCKER', timer: 0, duration: 0.9, label: 'Retirando metales...' };
+      return;
+    }
+
+    if (tile.type === 'ST_COND') {
+      if (!pat.screened) {
+        sfx.error();
+        showToast('Primero realiza la 📋 ENCUESTA en Zona II', 'amber');
+        return;
+      }
+      if (pat.acr !== 'COND' || pat.condCleared) {
+        showToast('Este paciente no requiere Check Condicional', 'slate');
+        return;
+      }
+      p.processing = { station: 'ST_COND', timer: 0, duration: 1.1, label: 'Validando SAR / 3.0T...' };
+      return;
+    }
+
+    if (tile.type === 'ST_DERIVAR') {
+      if (!pat.screened) {
+        sfx.error();
+        showToast('Realiza la 📋 ENCUESTA antes de derivar un paciente', 'amber');
+        return;
+      }
+      if (pat.acr !== 'UNSAFE') {
+        sfx.error();
+        showToast('❌ Este paciente SÍ puede realizarse la RM. No lo derives.', 'rose');
+        return;
+      }
+      // Safe diversion of MR UNSAFE!
+      const gained = Math.round(180 * (1 + (state.streak - 1) * 0.2));
+      state.score += gained;
+      state.unsafeDiverted++;
+      state.streak = Math.min(4, state.streak + 1);
+      p.escorting = null;
+      sfx.unsafeDivertOk();
+      spawnBurst(tile.c + 0.5, tile.r, '#fbbf24', 16);
+      addPopup(tile.c + 0.5, tile.r - 0.3, `🛡️ MR Unsafe Derivado +${gained}`, '#4ade80');
+      showToast(`✅ ¡Excelente! ${pat.finding} derivado de forma segura a TAC (+${gained} pts)`, 'slate');
+      updateHUD();
+      renderTicketsDOM();
+      return;
+    }
+
+    if (tile.type === 'RM_TABLE') {
+      // Check if patient is MR UNSAFE or not cleared!
+      if (!pat.screened || pat.acr === 'UNSAFE' || !pat.metalCleared || !pat.condCleared) {
+        state.criticalIncidents++;
+        if (pat.acr === 'UNSAFE') state.unsafeEnteredCount++;
+        state.score = Math.max(0, state.score - 150);
+        state.safetyIndex = Math.max(0, state.safetyIndex - 20);
+        state.streak = 1;
+        state.shakeTime = 0.45;
+        sfx.projectileCrash();
+        triggerVignette();
+
+        const reason = pat.acr === 'UNSAFE'
+          ? `🚨 EVENTO ADVERSO CRÍTICO: ¡Ingresaste un paciente MR UNSAFE (${pat.finding}) a Zona IV! (-150 pts)`
+          : `🚨 FALLA DE FILTRO: Paciente ingresó a Zona IV sin completar su verificación ACR (-150 pts)`;
+        showToast(reason, 'rose');
+        addPopup(tile.c + 0.5, tile.r + 0.4, '🚨 ¡EVENTO ADVERSO -150!', '#f43f5e');
+        // Evacuate patient out of Zona IV if Unsafe, or keep escorting to fix
+        if (pat.acr === 'UNSAFE') p.escorting = null;
+        updateHUD();
+        renderTicketsDOM();
+        return;
+      }
+
+      // Safe MRI Scan!
+      const speedBonus = Math.round((pat.patience / pat.maxPatience) * 60);
+      const base = pat.acr === 'COND' ? 200 : 140;
+      const gained = Math.round((base + speedBonus) * (1 + (state.streak - 1) * 0.25));
+      state.score += gained;
+      state.scannedCount++;
+      state.streak = Math.min(4, state.streak + 1);
+      p.escorting = null;
+      sfx.scanOk();
+      spawnBurst(tile.c + 0.5, tile.r + 0.5, '#4ade80', 18);
+      addPopup(tile.c + 0.5, tile.r + 0.3, `🧲 ¡RM SEGURA +${gained}!`, '#4ade80');
+      updateHUD();
+      renderTicketsDOM();
+    }
+  }
+
+  function finishProcessing(p) {
+    const proc = p.processing;
+    const pat = p.escorting;
+    p.processing = null;
+    if (!pat) return;
+
+    if (proc.station === 'ST_ENCUESTA') {
+      pat.screened = true;
+      sfx.screenDone();
+      if (pat.acr === 'UNSAFE') {
+        addPopup(p.x, p.y - 0.6, '🟥 ¡MR UNSAFE DETECTADO!', '#f43f5e');
+        showToast(`🟥 ALERTA: ${pat.finding} — Llévalo a 🚫 DERIVAR A TAC (Zona I)`, 'rose');
+      } else if (pat.acr === 'COND') {
+        addPopup(p.x, p.y - 0.6, '🟨 MR CONDITIONAL', '#fbbf24');
+      } else {
+        addPopup(p.x, p.y - 0.6, pat.hasMetal ? '🟩 SAFE (Retirar metal)' : '🟩 MR SAFE LISTO', '#4ade80');
+      }
+    } else if (proc.station === 'ST_LOCKER') {
+      pat.metalCleared = true;
+      sfx.lockerDone();
+      addPopup(p.x, p.y - 0.6, '👕 Sin metales / Bata OK', '#38bdf8');
+    } else if (proc.station === 'ST_COND') {
+      pat.condCleared = true;
+      sfx.condDone();
+      addPopup(p.x, p.y - 0.6, '⚙️ SAR / 3.0T Validado', '#a855f7');
+    }
+    updateHUD();
+    renderTicketsDOM();
+  }
+
+  // =========================================================================
+  // 6. UPDATE LOOP
+  // =========================================================================
+  function canWalk(x, y, rad) {
+    const pts = [[x - rad, y - rad], [x + rad, y - rad], [x - rad, y + rad], [x + rad, y + rad]];
+    for (const [cx, cy] of pts) {
+      const col = Math.floor(cx), row = Math.floor(cy);
+      if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+      if (!isWalkable(state.grid[row][col])) return false;
+    }
+    return true;
+  }
+
+  function spawnBurst(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.2 + Math.random() * 2.6;
+      state.particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: 0.55, maxLife: 0.65, color, size: 3.5 + Math.random() * 3
+      });
+    }
+  }
+
+  function addPopup(x, y, text, color) {
+    state.popups.push({ x, y, text, color, life: 1.25, maxLife: 1.25 });
+  }
+
+  function update(dt) {
+    if (state.mode !== 'PLAYING') return;
+    const cfg = SHIFTS[state.shiftIdx];
+    const p = state.player;
+
+    // Brief freeze after projectile incident
+    if (state.freezeClearTime > 0) {
+      state.freezeClearTime = Math.max(0, state.freezeClearTime - dt);
+    }
+
+    // 1. Timer
+    state.timeLeft -= dt;
+    const wholeSec = Math.ceil(state.timeLeft);
+    if (wholeSec <= 10 && wholeSec > 0 && wholeSec < state.lastSecondTick) sfx.countdown();
+    state.lastSecondTick = wholeSec;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      endShift();
+      return;
+    }
+
+    // 2. Spawners
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnPatient();
+      state.spawnTimer = cfg.spawnInterval * (0.85 + Math.random() * 0.3);
+    }
+    state.intruderTimer -= dt;
+    if (state.intruderTimer <= 0) {
+      spawnIntruder();
+      state.intruderTimer = cfg.intruderInterval * (0.85 + Math.random() * 0.3);
+    }
+
+    // 3. Player Movement & Station Processing
+    if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+    if (p.dashTime > 0) p.dashTime = Math.max(0, p.dashTime - dt);
+    if (p.lastFmdWarn > 0) p.lastFmdWarn = Math.max(0, p.lastFmdWarn - dt);
+    if (state.fmdFlashTime > 0) state.fmdFlashTime = Math.max(0, state.fmdFlashTime - dt);
+
+    if (p.processing) {
+      p.processing.timer += dt;
+      if (p.processing.timer >= p.processing.duration) finishProcessing(p);
+    } else if (state.freezeClearTime <= 0) {
+      let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      let my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len; my /= len;
+        p.dirX = mx; p.dirY = my;
+        p.walkPhase += dt * (p.dashTime > 0 ? 22 : 13);
+      }
+      const speed = (p.dashTime > 0 ? 9.4 : 4.9) * (p.escorting ? 0.92 : 1.04);
+      const nx = p.x + mx * speed * dt;
+      const ny = p.y + my * speed * dt;
+      if (canWalk(nx, p.y, 0.28)) p.x = nx;
+      if (canWalk(p.x, ny, 0.28)) p.y = ny;
+
+      // FMD Archway check when player crosses row 4 with an unready patient
+      if (p.escorting && p.y > 3.9 && p.y < 4.9 && p.lastFmdWarn <= 0) {
+        const pat = p.escorting;
+        if (!pat.screened || !pat.metalCleared || pat.acr === 'UNSAFE') {
+          p.lastFmdWarn = 2.0;
+          state.fmdFlashTime = 1.2;
+          state.fmdAlertTone = 'red';
+          sfx.fmdAlarm();
+          const msg = !pat.screened ? '⚠️ Arco FMD: ¡Paciente SIN ENCUESTA!'
+            : (pat.acr === 'UNSAFE' ? '🚨 Arco FMD: ¡MR UNSAFE PROHIBIDO! Llévalo a Zona I' : '⚠️ Arco FMD: ¡METAL DETECTADO! Pasa por Locker');
+          showToast(msg, 'rose');
+        }
+      }
+    }
+
+    // 4. Update Ferromagnetic Intruders
+    for (let i = state.intruders.length - 1; i >= 0; i--) {
+      const intr = state.intruders[i];
+      intr.bob += dt * 7;
+      // Steer gently toward center corridor (x=8.0) and straight up to Zona IV (y=2.8)
+      const tx = 8.0, ty = 2.6;
+      const dx = tx - intr.x, dy = ty - intr.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 0.05) {
+        intr.x += (dx / dist) * intr.speed * dt;
+        intr.y += (dy / dist) * intr.speed * dt;
+      }
+      if (!intr.crossedFmd && intr.y < 4.6) {
+        intr.crossedFmd = true;
+        state.fmdFlashTime = 1.8;
+        state.fmdAlertTone = 'red';
+        sfx.fmdAlarm();
+        showToast(`🚨 ¡ARCO FMD EN ROJO! ${intr.role} cruzó a Zona III — ¡DETENLO CON E!`, 'rose');
+      }
+      // Reached 5 Gauss Line -> PROJECTILE EFFECT!
+      if (intr.y <= 2.95) {
+        state.intruders.splice(i, 1);
+        state.criticalIncidents++;
+        state.projectileHits++;
+        state.score = Math.max(0, state.score - 200);
+        state.safetyIndex = Math.max(0, state.safetyIndex - 25);
+        state.streak = 1;
+        state.shakeTime = 0.6;
+        state.freezeClearTime = 1.2;
+        sfx.projectileCrash();
+        triggerVignette();
+
+        // Launch flying projectile animation into MRI gantry!
+        state.projectiles.push({
+          x: intr.x, y: intr.y,
+          tx: 8.0, ty: 0.75,
+          icon: intr.objIcon,
+          t: 0
+        });
+        showToast(`💥 ¡EFECTO PROYECTIL EN IMÁN 3.0T! ${intr.role} cruzó 5 Gauss (-200 pts)`, 'rose');
+        updateHUD();
+      }
+    }
+
+    // 5. Update Flying Projectiles
+    for (let i = state.projectiles.length - 1; i >= 0; i--) {
+      const pr = state.projectiles[i];
+      pr.t += dt * 3.2;
+      if (pr.t >= 1) {
+        spawnBurst(pr.tx, pr.ty, '#facc15', 24);
+        spawnBurst(pr.tx, pr.ty, '#ef4444', 16);
+        addPopup(pr.tx, pr.ty + 0.5, '💥 ¡IMPACTO FERROMAGNÉTICO!', '#f43f5e');
+        state.projectiles.splice(i, 1);
+      }
+    }
+
+    // 6. Patient Patience Countdown
+    let listChanged = false;
+    const tickPat = (pat, onExpire) => {
+      pat.patience -= dt;
+      if (pat.patience <= 0) {
+        state.expiredCount++;
+        state.streak = 1;
+        state.score = Math.max(0, state.score - 40);
+        sfx.error();
+        showToast(`⏰ Paciente de ${pat.exam} se retiró por demora (-40 pts)`, 'amber');
+        onExpire();
+        listChanged = true;
+      }
+    };
+    state.seats.forEach((s, idx) => { if (s) tickPat(s, () => { state.seats[idx] = null; }); });
+    for (let i = state.parkedPatients.length - 1; i >= 0; i--) {
+      tickPat(state.parkedPatients[i].pat, () => { state.parkedPatients.splice(i, 1); });
+    }
+    if (p.escorting) tickPat(p.escorting, () => { p.escorting = null; p.processing = null; });
+
+    if (listChanged) renderTicketsDOM();
+    else updateTicketBarsOnly();
+
+    // 7. Particles, Popups & Shake
+    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.y -= dt * 0.85; pop.life -= dt;
+      if (pop.life <= 0) state.popups.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 7. CANVAS RENDERING (4 ACR ZONES + 3.0T GANTRY + B0 FIELD LINES)
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let tileSize = 52;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  function resizeCanvas() {
+    const wrapper = document.getElementById('game-wrapper');
+    const rect = wrapper.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const padX = 8, padTop = 74, padBottom = 64;
+    const availW = Math.max(260, rect.width - padX * 2);
+    const availH = Math.max(180, rect.height - padTop - padBottom);
+    tileSize = Math.floor(Math.min(availW / COLS, availH / ROWS));
+    offsetX = Math.floor((rect.width - tileSize * COLS) / 2);
+    offsetY = Math.floor(padTop + (availH - tileSize * ROWS) / 2);
+    render();
+  }
+
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function drawACRBadge(x, y, pat, ts) {
+    const r = ts * 0.17;
+    if (!pat.screened) {
+      ctx.fillStyle = '#475569';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.2))}px Inter, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('?', x, y + 1);
+    } else if (pat.acr === 'SAFE') {
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - r, y - r, r * 2, r * 2);
+    } else if (pat.acr === 'COND') {
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r, y + r * 0.85);
+      ctx.lineTo(x - r, y + r * 0.85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5; ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - r * 0.65, y - r * 0.65); ctx.lineTo(x + r * 0.65, y + r * 0.65); ctx.stroke();
+    }
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  function drawPatientSprite(cx, cy, pat, ts) {
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.ellipse(cx, cy + ts * 0.2, ts * 0.22, ts * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+    // Gown turns light-blue once Locker cleared
+    ctx.fillStyle = pat.metalCleared && pat.screened ? '#7dd3fc' : pat.color;
+    ctx.beginPath(); ctx.arc(cx, cy, ts * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = '#fde68a';
+    ctx.beginPath(); ctx.arc(cx, cy - ts * 0.12, ts * 0.14, 0, Math.PI * 2); ctx.fill();
+    drawACRBadge(cx + ts * 0.22, cy - ts * 0.22, pat, ts);
+  }
+
+  function render() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, Math.max(w, h) * 0.78);
+    bgGrad.addColorStop(0, '#1e293b');
+    bgGrad.addColorStop(1, '#090e1a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    if (state.shakeTime > 0) {
+      const mag = 7 * (state.shakeTime / 0.5);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+    ctx.translate(offsetX, offsetY);
+
+    const ts = tileSize;
+    const now = performance.now();
+    const pulse = (Math.sin(now * 0.009) + 1) * 0.5;
+    const p = state.player;
+    const nextStep = p && p.escorting ? getNextStep(p.escorting) : null;
+
+    // 1. Floor Tiles colored by ACR Zone
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = c * ts, y = r * ts;
+        const alt = (r + c) % 2 === 0;
+        if (r <= 2) ctx.fillStyle = alt ? '#172033' : '#1e293b';       // Zona IV (Dark Magnet Room)
+        else if (r <= 4) ctx.fillStyle = alt ? '#e0e7ff' : '#c7d2fe';  // Zona III (Restricted Control)
+        else if (r <= 6) ctx.fillStyle = alt ? '#fef3c7' : '#fde68a';  // Zona II (Screening)
+        else ctx.fillStyle = alt ? '#f1f5f9' : '#e2e8f0';              // Zona I (Public Reception)
+        ctx.fillRect(x, y, ts, ts);
+        ctx.strokeStyle = 'rgba(100,116,139,0.1)';
+        ctx.strokeRect(x + 0.5, y + 0.5, ts - 1, ts - 1);
+      }
+    }
+
+    // Animated B0 Magnetic Field Lines in Zona IV
+    ctx.save();
+    ctx.strokeStyle = 'rgba(129, 140, 248, 0.25)';
+    ctx.lineWidth = 1.5;
+    for (let i = 1; i <= 3; i++) {
+      const rx = ts * (1.2 + i * 0.85) + Math.sin(now * 0.003 + i) * 3;
+      const ry = ts * (0.55 + i * 0.35);
+      ctx.beginPath();
+      ctx.ellipse(8 * ts, 0.9 * ts, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 5 Gauss Dashed Line (0.5 mT) at bottom of Zona IV
+    ctx.save();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(5 * ts, 2.9 * ts);
+    ctx.lineTo(11 * ts, 2.9 * ts);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fde047';
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.16))}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('⚡ LÍNEA 5 GAUSS (0.5 mT) — ZONA IV IMÁN 3.0T ⚡', 8 * ts, 2.8 * ts);
+    ctx.restore();
+
+    // Zone Floor Labels
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.19))}px Inter, sans-serif`;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(55, 48, 163, 0.45)';
+    ctx.fillText('ZONA III • CONTROL RESTRINGIDO', 1.2 * ts, 3.82 * ts);
+    ctx.fillStyle = 'rgba(146, 64, 14, 0.45)';
+    ctx.fillText('ZONA II • SCREENING Y PREPARACIÓN', 1.2 * ts, 5.38 * ts);
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.45)';
+    ctx.fillText('ZONA I • RECEPCIÓN Y SALA DE ESPERA', 1.2 * ts, 7.45 * ts);
+
+    // 2. Walls, Stations, FMD Archway & MRI Gantry
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const tile = state.grid[r][c];
+        if (tile.type === 'FLOOR') continue;
+        const x = c * ts, y = r * ts;
+
+        if (tile.type === 'WALL' || tile.type === 'WALL_Z3' || tile.type === 'WALL_Z4') {
+          ctx.fillStyle = tile.type === 'WALL_Z4' ? '#312e81' : (tile.type === 'WALL_Z3' ? '#475569' : '#1e293b');
+          ctx.fillRect(x, y, ts, ts);
+          ctx.fillStyle = tile.type === 'WALL_Z4' ? '#4338ca' : '#334155';
+          ctx.fillRect(x + 2, y + 2, ts - 4, ts - 6);
+        } else if (tile.type === 'CONSOLE') {
+          ctx.fillStyle = '#334155';
+          drawRoundRect(x + 2, y + 4, ts - 4, ts - 8, 6); ctx.fill();
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(x + 6, y + 8, ts - 12, ts * 0.25);
+        } else if (tile.type === 'FMD_GATE') {
+          const flashing = state.fmdFlashTime > 0 && Math.floor(now / 120) % 2 === 0;
+          ctx.fillStyle = flashing ? 'rgba(239, 68, 68, 0.45)' : 'rgba(16, 185, 129, 0.16)';
+          ctx.fillRect(x, y, ts, ts);
+          ctx.strokeStyle = flashing ? '#ef4444' : '#10b981';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x + 1, y + ts * 0.25, ts - 2, ts * 0.5);
+          if (c === 7) {
+            ctx.fillStyle = flashing ? '#fca5a5' : '#065f46';
+            ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.16))}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('DETECTOR FMD', x + ts, y + ts * 0.56);
+          }
+        } else if (tile.type === 'RM_TABLE') {
+          ctx.fillStyle = '#312e81';
+          drawRoundRect(x + 2, y + 2, ts - 4, ts - 4, 6); ctx.fill();
+          ctx.strokeStyle = '#818cf8'; ctx.lineWidth = 2; ctx.stroke();
+          if (nextStep && nextStep.station === 'RM_TABLE') {
+            ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + pulse * 0.55})`;
+            ctx.lineWidth = 4;
+            drawRoundRect(x + 2, y + 2, ts - 4, ts - 4, 6); ctx.stroke();
+          }
+          if (c === 7) {
+            ctx.fillStyle = '#e0e7ff';
+            ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.17))}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('🛏️ INGRESO RM', x + ts, y + ts * 0.58);
+          }
+        } else if (tile.type.startsWith('ST_')) {
+          const meta = {
+            ST_ENCUESTA: { bg: '#1e3a8a', border: '#60a5fa', icon: '📋', label: 'ENCUESTA' },
+            ST_LOCKER:   { bg: '#064e3b', border: '#34d399', icon: '👕', label: 'LOCKER' },
+            ST_COND:     { bg: '#78350f', border: '#fbbf24', icon: '⚙️', label: 'CONDIC.' },
+            ST_DERIVAR:  { bg: '#7f1d1d', border: '#f87171', icon: '🚫', label: 'DERIVAR' }
+          }[tile.type];
+          ctx.fillStyle = meta.bg;
+          drawRoundRect(x + 2, y + 2, ts - 4, ts - 4, 7); ctx.fill();
+          ctx.strokeStyle = meta.border; ctx.lineWidth = 2; ctx.stroke();
+          if (nextStep && nextStep.station === tile.type) {
+            ctx.strokeStyle = `rgba(250, 204, 21, ${0.45 + pulse * 0.55})`;
+            ctx.lineWidth = 4;
+            drawRoundRect(x + 2, y + 2, ts - 4, ts - 4, 7); ctx.stroke();
+          }
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `${Math.max(11, Math.floor(ts * 0.32))}px sans-serif`;
+          ctx.fillText(meta.icon, x + ts / 2, y + ts * 0.38);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.max(7, Math.floor(ts * 0.14))}px Inter, sans-serif`;
+          ctx.fillText(meta.label, x + ts / 2, y + ts * 0.78);
+          ctx.textBaseline = 'alphabetic';
+        } else if (tile.type.startsWith('SEAT_')) {
+          const sIdx = Number(tile.type.replace('SEAT_', ''));
+          ctx.fillStyle = state.seats[sIdx] ? '#1e3a8a' : '#334155';
+          drawRoundRect(x + 2, y + 2, ts - 4, ts - 4, 6); ctx.fill();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.15))}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.fillText(`ESPERA ${sIdx + 1}`, x + ts / 2, y + ts * 0.58);
+        }
+      }
+    }
+
+    // Detailed 3.0T MRI Gantry spanning row 0, cols 6..9
+    ctx.fillStyle = '#e2e8f0';
+    drawRoundRect(6 * ts + 4, 2, 4 * ts - 8, ts - 2, 12); ctx.fill();
+    ctx.strokeStyle = '#6366f1'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.ellipse(8 * ts, ts * 0.55, ts * 0.65, ts * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.18))}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('RM 3.0T', 8 * ts, ts * 0.62);
+
+    // 3. Waiting & Parked Patients
+    state.seats.forEach((pat, idx) => {
+      if (!pat) return;
+      drawPatientSprite(SEAT_POS[idx].x * ts, SEAT_POS[idx].y * ts, pat, ts);
+    });
+    for (const pk of state.parkedPatients) {
+      drawPatientSprite(pk.x * ts, pk.y * ts, pk.pat, ts);
+    }
+
+    // 4. Ferromagnetic Intruders
+    for (const intr of state.intruders) {
+      const ix = intr.x * ts, iy = intr.y * ts + Math.sin(intr.bob) * 2;
+      // Red danger halo
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.2 + pulse * 0.25})`;
+      ctx.beginPath(); ctx.arc(ix, iy, ts * 0.52, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.stroke();
+
+      ctx.font = `${Math.max(14, Math.floor(ts * 0.42))}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(intr.icon, ix - ts * 0.1, iy);
+      ctx.fillText(intr.objIcon, ix + ts * 0.22, iy - ts * 0.14);
+      ctx.textBaseline = 'alphabetic';
+
+      // "PULSA E" tag
+      ctx.fillStyle = '#ef4444';
+      drawRoundRect(ix - ts * 0.55, iy - ts * 0.72, ts * 1.1, ts * 0.28, 4); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.max(7, Math.floor(ts * 0.15))}px Inter, sans-serif`;
+      ctx.fillText('✋ PULSA E', ix, iy - ts * 0.52);
+    }
+
+    // 5. Flying Projectiles
+    for (const pr of state.projectiles) {
+      const cx = (pr.x + (pr.tx - pr.x) * pr.t) * ts;
+      const cy = (pr.y + (pr.ty - pr.y) * pr.t) * ts;
+      ctx.font = `${Math.max(18, Math.floor(ts * 0.55))}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pr.icon, cx, cy);
+      ctx.textBaseline = 'alphabetic';
+    }
+
+    // 6. Player (Tecnólogo Médico) + Escorted Patient
+    if (p) {
+      const px = p.x * ts, py = p.y * ts;
+      const bob = Math.sin(p.walkPhase) * 2.2;
+
+      if (p.escorting) {
+        drawPatientSprite((p.x + p.dirX * 0.52) * ts, (p.y + p.dirY * 0.52) * ts, p.escorting, ts);
+      }
+
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(px, py + ts * 0.2, ts * 0.3, ts * 0.14, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#4f46e5';
+      ctx.beginPath(); ctx.arc(px, py + bob * 0.5, ts * 0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c7d2fe'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(px, py - ts * 0.13 + bob, ts * 0.17, 0, Math.PI * 2); ctx.fill();
+
+      // Processing progress bar over player
+      if (p.processing) {
+        const pct = Math.min(1, p.processing.timer / p.processing.duration);
+        const bw = ts * 1.4, bh = 8;
+        ctx.fillStyle = '#0f172a';
+        drawRoundRect(px - bw / 2, py - ts * 0.65, bw, bh, 4); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        drawRoundRect(px - bw / 2 + 1, py - ts * 0.65 + 1, (bw - 2) * pct, bh - 2, 3); ctx.fill();
+      }
+    }
+
+    // 7. Particles & Popups
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x * ts, pt.y * ts, pt.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const pop of state.popups) {
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.font = `900 ${Math.max(10, Math.floor(ts * 0.22))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(pop.text, pop.x * ts, pop.y * ts);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x * ts, pop.y * ts);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 8. HUD & TICKETS DOM
+  // =========================================================================
+  const ticketsBar = document.getElementById('tickets-bar');
+  const hudScore = document.getElementById('hud-score');
+  const hudStreak = document.getElementById('hud-streak');
+  const hudSafety = document.getElementById('hud-safety');
+  const hudTimer = document.getElementById('hud-timer');
+  const hudTimerBar = document.getElementById('hud-timer-bar');
+  const hudShiftName = document.getElementById('hud-shift-name');
+  const hudDashBar = document.getElementById('hud-dash-bar');
+
+  function acrIcon(pat) {
+    if (!pat.screened) return '❓';
+    if (pat.acr === 'SAFE') return '🟩';
+    if (pat.acr === 'COND') return '🟨';
+    return '🟥';
+  }
+
+  function updateHUD() {
+    const cfg = SHIFTS[state.shiftIdx];
+    hudScore.textContent = state.score;
+    hudStreak.textContent = `RACHA x${state.streak}`;
+    hudSafety.textContent = `SEG ${state.safetyIndex}%`;
+    hudSafety.className = `px-1.5 py-0.5 rounded text-[9px] font-black border ${state.safetyIndex >= 80 ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200' : 'bg-rose-500/30 border-rose-400 text-rose-200'}`;
+    hudShiftName.textContent = cfg.name;
+
+    const secs = Math.max(0, Math.ceil(state.timeLeft));
+    hudTimer.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+    const pct = Math.max(0, Math.min(100, (state.timeLeft / cfg.duration) * 100));
+    hudTimerBar.style.width = `${pct}%`;
+    hudTimerBar.className = `h-full transition-all duration-300 ${secs <= 20 ? 'bg-rose-500' : (secs <= 50 ? 'bg-amber-400' : 'bg-emerald-400')}`;
+
+    const p = state.player;
+    if (p) {
+      hudDashBar.style.width = `${Math.max(0, Math.min(100, (1 - p.dashCd / 0.7) * 100))}%`;
+      const pat = p.escorting;
+      if (pat) {
+        document.getElementById('escort-exam').textContent = pat.exam;
+        document.getElementById('escort-acr').textContent = acrIcon(pat);
+        document.getElementById('escort-finding').textContent = pat.screened ? pat.finding : 'Pendiente de Encuesta ACR';
+        document.getElementById('escort-next').textContent = `▶ ${getNextStep(pat).label}`;
+      } else {
+        document.getElementById('escort-exam').textContent = 'MANOS LIBRES';
+        document.getElementById('escort-acr').textContent = '🩺';
+        document.getElementById('escort-finding').textContent = 'Listo para escoltar o interceptar';
+        document.getElementById('escort-next').textContent = '▶ Tomar paciente en Zona I';
+      }
+    }
+  }
+
+  function renderTicketsDOM() {
+    ticketsBar.innerHTML = '';
+    const all = [];
+    if (state.player && state.player.escorting) all.push({ pat: state.player.escorting, active: true });
+    state.parkedPatients.forEach(pk => all.push({ pat: pk.pat, active: false }));
+    state.seats.forEach(s => { if (s) all.push({ pat: s, active: false }); });
+
+    for (const item of all) {
+      const pat = item.pat;
+      const pct = Math.max(0, Math.min(100, (pat.patience / pat.maxPatience) * 100));
+      const barColor = pct > 50 ? 'bg-emerald-400' : (pct > 25 ? 'bg-amber-400' : 'bg-rose-500');
+      const steps = !pat.screened
+        ? '📋 Encuesta'
+        : (pat.acr === 'UNSAFE' ? '🚫 Derivar a TAC'
+          : `${pat.metalCleared ? '✓' : '👕'} ${pat.condCleared ? '✓' : '⚙️'} 🧲 RM`);
+
+      const card = document.createElement('div');
+      card.className = `ticket-card rounded-xl bg-slate-900/95 border-2 ${item.active ? 'border-amber-400 ring-2 ring-amber-400/40' : (pat.screened && pat.acr === 'UNSAFE' ? 'border-rose-500 danger-pulse' : 'border-slate-600')} overflow-hidden w-32 sm:w-36`;
+      card.innerHTML = `
+        <div class="h-1.5 w-full bg-slate-800">
+          <div class="ticket-bar h-full ${barColor}" data-bar-id="${pat.id}" style="width: ${pct}%"></div>
+        </div>
+        <div class="px-2 py-1">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-black text-white truncate">${pat.exam}</span>
+            <span class="text-xs">${acrIcon(pat)}</span>
+          </div>
+          <div class="text-[9px] font-bold text-slate-300 truncate mt-0.5">${steps}</div>
+        </div>
+      `;
+      ticketsBar.appendChild(card);
+    }
+  }
+
+  function updateTicketBarsOnly() {
+    const all = [];
+    if (state.player && state.player.escorting) all.push(state.player.escorting);
+    state.parkedPatients.forEach(pk => all.push(pk.pat));
+    state.seats.forEach(s => { if (s) all.push(s); });
+    for (const pat of all) {
+      const el = ticketsBar.querySelector(`[data-bar-id="${pat.id}"]`);
+      if (!el) continue;
+      const pct = Math.max(0, Math.min(100, (pat.patience / pat.maxPatience) * 100));
+      el.style.width = `${pct}%`;
+      el.className = `ticket-bar h-full ${pct > 50 ? 'bg-emerald-400' : (pct > 25 ? 'bg-amber-400' : 'bg-rose-500')}`;
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg, tone = 'amber') {
+    const box = document.getElementById('toast-box');
+    const inner = document.getElementById('toast-inner');
+    const tones = {
+      rose: 'border-rose-400 text-rose-100 bg-rose-950/95',
+      amber: 'border-amber-400 text-amber-100 bg-slate-900/95',
+      slate: 'border-sky-400 text-sky-100 bg-slate-900/95'
+    };
+    inner.className = `px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold shadow-2xl border-2 text-center ${tones[tone] || tones.amber}`;
+    inner.textContent = msg;
+    box.classList.remove('opacity-0', 'scale-95');
+    box.classList.add('opacity-100', 'scale-100');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      box.classList.add('opacity-0', 'scale-95');
+      box.classList.remove('opacity-100', 'scale-100');
+    }, 2800);
+  }
+
+  // =========================================================================
+  // 9. MODALS, AUDIT & CONTROLS
+  // =========================================================================
+  const modalStart = document.getElementById('modal-start');
+  const modalPause = document.getElementById('modal-pause');
+  const modalEnd = document.getElementById('modal-end');
+
+  function togglePause(isHelp = false) {
+    if (state.mode === 'PLAYING') {
+      state.mode = 'PAUSED';
+      document.getElementById('pause-title').textContent = isHelp ? 'Guía ACR de Seguridad RM' : 'Turno en Pausa';
+      modalPause.classList.remove('hidden');
+    } else if (state.mode === 'PAUSED') {
+      state.mode = 'PLAYING';
+      modalPause.classList.add('hidden');
+    }
+  }
+
+  function endShift() {
+    state.mode = 'ENDED';
+    sfx.shiftEnd();
+    const cfg = SHIFTS[state.shiftIdx];
+    let stars = 0;
+    if (state.score >= cfg.starTargets[0]) stars = 1;
+    if (state.score >= cfg.starTargets[1]) stars = 2;
+    if (state.score >= cfg.starTargets[2]) stars = 3;
+
+    let tip = '¡Excelente adherencia al estándar ACR! Mantuviste el control total de las Zonas I a IV sin eventos adversos.';
+    if (state.projectileHits > 0) {
+      tip = 'Hubo incidentes de efecto proyectil. Recuerda: ante una alarma del Arco FMD, prioriza soltar al paciente (tecla E) y usar Dash (Shift) para interceptar al intruso antes de la Línea de 5 Gauss.';
+    } else if (state.unsafeEnteredCount > 0) {
+      tip = 'Se registró un intento de ingreso de paciente MR Unsafe a Zona IV. Todo hallazgo de cuerpo extraño metálico o implante no condicional debe derivarse de inmediato a TAC en Zona I.';
+    } else if (state.expiredCount >= 2) {
+      tip = 'Varios pacientes esperaron demasiado. Optimiza el recorrido: realiza la Encuesta en Zona II apenas recibas al paciente para decidir rápido si va a Locker, Check Condicional o Derivación.';
+    }
+
+    document.getElementById('end-title').textContent = `${cfg.name} (${cfg.label})`;
+    document.getElementById('end-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    document.getElementById('end-score').textContent = state.score;
+    document.getElementById('end-safety').textContent = `${state.safetyIndex}%`;
+    document.getElementById('end-scanned').textContent = state.scannedCount;
+    document.getElementById('end-unsafe').textContent = state.unsafeDiverted;
+    document.getElementById('end-intercepts').textContent = state.projectilesPrevented;
+    document.getElementById('end-incidents').textContent = state.criticalIncidents;
+    document.getElementById('end-tip').textContent = tip;
+
+    const nextBtn = document.getElementById('btn-next-shift');
+    if (state.shiftIdx < SHIFTS.length - 1) nextBtn.classList.remove('hidden');
+    else nextBtn.classList.add('hidden');
+    modalEnd.classList.remove('hidden');
+  }
+
+  document.querySelectorAll('.shift-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedShiftIdx = Number(btn.dataset.shift);
+      document.querySelectorAll('.shift-opt').forEach(b => {
+        const active = Number(b.dataset.shift) === selectedShiftIdx;
+        b.className = active
+          ? 'shift-opt rounded-xl p-2.5 border-2 border-indigo-400 bg-indigo-500/20 text-left transition'
+          : 'shift-opt rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/80 hover:border-slate-500 text-left transition';
+      });
+    });
+  });
+
+  document.getElementById('btn-start-game').addEventListener('click', () => {
+    sfx.init();
+    modalStart.classList.add('hidden');
+    initShift(selectedShiftIdx);
+  });
+  document.getElementById('btn-pause').addEventListener('click', () => togglePause(false));
+  document.getElementById('btn-help').addEventListener('click', () => togglePause(true));
+  document.getElementById('btn-resume').addEventListener('click', () => togglePause(false));
+  document.getElementById('btn-restart-from-pause').addEventListener('click', () => {
+    modalPause.classList.add('hidden');
+    initShift(state.shiftIdx);
+  });
+  document.getElementById('btn-menu-from-pause').addEventListener('click', () => {
+    modalPause.classList.add('hidden');
+    state.mode = 'MENU';
+    modalStart.classList.remove('hidden');
+  });
+  document.getElementById('btn-play-again').addEventListener('click', () => {
+    modalEnd.classList.add('hidden');
+    initShift(state.shiftIdx);
+  });
+  document.getElementById('btn-next-shift').addEventListener('click', () => {
+    modalEnd.classList.add('hidden');
+    selectedShiftIdx = Math.min(SHIFTS.length - 1, state.shiftIdx + 1);
+    initShift(selectedShiftIdx);
+  });
+  document.getElementById('btn-back-menu').addEventListener('click', () => {
+    modalEnd.classList.add('hidden');
+    state.mode = 'MENU';
+    modalStart.classList.remove('hidden');
+  });
+  document.getElementById('btn-mute').addEventListener('click', (e) => {
+    sfx.muted = !sfx.muted;
+    e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+  });
+
+  document.getElementById('btn-act-space').addEventListener('click', () => { sfx.init(); handleSpaceAction(); });
+  document.getElementById('btn-act-e').addEventListener('click', () => { sfx.init(); handleEAction(); });
+  document.getElementById('btn-act-dash').addEventListener('click', () => { sfx.init(); handleDash(); });
+
+  document.querySelectorAll('[data-dir]').forEach(btn => {
+    const dir = btn.dataset.dir;
+    const down = (e) => { e.preventDefault(); sfx.init(); keys[dir] = true; };
+    const up = (e) => { e.preventDefault(); keys[dir] = false; };
+    btn.addEventListener('mousedown', down);
+    btn.addEventListener('mouseup', up);
+    btn.addEventListener('mouseleave', up);
+    btn.addEventListener('touchstart', down, { passive: false });
+    btn.addEventListener('touchend', up, { passive: false });
+  });
+
+  // =========================================================================
+  // 10. MAIN LOOP
+  // =========================================================================
+  let rafId = null;
+  let lastTime = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+    lastTime = now;
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('load', () => {
+    resetPlayer();
+    resizeCanvas();
+    lastTime = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

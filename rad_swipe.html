@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rad-Swipe: Triage Clínico | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #070b14;
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .swipe-card {
+      touch-action: pan-y;
+      will-change: transform, opacity;
+      transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.22s ease, border-color 0.2s ease;
+    }
+    .swipe-card.dragging {
+      transition: none;
+      cursor: grabbing;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .swipe-card { transition: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#070b14] text-slate-100 select-none">
+
+  <!-- Top Bar -->
+  <header class="w-full border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <span class="text-base sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+        Rad-Swipe
+      </span>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="soundToggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition whitespace-nowrap shrink-0" aria-label="Activar o silenciar sonido">
+          <span id="soundLabel">Sonido: On</span>
+        </button>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition whitespace-nowrap shrink-0">
+          Hub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Play Surface -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center justify-center">
+
+    <!-- START VIEW -->
+    <section id="screenStart" class="w-full max-w-xl bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <p class="text-xs font-medium text-rose-400 mb-2">Triage Radiológico · Decisiones Clínicas</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight" style="text-wrap: balance;">
+        Rad-Swipe: Conducta en Imagenología
+      </h1>
+      <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+        Evalúa hallazgos de Ecografía, TAC, Angio-TAC, Radiografía y Resonancia Magnética. Desliza a la izquierda o a la derecha (o usa las flechas del teclado) para decidir la conducta clínica correcta y encadenar rachas.
+      </p>
+
+      <div class="grid grid-cols-3 gap-4 py-5 my-5 border-y border-slate-800 text-left">
+        <div>
+          <div class="text-xs text-slate-400">Banco clínico</div>
+          <div id="startBankSize" class="mono text-lg font-bold text-white mt-0.5">29 casos</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Mejor puntaje</div>
+          <div id="startBestScore" class="mono text-lg font-bold text-cyan-400 mt-0.5">0 pts</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Mejor racha</div>
+          <div id="startBestStreak" class="mono text-lg font-bold text-amber-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button data-filter="SURG" class="deck-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition whitespace-nowrap">Médico vs Quirúrgico (24)</button>
+            <button data-filter="BENIGN" class="deck-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap">Benigno / Maligno (5)</button>
+            <button data-filter="ALL" class="deck-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap">Todos (29)</button>
+          </div>
+
+          <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button data-len="12" class="len-opt px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition whitespace-nowrap">12 casos</button>
+            <button data-len="0" class="len-opt px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap">Completo</button>
+          </div>
+        </div>
+
+        <button id="btnStart" type="button" class="w-full py-3 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition active:scale-[0.99] whitespace-nowrap">
+          Comenzar ronda
+        </button>
+        <p id="loadStatus" class="hidden text-xs text-amber-300 text-center"></p>
+      </div>
+    </section>
+
+    <!-- PLAY VIEW -->
+    <section id="screenPlay" class="hidden w-full max-w-2xl flex-col items-center">
+      <!-- Unboxed Telemetry Row -->
+      <div class="w-full flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 mb-3 px-1">
+        <div class="flex items-center gap-2">
+          <span>Caso <strong id="swCaseNum" class="mono text-white">1</strong>/<span id="swCaseTotal" class="mono">12</span></span>
+          <span aria-hidden="true">·</span>
+          <span>Racha <strong id="swStreak" class="mono text-amber-400">0</strong></span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span>Puntos <strong id="swScore" class="mono text-cyan-400">0</strong></span>
+          <button id="btnRestartMid" type="button" class="text-slate-400 hover:text-white underline underline-offset-4 transition whitespace-nowrap">Reiniciar</button>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mb-5">
+        <div id="swProgressBar" class="h-full bg-rose-500 transition-all duration-300" style="width: 8%;"></div>
+      </div>
+
+      <!-- Swipeable Clinical Card -->
+      <div id="swipeCard" class="swipe-card w-full bg-slate-900 border border-slate-700/90 rounded-2xl p-6 sm:p-7 shadow-2xl relative cursor-grab">
+        <!-- Drag Direction Indicators -->
+        <div id="stampLeft" class="pointer-events-none opacity-0 absolute top-5 left-5 px-3 py-1 rounded-lg border-2 border-cyan-400 text-cyan-300 font-extrabold text-xs tracking-wider uppercase -rotate-6 transition-opacity">
+          IZQUIERDA
+        </div>
+        <div id="stampRight" class="pointer-events-none opacity-0 absolute top-5 right-5 px-3 py-1 rounded-lg border-2 border-rose-400 text-rose-300 font-extrabold text-xs tracking-wider uppercase rotate-6 transition-opacity">
+          DERECHA
+        </div>
+
+        <!-- Card Metadata (unboxed text with separator) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-slate-800 pb-3">
+          <div class="flex flex-wrap items-center gap-1.5 text-slate-400">
+            <span id="swModality" class="mono font-bold text-cyan-400">ECOGRAFÍA</span>
+            <span id="swMetaSep1" class="hidden" aria-hidden="true">·</span>
+            <span id="swSubspec" class="hidden text-slate-300"></span>
+            <span id="swMetaSep2" class="hidden" aria-hidden="true">·</span>
+            <span id="swDifficulty" class="hidden capitalize text-amber-300"></span>
+          </div>
+          <span id="swQuestionType" class="font-semibold text-rose-400 whitespace-nowrap">¿Quirúrgico o Médico?</span>
+        </div>
+
+        <!-- Case Content -->
+        <div class="py-6 text-center">
+          <div id="swVisual" class="text-5xl mb-3 flex items-center justify-center" aria-hidden="true">🩺</div>
+          <h2 id="swTitle" class="text-lg sm:text-xl font-extrabold text-white tracking-tight" style="text-wrap: balance;"></h2>
+          <p id="swDetails" class="text-sm text-slate-300 mt-3 leading-relaxed max-w-lg mx-auto"></p>
+        </div>
+
+        <!-- Direction Guide -->
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <span>← Izquierda: <strong id="swLeftLabel" class="text-cyan-300">MÉDICO</strong></span>
+          <span>Derecha: <strong id="swRightLabel" class="text-rose-300">QUIRÚRGICO</strong> →</span>
+        </div>
+      </div>
+
+      <!-- Primary Choice Buttons -->
+      <div class="grid grid-cols-2 gap-3 w-full mt-4">
+        <button id="swBtnLeft" type="button" class="min-h-[48px] py-3 px-4 rounded-xl border border-cyan-500/50 bg-cyan-950/40 hover:bg-cyan-900/60 text-cyan-100 font-bold text-sm transition active:scale-[0.98] flex items-center justify-center gap-2 whitespace-nowrap">
+          <span aria-hidden="true">←</span>
+          <span id="btnLeftText">Médico</span>
+        </button>
+        <button id="swBtnRight" type="button" class="min-h-[48px] py-3 px-4 rounded-xl border border-rose-500/50 bg-rose-950/40 hover:bg-rose-900/60 text-rose-100 font-bold text-sm transition active:scale-[0.98] flex items-center justify-center gap-2 whitespace-nowrap">
+          <span id="btnRightText">Quirúrgico</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <!-- Clinical Feedback Panel -->
+      <div id="swFeedbackBox" class="w-full mt-4 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-h-[68px]">
+        <div id="swFeedback" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          Arrastra la tarjeta, usa los botones o pulsa las flechas ← / → del teclado.
+        </div>
+        <button id="btnNextCase" type="button" class="hidden shrink-0 py-2 px-4 rounded-lg bg-white text-slate-950 hover:bg-slate-200 font-bold text-xs transition whitespace-nowrap">
+          Siguiente caso →
+        </button>
+      </div>
+    </section>
+
+    <!-- SUMMARY VIEW -->
+    <section id="screenSummary" class="hidden w-full max-w-2xl bg-slate-900/95 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-slate-800">
+        <div>
+          <p class="text-xs font-medium text-cyan-400">Ronda completada</p>
+          <h2 class="text-2xl font-extrabold text-white mt-0.5">Resumen de Triage Clínico</h2>
+        </div>
+        <span id="sumNewRecord" class="hidden text-xs font-bold text-amber-400">Nuevo récord personal</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4 py-5 border-b border-slate-800">
+        <div>
+          <div class="text-xs text-slate-400">Puntaje</div>
+          <div id="sumScore" class="mono text-2xl font-extrabold text-cyan-400 mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Aciertos</div>
+          <div id="sumAccuracy" class="mono text-2xl font-extrabold text-emerald-400 mt-0.5">0/12</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Racha máxima</div>
+          <div id="sumStreak" class="mono text-2xl font-extrabold text-amber-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <div class="text-xs font-semibold text-slate-400 mb-2">Revisión de casos</div>
+        <div id="sumReviewList" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="mt-6 flex flex-wrap gap-3">
+        <button id="btnPlayAgain" type="button" class="flex-1 py-3 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition whitespace-nowrap">
+          Jugar otra vez
+        </button>
+        <a href="index.html" class="py-3 px-5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm transition whitespace-nowrap text-center">
+          Volver al Hub
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      // =====================================================================
+      // CLINICAL DECK: Local JSON (24 Médico vs Quirúrgico) + Benigno/Maligno
+      // =====================================================================
+      const SURG_JSON_PATH = '/public/assets/aistudio/casos_medico_vs_quirurgico_d25e2fc5.json';
+
+      const ICON_MAP = {
+        'heart-pulse': '🫀',
+        'stethoscope': '🩺',
+        'brain': '🧠',
+        'activity': '📈',
+        'bone': '🦴',
+        'shield': '🛡️',
+        'waves': '🌊',
+        'alert-triangle': '⚠️',
+        'wind': '🫁'
+      };
+
+      const BENIGN_CASES = [
+        {
+          cat: "BENIGN",
+          modal: "TAC ABDOMEN",
+          subspec: "Urorradiología",
+          difficulty: "básico",
+          type: "¿Benigno o Maligno?",
+          icon: "💧",
+          title: "Quiste Renal Cortical Incidental",
+          details: "Lesión de 2.5 cm en polo superior renal: atenuación de 0 UH (hídrica), pared imperceptible, sin realce tras contraste (Bosniak I).",
+          left: "Benigno",
+          right: "Maligno",
+          correct: "left",
+          keySign: "Atenuación hídrica (0 UH) sin pared ni realce (Bosniak I)",
+          expl: "Criterios clásicos de Quiste Simple (Bosniak I): 100% benigno, no requiere seguimiento.",
+          guideline: "Clasificación Bosniak v2019"
+        },
+        {
+          cat: "BENIGN",
+          modal: "RM HEPÁTICA",
+          subspec: "Abdomen",
+          difficulty: "básico",
+          type: "¿Benigno o Maligno?",
+          icon: "🧲",
+          title: "Lesión Hepática Hiperintensa en T2",
+          details: "Nódulo de 3 cm muy brillante en T2 ('signo de la ampolleta'), con realce nodular periférico discontinuo y llenado centrípeto progresivo.",
+          left: "Benigno",
+          right: "Maligno",
+          correct: "left",
+          keySign: "Realce nodular periférico discontinuo + llenado centrípeto",
+          expl: "Patrón patognomónico de Hemangioma Hepático cavernoso: lesión benigna que no requiere biopsia.",
+          guideline: "Criterios ACR de Lesiones Hepáticas Incidentales"
+        },
+        {
+          cat: "BENIGN",
+          modal: "TAC TÓRAX",
+          subspec: "Tórax",
+          difficulty: "básico",
+          type: "¿Benigno o Maligno?",
+          icon: "🎯",
+          title: "Nódulo Pulmonar Espiculado",
+          details: "Fumador de 64 años. Nódulo sólido de 2.4 cm en lóbulo superior derecho con márgenes espiculados, retracción pleural y broncograma interno.",
+          left: "Benigno",
+          right: "Maligno",
+          correct: "right",
+          keySign: "Márgenes espiculados + retracción pleural en nódulo > 2 cm",
+          expl: "Alta sospecha de carcinoma broncogénico primario; requiere estudio histológico y etapificación.",
+          guideline: "Guías Fleischner Society / Lung-RADS"
+        },
+        {
+          cat: "BENIGN",
+          modal: "RX RODILLA",
+          subspec: "Musculoesquelético",
+          difficulty: "intermedio",
+          type: "¿Benigno o Maligno?",
+          icon: "🦴",
+          title: "Lesión Ósea Cortical en Niño",
+          details: "Adolescente asintomático. Lesión lítica excéntrica bien definida en metáfisis femoral distal con borde escleroso festoneado, sin reacción perióstica.",
+          left: "Benigno",
+          right: "Maligno",
+          correct: "left",
+          keySign: "Lesión cortical excéntrica con halo escleroso festoneado",
+          expl: "Fibroma no osificante (lesión 'no tocar'): benigna y autolimitada, no requiere biopsia.",
+          guideline: "Criterios Radiológicos de Lesiones 'Do Not Touch'"
+        },
+        {
+          cat: "BENIGN",
+          modal: "TAC ABDOMEN DINÁMICO",
+          subspec: "Abdomen",
+          difficulty: "intermedio",
+          type: "¿Benigno o Maligno?",
+          icon: "🔬",
+          title: "Nódulo Hepático en Hígado Cirrótico",
+          details: "Paciente con cirrosis VHC. Lesión de 3.2 cm con hiperrealce en fase arterial, lavado ('washout') en fase portal y cápsula periférica (LI-RADS 5).",
+          left: "Benigno",
+          right: "Maligno",
+          correct: "right",
+          keySign: "Hiperrealce arterial + washout portal + cápsula (LI-RADS 5)",
+          expl: "LI-RADS 5 es diagnóstico definitivo de Hepatocarcinoma (HCC) por criterios de imagen.",
+          guideline: "ACR LI-RADS v2018"
+        }
+      ];
+
+      let surgCases = [];
+      let allCases = [...BENIGN_CASES];
+
+      async function loadExternalCases() {
+        const statusEl = document.getElementById('loadStatus');
+        try {
+          const res = await fetch(SURG_JSON_PATH);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const list = Array.isArray(data.casos) ? data.casos : [];
+          surgCases = list.map(item => ({
+            id: item.id,
+            pairId: item.par_contraste_id || '',
+            cat: 'SURG',
+            modal: item.modalidad || 'IMAGENOLOGÍA',
+            subspec: item.subespecialidad || '',
+            difficulty: item.dificultad || '',
+            type: item.pregunta || '¿Quirúrgico o Médico?',
+            icon: ICON_MAP[item.icono] || '🩺',
+            title: item.titulo || '',
+            details: item.descripcion || '',
+            left: 'Médico',
+            right: 'Quirúrgico',
+            correct: item.respuesta_correcta === 'quirurgico' ? 'right' : 'left',
+            keySign: item.signo_clave || '',
+            expl: item.explicacion || '',
+            guideline: item.guia_clinica || ''
+          }));
+          allCases = [...surgCases, ...BENIGN_CASES];
+          updateFilterCounts();
+          statusEl.classList.add('hidden');
+        } catch (err) {
+          statusEl.textContent = 'No se pudo cargar el archivo externo de casos Médico vs Quirúrgico.';
+          statusEl.classList.remove('hidden');
+        }
+      }
+
+      function updateFilterCounts() {
+        const total = allCases.length;
+        document.getElementById('startBankSize').textContent = `${total} casos`;
+        document.querySelectorAll('.deck-filter').forEach(btn => {
+          if (btn.dataset.filter === 'SURG') btn.textContent = `Médico vs Quirúrgico (${surgCases.length})`;
+          if (btn.dataset.filter === 'BENIGN') btn.textContent = `Benigno / Maligno (${BENIGN_CASES.length})`;
+          if (btn.dataset.filter === 'ALL') btn.textContent = `Todos (${total})`;
+        });
+      }
+
+      // =====================================================================
+      // SOUND ENGINE
+      // =====================================================================
+      let audioCtx = null;
+      let soundOn = true;
+
+      function tone(freq, dur = 0.08, type = 'sine', vol = 0.12, delay = 0) {
+        if (!soundOn) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      const sfx = {
+        ok: () => { tone(523.25, 0.08, 'triangle', 0.14, 0); tone(659.25, 0.09, 'triangle', 0.14, 0.06); tone(783.99, 0.14, 'triangle', 0.16, 0.12); },
+        bad: () => { tone(210, 0.14, 'sawtooth', 0.12, 0); tone(150, 0.2, 'sawtooth', 0.13, 0.09); },
+        click: () => tone(560, 0.04, 'triangle', 0.08, 0)
+      };
+
+      // =====================================================================
+      // RECORDS & STATE
+      // =====================================================================
+      const RECORD_KEY = 'radplay_radswipe_records_v1';
+      function getRecords() {
+        try { return JSON.parse(localStorage.getItem(RECORD_KEY)) || { bestScore: 0, bestStreak: 0 }; }
+        catch { return { bestScore: 0, bestStreak: 0 }; }
+      }
+      function saveRecords(sc, st) {
+        const prev = getRecords();
+        const isNew = sc > prev.bestScore;
+        const next = { bestScore: Math.max(prev.bestScore, sc), bestStreak: Math.max(prev.bestStreak, st) };
+        try { localStorage.setItem(RECORD_KEY, JSON.stringify(next)); } catch {}
+        return isNew;
+      }
+
+      let selectedFilter = 'SURG';
+      let roundLimit = 12; // 12 suggested or 0 = full deck
+      let deck = [];
+      let idx = 0;
+      let score = 0;
+      let streak = 0;
+      let maxStreak = 0;
+      let correctCount = 0;
+      let history = [];
+      let awaitingNext = false;
+
+      // DOM refs
+      const screenStart = document.getElementById('screenStart');
+      const screenPlay = document.getElementById('screenPlay');
+      const screenSummary = document.getElementById('screenSummary');
+      const startBestScore = document.getElementById('startBestScore');
+      const startBestStreak = document.getElementById('startBestStreak');
+      const swCaseNum = document.getElementById('swCaseNum');
+      const swCaseTotal = document.getElementById('swCaseTotal');
+      const swStreak = document.getElementById('swStreak');
+      const swScore = document.getElementById('swScore');
+      const swProgressBar = document.getElementById('swProgressBar');
+      const swipeCard = document.getElementById('swipeCard');
+      const stampLeft = document.getElementById('stampLeft');
+      const stampRight = document.getElementById('stampRight');
+      const swModality = document.getElementById('swModality');
+      const swSubspec = document.getElementById('swSubspec');
+      const swDifficulty = document.getElementById('swDifficulty');
+      const swMetaSep1 = document.getElementById('swMetaSep1');
+      const swMetaSep2 = document.getElementById('swMetaSep2');
+      const swQuestionType = document.getElementById('swQuestionType');
+      const swVisual = document.getElementById('swVisual');
+      const swTitle = document.getElementById('swTitle');
+      const swDetails = document.getElementById('swDetails');
+      const swLeftLabel = document.getElementById('swLeftLabel');
+      const swRightLabel = document.getElementById('swRightLabel');
+      const btnLeftText = document.getElementById('btnLeftText');
+      const btnRightText = document.getElementById('btnRightText');
+      const swBtnLeft = document.getElementById('swBtnLeft');
+      const swBtnRight = document.getElementById('swBtnRight');
+      const swFeedback = document.getElementById('swFeedback');
+      const swFeedbackBox = document.getElementById('swFeedbackBox');
+      const btnNextCase = document.getElementById('btnNextCase');
+
+      function refreshStartStats() {
+        const rec = getRecords();
+        startBestScore.textContent = `${rec.bestScore} pts`;
+        startBestStreak.textContent = rec.bestStreak;
+      }
+
+      function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function buildDeck(pool, limit) {
+        if (!limit || limit >= pool.length) return shuffle(pool);
+        // Balance left vs right choices for 12-case rounds
+        const leftPool = shuffle(pool.filter(c => c.correct === 'left'));
+        const rightPool = shuffle(pool.filter(c => c.correct === 'right'));
+        const half = Math.floor(limit / 2);
+        const picked = [...leftPool.slice(0, half), ...rightPool.slice(0, limit - half)];
+        if (picked.length < limit) {
+          const used = new Set(picked);
+          for (const item of shuffle(pool)) {
+            if (!used.has(item)) {
+              picked.push(item);
+              used.add(item);
+              if (picked.length >= limit) break;
+            }
+          }
+        }
+        return shuffle(picked);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      async function startGame() {
+        await externalCasesPromise;
+        let pool = allCases;
+        if (selectedFilter === 'SURG') pool = surgCases.length ? surgCases : allCases;
+        else if (selectedFilter === 'BENIGN') pool = BENIGN_CASES;
+
+        deck = buildDeck(pool, roundLimit);
+        idx = 0;
+        score = 0;
+        streak = 0;
+        maxStreak = 0;
+        correctCount = 0;
+        history = [];
+        awaitingNext = false;
+
+        screenStart.classList.add('hidden');
+        screenSummary.classList.add('hidden');
+        screenPlay.classList.remove('hidden');
+        screenPlay.classList.add('flex');
+
+        loadCase();
+      }
+
+      function loadCase() {
+        if (idx >= deck.length) {
+          showSummary();
+          return;
+        }
+        awaitingNext = false;
+        const c = deck[idx];
+
+        swipeCard.style.transform = 'translateX(0) rotate(0deg)';
+        swipeCard.style.opacity = '1';
+        swipeCard.className = 'swipe-card w-full bg-slate-900 border border-slate-700/90 rounded-2xl p-6 sm:p-7 shadow-2xl relative cursor-grab';
+        stampLeft.style.opacity = '0';
+        stampRight.style.opacity = '0';
+        stampLeft.textContent = c.left.toUpperCase();
+        stampRight.textContent = c.right.toUpperCase();
+
+        swCaseNum.textContent = idx + 1;
+        swCaseTotal.textContent = deck.length;
+        swStreak.textContent = streak;
+        swScore.textContent = score;
+        swProgressBar.style.width = `${((idx + 1) / deck.length) * 100}%`;
+
+        swModality.textContent = c.modal;
+        if (c.subspec) {
+          swSubspec.textContent = c.subspec;
+          swSubspec.classList.remove('hidden');
+          swMetaSep1.classList.remove('hidden');
+        } else {
+          swSubspec.classList.add('hidden');
+          swMetaSep1.classList.add('hidden');
+        }
+        if (c.difficulty) {
+          swDifficulty.textContent = c.difficulty;
+          swDifficulty.classList.remove('hidden');
+          swMetaSep2.classList.remove('hidden');
+        } else {
+          swDifficulty.classList.add('hidden');
+          swMetaSep2.classList.add('hidden');
+        }
+
+        swQuestionType.textContent = c.type;
+        swVisual.textContent = c.icon;
+        swTitle.textContent = c.title;
+        swDetails.textContent = c.details;
+        swLeftLabel.textContent = c.left.toUpperCase();
+        swRightLabel.textContent = c.right.toUpperCase();
+        btnLeftText.textContent = c.left;
+        btnRightText.textContent = c.right;
+
+        swBtnLeft.disabled = false;
+        swBtnRight.disabled = false;
+        swBtnLeft.classList.remove('opacity-50');
+        swBtnRight.classList.remove('opacity-50');
+
+        swFeedbackBox.className = 'w-full mt-4 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-h-[76px]';
+        swFeedback.textContent = 'Arrastra la tarjeta, usa los botones o pulsa las flechas ← / → del teclado.';
+        btnNextCase.classList.add('hidden');
+      }
+
+      function submitChoice(choice) {
+        if (awaitingNext || idx >= deck.length) return;
+        awaitingNext = true;
+        const c = deck[idx];
+        const ok = choice === c.correct;
+
+        const dir = choice === 'right' ? 1 : -1;
+        swipeCard.style.transform = `translateX(${dir * 130}px) rotate(${dir * 8}deg)`;
+        swipeCard.style.opacity = '0.35';
+        swBtnLeft.disabled = true;
+        swBtnRight.disabled = true;
+        swBtnLeft.classList.add('opacity-50');
+        swBtnRight.classList.add('opacity-50');
+
+        const signHtml = c.keySign
+          ? `<div class="mt-1 text-xs text-cyan-300"><strong>Signo clave:</strong> ${escapeHtml(c.keySign)}</div>`
+          : '';
+        const guideHtml = c.guideline
+          ? `<div class="mt-1 text-[11px] text-slate-400">Referencia: ${escapeHtml(c.guideline)}</div>`
+          : '';
+
+        if (ok) {
+          sfx.ok();
+          streak++;
+          maxStreak = Math.max(maxStreak, streak);
+          correctCount++;
+          const bonus = Math.min(25, (streak - 1) * 5);
+          score += 25 + bonus;
+          swFeedbackBox.className = 'w-full mt-4 rounded-xl border border-emerald-500/50 bg-emerald-950/30 px-4 py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 min-h-[76px]';
+          swFeedback.innerHTML = `
+            <div>
+              <strong class="text-emerald-300">Correcto (+${25 + bonus} pts):</strong> ${escapeHtml(c.expl)}
+              ${signHtml}
+              ${guideHtml}
+            </div>
+          `;
+        } else {
+          sfx.bad();
+          streak = 0;
+          swFeedbackBox.className = 'w-full mt-4 rounded-xl border border-rose-500/50 bg-rose-950/30 px-4 py-3.5 flex flex-col sm:flex-row sm:items-start justify-between gap-3 min-h-[76px]';
+          swFeedback.innerHTML = `
+            <div>
+              <strong class="text-rose-300">Error de triage (Correcto: ${escapeHtml(c[c.correct])}):</strong> ${escapeHtml(c.expl)}
+              ${signHtml}
+              ${guideHtml}
+            </div>
+          `;
+        }
+
+        swStreak.textContent = streak;
+        swScore.textContent = score;
+        history.push({
+          title: c.title,
+          modal: c.modal,
+          ok,
+          correctLabel: c[c.correct],
+          keySign: c.keySign,
+          expl: c.expl,
+          guideline: c.guideline
+        });
+
+        btnNextCase.textContent = idx + 1 >= deck.length ? 'Ver resumen →' : 'Siguiente caso →';
+        btnNextCase.classList.remove('hidden');
+      }
+
+      function advanceNow() {
+        if (!awaitingNext) return;
+        sfx.click();
+        idx++;
+        loadCase();
+      }
+
+      function showSummary() {
+        screenPlay.classList.add('hidden');
+        screenPlay.classList.remove('flex');
+        screenSummary.classList.remove('hidden');
+
+        const isNew = saveRecords(score, maxStreak);
+        document.getElementById('sumNewRecord').classList.toggle('hidden', !isNew);
+        document.getElementById('sumScore').textContent = `${score} pts`;
+        document.getElementById('sumAccuracy').textContent = `${correctCount}/${deck.length}`;
+        document.getElementById('sumStreak').textContent = maxStreak;
+
+        const list = document.getElementById('sumReviewList');
+        list.innerHTML = '';
+        history.forEach(item => {
+          const row = document.createElement('div');
+          row.className = `p-3 rounded-xl border text-xs ${item.ok ? 'border-emerald-900/70 bg-emerald-950/20' : 'border-rose-900/70 bg-rose-950/20'}`;
+          row.innerHTML = `
+            <div class="flex items-center justify-between gap-2 font-bold">
+              <span class="text-white">${item.ok ? '✓' : '✕'} ${escapeHtml(item.title)}</span>
+              <span class="mono ${item.ok ? 'text-emerald-400' : 'text-rose-400'} shrink-0">${escapeHtml(item.correctLabel)}</span>
+            </div>
+            ${item.keySign ? `<p class="text-cyan-300 mt-1">Signo clave: ${escapeHtml(item.keySign)}</p>` : ''}
+            <p class="text-slate-400 mt-1 leading-relaxed">${escapeHtml(item.expl)}</p>
+            ${item.guideline ? `<p class="text-[11px] text-slate-500 mt-1">${escapeHtml(item.guideline)}</p>` : ''}
+          `;
+          list.appendChild(row);
+        });
+        refreshStartStats();
+      }
+
+      // Pointer drag/swipe support
+      let dragStartX = null;
+      let dragDeltaX = 0;
+
+      swipeCard.addEventListener('pointerdown', (e) => {
+        if (awaitingNext) return;
+        dragStartX = e.clientX;
+        dragDeltaX = 0;
+        swipeCard.classList.add('dragging');
+        swipeCard.setPointerCapture(e.pointerId);
+      });
+
+      swipeCard.addEventListener('pointermove', (e) => {
+        if (dragStartX === null || awaitingNext) return;
+        dragDeltaX = e.clientX - dragStartX;
+        swipeCard.style.transform = `translateX(${dragDeltaX}px) rotate(${dragDeltaX / 18}deg)`;
+        const ratio = Math.min(1, Math.abs(dragDeltaX) / 90);
+        stampLeft.style.opacity = dragDeltaX < -20 ? String(ratio) : '0';
+        stampRight.style.opacity = dragDeltaX > 20 ? String(ratio) : '0';
+      });
+
+      function endDrag() {
+        if (dragStartX === null) return;
+        swipeCard.classList.remove('dragging');
+        const delta = dragDeltaX;
+        dragStartX = null;
+        dragDeltaX = 0;
+        if (delta <= -80) {
+          submitChoice('left');
+        } else if (delta >= 80) {
+          submitChoice('right');
+        } else {
+          swipeCard.style.transform = 'translateX(0) rotate(0deg)';
+          stampLeft.style.opacity = '0';
+          stampRight.style.opacity = '0';
+        }
+      }
+
+      swipeCard.addEventListener('pointerup', endDrag);
+      swipeCard.addEventListener('pointercancel', endDrag);
+
+      // Event bindings
+      document.querySelectorAll('.deck-filter').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          selectedFilter = btn.dataset.filter;
+          document.querySelectorAll('.deck-filter').forEach(b => {
+            const active = b.dataset.filter === selectedFilter;
+            b.className = active
+              ? 'deck-filter px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition whitespace-nowrap'
+              : 'deck-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap';
+          });
+        });
+      });
+
+      document.querySelectorAll('.len-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          roundLimit = Number(btn.dataset.len);
+          document.querySelectorAll('.len-opt').forEach(b => {
+            const active = Number(b.dataset.len) === roundLimit;
+            b.className = active
+              ? 'len-opt px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white transition whitespace-nowrap'
+              : 'len-opt px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition whitespace-nowrap';
+          });
+        });
+      });
+
+      document.getElementById('btnStart').addEventListener('click', () => { sfx.click(); startGame(); });
+      document.getElementById('btnPlayAgain').addEventListener('click', () => { sfx.click(); startGame(); });
+      document.getElementById('btnRestartMid').addEventListener('click', () => { sfx.click(); startGame(); });
+      swBtnLeft.addEventListener('click', () => submitChoice('left'));
+      swBtnRight.addEventListener('click', () => submitChoice('right'));
+      btnNextCase.addEventListener('click', advanceNow);
+
+      document.getElementById('soundToggle').addEventListener('click', () => {
+        soundOn = !soundOn;
+        document.getElementById('soundLabel').textContent = soundOn ? 'Sonido: On' : 'Sonido: Off';
+        if (soundOn) sfx.click();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (screenPlay.classList.contains('hidden')) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); submitChoice('left'); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); submitChoice('right'); }
+        else if ((e.key === 'Enter' || e.key === ' ') && awaitingNext) { e.preventDefault(); advanceNow(); }
+      });
+
+      refreshStartStats();
+      const externalCasesPromise = loadExternalCases();
+    })();
+  </script>
+</body>
+</html>

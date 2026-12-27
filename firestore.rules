@@ -1,0 +1,306 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 40 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHexColor(c) {
+      return c is string && c.size() == 7 && c.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function roomDocPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function isRoomMember(roomId) {
+      return exists(roomDocPath(roomId)) &&
+        request.auth.uid in get(roomDocPath(roomId)).data.playerUids;
+    }
+
+    // --- VALIDATION BLUEPRINTS (PILLAR 2: ANTI-UPDATE-GAP) ---
+    function isValidShotMap(shot) {
+      return shot is map &&
+        shot.keys().hasAll(['shotId', 'shooterUid', 'shooterName', 'aimAngle', 'kvp']) &&
+        shot.keys().hasOnly(['shotId', 'shooterUid', 'shooterName', 'aimAngle', 'kvp']) &&
+        shot.shotId is string && shot.shotId.size() <= 64 &&
+        shot.shooterUid is string && shot.shooterUid.size() <= 128 &&
+        shot.shooterName is string && shot.shooterName.size() <= 40 &&
+        shot.aimAngle is number && shot.aimAngle >= -7.0 && shot.aimAngle <= 7.0 &&
+        shot.kvp is int && shot.kvp >= 40 && shot.kvp <= 120;
+    }
+
+    function isValidOutcomeMap(out) {
+      return out is map &&
+        out.keys().hasAll(['outcomeId', 'type', 'heading', 'summaryLine', 'shooterName', 'kvpUsed', 'kvpOk', 'totalEarned', 'revealFinding']) &&
+        out.keys().hasOnly(['outcomeId', 'type', 'heading', 'summaryLine', 'shooterName', 'kvpUsed', 'kvpOk', 'totalEarned', 'revealFinding']) &&
+        out.outcomeId is string && out.outcomeId.size() <= 64 &&
+        out.type is string && out.type in ['none', 'success', 'error', 'partial'] &&
+        out.heading is string && out.heading.size() <= 100 &&
+        out.summaryLine is string && out.summaryLine.size() <= 240 &&
+        out.shooterName is string && out.shooterName.size() <= 40 &&
+        out.kvpUsed is int && out.kvpUsed >= 40 && out.kvpUsed <= 120 &&
+        out.kvpOk is bool &&
+        out.totalEarned is int && out.totalEarned >= 0 && out.totalEarned <= 650 &&
+        out.revealFinding is bool;
+    }
+
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll([
+          'id', 'code', 'name', 'hostUid', 'hostName', 'isPublic', 'status', 'mode',
+          'caseOrder', 'caseStep', 'currentCaseId', 'bonusPockets',
+          'playerUids', 'turnIndex', 'currentTurnUid', 'balls', 'ruledOutBalls', 'playerTargets',
+          'lastShot', 'lastOutcome', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'code', 'name', 'hostUid', 'hostName', 'isPublic', 'status', 'mode',
+          'caseOrder', 'caseStep', 'currentCaseId', 'bonusPockets',
+          'playerUids', 'turnIndex', 'currentTurnUid', 'balls', 'ruledOutBalls', 'playerTargets',
+          'lastShot', 'lastOutcome', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == roomId &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 16 && data.code.matches('^[A-Z0-9\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        isValidId(data.hostUid) &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+        data.isPublic is bool &&
+        data.status is string && data.status in ['active', 'finished'] &&
+        data.mode is string && data.mode in ['guided', 'exam'] &&
+        data.caseOrder is list && data.caseOrder.size() >= 1 && data.caseOrder.size() <= 10 && data.caseOrder[0] is int &&
+        data.caseStep is int && data.caseStep >= 0 && data.caseStep <= 20 &&
+        data.currentCaseId is string && data.currentCaseId.size() >= 1 && data.currentCaseId.size() <= 40 && data.currentCaseId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.bonusPockets is list && data.bonusPockets.size() >= 1 && data.bonusPockets.size() <= 2 && data.bonusPockets[0] is int &&
+        data.playerUids is list && data.playerUids.size() >= 1 && data.playerUids.size() <= 6 && data.playerUids[0] is string &&
+        data.turnIndex is int && data.turnIndex >= 0 && data.turnIndex <= 500 &&
+        isValidId(data.currentTurnUid) &&
+        data.balls is list && data.balls.size() >= 1 && data.balls.size() <= 12 &&
+        data.balls[0] is map && data.balls[0].keys().hasOnly(['num', 'x', 'y', 'pocketed']) &&
+        data.ruledOutBalls is list && data.ruledOutBalls.size() <= 10 &&
+        (data.ruledOutBalls.size() == 0 || data.ruledOutBalls[0] is int) &&
+        data.playerTargets is list && data.playerTargets.size() <= 6 &&
+        (data.playerTargets.size() == 0 || (data.playerTargets[0] is map && data.playerTargets[0].keys().hasOnly(['uid', 'name', 'color', 'ballNum', 'kvp']))) &&
+        isValidShotMap(data.lastShot) &&
+        isValidOutcomeMap(data.lastOutcome) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoomPlayer(data, playerId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'color', 'score', 'casesSolved', 'optimalKvpHits', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'displayName', 'color', 'score', 'casesSolved', 'optimalKvpHits', 'joinedAt', 'updatedAt'
+        ]) &&
+        data.uid == playerId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        isValidHexColor(data.color) &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.casesSolved is int && data.casesSolved >= 0 && data.casesSolved <= 500 &&
+        data.optimalKvpHits is int && data.optimalKvpHits >= 0 && data.optimalKvpHits <= 500 &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMessage(data, roomId) {
+      return data.keys().hasAll([
+          'roomId', 'authorUid', 'authorName', 'authorColor', 'kind', 'caseCode', 'text', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roomId', 'authorUid', 'authorName', 'authorColor', 'kind', 'caseCode', 'text', 'createdAt'
+        ]) &&
+        data.roomId == roomId &&
+        data.authorUid == request.auth.uid &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+        isValidHexColor(data.authorColor) &&
+        data.kind is string && data.kind in ['chat', 'system'] &&
+        data.caseCode is string && data.caseCode.size() <= 20 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- ROOMS COLLECTION ---
+    match /rooms/{roomId} {
+      // Pillar 8: Secure List Queries — explicitly evaluates resource.data
+      allow list: if isVerifiedUser() && (
+        resource.data.isPublic == true ||
+        request.auth.uid in resource.data.playerUids
+      );
+
+      // Direct room lookup by exact roomId/code (zero PII stored in rooms)
+      allow get: if isVerifiedUser() && isValidRoomId(roomId) && (
+        resource.data.isPublic == true ||
+        request.auth.uid in resource.data.playerUids ||
+        resource.data.status == 'active'
+      );
+
+      // Create: verified host only, bounded initial state, server timestamps, atomic player subdoc
+      allow create: if isVerifiedUser() &&
+        isValidRoomId(roomId) &&
+        isValidRoom(incoming(), roomId) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().currentTurnUid == request.auth.uid &&
+        incoming().status == 'active' &&
+        incoming().playerUids.size() == 1 &&
+        incoming().playerUids[0] == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/rooms/$(roomId)/players/$(request.auth.uid));
+
+      // Update: validation blueprint wraps entire update + immutable fields + terminal lock + action-based branches
+      allow update: if isVerifiedUser() &&
+        isValidRoomId(roomId) &&
+        isValidRoom(incoming(), roomId) &&
+        existing().status != 'finished' &&
+        incoming().id == existing().id &&
+        incoming().code == existing().code &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Join room (adds self to playerUids <= 6 and creates own player subdoc atomically)
+          (
+            !(request.auth.uid in existing().playerUids) &&
+            request.auth.uid in incoming().playerUids &&
+            incoming().playerUids.size() == existing().playerUids.size() + 1 &&
+            incoming().playerUids.hasAll(existing().playerUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['playerUids', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/rooms/$(roomId)/players/$(request.auth.uid))
+          ) ||
+          // Action 2: Active turn player triggers a deterministic shot
+          (
+            request.auth.uid in existing().playerUids &&
+            existing().currentTurnUid == request.auth.uid &&
+            incoming().lastShot.shooterUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastShot', 'balls', 'updatedAt'])
+          ) ||
+          // Action 3: Active shooter or host commits shot outcome, rotates turn, or advances to a new clinical case
+          (
+            request.auth.uid in existing().playerUids &&
+            (existing().currentTurnUid == request.auth.uid || existing().hostUid == request.auth.uid) &&
+            incoming().currentTurnUid in existing().playerUids &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'balls', 'ruledOutBalls', 'playerTargets', 'turnIndex', 'currentTurnUid', 'caseStep', 'currentCaseId',
+              'caseOrder', 'bonusPockets', 'lastOutcome', 'lastShot', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Host changes clinical mode (guided/exam) or room visibility
+          (
+            existing().hostUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'isPublic', 'updatedAt'])
+          ) ||
+          // Action 5: Host finishes the session (Terminal state lock)
+          (
+            existing().hostUid == request.auth.uid &&
+            incoming().status == 'finished' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastOutcome', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // --- SUBCOLLECTION: SEATED PLAYERS ---
+      match /players/{playerId} {
+        allow get: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          isValidId(playerId) &&
+          exists(roomDocPath(roomId)) &&
+          (
+            request.auth.uid in get(roomDocPath(roomId)).data.playerUids ||
+            get(roomDocPath(roomId)).data.isPublic == true
+          );
+
+        allow list: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          exists(roomDocPath(roomId)) &&
+          (
+            request.auth.uid in get(roomDocPath(roomId)).data.playerUids ||
+            get(roomDocPath(roomId)).data.isPublic == true
+          );
+
+        // Create own player doc atomically with room creation or join (Pillar 7)
+        allow create: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          isValidId(playerId) &&
+          isValidRoomPlayer(incoming(), playerId) &&
+          incoming().score == 0 &&
+          incoming().casesSolved == 0 &&
+          incoming().optimalKvpHits == 0 &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(roomDocPath(roomId)) &&
+          request.auth.uid in getAfter(roomDocPath(roomId)).data.playerUids;
+
+        // Update only own player score/stats within bounded single-case caps while seated in active room
+        allow update: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          isValidId(playerId) &&
+          isValidRoomPlayer(incoming(), playerId) &&
+          incoming().uid == existing().uid &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().score >= existing().score &&
+          incoming().score <= existing().score + 650 &&
+          incoming().casesSolved >= existing().casesSolved &&
+          incoming().casesSolved <= existing().casesSolved + 1 &&
+          incoming().optimalKvpHits >= existing().optimalKvpHits &&
+          incoming().optimalKvpHits <= existing().optimalKvpHits + 1 &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'score', 'casesSolved', 'optimalKvpHits', 'updatedAt']) &&
+          isRoomMember(roomId) &&
+          get(roomDocPath(roomId)).data.status == 'active';
+
+        allow delete: if false;
+      }
+
+      // --- SUBCOLLECTION: CLINICAL DISCUSSION MESSAGES ---
+      match /messages/{messageId} {
+        // Master Gate: strictly seated room members only
+        allow get: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          isValidId(messageId) &&
+          isRoomMember(roomId);
+
+        allow list: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          isRoomMember(roomId);
+
+        allow create: if isVerifiedUser() &&
+          isValidRoomId(roomId) &&
+          isValidId(messageId) &&
+          isValidRoomMessage(incoming(), roomId) &&
+          incoming().createdAt == request.time &&
+          isRoomMember(roomId) &&
+          get(roomDocPath(roomId)).data.status == 'active';
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

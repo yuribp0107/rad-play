@@ -1,0 +1,2504 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RAD-BEAT HERO: Resonance Rock</title>
+    <!-- Tailwind CSS para diseño responsivo y utilidades -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuentes futuristas de Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Configuración de fuentes y tema base oscuro estilo resonancia sci-fi */
+        :root {
+            --bg-deep: #040914;
+            --bg-panel: rgba(10, 22, 42, 0.82);
+            --lane-rf: #22c55e;
+            --lane-gz: #ef4444;
+            --lane-gy: #f59e0b;
+            --lane-gx: #38bdf8;
+            --lane-echo: #d946ef;
+            --hyper-glow: #a855f7;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-deep);
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .font-orbitron { font-family: 'Orbitron', sans-serif; }
+        .font-rajdhani { font-family: 'Rajdhani', sans-serif; }
+
+        /* Efecto de brillo neón para texto y paneles */
+        .neon-title {
+            text-shadow: 0 0 12px rgba(56, 189, 248, 0.7), 0 0 28px rgba(34, 211, 238, 0.35);
+        }
+
+        .glass-panel {
+            background: linear-gradient(180deg, rgba(13, 27, 50, 0.86) 0%, rgba(7, 15, 30, 0.92) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(8px);
+        }
+
+        /* Botones táctiles de carriles con efecto 3D y neón */
+        .lane-btn {
+            position: relative;
+            transition: transform 0.06s ease, box-shadow 0.08s ease, background-color 0.08s ease;
+            border-width: 2px;
+            border-style: solid;
+            touch-action: manipulation;
+        }
+
+        .lane-btn.active {
+            transform: translateY(3px) scale(0.96);
+        }
+
+        .lane-btn-0 { border-color: rgba(34, 197, 94, 0.75); background: linear-gradient(180deg, rgba(34, 197, 94, 0.18), rgba(15, 45, 28, 0.65)); box-shadow: 0 0 15px rgba(34, 197, 94, 0.25); }
+        .lane-btn-0.active { background: rgba(34, 197, 94, 0.55); box-shadow: 0 0 28px rgba(34, 197, 94, 0.95), inset 0 0 15px rgba(255,255,255,0.4); }
+
+        .lane-btn-1 { border-color: rgba(239, 68, 68, 0.75); background: linear-gradient(180deg, rgba(239, 68, 68, 0.18), rgba(55, 16, 20, 0.65)); box-shadow: 0 0 15px rgba(239, 68, 68, 0.25); }
+        .lane-btn-1.active { background: rgba(239, 68, 68, 0.55); box-shadow: 0 0 28px rgba(239, 68, 68, 0.95), inset 0 0 15px rgba(255,255,255,0.4); }
+
+        .lane-btn-2 { border-color: rgba(245, 158, 11, 0.75); background: linear-gradient(180deg, rgba(245, 158, 11, 0.18), rgba(55, 35, 10, 0.65)); box-shadow: 0 0 15px rgba(245, 158, 11, 0.25); }
+        .lane-btn-2.active { background: rgba(245, 158, 11, 0.55); box-shadow: 0 0 28px rgba(245, 158, 11, 0.95), inset 0 0 15px rgba(255,255,255,0.4); }
+
+        .lane-btn-3 { border-color: rgba(56, 189, 248, 0.75); background: linear-gradient(180deg, rgba(56, 189, 248, 0.18), rgba(12, 38, 62, 0.65)); box-shadow: 0 0 15px rgba(56, 189, 248, 0.25); }
+        .lane-btn-3.active { background: rgba(56, 189, 248, 0.55); box-shadow: 0 0 28px rgba(56, 189, 248, 0.95), inset 0 0 15px rgba(255,255,255,0.4); }
+
+        .lane-btn-4 { border-color: rgba(217, 70, 239, 0.85); background: linear-gradient(180deg, rgba(217, 70, 239, 0.22), rgba(52, 14, 62, 0.7)); box-shadow: 0 0 18px rgba(217, 70, 239, 0.35); }
+        .lane-btn-4.active { background: rgba(217, 70, 239, 0.6); box-shadow: 0 0 32px rgba(217, 70, 239, 1), inset 0 0 16px rgba(255,255,255,0.45); }
+
+        /* Animación para el botón HYPER-RF cuando está listo o activo */
+        @keyframes hyperPulse {
+            0%, 100% { box-shadow: 0 0 12px rgba(192, 132, 252, 0.7), 0 0 24px rgba(168, 85, 247, 0.4); transform: scale(1); }
+            50% { box-shadow: 0 0 22px rgba(232, 121, 249, 1), 0 0 40px rgba(168, 85, 247, 0.8); transform: scale(1.03); }
+        }
+        .hyper-ready {
+            animation: hyperPulse 1.1s infinite ease-in-out;
+            border-color: #f0abfc !important;
+        }
+        .hyper-active-banner {
+            animation: hyperPulse 0.45s infinite ease-in-out;
+        }
+
+        /* Animación suave para el resonador 3D SVG en el lobby */
+        @keyframes scanGlow {
+            0%, 100% { opacity: 0.45; }
+            50% { opacity: 1; }
+        }
+        .mri-ring-pulse {
+            animation: scanGlow 2.4s infinite ease-in-out;
+        }
+
+        /* Tarjetas de selección de secuencia */
+        .seq-card {
+            transition: all 0.2s ease;
+        }
+        .seq-card:hover {
+            border-color: rgba(56, 189, 248, 0.8);
+            background: rgba(14, 38, 72, 0.75);
+        }
+        .seq-card.selected {
+            border-color: #38bdf8;
+            background: linear-gradient(90deg, rgba(14, 165, 233, 0.28), rgba(15, 23, 42, 0.85));
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 3px 0 0 #38bdf8;
+        }
+
+        /* Scroll personalizado discreto para pantallas pequeñas en lobby/resultados */
+        .custom-scroll::-webkit-scrollbar { width: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        .custom-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.4); border-radius: 99px; }
+
+        /* Canvas principal */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
+
+    <!-- ========================================================= -->
+    <!-- BARRA SUPERIOR HUD (Persistente y adaptable)              -->
+    <!-- ========================================================= -->
+    <header class="w-full z-30 glass-panel border-t-0 border-x-0 px-2 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 shrink-0">
+        <!-- Izquierda: Hub y Título -->
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+            <button id="btnHub" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/30 text-cyan-300 text-xs sm:text-sm font-rajdhani font-bold flex items-center gap-1.5 transition active:scale-95 shrink-0" title="Volver al Menú Principal">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                <span class="hidden sm:inline">Hub</span>
+            </button>
+
+            <div class="flex items-center gap-2 truncate">
+                <span class="text-cyan-400 hidden md:inline">⚡</span>
+                <div class="truncate">
+                    <h1 class="font-orbitron font-extrabold text-xs sm:text-sm md:text-base tracking-wider text-cyan-300 neon-title truncate">
+                        RAD-BEAT HERO: <span class="text-amber-400">RESONANCE ROCK</span>
+                    </h1>
+                    <div id="hudSequenceLabel" class="text-[10px] sm:text-xs font-rajdhani font-semibold tracking-widest text-slate-400 uppercase hidden">
+                        SEQUENCE: SPIN ECHO (SE) — IMAGE ACQUISITION
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centro: Medidores en juego (SNR/Quench, Multiplicador, HYPER-RF) -->
+        <div id="hudGameStats" class="hidden items-center gap-2 sm:gap-3 md:gap-4">
+            <!-- Barra SNR / Quench -->
+            <div class="hidden sm:flex flex-col w-28 md:w-36">
+                <div class="flex justify-between text-[9px] font-orbitron tracking-wider mb-0.5">
+                    <span class="text-rose-400">QUENCH</span>
+                    <span class="text-cyan-300">SNR <span id="snrPercentText">100%</span></span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700 p-[1px]">
+                    <div id="snrBar" class="h-full rounded-full transition-all duration-150" style="width: 100%; background: linear-gradient(90deg, #ef4444 0%, #f59e0b 45%, #22c55e 75%, #38bdf8 100%);"></div>
+                </div>
+            </div>
+
+            <!-- Multiplicador -->
+            <div class="px-2 sm:px-3 py-1 rounded-lg bg-slate-900/90 border border-cyan-500/40 text-center min-w-[44px]">
+                <div id="multiplierText" class="font-orbitron font-black text-xs sm:text-base text-white leading-none">1X</div>
+            </div>
+
+            <!-- Botón HYPER-RF -->
+            <button id="btnHyperRF" class="relative overflow-hidden px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-purple-500/50 bg-purple-950/60 text-purple-200 font-orbitron font-bold text-[10px] sm:text-xs tracking-wider transition active:scale-95 flex items-center gap-1.5">
+                <div id="hyperFillBar" class="absolute inset-y-0 left-0 bg-gradient-to-r from-purple-600/70 to-fuchsia-500/80 transition-all duration-150" style="width: 0%;"></div>
+                <span class="relative z-10 flex items-center gap-1">
+                    <span>⚡</span>
+                    <span class="hidden md:inline">HYPER-RF [ESPACIO]</span>
+                    <span class="md:hidden">HYPER</span>
+                </span>
+            </button>
+        </div>
+
+        <!-- Derecha: Puntuación, Pausa y Audio -->
+        <div class="flex items-center gap-2 shrink-0">
+            <div id="hudScoreBox" class="hidden text-right mr-1">
+                <div class="text-[9px] font-orbitron text-slate-400 tracking-widest leading-none">SCORE</div>
+                <div id="scoreText" class="font-orbitron font-black text-sm sm:text-lg text-emerald-400 leading-tight tabular-nums">0</div>
+            </div>
+
+            <button id="btnPause" class="hidden p-1.5 sm:p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-600 text-slate-200 transition active:scale-95" title="Pausar (P / Esc)">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            </button>
+
+            <button id="btnAudio" class="p-1.5 sm:p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/30 text-cyan-300 transition active:scale-95" title="Silenciar / Activar Audio">
+                <svg id="iconAudioOn" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zm4.54 3.46a5 5 0 010 7.07m2.83-9.9a9 9 0 010 12.73"/></svg>
+                <svg id="iconAudioOff" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zm10 4l-6 6m0-6l6 6"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ========================================================= -->
+    <!-- CONTENEDOR PRINCIPAL DE ESCENAS                           -->
+    <!-- ========================================================= -->
+    <main class="relative flex-1 w-full overflow-hidden">
+
+        <!-- ===================================================== -->
+        <!-- ESCENA 1: LOBBY / SELECCIÓN DE SECUENCIA              -->
+        <!-- ===================================================== -->
+        <section id="screenLobby" class="absolute inset-0 z-20 overflow-y-auto custom-scroll p-3 sm:p-6 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,_rgba(14,42,78,0.45)_0%,_rgba(4,9,20,0.98)_75%)]">
+            <div class="w-full max-w-5xl glass-panel rounded-2xl p-4 sm:p-6 md:p-8 flex flex-col gap-5">
+
+                <!-- Cabecera del Lobby -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-cyan-500/20 pb-4">
+                    <div>
+                        <div class="text-xs font-orbitron tracking-[0.25em] text-cyan-400 uppercase mb-1">01. SEQUENCE SELECT / MRI CONSOLE</div>
+                        <h2 class="font-orbitron font-black text-xl sm:text-2xl md:text-3xl text-white tracking-wide neon-title">
+                            RAD-BEAT HERO: <span class="text-amber-400">RESONANCE ROCK</span>
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                            Dispara los pulsos <span class="text-emerald-400 font-semibold">RF</span>, sincroniza los gradientes <span class="text-rose-400 font-semibold">Gz</span>, <span class="text-amber-400 font-semibold">Gy</span>, <span class="text-sky-400 font-semibold">Gx</span> y captura cada <span class="text-fuchsia-400 font-semibold">Eco (S)</span> para llenar el Espacio K y reconstruir el cerebro.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2 self-start md:self-center">
+                        <span class="px-3 py-1 rounded-full bg-cyan-950/80 border border-cyan-500/40 text-cyan-300 text-xs font-orbitron">
+                            3.0 TESLA SYNTH
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Cuerpo del Lobby: 2 columnas -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+                    <!-- Columna Izquierda: Selector de Secuencias + Dificultad -->
+                    <div class="lg:col-span-7 flex flex-col gap-3">
+                        <div class="text-xs font-orbitron tracking-widest text-slate-400 uppercase">SELECCIONA SECUENCIA DE PULSOS</div>
+
+                        <div id="sequenceList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+                            <!-- Generado dinámicamente o estructurado aquí -->
+                            <button data-seq="SE" class="seq-card selected text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/70 flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-orbitron font-bold text-sm text-white flex items-center gap-2">
+                                        <span>SPIN ECHO (SE)</span>
+                                        <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">CLÁSICA</span>
+                                    </div>
+                                    <div class="text-xs text-slate-400 mt-0.5 font-rajdhani">Pulsos 90° → 180° • TR 2000ms • TE 80ms • 112 BPM</div>
+                                </div>
+                                <span class="text-cyan-400 font-orbitron text-lg">›</span>
+                            </button>
+
+                            <button data-seq="GRE" class="seq-card text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/70 flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-orbitron font-bold text-sm text-white flex items-center gap-2">
+                                        <span>GRADIENT ECHO (GRE)</span>
+                                        <span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">RÁPIDA</span>
+                                    </div>
+                                    <div class="text-xs text-slate-400 mt-0.5 font-rajdhani">Pulsos α bajos • Gradiente Gx bipolar • TR 45ms • 126 BPM</div>
+                                </div>
+                                <span class="text-cyan-400 font-orbitron text-lg">›</span>
+                            </button>
+
+                            <button data-seq="IR" class="seq-card text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/70 flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-orbitron font-bold text-sm text-white flex items-center gap-2">
+                                        <span>INVERSION RECOVERY (IR)</span>
+                                        <span class="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40">PREPARACIÓN</span>
+                                    </div>
+                                    <div class="text-xs text-slate-400 mt-0.5 font-rajdhani">Pulso 180° + Curva Mz/M0 (TI 800ms) + Adquisición • 106 BPM</div>
+                                </div>
+                                <span class="text-cyan-400 font-orbitron text-lg">›</span>
+                            </button>
+
+                            <button data-seq="SSFP" class="seq-card text-left p-3 rounded-xl border border-slate-700/80 bg-slate-900/70 flex items-center justify-between gap-3">
+                                <div>
+                                    <div class="font-orbitron font-bold text-sm text-white flex items-center gap-2">
+                                        <span>STEADY STATE (SSFP)</span>
+                                        <span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">INTENSIDAD ALTA</span>
+                                    </div>
+                                    <div class="text-xs text-slate-400 mt-0.5 font-rajdhani">Alternancia +α / -α • Gradientes balanceados • 134 BPM</div>
+                                </div>
+                                <span class="text-cyan-400 font-orbitron text-lg">›</span>
+                            </button>
+                        </div>
+
+                        <!-- Selector de Dificultad -->
+                        <div class="mt-1">
+                            <div class="text-xs font-orbitron tracking-widest text-slate-400 uppercase mb-2">NIVEL DE DIFICULTAD</div>
+                            <div class="grid grid-cols-3 gap-2" id="difficultyGroup">
+                                <button data-diff="normal" class="diff-btn py-2 px-3 rounded-xl border border-cyan-400 bg-cyan-500/20 text-cyan-200 font-orbitron text-xs font-bold transition">
+                                    RESIDENTE
+                                </button>
+                                <button data-diff="hard" class="diff-btn py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white font-orbitron text-xs font-bold transition">
+                                    TECNÓLOGO
+                                </button>
+                                <button data-diff="master" class="diff-btn py-2 px-3 rounded-xl border border-slate-700 bg-slate-900/70 text-slate-400 hover:text-white font-orbitron text-xs font-bold transition">
+                                    MASTER 3T
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Columna Derecha: Holograma MRI + Diagrama de la Secuencia + Controles -->
+                    <div class="lg:col-span-5 flex flex-col justify-between gap-4 bg-slate-950/60 rounded-xl border border-cyan-500/20 p-4">
+                        <!-- Ilustración SVG Holográfica de Resonador Magnético -->
+                        <div class="flex flex-col items-center">
+                            <svg viewBox="0 0 280 165" class="w-full max-w-[260px] h-auto drop-shadow-[0_0_14px_rgba(56,189,248,0.45)]">
+                                <defs>
+                                    <linearGradient id="mriGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9"/>
+                                        <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.25"/>
+                                    </linearGradient>
+                                    <radialGradient id="boreGlow" cx="50%" cy="50%" r="50%">
+                                        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45"/>
+                                        <stop offset="100%" stop-color="#0ea5e9" stop-opacity="0"/>
+                                    </radialGradient>
+                                </defs>
+                                <!-- Base circular holográfica -->
+                                <ellipse cx="145" cy="142" rx="115" ry="16" fill="none" stroke="#38bdf8" stroke-opacity="0.3" stroke-width="1" stroke-dasharray="6 4"/>
+                                <ellipse cx="145" cy="142" rx="85" ry="10" fill="none" stroke="#22d3ee" stroke-opacity="0.5" stroke-width="1"/>
+                                <!-- Cuerpo del imán del resonador -->
+                                <path d="M120 26 L195 26 C225 26 244 52 244 84 C244 116 225 140 195 140 L120 140 Z" fill="rgba(14,165,233,0.08)" stroke="url(#mriGrad)" stroke-width="2"/>
+                                <!-- Cara frontal elíptica del gantry -->
+                                <ellipse cx="122" cy="83" rx="48" ry="57" fill="rgba(8,24,48,0.85)" stroke="#38bdf8" stroke-width="2.5"/>
+                                <ellipse cx="122" cy="83" rx="38" ry="46" fill="url(#boreGlow)" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="4 3" class="mri-ring-pulse"/>
+                                <!-- Túnel interior (Bore) -->
+                                <ellipse cx="122" cy="83" rx="26" ry="32" fill="#040b18" stroke="#7dd3fc" stroke-width="2"/>
+                                <ellipse cx="136" cy="83" rx="22" ry="27" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1"/>
+                                <!-- Anillo de radiofrecuencia luminoso -->
+                                <path d="M106 60 Q122 48 138 60" fill="none" stroke="#22c55e" stroke-width="2" class="mri-ring-pulse"/>
+                                <!-- Camilla del paciente -->
+                                <polygon points="22,110 128,96 146,102 42,118" fill="rgba(56,189,248,0.22)" stroke="#7dd3fc" stroke-width="1.8"/>
+                                <path d="M40 118 L40 140 L85 140 L92 112" fill="rgba(14,165,233,0.12)" stroke="#38bdf8" stroke-width="1.6"/>
+                                <!-- Ondas RF saliendo del bore -->
+                                <path d="M122 83 m-14 0 q3 -8 6 0 t6 0 t6 0 t6 0" fill="none" stroke="#d946ef" stroke-width="1.8" class="mri-ring-pulse"/>
+                            </svg>
+                            <div id="lobbySeqSummary" class="text-center mt-1">
+                                <div class="text-xs font-orbitron text-cyan-300 font-bold" id="lobbySeqName">SPIN ECHO (SE)</div>
+                                <p class="text-[11px] text-slate-400 mt-0.5 leading-snug" id="lobbySeqDesc">
+                                    Pulso de excitación 90°, selección de corte Gz, codificación de fase Gy, refaseo 180° y lectura Gx para adquirir el Eco (S).
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Guía rápida de teclas y ondas -->
+                        <div class="bg-slate-900/80 rounded-lg p-2.5 border border-slate-700/70">
+                            <div class="text-[10px] font-orbitron text-slate-400 tracking-wider mb-2 text-center">CONTROLES (TECLADO O TÁCTIL)</div>
+                            <div class="grid grid-cols-5 gap-1 text-center">
+                                <div class="rounded bg-emerald-950/60 border border-emerald-500/40 py-1">
+                                    <div class="font-orbitron font-bold text-xs text-emerald-300">D</div>
+                                    <div class="text-[9px] text-emerald-400/90 font-rajdhani">RF</div>
+                                </div>
+                                <div class="rounded bg-rose-950/60 border border-rose-500/40 py-1">
+                                    <div class="font-orbitron font-bold text-xs text-rose-300">F</div>
+                                    <div class="text-[9px] text-rose-400/90 font-rajdhani">Gz</div>
+                                </div>
+                                <div class="rounded bg-amber-950/60 border border-amber-500/40 py-1">
+                                    <div class="font-orbitron font-bold text-xs text-amber-300">J</div>
+                                    <div class="text-[9px] text-amber-400/90 font-rajdhani">Gy</div>
+                                </div>
+                                <div class="rounded bg-sky-950/60 border border-sky-500/40 py-1">
+                                    <div class="font-orbitron font-bold text-xs text-sky-300">K</div>
+                                    <div class="text-[9px] text-sky-400/90 font-rajdhani">Gx</div>
+                                </div>
+                                <div class="rounded bg-fuchsia-950/60 border border-fuchsia-500/40 py-1">
+                                    <div class="font-orbitron font-bold text-xs text-fuchsia-300">L</div>
+                                    <div class="text-[9px] text-fuchsia-400/90 font-rajdhani">ECO</div>
+                                </div>
+                            </div>
+                            <div class="text-[10px] text-center text-purple-300 mt-1.5 font-rajdhani">
+                                Barra <span class="px-1.5 py-0.5 rounded bg-purple-900/70 border border-purple-400/40 font-orbitron text-[9px]">ESPACIO</span> activa <strong>HYPER-RF (8X)</strong>
+                            </div>
+                        </div>
+
+                        <!-- Botón INICIAR SECUENCIA -->
+                        <button id="btnStartGame" class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-orbitron font-black text-sm sm:text-base tracking-widest shadow-[0_0_25px_rgba(56,189,248,0.55)] transition transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2">
+                            <span>▶</span>
+                            <span>INICIAR SECUENCIA</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- ESCENA 2: GAMEPLAY RÍTMICO (CANVAS + HUD LATERALES)   -->
+        <!-- ===================================================== -->
+        <section id="screenGame" class="hidden absolute inset-0 z-10 flex flex-col">
+
+            <!-- Banner superior de HYPER-RF activo -->
+            <div id="hyperActiveBanner" class="hidden pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-30 px-5 py-1 rounded-full bg-gradient-to-r from-purple-600/90 via-fuchsia-500/90 to-amber-500/90 border border-white/60 text-white font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] hyper-active-banner shadow-lg">
+                ⚡ HYPER-RF ACTIVADO! 8X MULTIPLIER ⚡
+            </div>
+
+            <!-- Barra de progreso de la secuencia (muy sutil arriba del canvas) -->
+            <div class="w-full h-1 bg-slate-900/90 shrink-0 z-20">
+                <div id="songProgressBar" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-fuchsia-500 transition-all duration-100" style="width: 0%;"></div>
+            </div>
+
+            <!-- Área central con Canvas + Paneles laterales flotantes (Desktop) -->
+            <div class="relative flex-1 w-full overflow-hidden">
+                <!-- Canvas de alta resolución para la pista 3D, ondas RF/Gradientes/Eco y partículas -->
+                <canvas id="gameCanvas"></canvas>
+
+                <!-- Panel Izquierdo (Desktop): Telemetría y Curva de Magnetización -->
+                <aside class="hidden xl:flex flex-col gap-3 absolute left-4 top-4 w-56 pointer-events-none z-20">
+                    <div class="glass-panel rounded-xl p-3">
+                        <div class="text-[10px] font-orbitron text-cyan-400 tracking-widest mb-1">TELEMETRÍA DE PULSOS</div>
+                        <div class="flex justify-between text-xs font-rajdhani border-b border-slate-700/60 py-1">
+                            <span class="text-slate-400">Secuencia:</span>
+                            <span id="sideSeqCode" class="text-white font-bold">SE</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-rajdhani border-b border-slate-700/60 py-1">
+                            <span class="text-slate-400">Combo Actual:</span>
+                            <span id="sideCombo" class="text-fuchsia-400 font-orbitron font-bold">0</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-rajdhani border-b border-slate-700/60 py-1">
+                            <span class="text-slate-400">Precisión:</span>
+                            <span id="sideAccuracy" class="text-emerald-400 font-bold">100%</span>
+                        </div>
+                        <div class="flex justify-between text-xs font-rajdhani py-1">
+                            <span class="text-slate-400">Ecos Capturados:</span>
+                            <span id="sideEchoes" class="text-fuchsia-300 font-bold">0 / 0</span>
+                        </div>
+                    </div>
+
+                    <!-- Mini osciloscopio Mz/M0 en vivo -->
+                    <div class="glass-panel rounded-xl p-3">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="text-[10px] font-orbitron text-emerald-400 tracking-wider">MAGNETIZACIÓN Mz/M0</span>
+                            <span id="mzBadge" class="text-[9px] font-orbitron px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">LIVE</span>
+                        </div>
+                        <canvas id="mzMiniCanvas" width="192" height="72" class="w-full h-[72px] rounded bg-slate-950/90 border border-slate-800"></canvas>
+                    </div>
+                </aside>
+
+                <!-- Panel Derecho (Desktop): Espacio K en tiempo real y Reconstrucción Cerebral -->
+                <aside class="hidden lg:flex flex-col gap-3 absolute right-4 top-4 w-52 pointer-events-none z-20">
+                    <div class="glass-panel rounded-xl p-3">
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-[10px] font-orbitron text-cyan-300 tracking-wider">ESPACIO K</span>
+                            <span id="kSpacePctLabel" class="text-[11px] font-orbitron font-bold text-cyan-400">0%</span>
+                        </div>
+                        <canvas id="kSpaceLiveCanvas" width="128" height="128" class="w-full aspect-square rounded-lg bg-black border border-cyan-500/30 mb-2.5"></canvas>
+
+                        <div class="flex justify-between items-center mb-1.5">
+                            <span class="text-[10px] font-orbitron text-fuchsia-300 tracking-wider">RECONSTRUCCIÓN</span>
+                            <span class="text-[9px] font-rajdhani text-slate-400">AXIAL T2</span>
+                        </div>
+                        <canvas id="brainLiveCanvas" width="128" height="128" class="w-full aspect-square rounded-lg bg-black border border-fuchsia-500/30"></canvas>
+                    </div>
+                </aside>
+
+                <!-- Mini pill móvil para K-Space y Combo (solo en pantallas < lg) -->
+                <div class="lg:hidden absolute top-2 right-2 pointer-events-none z-20 glass-panel rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                    <canvas id="brainMobileCanvas" width="36" height="36" class="w-9 h-9 rounded bg-black border border-cyan-500/40"></canvas>
+                    <div class="text-right">
+                        <div class="text-[9px] font-orbitron text-cyan-300">K-SPACE</div>
+                        <div id="mobileKSpacePct" class="text-xs font-orbitron font-bold text-white">0%</div>
+                    </div>
+                </div>
+
+                <!-- Mini pill móvil para SNR (solo en pantallas < sm) -->
+                <div class="sm:hidden absolute top-2 left-2 pointer-events-none z-20 glass-panel rounded-lg px-2.5 py-1.5">
+                    <div class="text-[9px] font-orbitron text-cyan-300">SNR <span id="mobileSnrPct">100%</span></div>
+                    <div class="w-16 h-1.5 bg-slate-900 rounded-full overflow-hidden mt-0.5">
+                        <div id="mobileSnrBar" class="h-full bg-emerald-400" style="width: 100%;"></div>
+                    </div>
+                </div>
+
+                <!-- Overlay de Cuenta Regresiva / Pausa -->
+                <div id="gameOverlay" class="hidden absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+                    <div id="overlayCountdown" class="hidden font-orbitron font-black text-6xl sm:text-8xl text-cyan-300 neon-title animate-pulse">3</div>
+
+                    <div id="overlayPauseBox" class="hidden glass-panel rounded-2xl p-6 max-w-sm w-full flex flex-col gap-3">
+                        <h3 class="font-orbitron font-black text-2xl text-white tracking-widest">PAUSA</h3>
+                        <p class="text-xs text-slate-400">Adquisición de secuencia en espera. El campo B0 permanece estable.</p>
+                        <button id="btnResume" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-orbitron font-bold text-sm transition">REANUDAR</button>
+                        <button id="btnRestartFromPause" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-orbitron font-bold text-sm transition">REINICIAR SECUENCIA</button>
+                        <button id="btnExitFromPause" class="w-full py-2.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-500/40 text-rose-200 font-orbitron font-bold text-sm transition">VOLVER AL LOBBY</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================================================= -->
+            <!-- CONTROLES DE 5 CARRILES (FUERA DEL CANVAS, ABAJO) -->
+            <!-- ================================================= -->
+            <div class="w-full shrink-0 z-20 bg-slate-950/95 border-t border-cyan-500/25 px-2 sm:px-4 py-2 sm:py-3 flex justify-center">
+                <div class="w-full max-w-3xl grid grid-cols-5 gap-1.5 sm:gap-3">
+
+                    <!-- Botón 0: D - RF PULSE -->
+                    <button data-lane="0" class="lane-btn lane-btn-0 rounded-xl py-2 sm:py-2.5 px-1 flex flex-col items-center justify-center text-emerald-200">
+                        <div class="flex items-center gap-1">
+                            <!-- Mini SVG Sinc RF -->
+                            <svg class="w-5 h-3.5 sm:w-7 sm:h-4 text-emerald-400" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M2 12 L8 12 L11 16 L15 9 L20 2 L25 9 L29 16 L32 12 L38 12"/>
+                            </svg>
+                            <span class="font-orbitron font-black text-sm sm:text-lg text-white">D</span>
+                        </div>
+                        <span class="font-rajdhani font-bold text-[10px] sm:text-xs tracking-wider text-emerald-300 mt-0.5 leading-none">RF PULSE</span>
+                    </button>
+
+                    <!-- Botón 1: F - Gz SLICE -->
+                    <button data-lane="1" class="lane-btn lane-btn-1 rounded-xl py-2 sm:py-2.5 px-1 flex flex-col items-center justify-center text-rose-200">
+                        <div class="flex items-center gap-1">
+                            <!-- Mini SVG Trapezoid Gz -->
+                            <svg class="w-5 h-3.5 sm:w-7 sm:h-4 text-rose-400" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M2 15 L9 15 L13 4 L27 4 L31 15 L38 15"/>
+                            </svg>
+                            <span class="font-orbitron font-black text-sm sm:text-lg text-white">F</span>
+                        </div>
+                        <span class="font-rajdhani font-bold text-[10px] sm:text-xs tracking-wider text-rose-300 mt-0.5 leading-none">Gz SLICE</span>
+                    </button>
+
+                    <!-- Botón 2: J - Gy PHASE -->
+                    <button data-lane="2" class="lane-btn lane-btn-2 rounded-xl py-2 sm:py-2.5 px-1 flex flex-col items-center justify-center text-amber-200">
+                        <div class="flex items-center gap-1">
+                            <!-- Mini SVG Stepped Gy -->
+                            <svg class="w-5 h-3.5 sm:w-7 sm:h-4 text-amber-400" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M2 16 L8 16 L11 10 L17 10 L20 4 L27 4 L30 16 L38 16"/>
+                            </svg>
+                            <span class="font-orbitron font-black text-sm sm:text-lg text-white">J</span>
+                        </div>
+                        <span class="font-rajdhani font-bold text-[10px] sm:text-xs tracking-wider text-amber-300 mt-0.5 leading-none">Gy PHASE</span>
+                    </button>
+
+                    <!-- Botón 3: K - Gx READ -->
+                    <button data-lane="3" class="lane-btn lane-btn-3 rounded-xl py-2 sm:py-2.5 px-1 flex flex-col items-center justify-center text-sky-200">
+                        <div class="flex items-center gap-1">
+                            <!-- Mini SVG Bipolar Gx -->
+                            <svg class="w-5 h-3.5 sm:w-7 sm:h-4 text-sky-400" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M2 10 L6 10 L9 16 L15 16 L18 10 L21 4 L32 4 L35 10 L38 10"/>
+                            </svg>
+                            <span class="font-orbitron font-black text-sm sm:text-lg text-white">K</span>
+                        </div>
+                        <span class="font-rajdhani font-bold text-[10px] sm:text-xs tracking-wider text-sky-300 mt-0.5 leading-none">Gx READ</span>
+                    </button>
+
+                    <!-- Botón 4: L - S ECHO -->
+                    <button data-lane="4" class="lane-btn lane-btn-4 rounded-xl py-2 sm:py-2.5 px-1 flex flex-col items-center justify-center text-fuchsia-200">
+                        <div class="flex items-center gap-1">
+                            <!-- Mini SVG Echo Waveform -->
+                            <svg class="w-5 h-3.5 sm:w-7 sm:h-4 text-fuchsia-400" viewBox="0 0 40 20" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M2 10 L8 10 L11 7 L14 14 L17 4 L20 17 L23 4 L26 14 L29 7 L32 10 L38 10"/>
+                            </svg>
+                            <span class="font-orbitron font-black text-sm sm:text-lg text-white">L</span>
+                        </div>
+                        <span class="font-rajdhani font-bold text-[10px] sm:text-xs tracking-wider text-fuchsia-300 mt-0.5 leading-none">S ECHO</span>
+                    </button>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ===================================================== -->
+        <!-- ESCENA 3: RESULTADOS Y RECONSTRUCCIÓN FINAL           -->
+        <!-- ===================================================== -->
+        <section id="screenResults" class="hidden absolute inset-0 z-30 overflow-y-auto custom-scroll p-3 sm:p-6 flex items-center justify-center bg-slate-950/90 backdrop-blur-md">
+            <div class="w-full max-w-4xl glass-panel rounded-2xl p-5 sm:p-7 flex flex-col gap-5">
+
+                <!-- Encabezado de Rango -->
+                <div class="text-center border-b border-cyan-500/20 pb-4">
+                    <div id="resStageBanner" class="text-xs font-orbitron tracking-[0.25em] text-cyan-400 uppercase mb-1">
+                        06. STAGE CLEAR — RECONSTRUCTION COMPLETE
+                    </div>
+                    <div id="resRankLetter" class="font-orbitron font-black text-6xl sm:text-7xl text-amber-400 drop-shadow-[0_0_24px_rgba(251,191,36,0.75)] leading-none my-1">
+                        S
+                    </div>
+                    <div id="resRankTitle" class="inline-block px-5 py-1 rounded-full bg-amber-500/20 border border-amber-400/60 text-amber-300 font-orbitron font-bold text-xs sm:text-sm tracking-widest mt-1">
+                        RESONANCE ROCKSTAR!
+                    </div>
+                </div>
+
+                <!-- Contenido: Estadísticas + Reconstrucción K-Space/Cerebro -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                    <!-- Estadísticas -->
+                    <div class="md:col-span-6 bg-slate-900/80 rounded-xl border border-slate-700/70 p-4 flex flex-col gap-2.5">
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-orbitron text-slate-400">SECUENCIA</span>
+                            <span id="resSeqName" class="text-sm font-orbitron font-bold text-cyan-300">SPIN ECHO (SE)</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-orbitron text-slate-400">PUNTUACIÓN TOTAL</span>
+                            <span id="resScore" class="text-lg font-orbitron font-black text-emerald-400">0</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-orbitron text-slate-400">PRECISIÓN PULSOS RF</span>
+                            <span id="resRfAcc" class="text-sm font-orbitron font-bold text-emerald-300">100%</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-orbitron text-slate-400">TIMING GRADIENTES</span>
+                            <span id="resGradAcc" class="text-sm font-orbitron font-bold text-sky-300">100%</span>
+                        </div>
+                        <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                            <span class="text-xs font-orbitron text-slate-400">ECOS CAPTURADOS (S)</span>
+                            <span id="resEchoes" class="text-sm font-orbitron font-bold text-fuchsia-300">0/0 (0%)</span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs font-orbitron text-slate-400">COMBO MÁXIMO</span>
+                            <span id="resMaxCombo" class="text-sm font-orbitron font-bold text-amber-300">0x</span>
+                        </div>
+                    </div>
+
+                    <!-- Comparación Espacio K y Corte Cerebral Final -->
+                    <div class="md:col-span-6 bg-slate-900/80 rounded-xl border border-cyan-500/30 p-4">
+                        <div class="text-[11px] font-orbitron text-center text-cyan-300 tracking-widest mb-3">
+                            ESPACIO K & RECONSTRUCCIÓN FINAL
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="flex flex-col items-center">
+                                <canvas id="resKSpaceCanvas" width="160" height="160" class="w-full max-w-[160px] aspect-square rounded-lg bg-black border border-cyan-500/40"></canvas>
+                                <span id="resKSpacePct" class="text-[10px] font-orbitron text-cyan-400 mt-1.5">K-SPACE: 100%</span>
+                            </div>
+                            <div class="flex flex-col items-center">
+                                <canvas id="resBrainCanvas" width="160" height="160" class="w-full max-w-[160px] aspect-square rounded-lg bg-black border border-fuchsia-500/40"></canvas>
+                                <span id="resBrainQuality" class="text-[10px] font-orbitron text-fuchsia-300 mt-1.5">CALIDAD DIAGNÓSTICA</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botones de acción final -->
+                <div class="flex flex-col sm:flex-row gap-3 justify-center pt-1">
+                    <button id="btnPlayAgain" class="flex-1 py-3 px-6 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-orbitron font-black text-sm tracking-widest transition active:scale-95">
+                        ↻ REPETIR SECUENCIA
+                    </button>
+                    <button id="btnBackToLobby" class="flex-1 py-3 px-6 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-200 font-orbitron font-bold text-sm tracking-widest transition active:scale-95">
+                        ☰ ELEGIR OTRA SECUENCIA
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- LÓGICA COMPLETA DEL JUEGO (AUDIO, CHART, K-SPACE, CANVAS) -->
+    <!-- ========================================================= -->
+    <script>
+    (function() {
+        'use strict';
+
+        // =============================================================
+        // 1. CONFIGURACIÓN DE SECUENCIAS DE RESONANCIA MAGNÉTICA
+        // =============================================================
+        const SEQUENCES = {
+            SE: {
+                id: 'SE',
+                name: 'SPIN ECHO (SE)',
+                fullLabel: 'SEQUENCE: SPIN ECHO (SE) — IMAGE ACQUISITION',
+                desc: 'Pulso de excitación 90°, selección de corte Gz, fase Gy, refaseo 180° y lectura Gx para obtener el Eco (S).',
+                bpm: 112,
+                duration: 54,
+                rootFreq: 110.0, // A2
+                scale: [0, 3, 5, 7, 10, 12, 15], // A menor pentatónica rock
+                rfLabels: ['90°', '180°']
+            },
+            GRE: {
+                id: 'GRE',
+                name: 'GRADIENT ECHO (GRE)',
+                fullLabel: 'SEQUENCE: GRADIENT ECHO (GRE) — FAST ACQUISITION',
+                desc: 'Pulsos de bajo ángulo α sin pulso de 180°; el eco se forma revirtiendo el gradiente bipolar Gx a gran velocidad.',
+                bpm: 126,
+                duration: 54,
+                rootFreq: 130.81, // C3
+                scale: [0, 2, 3, 7, 10, 12, 14],
+                rfLabels: ['α', 'α']
+            },
+            IR: {
+                id: 'IR',
+                name: 'INVERSION RECOVERY (IR)',
+                fullLabel: 'SEQUENCE: INVERSION RECOVERY (IR) — PREPARATION & SE',
+                desc: 'Inicia con un pulso de inversión de 180° que invierte Mz/M0; tras el tiempo TI (800ms) se captura la señal.',
+                bpm: 106,
+                duration: 56,
+                rootFreq: 98.0, // G2
+                scale: [0, 3, 5, 6, 7, 10, 12],
+                rfLabels: ['180°', '90°', '180°']
+            },
+            SSFP: {
+                id: 'SSFP',
+                name: 'STEADY STATE (SSFP)',
+                fullLabel: 'SEQUENCE: STEADY STATE FREE PRECESSION (SSFP)',
+                desc: 'Pulsos alternantes +α / -α con gradientes completamente balanceados para un flujo continuo de ecos rápidos.',
+                bpm: 134,
+                duration: 52,
+                rootFreq: 146.83, // D3
+                scale: [0, 3, 5, 7, 10, 12, 17],
+                rfLabels: ['+α', '-α']
+            }
+        };
+
+        const DIFFICULTY_CFG = {
+            normal: { label: 'RESIDENTE', scrollTime: 2.05, hitWindow: 0.165, density: 0.68, chordChance: 0.12 },
+            hard:   { label: 'TECNÓLOGO', scrollTime: 1.72, hitWindow: 0.145, density: 0.88, chordChance: 0.30 },
+            master: { label: 'MASTER 3T', scrollTime: 1.45, hitWindow: 0.125, density: 1.00, chordChance: 0.50 }
+        };
+
+        const LANES = [
+            { id: 0, key: 'KeyD', letter: 'D', name: 'RF',   color: '#22c55e', glow: 'rgba(34, 197, 94, 0.9)',  type: 'RF' },
+            { id: 1, key: 'KeyF', letter: 'F', name: 'Gz',   color: '#ef4444', glow: 'rgba(239, 68, 68, 0.9)',  type: 'GZ' },
+            { id: 2, key: 'KeyJ', letter: 'J', name: 'Gy',   color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.9)', type: 'GY' },
+            { id: 3, key: 'KeyK', letter: 'K', name: 'Gx',   color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.9)', type: 'GX' },
+            { id: 4, key: 'KeyL', letter: 'L', name: 'ECHO', color: '#d946ef', glow: 'rgba(217, 70, 239, 0.95)', type: 'ECHO' }
+        ];
+
+        // =============================================================
+        // 2. MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API)
+        // Genera música Synth-Rock + sonidos de Resonancia Magnética
+        // =============================================================
+        class MRISynthAudio {
+            constructor() {
+                this.ctx = null;
+                this.masterGain = null;
+                this.muted = false;
+                this.nextStepTime = 0;
+                this.currentStep = 0;
+            }
+
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        this.ctx = new AudioCtx();
+                        this.masterGain = this.ctx.createGain();
+                        this.masterGain.gain.value = this.muted ? 0 : 0.42;
+                        this.masterGain.connect(this.ctx.destination);
+                    }
+                    if (this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                } catch (e) {
+                    console.warn('Web Audio no disponible:', e);
+                }
+            }
+
+            setMuted(mute) {
+                this.muted = mute;
+                if (this.masterGain && this.ctx) {
+                    this.masterGain.gain.setTargetAtTime(mute ? 0 : 0.42, this.ctx.currentTime, 0.02);
+                }
+            }
+
+            // Reproducir batería + bajo + pulso MRI rítmico por subdivisión (corchea)
+            playBackingStep(stepIndex, time, seq, isHyper) {
+                if (!this.ctx || this.muted) return;
+                const beatInBar = stepIndex % 8; // 8 corcheas por compás 4/4
+
+                // 1. Bombo (Kick) en tiempos 0, 4 y sincopado en 6 ocasionalmente
+                if (beatInBar === 0 || beatInBar === 4 || (seq.id === 'SSFP' && beatInBar === 6)) {
+                    this._triggerKick(time, isHyper ? 0.65 : 0.52);
+                }
+                // 2. Caja / Snare estilo synthwave en tiempos 2 y 6
+                if (beatInBar === 2 || beatInBar === 6) {
+                    this._triggerSnare(time, 0.28);
+                }
+                // 3. Hi-hat + clic metálico de gradiente MRI en cada corchea
+                this._triggerHiHat(time, beatInBar % 2 === 0 ? 0.11 : 0.06);
+
+                // 4. Línea de bajo rock pulsante
+                const bassPattern = [0, 0, 3, 0, 5, 5, 3, 2];
+                const barIndex = Math.floor(stepIndex / 8) % 4;
+                const transpose = [0, 0, 5, 7][barIndex];
+                const semitone = seq.scale[bassPattern[beatInBar] % seq.scale.length] + (barIndex === 3 && beatInBar >= 6 ? 7 : 0);
+                const freq = seq.rootFreq * Math.pow(2, (semitone + (transpose === 5 ? 5 : 0)) / 12) * 0.5;
+                this._triggerBass(time, freq, 0.16, isHyper ? 0.24 : 0.18);
+
+                // 5. Arpegio sci-fi en Hyper-RF
+                if (isHyper) {
+                    const arpSemi = seq.scale[stepIndex % seq.scale.length] + 12;
+                    const arpFreq = seq.rootFreq * Math.pow(2, arpSemi / 12) * 2;
+                    this._triggerPluck(time, arpFreq, 0.12, 0.12, 'sawtooth');
+                }
+            }
+
+            // Sonido de acierto específico para cada tipo de onda MRI
+            playHitSound(laneIndex, seq, isPerfect, isHyper) {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const mult = isHyper ? 2 : 1;
+                const base = seq.rootFreq * 2;
+
+                if (laneIndex === 0) {
+                    // RF Pulse: Tono resonante cristalino (frecuencia de Larmor)
+                    const f = base * Math.pow(2, seq.scale[0] / 12) * mult;
+                    this._triggerPluck(now, f, 0.22, 0.22, 'sine');
+                    this._triggerPluck(now, f * 1.5, 0.18, 0.12, 'triangle');
+                } else if (laneIndex === 1) {
+                    // Gz Slice: Golpe de gradiente firme + nota grave-media
+                    const f = base * Math.pow(2, seq.scale[1] / 12);
+                    this._triggerPluck(now, f, 0.16, 0.20, 'sawtooth');
+                } else if (laneIndex === 2) {
+                    // Gy Phase: Pulso escalonado brillante
+                    const f = base * Math.pow(2, seq.scale[2] / 12);
+                    this._triggerPluck(now, f, 0.16, 0.20, 'triangle');
+                } else if (laneIndex === 3) {
+                    // Gx Read: Barrido de frecuencia claro
+                    const f = base * Math.pow(2, seq.scale[3] / 12);
+                    this._triggerPluck(now, f, 0.18, 0.20, 'square');
+                } else if (laneIndex === 4) {
+                    // S ECHO: ¡Acorde resonante brillante de adquisición de eco!
+                    const f1 = base * Math.pow(2, seq.scale[4] / 12);
+                    const f2 = base * Math.pow(2, (seq.scale[4] + 7) / 12);
+                    const f3 = base * Math.pow(2, (seq.scale[4] + 12) / 12);
+                    this._triggerPluck(now, f1, 0.32, 0.22, 'triangle');
+                    this._triggerPluck(now + 0.025, f2, 0.30, 0.16, 'sine');
+                    this._triggerPluck(now + 0.05, f3, 0.35, 0.14, 'sine');
+                }
+            }
+
+            playMissSound() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(115, now);
+                osc.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.17);
+            }
+
+            playHyperActivate() {
+                if (!this.ctx || this.muted) return;
+                const now = this.ctx.currentTime;
+                [261.6, 329.6, 392.0, 523.25, 659.25].forEach((f, idx) => {
+                    this._triggerPluck(now + idx * 0.045, f, 0.45, 0.2, 'sawtooth');
+                });
+            }
+
+            _triggerKick(time, vol) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(145, time);
+                osc.frequency.exponentialRampToValueAtTime(40, time + 0.12);
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + 0.16);
+            }
+
+            _triggerSnare(time, vol) {
+                // Ruido filtrado rápido
+                const bufferSize = Math.floor(this.ctx.sampleRate * 0.11);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.value = 1100;
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.11);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+                noise.start(time);
+            }
+
+            _triggerHiHat(time, vol) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(6400, time);
+                gain.gain.setValueAtTime(vol * 0.35, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + 0.04);
+            }
+
+            _triggerBass(time, freq, dur, vol) {
+                const osc = this.ctx.createOscillator();
+                const filter = this.ctx.createBiquadFilter();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, time);
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(520, time);
+                filter.frequency.exponentialRampToValueAtTime(160, time + dur);
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + dur + 0.01);
+            }
+
+            _triggerPluck(time, freq, dur, vol, type) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, time);
+                gain.gain.setValueAtTime(vol, time);
+                gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(time);
+                osc.stop(time + dur + 0.01);
+            }
+        }
+
+        const audio = new MRISynthAudio();
+
+        // =============================================================
+        // 3. GENERADOR PROCEDURAL DE CEREBRO MRI Y ESPACIO K
+        // Crea una imagen axial cerebral realista y simula el llenado
+        // línea por línea del Espacio K conforme se obtienen ecos.
+        // =============================================================
+        class MRIReconstructionEngine {
+            constructor() {
+                this.size = 128;
+                // Canvas base de cerebro limpio en alta calidad
+                this.cleanBrainCanvas = document.createElement('canvas');
+                this.cleanBrainCanvas.width = this.size;
+                this.cleanBrainCanvas.height = this.size;
+                this._renderProceduralBrain();
+
+                this.kLinesTotal = 32; // 32 líneas visibles de espacio K
+                this.filledLines = new Array(this.kLinesTotal).fill(false);
+                this.lineQuality = new Array(this.kLinesTotal).fill(0); // 0 a 1
+                this.lastFillIndex = -1;
+            }
+
+            reset() {
+                this.filledLines.fill(false);
+                this.lineQuality.fill(0);
+                this.lastFillIndex = -1;
+            }
+
+            // Dibuja un corte axial cerebral estilo T2/T1 proceduralmente (sin imágenes externas)
+            _renderProceduralBrain() {
+                const ctx = this.cleanBrainCanvas.getContext('2d');
+                const s = this.size;
+                const cx = s / 2;
+                const cy = s / 2;
+
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(0, 0, s, s);
+
+                // 1. Halo del cráneo / grasa subcutánea (anillo externo tenue)
+                ctx.save();
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, s * 0.41, s * 0.46, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(215, 228, 240, 0.78)';
+                ctx.lineWidth = 3.2;
+                ctx.stroke();
+
+                // Tabla ósea oscura
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, s * 0.37, s * 0.42, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#0a0f18';
+                ctx.fill();
+
+                // 2. LCR (Líquido cefalorraquídeo brillante T2 alrededor de la corteza)
+                ctx.beginPath();
+                ctx.ellipse(cx, cy, s * 0.34, s * 0.39, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fill();
+
+                // 3. Parénquima cerebral (Hemisferio izquierdo y derecho)
+                const drawHemisphere = (sign) => {
+                    ctx.beginPath();
+                    ctx.moveTo(cx + sign * 2, cy - s * 0.36);
+                    ctx.bezierCurveTo(
+                        cx + sign * s * 0.33, cy - s * 0.34,
+                        cx + sign * s * 0.35, cy + s * 0.32,
+                        cx + sign * 2, cy + s * 0.36
+                    );
+                    ctx.closePath();
+                    const grad = ctx.createRadialGradient(cx + sign * 12, cy, 4, cx + sign * 14, cy, s * 0.35);
+                    grad.addColorStop(0, '#cbd5e1');   // Sustancia blanca interna
+                    grad.addColorStop(0.55, '#64748b'); // Sustancia blanca media
+                    grad.addColorStop(0.88, '#94a3b8'); // Corteza gris
+                    grad.addColorStop(1, '#e2e8f0');    // Borde LCR
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+
+                    // Surcos corticales (giros cerebrales)
+                    ctx.strokeStyle = 'rgba(226, 232, 240, 0.7)';
+                    ctx.lineWidth = 1.4;
+                    const sulci = [
+                        [0.24, -0.22, 0.14, -0.14],
+                        [0.30, -0.06, 0.17, -0.04],
+                        [0.29,  0.10, 0.16,  0.08],
+                        [0.22,  0.24, 0.12,  0.18],
+                        [0.14, -0.30, 0.08, -0.20]
+                    ];
+                    sulci.forEach(([x1, y1, x2, y2]) => {
+                        ctx.beginPath();
+                        ctx.moveTo(cx + sign * s * x1, cy + s * y1);
+                        ctx.quadraticCurveTo(
+                            cx + sign * s * ((x1 + x2) / 2 + 0.02),
+                            cy + s * ((y1 + y2) / 2 - 0.03),
+                            cx + sign * s * x2,
+                            cy + s * y2
+                        );
+                        ctx.stroke();
+                    });
+
+                    // Ganglios basales / Tálamo
+                    ctx.beginPath();
+                    ctx.ellipse(cx + sign * 11, cy + 2, 6, 12, sign * 0.2, 0, Math.PI * 2);
+                    ctx.fillStyle = '#475569';
+                    ctx.fill();
+
+                    // Ventrículos laterales (forma de mariposa brillante en T2)
+                    ctx.beginPath();
+                    ctx.moveTo(cx + sign * 2, cy - 16);
+                    ctx.quadraticCurveTo(cx + sign * 12, cy - 22, cx + sign * 10, cy - 5);
+                    ctx.quadraticCurveTo(cx + sign * 6, cy + 4, cx + sign * 11, cy + 16);
+                    ctx.quadraticCurveTo(cx + sign * 4, cy + 14, cx + sign * 2, cy + 4);
+                    ctx.closePath();
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.fill();
+                };
+
+                drawHemisphere(-1);
+                drawHemisphere(1);
+
+                // Fisura interhemisférica central
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - s * 0.37);
+                ctx.lineTo(cx, cy + s * 0.37);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 1.6;
+                ctx.stroke();
+
+                // Cuerpo calloso (puente oscuro central)
+                ctx.beginPath();
+                ctx.ellipse(cx, cy - 12, 8, 3, 0, 0, Math.PI * 2);
+                ctx.ellipse(cx, cy + 12, 9, 3.5, 0, 0, Math.PI * 2);
+                ctx.fillStyle = '#334155';
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Llena líneas del espacio K desde el centro hacia afuera (orden céntrico realista)
+            addProgress(fraction, quality = 1.0) {
+                const targetCount = Math.min(this.kLinesTotal, Math.round(fraction * this.kLinesTotal));
+                const center = Math.floor(this.kLinesTotal / 2);
+
+                // Orden céntrico: 16, 15, 17, 14, 18...
+                let filled = 0;
+                for (let step = 0; step < this.kLinesTotal && filled < targetCount; step++) {
+                    const offset = Math.ceil(step / 2) * (step % 2 === 0 ? 1 : -1);
+                    const idx = center + (step === 0 ? 0 : offset);
+                    if (idx >= 0 && idx < this.kLinesTotal) {
+                        if (!this.filledLines[idx]) {
+                            this.filledLines[idx] = true;
+                            this.lineQuality[idx] = quality;
+                            this.lastFillIndex = idx;
+                        }
+                        filled++;
+                    }
+                }
+            }
+
+            getFillPercentage() {
+                const count = this.filledLines.filter(Boolean).length;
+                return Math.round((count / this.kLinesTotal) * 100);
+            }
+
+            // Dibuja el Espacio K en cualquier canvas destino
+            drawKSpace(canvas) {
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                ctx.fillStyle = '#030812';
+                ctx.fillRect(0, 0, w, h);
+
+                // Rejilla sutil
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+                ctx.lineWidth = 1;
+                for (let i = 1; i < 4; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo((w / 4) * i, 0); ctx.lineTo((w / 4) * i, h);
+                    ctx.moveTo(0, (h / 4) * i); ctx.lineTo(w, (h / 4) * i);
+                    ctx.stroke();
+                }
+
+                // Círculo del campo de visión K-Space
+                ctx.beginPath();
+                ctx.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Líneas adquiridas
+                const lineStep = (h * 0.84) / this.kLinesTotal;
+                const startY = h * 0.08;
+                const cy = h / 2;
+                const rad = w * 0.43;
+
+                for (let i = 0; i < this.kLinesTotal; i++) {
+                    if (!this.filledLines[i]) continue;
+                    const y = startY + i * lineStep;
+                    const dy = y - cy;
+                    if (Math.abs(dy) >= rad) continue;
+                    const halfW = Math.sqrt(rad * rad - dy * dy);
+
+                    // Mayor brillo cerca del centro del Espacio K (frecuencias bajas = contraste)
+                    const distCenter = Math.abs(dy) / rad;
+                    const alpha = Math.max(0.28, 1 - distCenter * 0.65);
+
+                    ctx.beginPath();
+                    ctx.moveTo(w / 2 - halfW, y);
+                    ctx.lineTo(w / 2 + halfW, y);
+                    ctx.strokeStyle = i === this.lastFillIndex
+                        ? `rgba(232, 121, 249, 1)`
+                        : `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+                    ctx.lineWidth = i === this.lastFillIndex ? 2.2 : 1.3;
+                    ctx.stroke();
+
+                    // Pico central DC brillante (simulación de señal de eco centrada)
+                    if (distCenter < 0.32) {
+                        const glowW = (1 - distCenter / 0.32) * halfW * 0.45;
+                        ctx.beginPath();
+                        ctx.moveTo(w / 2 - glowW, y);
+                        ctx.lineTo(w / 2 + glowW, y);
+                        ctx.strokeStyle = `rgba(224, 242, 254, ${(0.95 - distCenter).toFixed(2)})`;
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // Dibuja el cerebro reconstruido con nitidez proporcional al llenado de Espacio K
+            drawReconstructedBrain(canvas, snrFactor = 1.0) {
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const w = canvas.width;
+                const h = canvas.height;
+                const pct = this.getFillPercentage() / 100;
+
+                ctx.fillStyle = '#02050c';
+                ctx.fillRect(0, 0, w, h);
+
+                if (pct <= 0.01) {
+                    // Ruido de fondo antes de recibir los primeros ecos
+                    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+                    ctx.font = `bold ${Math.max(8, Math.floor(w * 0.08))}px Orbitron, sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText('AWAITING ECHO', w / 2, h / 2);
+                    return;
+                }
+
+                // Simula resolución espacial: menos líneas K = imagen más borrosa/pixelada
+                ctx.save();
+                const blurPx = Math.max(0, (1 - pct) * 6.5);
+                ctx.filter = `blur(${blurPx.toFixed(1)}px) brightness(${0.45 + pct * 0.6})`;
+                ctx.drawImage(this.cleanBrainCanvas, 0, 0, w, h);
+
+                // Si hubo fallos (SNR bajo), añade sutil artefacto de "ghosting" de fase
+                if (snrFactor < 0.85) {
+                    ctx.globalAlpha = (0.85 - snrFactor) * 0.45;
+                    ctx.drawImage(this.cleanBrainCanvas, 0, -h * 0.07, w, h);
+                    ctx.drawImage(this.cleanBrainCanvas, 0, h * 0.07, w, h);
+                }
+                ctx.restore();
+
+                // Mira diagnóstica en la esquina
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(4, 4, w - 8, h - 8);
+            }
+        }
+
+        const mriEngine = new MRIReconstructionEngine();
+
+        // =============================================================
+        // 4. GENERADOR DE CHART (NOTAS DE PULSOS MRI SINCRONIZADAS)
+        // Respeta el orden físico real de la imagen de referencia:
+        // RF -> Gz -> Gy -> (180° en SE) -> Gx -> S ECHO!
+        // =============================================================
+        function generateChart(seqId, diffId) {
+            const seq = SEQUENCES[seqId];
+            const diff = DIFFICULTY_CFG[diffId];
+            const beatDur = 60 / seq.bpm; // segundos por pulso musical
+            const notes = [];
+            let noteId = 1;
+
+            const addNote = (time, lane, label, extra = {}) => {
+                notes.push({
+                    id: noteId++,
+                    time,
+                    lane,
+                    label,
+                    hit: false,
+                    missed: false,
+                    phaseStep: extra.phaseStep ?? 0.5, // Para variar escalón de Gy
+                    isPrep: !!extra.isPrep
+                });
+            };
+
+            // Empieza después de 2.2 segundos de entrada
+            let t = 2.2;
+            let cycle = 0;
+
+            while (t < seq.duration - 2.5) {
+                const phaseStep = ((cycle % 7) - 3) / 3; // De -1 a +1 para Gy Phase
+
+                if (seqId === 'SE') {
+                    // SPIN ECHO: 90° (+Gz) -> Gy -> 180° (+Gz) -> Gx -> ECHO!
+                    addNote(t, 0, '90°');
+                    if (cycle >= 1 && (diffId !== 'normal' || cycle % 2 === 0)) {
+                        addNote(t + (diffId === 'master' ? 0 : beatDur * 0.5), 1, 'Gz');
+                    }
+
+                    addNote(t + beatDur * 1.0, 2, 'Gy', { phaseStep });
+
+                    addNote(t + beatDur * 1.5, 0, '180°');
+                    if (diffId === 'master' || (diffId === 'hard' && cycle % 2 === 1)) {
+                        addNote(t + beatDur * 1.5, 1, 'Gz');
+                    }
+
+                    addNote(t + beatDur * 2.25, 3, 'Gx');
+                    addNote(t + beatDur * 3.0, 4, 'ECHO');
+
+                    // En segunda mitad de canción: Tren de Ecos (Fast Spin Echo: 180° -> Gx -> ECHO extra!)
+                    if (t > seq.duration * 0.45 && diffId !== 'normal') {
+                        addNote(t + beatDur * 3.5, 0, '180°');
+                        addNote(t + beatDur * 4.0, 3, 'Gx');
+                        addNote(t + beatDur * 4.5, 4, 'ECHO');
+                        t += beatDur * 5.5;
+                    } else {
+                        t += beatDur * 4.0;
+                    }
+                } else if (seqId === 'GRE') {
+                    // GRADIENT ECHO: α + Gz -> Gy -> Gx bipolar -> ECHO rápido
+                    addNote(t, 0, 'α');
+                    addNote(t + (diffId === 'normal' ? beatDur * 0.5 : 0), 1, 'Gz');
+                    addNote(t + beatDur * 1.0, 2, 'Gy', { phaseStep });
+                    addNote(t + beatDur * 1.5, 3, 'Gx');
+                    addNote(t + beatDur * 2.0, 4, 'ECHO');
+
+                    if (diffId === 'master' && cycle % 2 === 1) {
+                        // Doble lectura rápida
+                        addNote(t + beatDur * 2.5, 3, 'Gx');
+                        addNote(t + beatDur * 3.0, 4, 'ECHO');
+                        t += beatDur * 4.0;
+                    } else {
+                        t += beatDur * (diffId === 'normal' ? 3.5 : 3.0);
+                    }
+                } else if (seqId === 'IR') {
+                    // INVERSION RECOVERY: 180° Prep (+Gz) -> TI pausa (curva Mz/M0) -> 90° -> Gy -> Gx -> ECHO
+                    addNote(t, 0, '180°', { isPrep: true });
+                    if (diffId !== 'normal') {
+                        addNote(t + beatDur * 0.5, 1, 'Gz', { isPrep: true });
+                    }
+                    // TI gap dramático de 1.5 beats donde sube la curva Mz/M0
+                    const acqT = t + beatDur * 2.0;
+                    addNote(acqT, 0, '90°');
+                    addNote(acqT + beatDur * 0.5, 1, 'Gz');
+                    addNote(acqT + beatDur * 1.0, 2, 'Gy', { phaseStep });
+                    addNote(acqT + beatDur * 1.5, 3, 'Gx');
+                    addNote(acqT + beatDur * 2.0, 4, 'ECHO');
+
+                    if (diffId === 'master') {
+                        addNote(acqT + beatDur * 2.5, 0, '180°');
+                        addNote(acqT + beatDur * 3.0, 4, 'ECHO');
+                        t += beatDur * 6.0;
+                    } else {
+                        t += beatDur * 5.0;
+                    }
+                } else if (seqId === 'SSFP') {
+                    // STEADY STATE FREE PRECESSION: +α / -α alternantes, gradientes continuos, ecos rápidos
+                    const alphaLabel = cycle % 2 === 0 ? '+α' : '-α';
+                    addNote(t, 0, alphaLabel);
+                    addNote(t + (diffId === 'master' ? 0 : beatDur * 0.5), 1, 'Gz');
+                    addNote(t + beatDur * 0.75, 2, 'Gy', { phaseStep });
+                    addNote(t + beatDur * 1.25, 3, 'Gx');
+                    addNote(t + beatDur * 1.75, 4, 'ECHO');
+                    if (diffId !== 'normal') {
+                        // Gradiente rebobinado Gy
+                        addNote(t + beatDur * 2.25, 2, 'Gy', { phaseStep: -phaseStep });
+                    }
+                    t += beatDur * (diffId === 'normal' ? 3.0 : 2.5);
+                }
+
+                cycle++;
+            }
+
+            // Ordenar estrictamente por tiempo
+            notes.sort((a, b) => a.time - b.time || a.lane - b.lane);
+            return notes;
+        }
+
+        // =============================================================
+        // 5. ESTADO GLOBAL DEL JUEGO Y REFERENCIAS DOM
+        // =============================================================
+        const state = {
+            screen: 'lobby', // 'lobby' | 'game' | 'results'
+            selectedSeq: 'SE',
+            selectedDiff: 'normal',
+            running: false,
+            paused: false,
+            countdown: 0,
+            songTime: 0,
+            lastFrameTs: 0,
+            lastBackingStep: -1,
+            notes: [],
+            score: 0,
+            combo: 0,
+            maxCombo: 0,
+            multiplier: 1,
+            snr: 100, // 0 = Quench!
+            hyperEnergy: 0, // 0..100
+            hyperActive: false,
+            hyperTimer: 0,
+            // Estadísticas desglosadas
+            stats: {
+                rfHit: 0, rfTotal: 0,
+                gradHit: 0, gradTotal: 0,
+                echoHit: 0, echoTotal: 0,
+                perfect: 0, great: 0, miss: 0
+            },
+            // Visuales en vivo
+            lanePressed: [false, false, false, false, false],
+            laneFlash: [0, 0, 0, 0, 0], // 0..1 brillo del receptor al golpear
+            particles: [],
+            floatingTexts: [],
+            mzCurveValue: 1.0, // Para el osciloscopio Mz/M0
+            mzHistory: new Array(60).fill(1.0),
+            inversionProgress: 0, // >0 cuando se lanza un pulso 180° IR
+            beatPulse: 0,
+            rafId: null
+        };
+
+        // Referencias DOM
+        const els = {
+            screenLobby: document.getElementById('screenLobby'),
+            screenGame: document.getElementById('screenGame'),
+            screenResults: document.getElementById('screenResults'),
+            canvas: document.getElementById('gameCanvas'),
+            mzMiniCanvas: document.getElementById('mzMiniCanvas'),
+            kSpaceLiveCanvas: document.getElementById('kSpaceLiveCanvas'),
+            brainLiveCanvas: document.getElementById('brainLiveCanvas'),
+            brainMobileCanvas: document.getElementById('brainMobileCanvas'),
+            resKSpaceCanvas: document.getElementById('resKSpaceCanvas'),
+            resBrainCanvas: document.getElementById('resBrainCanvas'),
+            // HUD
+            btnHub: document.getElementById('btnHub'),
+            btnPause: document.getElementById('btnPause'),
+            btnAudio: document.getElementById('btnAudio'),
+            iconAudioOn: document.getElementById('iconAudioOn'),
+            iconAudioOff: document.getElementById('iconAudioOff'),
+            hudSequenceLabel: document.getElementById('hudSequenceLabel'),
+            hudGameStats: document.getElementById('hudGameStats'),
+            hudScoreBox: document.getElementById('hudScoreBox'),
+            snrBar: document.getElementById('snrBar'),
+            snrPercentText: document.getElementById('snrPercentText'),
+            mobileSnrBar: document.getElementById('mobileSnrBar'),
+            mobileSnrPct: document.getElementById('mobileSnrPct'),
+            multiplierText: document.getElementById('multiplierText'),
+            btnHyperRF: document.getElementById('btnHyperRF'),
+            hyperFillBar: document.getElementById('hyperFillBar'),
+            hyperActiveBanner: document.getElementById('hyperActiveBanner'),
+            scoreText: document.getElementById('scoreText'),
+            songProgressBar: document.getElementById('songProgressBar'),
+            // Side panels
+            sideSeqCode: document.getElementById('sideSeqCode'),
+            sideCombo: document.getElementById('sideCombo'),
+            sideAccuracy: document.getElementById('sideAccuracy'),
+            sideEchoes: document.getElementById('sideEchoes'),
+            kSpacePctLabel: document.getElementById('kSpacePctLabel'),
+            mobileKSpacePct: document.getElementById('mobileKSpacePct'),
+            // Overlays
+            gameOverlay: document.getElementById('gameOverlay'),
+            overlayCountdown: document.getElementById('overlayCountdown'),
+            overlayPauseBox: document.getElementById('overlayPauseBox'),
+            // Lobby
+            lobbySeqName: document.getElementById('lobbySeqName'),
+            lobbySeqDesc: document.getElementById('lobbySeqDesc'),
+            btnStartGame: document.getElementById('btnStartGame'),
+            // Pause buttons
+            btnResume: document.getElementById('btnResume'),
+            btnRestartFromPause: document.getElementById('btnRestartFromPause'),
+            btnExitFromPause: document.getElementById('btnExitFromPause'),
+            // Results
+            resStageBanner: document.getElementById('resStageBanner'),
+            resRankLetter: document.getElementById('resRankLetter'),
+            resRankTitle: document.getElementById('resRankTitle'),
+            resSeqName: document.getElementById('resSeqName'),
+            resScore: document.getElementById('resScore'),
+            resRfAcc: document.getElementById('resRfAcc'),
+            resGradAcc: document.getElementById('resGradAcc'),
+            resEchoes: document.getElementById('resEchoes'),
+            resMaxCombo: document.getElementById('resMaxCombo'),
+            resKSpacePct: document.getElementById('resKSpacePct'),
+            resBrainQuality: document.getElementById('resBrainQuality'),
+            btnPlayAgain: document.getElementById('btnPlayAgain'),
+            btnBackToLobby: document.getElementById('btnBackToLobby'),
+            laneButtons: Array.from(document.querySelectorAll('.lane-btn'))
+        };
+
+        const ctx = els.canvas.getContext('2d');
+        let canvasW = 800;
+        let canvasH = 600;
+
+        // =============================================================
+        // 6. DIMENSIONADO RESPONSIVO DEL CANVAS (HIGH-DPI)
+        // =============================================================
+        function resizeCanvas() {
+            const parent = els.canvas.parentElement;
+            if (!parent) return;
+            const rect = parent.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvasW = Math.max(300, rect.width);
+            canvasH = Math.max(240, rect.height);
+            els.canvas.width = Math.floor(canvasW * dpr);
+            els.canvas.height = Math.floor(canvasH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // =============================================================
+        // 7. FUNCIONES DE NAVEGACIÓN Y GESTIÓN DE PARTIDA
+        // =============================================================
+        function showScreen(name) {
+            state.screen = name;
+            els.screenLobby.classList.toggle('hidden', name !== 'lobby');
+            els.screenGame.classList.toggle('hidden', name !== 'game');
+            els.screenResults.classList.toggle('hidden', name !== 'results');
+
+            const inGame = name === 'game';
+            els.hudSequenceLabel.classList.toggle('hidden', !inGame);
+            els.hudGameStats.classList.toggle('hidden', !inGame);
+            els.hudGameStats.classList.toggle('flex', inGame);
+            els.hudScoreBox.classList.toggle('hidden', !inGame);
+            els.btnPause.classList.toggle('hidden', !inGame);
+
+            if (inGame) {
+                resizeCanvas();
+            }
+        }
+
+        function startGame() {
+            audio.init();
+            const seq = SEQUENCES[state.selectedSeq];
+            state.notes = generateChart(state.selectedSeq, state.selectedDiff);
+
+            // Resetear estado
+            state.score = 0;
+            state.combo = 0;
+            state.maxCombo = 0;
+            state.multiplier = 1;
+            state.snr = 100;
+            state.hyperEnergy = 0;
+            state.hyperActive = false;
+            state.hyperTimer = 0;
+            state.songTime = -2.2; // Cuenta regresiva suave
+            state.lastBackingStep = -1;
+            state.paused = false;
+            state.running = true;
+            state.particles = [];
+            state.floatingTexts = [];
+            state.laneFlash.fill(0);
+            state.mzCurveValue = 1.0;
+            state.mzHistory = new Array(60).fill(1.0);
+            state.inversionProgress = 0;
+
+            state.stats = {
+                rfHit: 0, rfTotal: state.notes.filter(n => n.lane === 0).length,
+                gradHit: 0, gradTotal: state.notes.filter(n => n.lane >= 1 && n.lane <= 3).length,
+                echoHit: 0, echoTotal: state.notes.filter(n => n.lane === 4).length,
+                perfect: 0, great: 0, miss: 0
+            };
+
+            mriEngine.reset();
+            els.hudSequenceLabel.textContent = seq.fullLabel;
+            els.sideSeqCode.textContent = `${seq.id} (${DIFFICULTY_CFG[state.selectedDiff].label})`;
+            els.hyperActiveBanner.classList.add('hidden');
+            els.gameOverlay.classList.remove('hidden');
+            els.overlayPauseBox.classList.add('hidden');
+            els.overlayCountdown.classList.remove('hidden');
+
+            showScreen('game');
+            updateHUD();
+            refreshLiveMRI();
+
+            if (state.rafId) cancelAnimationFrame(state.rafId);
+            state.lastFrameTs = performance.now();
+            state.rafId = requestAnimationFrame(gameLoop);
+        }
+
+        function togglePause(forcePause) {
+            if (!state.running || state.screen !== 'game') return;
+            const next = typeof forcePause === 'boolean' ? forcePause : !state.paused;
+            state.paused = next;
+            if (next) {
+                els.gameOverlay.classList.remove('hidden');
+                els.overlayCountdown.classList.add('hidden');
+                els.overlayPauseBox.classList.remove('hidden');
+            } else {
+                els.gameOverlay.classList.add('hidden');
+                els.overlayPauseBox.classList.add('hidden');
+                state.lastFrameTs = performance.now();
+            }
+        }
+
+        function finishGame(isQuench = false) {
+            state.running = false;
+            if (state.rafId) cancelAnimationFrame(state.rafId);
+
+            const seq = SEQUENCES[state.selectedSeq];
+            const st = state.stats;
+            const totalNotes = st.rfTotal + st.gradTotal + st.echoTotal;
+            const totalHits = st.rfHit + st.gradHit + st.echoHit;
+            const overallAcc = totalNotes > 0 ? Math.round((totalHits / totalNotes) * 100) : 0;
+            const rfAcc = st.rfTotal > 0 ? Math.round((st.rfHit / st.rfTotal) * 100) : 100;
+            const gradAcc = st.gradTotal > 0 ? Math.round((st.gradHit / st.gradTotal) * 100) : 100;
+            const echoPct = st.echoTotal > 0 ? Math.round((st.echoHit / st.echoTotal) * 100) : 100;
+            const kPct = mriEngine.getFillPercentage();
+
+            // Determinar rango
+            let rank = 'C', title = 'INTERNO DE RADIOLOGÍA', colorClass = 'text-sky-400';
+            if (isQuench) {
+                rank = 'F';
+                title = '¡QUENCH MAGNÉTICO! SEÑAL PERDIDA';
+                colorClass = 'text-rose-500';
+            } else if (overallAcc >= 92 && echoPct >= 88) {
+                rank = 'S';
+                title = 'RESONANCE ROCKSTAR!';
+                colorClass = 'text-amber-400';
+            } else if (overallAcc >= 80) {
+                rank = 'A';
+                title = 'MAESTRO DE SECUENCIAS 3T';
+                colorClass = 'text-emerald-400';
+            } else if (overallAcc >= 65) {
+                rank = 'B';
+                title = 'TECNÓLOGO DE RESONANCIA';
+                colorClass = 'text-cyan-400';
+            }
+
+            els.resStageBanner.textContent = isQuench
+                ? 'MAGNET QUENCH — SEQUENCE ABORTED'
+                : '06. STAGE CLEAR — RECONSTRUCTION COMPLETE';
+            els.resRankLetter.textContent = rank;
+            els.resRankLetter.className = `font-orbitron font-black text-6xl sm:text-7xl leading-none my-1 ${colorClass}`;
+            els.resRankTitle.textContent = title;
+
+            els.resSeqName.textContent = seq.name;
+            els.resScore.textContent = state.score.toLocaleString('es-ES');
+            els.resRfAcc.textContent = `${rfAcc}%`;
+            els.resGradAcc.textContent = `${gradAcc}%`;
+            els.resEchoes.textContent = `${st.echoHit}/${st.echoTotal} (${echoPct}%)`;
+            els.resMaxCombo.textContent = `${state.maxCombo}x`;
+            els.resKSpacePct.textContent = `K-SPACE: ${kPct}%`;
+            els.resBrainQuality.textContent = kPct >= 85 ? 'CALIDAD DIAGNÓSTICA ÓPTIMA' : (kPct >= 50 ? 'ARTEFACTOS LEVES' : 'SEÑAL INSUFICIENTE');
+
+            // Renderizar imágenes finales
+            mriEngine.drawKSpace(els.resKSpaceCanvas);
+            mriEngine.drawReconstructedBrain(els.resBrainCanvas, state.snr / 100);
+
+            showScreen('results');
+        }
+
+        // =============================================================
+        // 8. DETECCIÓN DE GOLPES, HYPER-RF Y PUNTUACIÓN
+        // =============================================================
+        function triggerLane(laneIndex) {
+            if (!state.running || state.paused || state.screen !== 'game') return;
+
+            state.lanePressed[laneIndex] = true;
+            state.laneFlash[laneIndex] = 1.0;
+            const btn = els.laneButtons[laneIndex];
+            if (btn) btn.classList.add('active');
+
+            if (state.songTime < -0.2) return; // Aún en cuenta regresiva
+
+            const diff = DIFFICULTY_CFG[state.selectedDiff];
+            const seq = SEQUENCES[state.selectedSeq];
+
+            // Buscar la nota más cercana sin golpear en este carril
+            let bestNote = null;
+            let bestDelta = Infinity;
+
+            for (let i = 0; i < state.notes.length; i++) {
+                const n = state.notes[i];
+                if (n.lane !== laneIndex || n.hit || n.missed) continue;
+                const delta = Math.abs(n.time - state.songTime);
+                if (delta <= diff.hitWindow && delta < bestDelta) {
+                    bestDelta = delta;
+                    bestNote = n;
+                }
+                if (n.time > state.songTime + diff.hitWindow) break;
+            }
+
+            const hitPos = getLaneHitPoint(laneIndex);
+
+            if (bestNote) {
+                bestNote.hit = true;
+                const isPerfect = bestDelta <= diff.hitWindow * 0.52;
+                const laneInfo = LANES[laneIndex];
+
+                state.combo++;
+                if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+
+                // Multiplicador base 1X..4X, duplicado a 8X en HYPER-RF
+                const baseMult = Math.min(4, 1 + Math.floor(state.combo / 10));
+                state.multiplier = state.hyperActive ? baseMult * 2 : baseMult;
+
+                // Puntuación (los Ecos valen más!)
+                const basePts = laneIndex === 4 ? 300 : (isPerfect ? 150 : 100);
+                state.score += basePts * state.multiplier;
+
+                // SNR recuperación
+                state.snr = Math.min(100, state.snr + (laneIndex === 4 ? 4.5 : 2.2));
+
+                // Carga de energía HYPER-RF
+                if (!state.hyperActive) {
+                    state.hyperEnergy = Math.min(100, state.hyperEnergy + (laneIndex === 4 ? 10 : 4.5));
+                }
+
+                // Estadísticas por categoría
+                if (laneIndex === 0) {
+                    state.stats.rfHit++;
+                    // Efecto físico en curva Mz/M0
+                    if (bestNote.label === '180°') {
+                        state.mzCurveValue = -1.0;
+                        if (bestNote.isPrep) state.inversionProgress = 1.0;
+                    } else if (bestNote.label === '90°') {
+                        state.mzCurveValue = 0.0;
+                    } else {
+                        state.mzCurveValue = Math.max(0.25, state.mzCurveValue - 0.35);
+                    }
+                } else if (laneIndex >= 1 && laneIndex <= 3) {
+                    state.stats.gradHit++;
+                } else if (laneIndex === 4) {
+                    state.stats.echoHit++;
+                    // Cada Eco adquirido llena el Espacio K y mejora el cerebro en tiempo real
+                    const echoRatio = state.stats.echoTotal > 0 ? state.stats.echoHit / state.stats.echoTotal : 1;
+                    mriEngine.addProgress(echoRatio, isPerfect ? 1.0 : 0.75);
+                    refreshLiveMRI();
+                }
+
+                if (isPerfect) state.stats.perfect++;
+                else state.stats.great++;
+
+                // Feedback sonoro y visual
+                audio.playHitSound(laneIndex, seq, isPerfect, state.hyperActive);
+                spawnParticles(hitPos.x, hitPos.y, laneInfo.color, laneIndex === 4 ? 26 : 14);
+
+                const msg = laneIndex === 4
+                    ? 'ECHO ACQUIRED!'
+                    : (isPerfect ? 'PERFECT!' : 'GREAT!');
+                spawnFloatingText(
+                    hitPos.x,
+                    hitPos.y - 26,
+                    msg,
+                    laneIndex === 4 ? '#f0abfc' : (isPerfect ? '#34d399' : '#38bdf8'),
+                    laneIndex === 4 ? 19 : 15
+                );
+            } else {
+                // Pulsación al vacío (penalización suave de combo/SNR)
+                state.combo = 0;
+                state.multiplier = state.hyperActive ? 2 : 1;
+                state.snr = Math.max(0, state.snr - 3);
+                audio.playMissSound();
+            }
+
+            updateHUD();
+        }
+
+        function releaseLane(laneIndex) {
+            state.lanePressed[laneIndex] = false;
+            const btn = els.laneButtons[laneIndex];
+            if (btn) btn.classList.remove('active');
+        }
+
+        function activateHyperRF() {
+            if (!state.running || state.paused || state.hyperActive) return;
+            if (state.hyperEnergy < 50) return; // Se puede activar a partir del 50%
+
+            state.hyperActive = true;
+            state.hyperTimer = (state.hyperEnergy / 100) * 9.0; // Hasta 9 segundos de modo Hyper
+            audio.playHyperActivate();
+            els.hyperActiveBanner.classList.remove('hidden');
+
+            // Explosión visual desde el centro
+            spawnParticles(canvasW / 2, canvasH * 0.78, '#e879f9', 40);
+            spawnFloatingText(canvasW / 2, canvasH * 0.48, '⚡ HYPER-RF OVERDRIVE! ⚡', '#f0abfc', 24);
+            updateHUD();
+        }
+
+        function handleMissedNote(note) {
+            note.missed = true;
+            state.stats.miss++;
+            state.combo = 0;
+            state.multiplier = state.hyperActive ? 2 : 1;
+            state.snr = Math.max(0, state.snr - (note.lane === 4 ? 10 : 6.5));
+
+            const hitPos = getLaneHitPoint(note.lane);
+            spawnFloatingText(hitPos.x, hitPos.y - 22, 'MISS', '#fb7185', 16);
+            audio.playMissSound();
+
+            updateHUD();
+            if (state.snr <= 0) {
+                finishGame(true); // Magnet Quench!
+            }
+        }
+
+        // =============================================================
+        // 9. ACTUALIZACIÓN DE INTERFAZ Y MINI-CANVAS MRI
+        // =============================================================
+        function updateHUD() {
+            els.scoreText.textContent = state.score.toLocaleString('es-ES');
+            els.multiplierText.textContent = `${state.multiplier}X`;
+            els.multiplierText.className = state.hyperActive
+                ? 'font-orbitron font-black text-xs sm:text-base text-fuchsia-300 leading-none'
+                : 'font-orbitron font-black text-xs sm:text-base text-white leading-none';
+
+            const snrRound = Math.round(state.snr);
+            els.snrBar.style.width = `${snrRound}%`;
+            els.snrPercentText.textContent = `${snrRound}%`;
+            els.mobileSnrBar.style.width = `${snrRound}%`;
+            els.mobileSnrPct.textContent = `${snrRound}%`;
+
+            // Barra HYPER-RF
+            const hyperPct = state.hyperActive
+                ? Math.max(0, (state.hyperTimer / 9.0) * 100)
+                : state.hyperEnergy;
+            els.hyperFillBar.style.width = `${Math.min(100, hyperPct)}%`;
+            els.btnHyperRF.classList.toggle('hyper-ready', !state.hyperActive && state.hyperEnergy >= 50);
+
+            // Panel lateral
+            els.sideCombo.textContent = `${state.combo}x`;
+            const totalDone = state.stats.perfect + state.stats.great + state.stats.miss;
+            const acc = totalDone > 0 ? Math.round(((state.stats.perfect + state.stats.great) / totalDone) * 100) : 100;
+            els.sideAccuracy.textContent = `${acc}%`;
+            els.sideEchoes.textContent = `${state.stats.echoHit} / ${state.stats.echoTotal}`;
+        }
+
+        function refreshLiveMRI() {
+            const pct = mriEngine.getFillPercentage();
+            els.kSpacePctLabel.textContent = `${pct}%`;
+            els.mobileKSpacePct.textContent = `${pct}%`;
+            mriEngine.drawKSpace(els.kSpaceLiveCanvas);
+            mriEngine.drawReconstructedBrain(els.brainLiveCanvas, state.snr / 100);
+            mriEngine.drawReconstructedBrain(els.brainMobileCanvas, state.snr / 100);
+        }
+
+        function drawMzOscilloscope() {
+            const c = els.mzMiniCanvas;
+            if (!c) return;
+            const mctx = c.getContext('2d');
+            const w = c.width;
+            const h = c.height;
+
+            mctx.fillStyle = '#030812';
+            mctx.fillRect(0, 0, w, h);
+
+            // Línea cero (Mz = 0)
+            mctx.strokeStyle = 'rgba(148, 163, 184, 0.3)';
+            mctx.setLineDash([4, 4]);
+            mctx.beginPath();
+            mctx.moveTo(0, h / 2);
+            mctx.lineTo(w, h / 2);
+            mctx.stroke();
+            mctx.setLineDash([]);
+
+            // Curva Mz/M0
+            mctx.beginPath();
+            const len = state.mzHistory.length;
+            for (let i = 0; i < len; i++) {
+                const x = (i / (len - 1)) * w;
+                const val = state.mzHistory[i]; // -1 a +1
+                const y = h / 2 - val * (h * 0.4);
+                if (i === 0) mctx.moveTo(x, y);
+                else mctx.lineTo(x, y);
+            }
+            mctx.strokeStyle = state.hyperActive ? '#e879f9' : '#34d399';
+            mctx.lineWidth = 2;
+            mctx.stroke();
+        }
+
+        // =============================================================
+        // 10. PROYECCIÓN 3D Y DIBUJO DE FORMAS DE ONDA MRI
+        // (RF Sinc, Gz Trapecio, Gy Escalonado, Gx Bipolar, S Eco)
+        // =============================================================
+        function getHighwayMetrics() {
+            const topY = canvasH * 0.14;
+            const hitY = canvasH * 0.86;
+            const bottomY = canvasH * 1.02;
+            const topW = Math.min(canvasW * 0.28, 220);
+            const hitW = Math.min(canvasW * 0.88, 690);
+            const cx = canvasW / 2;
+            return { topY, hitY, bottomY, topW, hitW, cx };
+        }
+
+        // Proyecta una posición normalizada z (0=horizonte, 1=línea de golpe) con perspectiva no-lineal
+        function project(laneFloat, zLinear) {
+            const m = getHighwayMetrics();
+            // Perspectiva suave: las notas aceleran visualmente al acercarse
+            const p = Math.pow(Math.max(0, zLinear), 1.65);
+            const y = m.topY + (m.hitY - m.topY) * p;
+            const widthAtZ = m.topW + (m.hitW - m.topW) * p;
+            const laneNorm = (laneFloat + 0.5) / 5 - 0.5; // -0.4 .. +0.4
+            const x = m.cx + laneNorm * widthAtZ;
+            const scale = 0.26 + 0.74 * p;
+            const laneWidth = widthAtZ / 5;
+            return { x, y, scale, laneWidth, p };
+        }
+
+        function getLaneHitPoint(laneIndex) {
+            return project(laneIndex, 1.0);
+        }
+
+        // Dibuja la forma de onda auténtica de cada nota MRI sobre la pista
+        function drawMRINoteWaveform(note, zLinear) {
+            const pos = project(note.lane, zLinear);
+            const lane = LANES[note.lane];
+            const w = pos.laneWidth * 0.86;
+            const h = 34 * pos.scale;
+            const x = pos.x;
+            const y = pos.y;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Brillo neón alrededor de la onda
+            ctx.shadowColor = state.hyperActive ? '#f0abfc' : lane.color;
+            ctx.shadowBlur = 14 * pos.scale;
+            ctx.strokeStyle = lane.color;
+            ctx.lineWidth = Math.max(1.8, 3.2 * pos.scale);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Línea base del pulso
+            ctx.beginPath();
+            if (note.lane === 0) {
+                // =========================================
+                // 0. PULSO DE RADIOFRECUENCIA (FUNCIÓN SINC)
+                // =========================================
+                const steps = 36;
+                for (let i = 0; i <= steps; i++) {
+                    const u = (i / steps) * 2 - 1; // -1 a 1
+                    const arg = u * Math.PI * 2.8;
+                    const sinc = Math.abs(arg) < 0.001 ? 1 : Math.sin(arg) / arg;
+                    const px = u * (w * 0.52);
+                    const py = -sinc * h * 1.15;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                // Núcleo blanco interior para mayor contraste
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = 'rgba(236, 253, 245, 0.85)';
+                ctx.lineWidth = Math.max(0.9, 1.3 * pos.scale);
+                ctx.stroke();
+
+            } else if (note.lane === 1) {
+                // =========================================
+                // 1. GRADIENTE DE SELECCIÓN DE CORTE (Gz)
+                // Trapecio luminoso con relleno translúcido
+                // =========================================
+                const hw = w * 0.44;
+                const tw = w * 0.28;
+                ctx.moveTo(-hw, 0);
+                ctx.lineTo(-tw, -h * 0.82);
+                ctx.lineTo(tw, -h * 0.82);
+                ctx.lineTo(hw, 0);
+                ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+                ctx.fill();
+                ctx.stroke();
+
+                // Pequeño lóbulo negativo de refaseo a la derecha (como en la imagen 2)
+                ctx.beginPath();
+                ctx.moveTo(hw, 0);
+                ctx.lineTo(hw + w * 0.06, h * 0.35);
+                ctx.lineTo(hw + w * 0.14, h * 0.35);
+                ctx.lineTo(hw + w * 0.17, 0);
+                ctx.stroke();
+
+            } else if (note.lane === 2) {
+                // =========================================
+                // 2. GRADIENTE DE CODIFICACIÓN DE FASE (Gy)
+                // Forma escalonada / tabla de fases
+                // =========================================
+                const hw = w * 0.42;
+                const dir = note.phaseStep >= 0 ? -1 : 1;
+                const amp = (0.45 + Math.abs(note.phaseStep) * 0.55) * h * 0.9;
+
+                // Dibuja escalones de amplitud de fase
+                ctx.moveTo(-hw, 0);
+                ctx.lineTo(-hw * 0.72, dir * amp * 0.45);
+                ctx.lineTo(-hw * 0.25, dir * amp * 0.45);
+                ctx.lineTo(-hw * 0.10, dir * amp);
+                ctx.lineTo(hw * 0.55, dir * amp);
+                ctx.lineTo(hw * 0.82, 0);
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.26)';
+                ctx.fill();
+                ctx.stroke();
+
+                // Líneas horizontales internas de codificación (referencia GRE/SSFP)
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = 'rgba(254, 243, 199, 0.55)';
+                ctx.lineWidth = Math.max(0.8, 1.1 * pos.scale);
+                for (let k = 1; k <= 3; k++) {
+                    const ly = dir * (amp * (k / 4));
+                    ctx.beginPath();
+                    ctx.moveTo(-hw * 0.55, ly);
+                    ctx.lineTo(hw * 0.62, ly);
+                    ctx.stroke();
+                }
+
+            } else if (note.lane === 3) {
+                // =========================================
+                // 3. GRADIENTE DE LECTURA / FRECUENCIA (Gx)
+                // Lóbulo pre-fase negativo + trapecio de lectura
+                // =========================================
+                const hw = w * 0.48;
+                ctx.moveTo(-hw, 0);
+                ctx.lineTo(-hw * 0.78, h * 0.48);
+                ctx.lineTo(-hw * 0.35, h * 0.48);
+                ctx.lineTo(-hw * 0.18, 0);
+                ctx.lineTo(-hw * 0.04, -h * 0.78);
+                ctx.lineTo(hw * 0.66, -h * 0.78);
+                ctx.lineTo(hw * 0.86, 0);
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+                ctx.fill();
+                ctx.stroke();
+
+            } else if (note.lane === 4) {
+                // =========================================
+                // 4. OBTENCIÓN DE LA ECO (SEÑAL S / ECHO)
+                // Onda senoidal modulada por envolvente gaussiana
+                // =========================================
+                const steps = 44;
+                for (let i = 0; i <= steps; i++) {
+                    const u = (i / steps) * 2 - 1; // -1 a 1
+                    const envelope = Math.exp(-u * u * 4.5);
+                    const carrier = Math.cos(u * Math.PI * 6.0);
+                    const px = u * (w * 0.54);
+                    const py = -envelope * carrier * h * 1.15;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.stroke();
+
+                // Brillo blanco interior vibrante del eco
+                ctx.shadowBlur = 18 * pos.scale;
+                ctx.shadowColor = '#ffffff';
+                ctx.strokeStyle = '#fdf4ff';
+                ctx.lineWidth = Math.max(1.0, 1.6 * pos.scale);
+                ctx.stroke();
+            }
+
+            // Etiqueta flotante del pulso (90°, 180°, α, Gz, Gy, Gx, ECHO)
+            if (pos.scale > 0.36) {
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = lane.color;
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = `800 ${Math.max(9, Math.round(13 * pos.scale))}px Orbitron, sans-serif`;
+                ctx.textAlign = 'center';
+                const labelOffsetY = note.lane === 2 && note.phaseStep < 0 ? -12 * pos.scale : -h * 1.15 - 6 * pos.scale;
+                ctx.fillText(note.label, 0, labelOffsetY);
+            }
+
+            ctx.restore();
+        }
+
+        // =============================================================
+        // 11. PARTÍCULAS Y TEXTOS FLOTANTES
+        // =============================================================
+        function spawnParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 70 + Math.random() * 240;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 60,
+                    size: 2 + Math.random() * 4,
+                    color,
+                    alpha: 1,
+                    life: 0.45 + Math.random() * 0.35
+                });
+            }
+        }
+
+        function spawnFloatingText(x, y, text, color, size = 16) {
+            state.floatingTexts.push({
+                x, y, text, color, size,
+                alpha: 1,
+                vy: -55,
+                life: 0.72
+            });
+        }
+
+        // =============================================================
+        // 12. RENDERIZADO COMPLETO DEL FRAME (60 FPS)
+        // =============================================================
+        function renderGameFrame(dt) {
+            const m = getHighwayMetrics();
+            const seq = SEQUENCES[state.selectedSeq];
+            const diff = DIFFICULTY_CFG[state.selectedDiff];
+
+            // 1. Fondo profundo con ondas concéntricas del campo magnético B0
+            const bgGrad = ctx.createRadialGradient(m.cx, m.topY + 60, 20, m.cx, canvasH * 0.5, canvasW * 0.8);
+            if (state.hyperActive) {
+                bgGrad.addColorStop(0, '#1e103c');
+                bgGrad.addColorStop(0.6, '#0b0a22');
+                bgGrad.addColorStop(1, '#040611');
+            } else {
+                bgGrad.addColorStop(0, '#0a1f3c');
+                bgGrad.addColorStop(0.55, '#051022');
+                bgGrad.addColorStop(1, '#030812');
+            }
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, canvasW, canvasH);
+
+            // Anillos magnéticos concéntricos pulsantes
+            const ringCount = 9;
+            for (let i = 1; i <= ringCount; i++) {
+                const pulseOffset = ((state.songTime * 0.55 + i) % ringCount) / ringCount;
+                const rx = canvasW * (0.14 + pulseOffset * 0.65);
+                const ry = canvasH * (0.09 + pulseOffset * 0.42);
+                ctx.beginPath();
+                ctx.ellipse(m.cx, canvasH * 0.44, rx, ry, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = state.hyperActive
+                    ? `rgba(217, 70, 239, ${(0.22 * (1 - pulseOffset)).toFixed(3)})`
+                    : `rgba(34, 211, 238, ${(0.18 * (1 - pulseOffset)).toFixed(3)})`;
+                ctx.lineWidth = 1.2 + state.beatPulse * 1.2;
+                ctx.stroke();
+            }
+
+            // 2. Autopista de 5 carriles en perspectiva
+            const topLeft = m.cx - m.topW / 2;
+            const topRight = m.cx + m.topW / 2;
+            const botRatio = (m.bottomY - m.topY) / (m.hitY - m.topY);
+            const botW = m.topW + (m.hitW - m.topW) * botRatio;
+            const botLeft = m.cx - botW / 2;
+            const botRight = m.cx + botW / 2;
+
+            // Fondo semitransparente del mástil
+            ctx.beginPath();
+            ctx.moveTo(topLeft, m.topY);
+            ctx.lineTo(topRight, m.topY);
+            ctx.lineTo(botRight, m.bottomY);
+            ctx.lineTo(botLeft, m.bottomY);
+            ctx.closePath();
+            const highwayGrad = ctx.createLinearGradient(0, m.topY, 0, m.bottomY);
+            highwayGrad.addColorStop(0, 'rgba(6, 14, 30, 0.35)');
+            highwayGrad.addColorStop(0.25, 'rgba(8, 18, 38, 0.86)');
+            highwayGrad.addColorStop(1, 'rgba(10, 22, 46, 0.96)');
+            ctx.fillStyle = highwayGrad;
+            ctx.fill();
+
+            // Franjas de color sutiles por cada carril (como en las imágenes de referencia)
+            for (let laneIdx = 0; laneIdx < 5; laneIdx++) {
+                const l0 = laneIdx / 5;
+                const l1 = (laneIdx + 1) / 5;
+                const xT0 = topLeft + m.topW * l0;
+                const xT1 = topLeft + m.topW * l1;
+                const xB0 = botLeft + botW * l0;
+                const xB1 = botLeft + botW * l1;
+
+                ctx.beginPath();
+                ctx.moveTo(xT0, m.topY);
+                ctx.lineTo(xT1, m.topY);
+                ctx.lineTo(xB1, m.bottomY);
+                ctx.lineTo(xB0, m.bottomY);
+                ctx.closePath();
+
+                const activeAlpha = state.lanePressed[laneIdx] ? 0.24 : 0.065;
+                ctx.fillStyle = hexToRgba(LANES[laneIdx].color, activeAlpha);
+                ctx.fill();
+
+                // Línea guía central luminosa del carril
+                const cTop = (xT0 + xT1) / 2;
+                const cBot = (xB0 + xB1) / 2;
+                ctx.beginPath();
+                ctx.moveTo(cTop, m.topY);
+                ctx.lineTo(cBot, m.bottomY);
+                ctx.strokeStyle = hexToRgba(LANES[laneIdx].color, state.lanePressed[laneIdx] ? 0.7 : 0.28);
+                ctx.lineWidth = state.lanePressed[laneIdx] ? 2.5 : 1.3;
+                ctx.stroke();
+            }
+
+            // Líneas horizontales de compás (Beat Grid) desplazándose hacia el jugador
+            const beatDur = 60 / seq.bpm;
+            const firstBeatIdx = Math.floor(Math.max(0, state.songTime) / beatDur);
+            for (let b = firstBeatIdx; b < firstBeatIdx + 10; b++) {
+                const bTime = b * beatDur;
+                const z = 1 - (bTime - state.songTime) / diff.scrollTime;
+                if (z < 0.02 || z > 1.15) continue;
+                const p = Math.pow(z, 1.65);
+                const y = m.topY + (m.hitY - m.topY) * p;
+                const w = m.topW + (m.hitW - m.topW) * p;
+                ctx.beginPath();
+                ctx.moveTo(m.cx - w / 2, y);
+                ctx.lineTo(m.cx + w / 2, y);
+                ctx.strokeStyle = b % 4 === 0
+                    ? 'rgba(148, 163, 184, 0.35)'
+                    : 'rgba(148, 163, 184, 0.13)';
+                ctx.lineWidth = b % 4 === 0 ? 1.6 : 1;
+                ctx.stroke();
+            }
+
+            // Divisores verticales entre carriles
+            for (let i = 1; i < 5; i++) {
+                const frac = i / 5;
+                ctx.beginPath();
+                ctx.moveTo(topLeft + m.topW * frac, m.topY);
+                ctx.lineTo(botLeft + botW * frac, m.bottomY);
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+
+            // Bordes exteriores neón de la pista
+            ctx.save();
+            ctx.strokeStyle = state.hyperActive ? '#e879f9' : '#38bdf8';
+            ctx.shadowColor = state.hyperActive ? '#d946ef' : '#22d3ee';
+            ctx.shadowBlur = state.hyperActive ? 22 : 14;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(topLeft, m.topY); ctx.lineTo(botLeft, m.bottomY);
+            ctx.moveTo(topRight, m.topY); ctx.lineTo(botRight, m.bottomY);
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. Curva visual Mz/M0 sobre la autopista durante Inversion Recovery (IR)
+            if (state.selectedSeq === 'IR' && state.inversionProgress > 0.01) {
+                ctx.save();
+                ctx.beginPath();
+                const curveStartX = m.cx - m.hitW * 0.38;
+                const curveEndX = m.cx + m.hitW * 0.25;
+                const baseY = canvasH * 0.56;
+                for (let i = 0; i <= 40; i++) {
+                    const u = i / 40;
+                    const cxPos = curveStartX + (curveEndX - curveStartX) * u;
+                    const mz = 1 - 2 * Math.exp(-u * 2.8); // Recuperación exponencial T1
+                    const cyPos = baseY - mz * 60;
+                    if (i === 0) ctx.moveTo(cxPos, cyPos);
+                    else ctx.lineTo(cxPos, cyPos);
+                }
+                ctx.strokeStyle = `rgba(52, 211, 153, ${(state.inversionProgress * 0.85).toFixed(2)})`;
+                ctx.shadowColor = '#10b981';
+                ctx.shadowBlur = 12;
+                ctx.lineWidth = 2.6;
+                ctx.stroke();
+
+                ctx.fillStyle = `rgba(167, 243, 208, ${(state.inversionProgress * 0.9).toFixed(2)})`;
+                ctx.font = '700 11px Orbitron, sans-serif';
+                ctx.fillText('Mz/M0 RECOVERY (TI=800ms)', curveStartX + 10, baseY - 46);
+                ctx.restore();
+            }
+
+            // 4. Línea de golpe (Strike Line) y 5 Receptores luminosos
+            ctx.beginPath();
+            ctx.moveTo(m.cx - m.hitW / 2 - 8, m.hitY);
+            ctx.lineTo(m.cx + m.hitW / 2 + 8, m.hitY);
+            ctx.strokeStyle = 'rgba(226, 232, 240, 0.75)';
+            ctx.lineWidth = 2.2;
+            ctx.stroke();
+
+            for (let i = 0; i < 5; i++) {
+                const hp = getLaneHitPoint(i);
+                const lane = LANES[i];
+                const pressed = state.lanePressed[i];
+                const flash = state.laneFlash[i];
+                const rx = hp.laneWidth * 0.34;
+                const ry = rx * 0.44;
+
+                ctx.save();
+                // Resplandor al presionar o acertar
+                if (pressed || flash > 0.05) {
+                    ctx.shadowColor = lane.color;
+                    ctx.shadowBlur = 24 * Math.max(pressed ? 0.9 : 0, flash);
+                }
+                ctx.beginPath();
+                ctx.ellipse(hp.x, hp.y, rx, ry, 0, 0, Math.PI * 2);
+                ctx.fillStyle = hexToRgba(lane.color, pressed ? 0.55 : (0.18 + flash * 0.45));
+                ctx.fill();
+                ctx.strokeStyle = pressed ? '#ffffff' : lane.color;
+                ctx.lineWidth = pressed ? 3 : 2.2;
+                ctx.stroke();
+
+                // Centro brillante del receptor
+                ctx.beginPath();
+                ctx.ellipse(hp.x, hp.y, rx * 0.5, ry * 0.5, 0, 0, Math.PI * 2);
+                ctx.fillStyle = hexToRgba('#ffffff', pressed ? 0.85 : 0.25 + flash * 0.5);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 5. Renderizar todas las notas MRI visibles (de lejos a cerca)
+            for (let i = 0; i < state.notes.length; i++) {
+                const note = state.notes[i];
+                if (note.hit || note.missed) continue;
+
+                const timeUntilHit = note.time - state.songTime;
+                const z = 1 - (timeUntilHit / diff.scrollTime);
+                if (z < 0.01 || z > 1.18) continue;
+
+                drawMRINoteWaveform(note, z);
+            }
+
+            // 6. Renderizar Partículas
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 320 * dt;
+                p.life -= dt;
+                p.alpha = Math.max(0, p.life / 0.7);
+                if (p.life <= 0) {
+                    state.particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 7. Renderizar Textos Flotantes (PERFECT, ECHO ACQUIRED!, MISS)
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                ft.alpha = Math.min(1, ft.life * 2.2);
+                if (ft.life <= 0) {
+                    state.floatingTexts.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = ft.alpha;
+                ctx.font = `900 ${ft.size}px Orbitron, sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.shadowColor = ft.color;
+                ctx.shadowBlur = 14;
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+
+            // 8. Indicador de Combo grande en el carril derecho si combo >= 5
+            if (state.combo >= 5) {
+                ctx.save();
+                const cxBadge = Math.min(canvasW - 90, m.cx + m.hitW * 0.48);
+                const cyBadge = m.hitY - 75;
+                ctx.textAlign = 'center';
+                ctx.shadowColor = '#d946ef';
+                ctx.shadowBlur = 16;
+                ctx.fillStyle = '#f5d0fe';
+                ctx.font = '900 26px Orbitron, sans-serif';
+                ctx.fillText(`x${state.combo}`, cxBadge, cyBadge);
+                ctx.fillStyle = '#e879f9';
+                ctx.font = '700 11px Orbitron, sans-serif';
+                ctx.fillText('COMBO', cxBadge, cyBadge + 15);
+                ctx.restore();
+            }
+        }
+
+        // Utilidad para convertir hex a rgba
+        function hexToRgba(hex, alpha) {
+            const clean = hex.replace('#', '');
+            const bigint = parseInt(clean, 16);
+            const r = (bigint >> 16) & 255;
+            const g = (bigint >> 8) & 255;
+            const b = bigint & 255;
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        // =============================================================
+        // 13. BUCLE PRINCIPAL DEL JUEGO (GAME LOOP)
+        // =============================================================
+        function gameLoop(ts) {
+            if (!state.running) return;
+            const dt = Math.min(0.05, (ts - state.lastFrameTs) / 1000);
+            state.lastFrameTs = ts;
+
+            if (!state.paused) {
+                const seq = SEQUENCES[state.selectedSeq];
+                const diff = DIFFICULTY_CFG[state.selectedDiff];
+
+                state.songTime += dt;
+
+                // Gestión de cuenta regresiva inicial (-2.2s -> 0s)
+                if (state.songTime < 0) {
+                    const secLeft = Math.ceil(Math.abs(state.songTime));
+                    els.overlayCountdown.textContent = secLeft > 0 ? secLeft : 'GO!';
+                } else if (!els.overlayCountdown.classList.contains('hidden')) {
+                    els.overlayCountdown.classList.add('hidden');
+                    els.gameOverlay.classList.add('hidden');
+                }
+
+                // Programador de pista rítmica sintetizada (corcheas)
+                if (state.songTime >= 0) {
+                    const stepDur = (60 / seq.bpm) / 2; // corchea
+                    const currentStep = Math.floor(state.songTime / stepDur);
+                    if (currentStep > state.lastBackingStep && state.songTime < seq.duration - 0.5) {
+                        state.lastBackingStep = currentStep;
+                        if (audio.ctx) {
+                            audio.playBackingStep(currentStep, audio.ctx.currentTime + 0.01, seq, state.hyperActive);
+                        }
+                        if (currentStep % 2 === 0) state.beatPulse = 1.0;
+                    }
+                }
+
+                // Decaimiento de pulsos visuales y flash
+                state.beatPulse = Math.max(0, state.beatPulse - dt * 4.5);
+                for (let i = 0; i < 5; i++) {
+                    state.laneFlash[i] = Math.max(0, state.laneFlash[i] - dt * 5.0);
+                }
+
+                // Recuperación T1 continua de la magnetización Mz/M0 para el osciloscopio
+                state.mzCurveValue += (1.0 - state.mzCurveValue) * dt * 1.4;
+                state.mzHistory.shift();
+                state.mzHistory.push(state.mzCurveValue);
+                if (state.inversionProgress > 0) {
+                    state.inversionProgress = Math.max(0, state.inversionProgress - dt * 0.45);
+                }
+                drawMzOscilloscope();
+
+                // Gestión del temporizador HYPER-RF
+                if (state.hyperActive) {
+                    state.hyperTimer -= dt;
+                    if (state.hyperTimer <= 0) {
+                        state.hyperActive = false;
+                        state.hyperEnergy = 0;
+                        const baseMult = Math.min(4, 1 + Math.floor(state.combo / 10));
+                        state.multiplier = baseMult;
+                        els.hyperActiveBanner.classList.add('hidden');
+                    }
+                    updateHUD();
+                }
+
+                // Comprobar notas perdidas (MISS)
+                for (let i = 0; i < state.notes.length; i++) {
+                    const n = state.notes[i];
+                    if (n.hit || n.missed) continue;
+                    if (state.songTime - n.time > diff.hitWindow) {
+                        handleMissedNote(n);
+                        if (!state.running) return; // Por si ocurrió Quench
+                    } else if (n.time > state.songTime) {
+                        break;
+                    }
+                }
+
+                // Progreso de la secuencia
+                const progressPct = Math.max(0, Math.min(100, (state.songTime / seq.duration) * 100));
+                els.songProgressBar.style.width = `${progressPct}%`;
+
+                // Fin de secuencia exitoso
+                if (state.songTime >= seq.duration) {
+                    finishGame(false);
+                    return;
+                }
+            }
+
+            renderGameFrame(dt);
+            state.rafId = requestAnimationFrame(gameLoop);
+        }
+
+        // =============================================================
+        // 14. EVENTOS DE TECLADO, RATÓN Y PANTALLA TÁCTIL
+        // =============================================================
+        window.addEventListener('keydown', (e) => {
+            if (state.screen !== 'game') return;
+
+            if (e.code === 'Escape' || e.code === 'KeyP') {
+                e.preventDefault();
+                togglePause();
+                return;
+            }
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (!e.repeat) activateHyperRF();
+                return;
+            }
+
+            if (e.repeat) return;
+            const laneIndex = LANES.findIndex(l => l.key === e.code);
+            if (laneIndex !== -1) {
+                e.preventDefault();
+                triggerLane(laneIndex);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const laneIndex = LANES.findIndex(l => l.key === e.code);
+            if (laneIndex !== -1) {
+                releaseLane(laneIndex);
+            }
+        });
+
+        // Botones de los 5 carriles (soporte multitáctil + ratón)
+        els.laneButtons.forEach((btn) => {
+            const laneIndex = parseInt(btn.dataset.lane, 10);
+
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                triggerLane(laneIndex);
+            }, { passive: false });
+
+            btn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                releaseLane(laneIndex);
+            }, { passive: false });
+
+            btn.addEventListener('touchcancel', () => releaseLane(laneIndex));
+
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                triggerLane(laneIndex);
+            });
+            btn.addEventListener('mouseup', () => releaseLane(laneIndex));
+            btn.addEventListener('mouseleave', () => releaseLane(laneIndex));
+        });
+
+        // Selección de secuencia en el Lobby
+        document.querySelectorAll('.seq-card').forEach(card => {
+            card.addEventListener('click', () => {
+                document.querySelectorAll('.seq-card').forEach(c => c.classList.remove('selected'));
+                card.classList.add('selected');
+                state.selectedSeq = card.dataset.seq;
+                const seq = SEQUENCES[state.selectedSeq];
+                els.lobbySeqName.textContent = seq.name;
+                els.lobbySeqDesc.textContent = seq.desc;
+            });
+        });
+
+        // Selección de dificultad en el Lobby
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.classList.remove('border-cyan-400', 'bg-cyan-500/20', 'text-cyan-200');
+                    b.classList.add('border-slate-700', 'bg-slate-900/70', 'text-slate-400');
+                });
+                btn.classList.remove('border-slate-700', 'bg-slate-900/70', 'text-slate-400');
+                btn.classList.add('border-cyan-400', 'bg-cyan-500/20', 'text-cyan-200');
+                state.selectedDiff = btn.dataset.diff;
+            });
+        });
+
+        // Botones de navegación y controles de interfaz
+        els.btnStartGame.addEventListener('click', startGame);
+        els.btnHyperRF.addEventListener('click', activateHyperRF);
+        els.btnPause.addEventListener('click', () => togglePause());
+        els.btnResume.addEventListener('click', () => togglePause(false));
+        els.btnRestartFromPause.addEventListener('click', startGame);
+        els.btnExitFromPause.addEventListener('click', () => {
+            state.running = false;
+            if (state.rafId) cancelAnimationFrame(state.rafId);
+            showScreen('lobby');
+        });
+        els.btnHub.addEventListener('click', () => {
+            state.running = false;
+            if (state.rafId) cancelAnimationFrame(state.rafId);
+            showScreen('lobby');
+        });
+        els.btnPlayAgain.addEventListener('click', startGame);
+        els.btnBackToLobby.addEventListener('click', () => showScreen('lobby'));
+
+        // Botón Silenciar / Activar Audio
+        els.btnAudio.addEventListener('click', () => {
+            audio.init();
+            audio.setMuted(!audio.muted);
+            els.iconAudioOn.classList.toggle('hidden', audio.muted);
+            els.iconAudioOff.classList.toggle('hidden', !audio.muted);
+        });
+
+        // Inicialización al cargar la ventana
+        window.onload = function() {
+            resizeCanvas();
+            showScreen('lobby');
+        };
+    })();
+    </script>
+</body>
+</html>

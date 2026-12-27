@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salva al Paciente: Código Signo | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #070b14;
+      color: #f1f5f9;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    @keyframes pulseBeat {
+      0%, 100% { transform: scale(1); }
+      25% { transform: scale(1.16); }
+      45% { transform: scale(1); }
+    }
+    .heart-beat { animation: pulseBeat 1.05s infinite; }
+    @media (prefers-reduced-motion: reduce) {
+      .heart-beat { animation: none; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#070b14] text-slate-100 select-none">
+
+  <!-- Top Bar -->
+  <header class="w-full border-b border-slate-800/80 bg-[#0b1120]/90 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+      <span class="text-base sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+        Salva al Paciente
+      </span>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="soundToggle" type="button" class="px-3 py-1.5 rounded-lg border border-slate-700/80 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs font-semibold transition whitespace-nowrap shrink-0">
+          <span id="soundLabel">Sonido: On</span>
+        </button>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition whitespace-nowrap shrink-0">
+          Hub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center justify-center">
+
+    <!-- START VIEW -->
+    <section id="screenStart" class="w-full max-w-xl bg-slate-900/90 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <p class="text-xs font-medium text-emerald-400 mb-2">Monitor ECG · Ahorcado Radiológico</p>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight leading-tight" style="text-wrap: balance;">
+        Salva al Paciente: Signos y Términos Clave
+      </h1>
+      <p class="text-sm text-slate-300 mt-3 leading-relaxed">
+        Descifra el signo radiológico, hallazgo o concepto anatómico antes de que el paciente entre en paro cardíaco. Cada letra incorrecta reduce la saturación (SpO2) y desestabiliza el ritmo en el monitor ECG.
+      </p>
+
+      <div class="grid grid-cols-3 gap-4 py-5 my-5 border-y border-slate-800 text-left">
+        <div>
+          <div class="text-xs text-slate-400">Pacientes / ronda</div>
+          <div class="mono text-lg font-bold text-white mt-0.5">10</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Mejor puntaje</div>
+          <div id="startBestScore" class="mono text-lg font-bold text-emerald-400 mt-0.5">0 pts</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Estabilizados</div>
+          <div id="startBestSaved" class="mono text-lg font-bold text-cyan-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <button id="btnStart" type="button" class="w-full py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition active:scale-[0.99] whitespace-nowrap">
+        Iniciar guardia clínica
+      </button>
+    </section>
+
+    <!-- PLAY VIEW -->
+    <section id="screenPlay" class="hidden w-full max-w-2xl flex-col items-center">
+      <!-- Top Telemetry -->
+      <div class="w-full flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 mb-3 px-1">
+        <div class="flex items-center gap-2">
+          <span>Paciente <strong id="hmCaseNum" class="mono text-white">1</strong>/<span id="hmCaseTotal" class="mono">10</span></span>
+          <span aria-hidden="true">·</span>
+          <span>Estabilizados <strong id="hmSavedCount" class="mono text-emerald-400">0</strong></span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span>Puntos <strong id="hmScore" class="mono text-cyan-400">0</strong></span>
+          <button id="btnRevealHint" type="button" class="text-amber-300 hover:text-amber-200 underline underline-offset-4 transition whitespace-nowrap">Revelar letra (-10 pts)</button>
+          <button id="btnRestartMid" type="button" class="text-slate-400 hover:text-white underline underline-offset-4 transition whitespace-nowrap">Reiniciar</button>
+        </div>
+      </div>
+
+      <!-- Clinical ECG Monitor -->
+      <div class="w-full rounded-2xl bg-[#030710] border border-slate-800 p-4 shadow-2xl mb-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span id="heartIcon" class="text-rose-500 text-xl heart-beat" aria-hidden="true">❤️</span>
+            <div>
+              <div class="text-[11px] text-slate-400">FC (LPM)</div>
+              <div id="monHR" class="mono text-2xl font-extrabold text-emerald-400 leading-none">76</div>
+            </div>
+          </div>
+
+          <div class="flex-1 min-w-[180px] h-14 border-x border-slate-800/80 px-2 flex items-center justify-center">
+            <canvas id="ecgCanvas" width="320" height="52" class="w-full h-full block"></canvas>
+          </div>
+
+          <div class="text-right">
+            <div class="text-[11px] text-slate-400">SpO2 · Estado</div>
+            <div class="flex items-baseline justify-end gap-2">
+              <span id="monSpO2" class="mono text-2xl font-extrabold text-cyan-400 leading-none">99%</span>
+              <span id="monStateText" class="mono text-xs font-bold text-emerald-400">ESTABLE</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Margen vital: <strong id="monAttempts" class="mono text-white">6 / 6</strong> intentos</span>
+          <span id="hmCategory" class="mono font-bold text-cyan-300">SIGNO DE TÓRAX</span>
+        </div>
+      </div>
+
+      <!-- Clue & Secret Word -->
+      <div class="w-full bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 text-center shadow-xl">
+        <p id="hmHint" class="text-sm text-slate-200 font-medium leading-relaxed max-w-lg mx-auto"></p>
+
+        <!-- Word Tiles -->
+        <div id="hmWordDisplay" class="flex flex-wrap gap-1.5 sm:gap-2 justify-center my-6"></div>
+
+        <!-- Status / Action Bar -->
+        <div class="min-h-[40px] flex flex-col sm:flex-row items-center justify-center gap-3">
+          <div id="hmStatus" class="text-xs sm:text-sm font-semibold text-cyan-300">
+            Elige una letra en pantalla o escribe con tu teclado físico.
+          </div>
+          <button id="btnNextPatient" type="button" class="hidden py-2 px-4 rounded-lg bg-white text-slate-950 hover:bg-slate-200 font-bold text-xs transition whitespace-nowrap">
+            Siguiente paciente →
+          </button>
+        </div>
+      </div>
+
+      <!-- Virtual Keyboard -->
+      <div id="hmKeyboard" class="w-full flex flex-wrap gap-1.5 justify-center mt-5 max-w-xl"></div>
+    </section>
+
+    <!-- SUMMARY VIEW -->
+    <section id="screenSummary" class="hidden w-full max-w-xl bg-slate-900/95 border border-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl">
+      <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-slate-800">
+        <div>
+          <p class="text-xs font-medium text-emerald-400">Guardia finalizada</p>
+          <h2 class="text-2xl font-extrabold text-white mt-0.5">Reporte de Estabilización</h2>
+        </div>
+        <span id="sumNewRecord" class="hidden text-xs font-bold text-amber-400">Nuevo récord</span>
+      </div>
+
+      <div class="grid grid-cols-3 gap-4 py-5 border-b border-slate-800">
+        <div>
+          <div class="text-xs text-slate-400">Puntaje final</div>
+          <div id="sumScore" class="mono text-2xl font-extrabold text-emerald-400 mt-0.5">0</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Estabilizados</div>
+          <div id="sumSaved" class="mono text-2xl font-extrabold text-cyan-400 mt-0.5">0/10</div>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Efectividad</div>
+          <div id="sumPct" class="mono text-2xl font-extrabold text-amber-400 mt-0.5">0%</div>
+        </div>
+      </div>
+
+      <div id="sumList" class="mt-4 space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+
+      <div class="mt-6 flex flex-wrap gap-3">
+        <button id="btnPlayAgain" type="button" class="flex-1 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition whitespace-nowrap">
+          Nueva guardia
+        </button>
+        <a href="index.html" class="py-3 px-5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm transition whitespace-nowrap text-center">
+          Volver al Hub
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      // =====================================================================
+      // CLINICAL WORD BANK (15 radiology signs & concepts)
+      // =====================================================================
+      const WORD_BANK = [
+        { word: "BRONCOGRAMA", cat: "SIGNO DE TÓRAX", hint: "Bronquios llenos de aire visibles dentro de una consolidación alveolar." },
+        { word: "NEUMOPERITONEO", cat: "URGENCIA ABDOMINAL", hint: "Aire libre bajo la cúpula diafragmática por perforación de víscera hueca." },
+        { word: "ESCAFOIDES", cat: "ANATOMÍA MSK", hint: "Hueso del carpo con mayor frecuencia de fractura y riesgo de necrosis avascular." },
+        { word: "VOLVULO", cat: "PATOLOGÍA GASTRO", hint: "Torsión del colon sigmoides que produce el signo del grano de café." },
+        { word: "HOUNSFIELD", cat: "FÍSICA DE TAC", hint: "Escala cuantitativa que mide la atenuación radiológica en unidades UH." },
+        { word: "ATELECTASIA", cat: "PATOLOGÍA TÓRAX", hint: "Pérdida de volumen pulmonar con retracción de cisuras y mediastino ipsilateral." },
+        { word: "HIDRONEFROSIS", cat: "URORRADIOLOGÍA", hint: "Dilatación del sistema pielocalicial por obstrucción del tracto urinario." },
+        { word: "GADOLINIO", cat: "RESONANCIA MAGNÉTICA", hint: "Agente de contraste paramagnético que acorta el tiempo de relajación T1." },
+        { word: "MENINGIOMA", cat: "NEURORRADIOLOGÍA", hint: "Tumor extraaxial benigno que suele mostrar el signo de la cola dural." },
+        { word: "COLECISTITIS", cat: "ECOGRAFÍA ABDOMINAL", hint: "Inflamación vesicular con signo de Murphy ecográfico y pared mayor a 3 mm." },
+        { word: "NEUMOTORAX", cat: "URGENCIA TÓRAX", hint: "Presencia de aire en la cavidad pleural con línea pleural visceral y ausencia de trama distal." },
+        { word: "COLIMACION", cat: "RADIOPROTECCIÓN", hint: "Limitación geométrica del haz de rayos X para reducir radiación dispersa y dosis." },
+        { word: "ANISOTROPIA", cat: "ECOGRAFÍA MSK", hint: "Artefacto tendinoso en ultrasonido que aparece cuando el haz no incide a 90 grados." },
+        { word: "DISECCION", cat: "ANGIO-TAC", hint: "Desgarro de la íntima aórtica que crea una luz verdadera y una falsa separadas por un flap." },
+        { word: "OSTEOMALACIA", cat: "RADIOLOGÍA ÓSEA", hint: "Defecto de mineralización ósea en adultos asociado a zonas de Looser." }
+      ];
+
+      // =====================================================================
+      // SOUND ENGINE
+      // =====================================================================
+      let audioCtx = null;
+      let soundOn = true;
+
+      function tone(freq, dur = 0.07, type = 'sine', vol = 0.12, delay = 0) {
+        if (!soundOn) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+
+      const sfx = {
+        click: () => tone(580, 0.035, 'triangle', 0.07),
+        hit: () => tone(740, 0.07, 'sine', 0.12),
+        miss: () => { tone(240, 0.12, 'sawtooth', 0.12); tone(165, 0.16, 'sawtooth', 0.12, 0.08); },
+        win: () => { tone(523, 0.08, 'triangle', 0.14, 0); tone(659, 0.09, 'triangle', 0.14, 0.07); tone(880, 0.18, 'triangle', 0.15, 0.15); },
+        flatline: () => tone(330, 0.55, 'sine', 0.13, 0)
+      };
+
+      // =====================================================================
+      // RECORDS & STATE
+      // =====================================================================
+      const RECORD_KEY = 'radplay_salvapaciente_records_v1';
+      function getRecords() {
+        try { return JSON.parse(localStorage.getItem(RECORD_KEY)) || { bestScore: 0, bestSaved: 0 }; }
+        catch { return { bestScore: 0, bestSaved: 0 }; }
+      }
+      function saveRecords(score, saved) {
+        const prev = getRecords();
+        const isNew = score > prev.bestScore;
+        try {
+          localStorage.setItem(RECORD_KEY, JSON.stringify({
+            bestScore: Math.max(prev.bestScore, score),
+            bestSaved: Math.max(prev.bestSaved, saved)
+          }));
+        } catch {}
+        return isNew;
+      }
+
+      const ROUND_SIZE = 10;
+      const MAX_WRONG = 6;
+
+      let queue = [];
+      let caseIdx = 0;
+      let score = 0;
+      let savedCount = 0;
+      let targetWord = '';
+      let guessed = new Set();
+      let wrongCount = 0;
+      let active = false;
+      let results = [];
+      let ecgRaf = null;
+      let ecgPhase = 0;
+
+      // DOM refs
+      const screenStart = document.getElementById('screenStart');
+      const screenPlay = document.getElementById('screenPlay');
+      const screenSummary = document.getElementById('screenSummary');
+      const monHR = document.getElementById('monHR');
+      const monSpO2 = document.getElementById('monSpO2');
+      const monStateText = document.getElementById('monStateText');
+      const monAttempts = document.getElementById('monAttempts');
+      const heartIcon = document.getElementById('heartIcon');
+      const ecgCanvas = document.getElementById('ecgCanvas');
+      const ecgCtx = ecgCanvas.getContext('2d');
+      const hmCaseNum = document.getElementById('hmCaseNum');
+      const hmCaseTotal = document.getElementById('hmCaseTotal');
+      const hmSavedCount = document.getElementById('hmSavedCount');
+      const hmScore = document.getElementById('hmScore');
+      const hmCategory = document.getElementById('hmCategory');
+      const hmHint = document.getElementById('hmHint');
+      const hmWordDisplay = document.getElementById('hmWordDisplay');
+      const hmKeyboard = document.getElementById('hmKeyboard');
+      const hmStatus = document.getElementById('hmStatus');
+      const btnNextPatient = document.getElementById('btnNextPatient');
+      const btnRevealHint = document.getElementById('btnRevealHint');
+
+      function refreshStartStats() {
+        const rec = getRecords();
+        document.getElementById('startBestScore').textContent = `${rec.bestScore} pts`;
+        document.getElementById('startBestSaved').textContent = rec.bestSaved;
+      }
+
+      function shuffle(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      }
+
+      function startGame() {
+        queue = shuffle(WORD_BANK).slice(0, ROUND_SIZE);
+        caseIdx = 0;
+        score = 0;
+        savedCount = 0;
+        results = [];
+
+        screenStart.classList.add('hidden');
+        screenSummary.classList.add('hidden');
+        screenPlay.classList.remove('hidden');
+        screenPlay.classList.add('flex');
+
+        loadPatient();
+        startECG();
+      }
+
+      function loadPatient() {
+        if (caseIdx >= queue.length) {
+          finishGame();
+          return;
+        }
+        const data = queue[caseIdx];
+        targetWord = data.word.toUpperCase();
+        guessed = new Set();
+        wrongCount = 0;
+        active = true;
+
+        hmCaseNum.textContent = caseIdx + 1;
+        hmCaseTotal.textContent = queue.length;
+        hmSavedCount.textContent = savedCount;
+        hmScore.textContent = score;
+        hmCategory.textContent = data.cat;
+        hmHint.textContent = data.hint;
+        hmStatus.textContent = 'Elige una letra en pantalla o escribe con tu teclado físico.';
+        hmStatus.className = 'text-xs sm:text-sm font-semibold text-cyan-300';
+        btnNextPatient.classList.add('hidden');
+        btnRevealHint.disabled = false;
+        btnRevealHint.classList.remove('opacity-40');
+
+        updateVitals();
+        renderWord();
+        renderKeyboard();
+      }
+
+      function updateVitals() {
+        const stages = [
+          { hr: 76, spo2: 99, label: 'ESTABLE', cls: 'text-emerald-400', spoCls: 'text-cyan-400' },
+          { hr: 90, spo2: 95, label: 'ALERTA', cls: 'text-emerald-400', spoCls: 'text-cyan-400' },
+          { hr: 108, spo2: 90, label: 'TAQUICARDIA', cls: 'text-amber-400', spoCls: 'text-amber-300' },
+          { hr: 126, spo2: 84, label: 'HIPOXEMIA', cls: 'text-amber-400', spoCls: 'text-amber-400' },
+          { hr: 142, spo2: 75, label: 'CRÍTICO', cls: 'text-rose-400', spoCls: 'text-rose-400' },
+          { hr: 44, spo2: 62, label: 'BRADICARDIA', cls: 'text-rose-500', spoCls: 'text-rose-500' },
+          { hr: 0, spo2: 40, label: 'PARO', cls: 'text-rose-500', spoCls: 'text-rose-500' }
+        ];
+        const st = stages[Math.min(wrongCount, stages.length - 1)];
+        monHR.textContent = st.hr;
+        monHR.className = `mono text-2xl font-extrabold leading-none ${st.cls}`;
+        monSpO2.textContent = `${st.spo2}%`;
+        monSpO2.className = `mono text-2xl font-extrabold leading-none ${st.spoCls}`;
+        monStateText.textContent = st.label;
+        monStateText.className = `mono text-xs font-bold ${st.cls}`;
+        monAttempts.textContent = `${MAX_WRONG - wrongCount} / ${MAX_WRONG}`;
+        heartIcon.style.animationDuration = st.hr === 0 ? '0s' : `${Math.max(0.45, 60 / Math.max(40, st.hr))}s`;
+      }
+
+      function renderWord() {
+        hmWordDisplay.innerHTML = '';
+        for (const ch of targetWord) {
+          const box = document.createElement('div');
+          const revealed = guessed.has(ch);
+          box.className = `mono w-8 h-10 sm:w-10 sm:h-12 rounded-lg border-2 flex items-center justify-center font-extrabold text-base sm:text-lg transition-colors ${
+            revealed
+              ? 'border-emerald-500/80 bg-emerald-950/30 text-white'
+              : 'border-slate-700 bg-slate-950 text-slate-600'
+          }`;
+          box.textContent = revealed ? ch : '·';
+          hmWordDisplay.appendChild(box);
+        }
+      }
+
+      function renderKeyboard() {
+        hmKeyboard.innerHTML = '';
+        const letters = 'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'.split('');
+        letters.forEach(l => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const used = guessed.has(l);
+          const isHit = used && targetWord.includes(l);
+          const isMiss = used && !targetWord.includes(l);
+          let cls = 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700';
+          if (isHit) cls = 'bg-emerald-700/80 text-white border-emerald-500 opacity-80 cursor-default';
+          else if (isMiss) cls = 'bg-slate-900 text-slate-600 border-slate-800 opacity-50 cursor-default';
+          btn.className = `mono w-10 h-11 rounded-lg border text-sm font-bold transition active:scale-95 ${cls}`;
+          btn.textContent = l;
+          btn.disabled = used || !active;
+          btn.addEventListener('click', () => handleGuess(l));
+          hmKeyboard.appendChild(btn);
+        });
+      }
+
+      function handleGuess(letter) {
+        if (!active || guessed.has(letter)) return;
+        guessed.add(letter);
+
+        if (targetWord.includes(letter)) {
+          sfx.hit();
+          renderWord();
+          renderKeyboard();
+          const won = [...targetWord].every(c => guessed.has(c));
+          if (won) {
+            active = false;
+            const gained = 30 + (MAX_WRONG - wrongCount) * 5;
+            score += gained;
+            savedCount++;
+            hmScore.textContent = score;
+            hmSavedCount.textContent = savedCount;
+            sfx.win();
+            hmStatus.textContent = `Paciente estabilizado con éxito (+${gained} pts)`;
+            hmStatus.className = 'text-xs sm:text-sm font-bold text-emerald-400';
+            results.push({ word: targetWord, cat: queue[caseIdx].cat, ok: true });
+            showNextAction();
+          }
+        } else {
+          wrongCount++;
+          updateVitals();
+          renderKeyboard();
+          if (wrongCount >= MAX_WRONG) {
+            active = false;
+            sfx.flatline();
+            [...targetWord].forEach(c => guessed.add(c));
+            renderWord();
+            hmStatus.textContent = `Paro cardíaco. El término era: ${targetWord}`;
+            hmStatus.className = 'text-xs sm:text-sm font-bold text-rose-400';
+            results.push({ word: targetWord, cat: queue[caseIdx].cat, ok: false });
+            showNextAction();
+          } else {
+            sfx.miss();
+          }
+        }
+      }
+
+      function showNextAction() {
+        btnRevealHint.disabled = true;
+        btnRevealHint.classList.add('opacity-40');
+        btnNextPatient.textContent = caseIdx + 1 >= queue.length ? 'Ver reporte final →' : 'Siguiente paciente →';
+        btnNextPatient.classList.remove('hidden');
+      }
+
+      function revealOneLetter() {
+        if (!active) return;
+        const missing = [...new Set([...targetWord].filter(c => !guessed.has(c)))];
+        if (missing.length === 0) return;
+        score = Math.max(0, score - 10);
+        hmScore.textContent = score;
+        const pick = missing[Math.floor(Math.random() * missing.length)];
+        handleGuess(pick);
+      }
+
+      function finishGame() {
+        cancelAnimationFrame(ecgRaf);
+        screenPlay.classList.add('hidden');
+        screenPlay.classList.remove('flex');
+        screenSummary.classList.remove('hidden');
+
+        const isNew = saveRecords(score, savedCount);
+        document.getElementById('sumNewRecord').classList.toggle('hidden', !isNew);
+        document.getElementById('sumScore').textContent = `${score} pts`;
+        document.getElementById('sumSaved').textContent = `${savedCount}/${queue.length}`;
+        document.getElementById('sumPct').textContent = `${Math.round((savedCount / queue.length) * 100)}%`;
+
+        const list = document.getElementById('sumList');
+        list.innerHTML = '';
+        results.forEach(r => {
+          const row = document.createElement('div');
+          row.className = `px-3.5 py-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+            r.ok ? 'border-emerald-900/70 bg-emerald-950/20' : 'border-rose-900/70 bg-rose-950/20'
+          }`;
+          row.innerHTML = `
+            <div>
+              <span class="mono font-bold text-white">${r.ok ? '✓' : '✕'} ${r.word}</span>
+              <span class="text-slate-400 ml-2">${r.cat}</span>
+            </div>
+            <span class="font-semibold ${r.ok ? 'text-emerald-400' : 'text-rose-400'}">${r.ok ? 'Estable' : 'Paro'}</span>
+          `;
+          list.appendChild(row);
+        });
+        refreshStartStats();
+      }
+
+      // Live ECG Animation Loop
+      function startECG() {
+        cancelAnimationFrame(ecgRaf);
+        function draw() {
+          const w = ecgCanvas.width;
+          const h = ecgCanvas.height;
+          const mid = h / 2;
+
+          ecgCtx.fillStyle = '#030710';
+          ecgCtx.fillRect(0, 0, w, h);
+
+          // Subtle grid lines
+          ecgCtx.strokeStyle = 'rgba(30, 41, 59, 0.5)';
+          ecgCtx.lineWidth = 1;
+          ecgCtx.beginPath();
+          ecgCtx.moveTo(0, mid);
+          ecgCtx.lineTo(w, mid);
+          ecgCtx.stroke();
+
+          const flat = wrongCount >= MAX_WRONG;
+          const critical = wrongCount >= 4;
+          const warning = wrongCount >= 2 && wrongCount < 4;
+          ecgCtx.strokeStyle = flat || critical ? '#f43f5e' : (warning ? '#f59e0b' : '#10b981');
+          ecgCtx.lineWidth = 2;
+          ecgCtx.beginPath();
+
+          const cycle = flat ? 999 : (wrongCount >= 5 ? 95 : Math.max(42, 76 - wrongCount * 8));
+          for (let x = 0; x < w; x++) {
+            let y = mid;
+            if (!flat) {
+              const p = (x + ecgPhase) % cycle;
+              if (p >= 12 && p <= 16) y = mid - 4;
+              else if (p === 20) y = mid + 4;
+              else if (p === 22) y = mid - 19;
+              else if (p === 24) y = mid + 9;
+              else if (p >= 31 && p <= 37) y = mid - 6;
+            }
+            if (x === 0) ecgCtx.moveTo(x, y);
+            else ecgCtx.lineTo(x, y);
+          }
+          ecgCtx.stroke();
+
+          ecgPhase += flat ? 0 : 1.8;
+          ecgRaf = requestAnimationFrame(draw);
+        }
+        ecgRaf = requestAnimationFrame(draw);
+      }
+
+      // Bindings
+      document.getElementById('btnStart').addEventListener('click', () => { sfx.click(); startGame(); });
+      document.getElementById('btnPlayAgain').addEventListener('click', () => { sfx.click(); startGame(); });
+      document.getElementById('btnRestartMid').addEventListener('click', () => { sfx.click(); startGame(); });
+      btnRevealHint.addEventListener('click', () => { sfx.click(); revealOneLetter(); });
+      btnNextPatient.addEventListener('click', () => { sfx.click(); caseIdx++; loadPatient(); });
+
+      document.getElementById('soundToggle').addEventListener('click', () => {
+        soundOn = !soundOn;
+        document.getElementById('soundLabel').textContent = soundOn ? 'Sonido: On' : 'Sonido: Off';
+        if (soundOn) sfx.click();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (screenPlay.classList.contains('hidden')) return;
+        const k = e.key.toUpperCase();
+        if (active && /^[A-ZÑ]$/.test(k)) {
+          handleGuess(k);
+        } else if (!active && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          caseIdx++;
+          loadPatient();
+        }
+      });
+
+      refreshStartStats();
+    })();
+  </script>
+</body>
+</html>

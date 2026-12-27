@@ -1,813 +1,2370 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full bg-slate-950 text-slate-100">
+<html lang="es" class="h-full bg-[#0f172a] text-slate-100">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Super Rad-Boy: Gantry Platformer | Aventura de Plataformas 2D en Imagenología</title>
-    <!-- Tailwind CSS CDN -->
+    <title>Turno a Tiempo — La Carrera Diaria al Hospital</title>
+    <meta name="description" content="Acompaña a un profesional de la salud en su odisea matinal: corre al autobús, alcanza el metro y llega al hospital antes de las 08:00.">
     <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap');
 
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            user-select: none;
+        :root {
+            --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+            --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
             overflow: hidden;
-            background-color: #030712;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            font-family: var(--font-body);
+            background-color: #0e1629;
+            color: #f8fafc;
         }
 
-        .arcade-font {
-            font-family: 'Press Start 2P', monospace;
+        .font-display {
+            font-family: var(--font-display);
         }
 
-        .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+        .font-mono-num {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
         }
 
-        /* Scanlines Retro */
-        .scanlines {
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
-            background-size: 100% 3px;
-            pointer-events: none;
+        .hud-stroke {
+            paint-order: stroke fill;
+            text-shadow: 0 2px 6px rgba(2, 6, 23, 0.85);
         }
 
-        /* Efecto de pantalla temblorosa */
-        @keyframes shake {
-            0%, 100% { transform: translate(0, 0); }
-            20%, 60% { transform: translate(-4px, 2px); }
-            40%, 80% { transform: translate(4px, -2px); }
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            box-shadow: 0 8px 24px rgba(2, 6, 23, 0.42);
         }
-        .shake-screen {
-            animation: shake 0.25s ease-out;
+
+        .modal-card {
+            background: #101b30;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            box-shadow: 0 24px 64px rgba(2, 6, 23, 0.72);
+        }
+
+        .touch-btn {
+            background: rgba(15, 23, 42, 0.84);
+            border: 1.5px solid rgba(203, 213, 225, 0.28);
+            box-shadow: 0 6px 18px rgba(2, 6, 23, 0.45);
+            transition: transform 0.1s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.12s ease;
+        }
+
+        .touch-btn:active,
+        .touch-btn.is-pressed {
+            transform: scale(0.93);
+        }
+
+        .critical-vignette {
+            background: radial-gradient(circle at center, transparent 58%, rgba(220, 38, 38, 0.34) 100%);
+            transition: opacity 0.25s ease;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
-<body id="game-body" class="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black text-slate-100">
+<body id="game-body" data-state="title" data-stage="1" data-day="1" class="relative w-full h-full overflow-hidden">
 
-    <!-- OVERLAYS SCANLINES -->
-    <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
+    <!-- CANVAS DE JUEGO 2D FULL-VIEWPORT -->
+    <canvas id="platform-canvas" data-testid="game-canvas" class="block w-full h-full"></canvas>
 
-    <!-- HUD SUPERIOR DEL PLATAFORMERO -->
-    <header class="absolute top-0 left-0 right-0 z-30 px-4 py-2.5 flex items-center justify-between gap-3 pointer-events-auto bg-gradient-to-b from-slate-950/90 via-slate-950/40 to-transparent">
-        
-        <!-- Puntuación y Vidas (Corazones) -->
-        <div class="flex items-center gap-4">
-            <div class="flex flex-col">
-                <span class="arcade-font text-[9px] text-amber-400">PUNTOS</span>
-                <span id="hud-score" class="arcade-font text-xs sm:text-sm text-white">00000</span>
+    <!-- VIÑETA PERIFÉRICA DE EMERGENCIA (1 VIDA O POCO TIEMPO) -->
+    <div id="critical-vignette" class="critical-vignette fixed inset-0 pointer-events-none opacity-0 z-10" aria-hidden="true"></div>
+
+    <!-- HUD EN JUEGO (OCULTO EN TÍTULO, SIN BACKDROP-BLUR, POINTER PASS-THROUGH) -->
+    <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-4">
+
+        <!-- FILA SUPERIOR: 3 CLÚSTERES DE PERÍMETRO COMPACTOS -->
+        <div class="flex items-start justify-between gap-1.5 sm:gap-4 w-full">
+
+            <!-- CLÚSTER IZQUIERDO: ENERGÍA (CORAZONES SVG), PUNTOS Y CAFÉS -->
+            <div class="hud-panel rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-4 pointer-events-auto shrink-0">
+                <div class="flex flex-col">
+                    <span class="text-[9px] sm:text-[10px] font-semibold tracking-wider uppercase text-slate-400 leading-none">Energía</span>
+                    <div id="hud-hearts" class="flex items-center gap-0.5 sm:gap-1 mt-1" aria-label="Energía restante"></div>
+                </div>
+
+                <div class="h-6 sm:h-7 w-px bg-slate-700/70" aria-hidden="true"></div>
+
+                <div class="flex items-center gap-1 sm:gap-1.5" title="Cafés recolectados">
+                    <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M5 7h14l-1.5 13a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5 7Z" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6"/>
+                        <path d="M5.6 11h12.8l-.6 5H6.2l-.6-5Z" fill="#78350f"/>
+                        <rect x="4" y="4.5" width="16" height="3" rx="1.2" fill="#f8fafc" stroke="#0f172a" stroke-width="1.4"/>
+                        <path d="M9.5 2.5c0-.8.8-1 .8-1.6M14 2.5c0-.8.8-1 .8-1.6" stroke="#fde68a" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+                    </svg>
+                    <div class="flex flex-col">
+                        <span class="text-[10px] font-semibold tracking-wider uppercase text-slate-400 leading-none">Cafés</span>
+                        <span id="hud-coffees" class="font-mono-num text-sm sm:text-base font-bold text-amber-300 leading-tight">00</span>
+                    </div>
+                </div>
+
+                <div class="hidden sm:block h-7 w-px bg-slate-700/70" aria-hidden="true"></div>
+
+                <div class="hidden sm:flex flex-col">
+                    <span class="text-[10px] font-semibold tracking-wider uppercase text-slate-400 leading-none">Puntos</span>
+                    <span id="hud-score" class="font-mono-num text-sm sm:text-base font-bold text-white leading-tight">00000</span>
+                </div>
             </div>
-            <div class="flex items-center gap-1 bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl">
-                <span class="text-sm">❤️</span>
-                <span id="hud-lives" class="arcade-font text-xs text-rose-400 font-bold">x3</span>
+
+            <!-- CLÚSTER CENTRAL: MAPA DE RUTA DIARIA (CASA -> AUTOBÚS -> METRO -> HOSPITAL) -->
+            <div class="hud-panel rounded-xl px-3.5 py-2 hidden md:flex flex-col items-center min-w-[300px] lg:min-w-[370px] pointer-events-auto">
+                <div class="w-full flex items-center justify-between text-[11px] font-semibold">
+                    <span id="hud-stage-label" class="text-teal-300 whitespace-nowrap">TRAMO 1/3 · Rumbo al Autobús</span>
+                    <span id="hud-day-label" class="text-slate-300 whitespace-nowrap">Día 1 · Lunes</span>
+                </div>
+                <div class="w-full mt-1.5 relative flex items-center">
+                    <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="hud-route-fill" class="h-full bg-teal-400 transition-all duration-150" style="width: 0%;"></div>
+                    </div>
+                    <div id="hud-route-dot" class="absolute -top-1 w-3.5 h-3.5 rounded-full bg-white border-2 border-teal-500 shadow" style="left: 0%; transform: translateX(-50%);"></div>
+                </div>
+                <div class="w-full flex items-center justify-between text-[10px] font-medium text-slate-400 mt-1">
+                    <span>Casa</span>
+                    <span id="route-node-bus" class="text-amber-300 font-semibold">Autobús</span>
+                    <span id="route-node-metro">Metro</span>
+                    <span id="route-node-hospital">Hospital</span>
+                </div>
+            </div>
+
+            <!-- CLÚSTER DERECHO: RELOJ MATINAL + BOTONES DE UTILIDAD -->
+            <div class="flex items-center gap-1 sm:gap-2 pointer-events-auto shrink-0">
+                <div id="hud-clock-box" class="hud-panel rounded-xl px-2 sm:px-3 py-1.5 flex items-center gap-2">
+                    <div class="flex flex-col items-end">
+                        <div class="flex items-center gap-1">
+                            <span id="hud-clock-status" class="text-[9px] sm:text-[10px] font-semibold tracking-wider uppercase text-slate-400 leading-none">Hora</span>
+                            <span id="hud-time-sec" class="font-mono-num text-[10px] sm:text-[11px] font-bold text-amber-300 leading-none">75s</span>
+                        </div>
+                        <span id="hud-clock" class="font-mono-num text-sm sm:text-lg font-extrabold text-white leading-tight">06:45</span>
+                    </div>
+                </div>
+
+                <button
+                    id="btn-sound"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Alternar sonido"
+                    title="Sonido (M)"
+                    class="hud-panel w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-200 hover:text-white hover:border-teal-400/60 transition-colors cursor-pointer shrink-0"
+                >
+                    <svg id="icon-sound-on" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-4 h-4 sm:w-5 sm:h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+
+                <button
+                    id="btn-pause"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Pausar juego"
+                    title="Pausar (P / Esc)"
+                    class="hud-panel w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-200 hover:text-white hover:border-teal-400/60 transition-colors cursor-pointer shrink-0"
+                >
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="9" y1="6" x2="9" y2="18"></line>
+                        <line x1="15" y1="6" x2="15" y2="18"></line>
+                    </svg>
+                </button>
+
+                <a
+                    href="index.html"
+                    tabindex="-1"
+                    aria-label="Volver al menú Rad-Play"
+                    title="Salir al Hub"
+                    class="hud-panel w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-slate-300 hover:text-rose-300 hover:border-rose-400/60 transition-colors shrink-0"
+                >
+                    <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </a>
             </div>
         </div>
 
-        <!-- Monedas de Plomo (Pb) y Mundo -->
-        <div class="flex items-center gap-3">
-            <div class="flex items-center gap-1.5 bg-slate-900 border border-slate-800 px-3 py-1 rounded-xl">
-                <span class="text-amber-400 text-sm">🪙</span>
-                <span id="hud-coins" class="arcade-font text-xs text-amber-300">x00</span>
-            </div>
-            <div class="bg-slate-900 border border-slate-800 px-2.5 py-1 rounded-xl text-xs mono-console font-bold">
-                <span class="text-slate-400">FASE:</span>
-                <span id="hud-stage" class="text-cyan-400">1-1 BÚNKER TC</span>
-            </div>
+        <!-- ETIQUETA COMPACTA DE TRAMO EN MÓVIL -->
+        <div class="md:hidden self-center -mt-auto mb-auto pt-1">
+            <span id="hud-stage-mobile" class="hud-stroke text-xs font-bold text-white tracking-wide">TRAMO 1/3 · Rumbo al Autobús</span>
         </div>
 
-        <!-- Tiempo y Controles -->
-        <div class="flex items-center gap-3">
-            <div class="flex flex-col items-end">
-                <span class="arcade-font text-[9px] text-slate-400">TIEMPO</span>
-                <span id="hud-time" class="arcade-font text-xs sm:text-sm text-amber-300">300</span>
+        <!-- CONTROLES TÁCTILES EN ESQUINAS INFERIORES -->
+        <div class="flex items-end justify-between w-full pb-1">
+            <div class="flex items-center gap-2.5 pointer-events-auto">
+                <button
+                    id="touch-left"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Mover a la izquierda"
+                    class="touch-btn w-12 h-12 sm:w-13 sm:h-13 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                >
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15.4 5.4 8.8 12l6.6 6.6-1.4 1.4L6 12l8-8 1.4 1.4Z"/></svg>
+                </button>
+                <button
+                    id="touch-right"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Mover a la derecha"
+                    class="touch-btn w-12 h-12 sm:w-13 sm:h-13 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                >
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.6 18.6 15.2 12 8.6 5.4 10 4l8 8-8 8-1.4-1.4Z"/></svg>
+                </button>
             </div>
-            <button onclick="toggleAudio()" id="btn-sound" class="p-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
-                🔊
-            </button>
-            <a href="index.html" class="p-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
-                🚪
-            </a>
-        </div>
-    </header>
 
-    <!-- LIENZO DE JUEGO (CANVAS 2D) -->
-    <canvas id="platform-canvas" class="w-full h-full block bg-[#050914] cursor-pointer"></canvas>
-
-    <!-- CONTROLES TÁCTILES / ON-SCREEN PARA DISPOSITIVOS TÁCTILES -->
-    <div class="absolute bottom-4 left-4 right-4 z-30 flex items-end justify-between pointer-events-none">
-        <!-- D-Pad Izquierda / Derecha -->
-        <div class="pointer-events-auto bg-slate-950/70 p-2 rounded-2xl border border-slate-800 flex gap-2">
-            <button onmousedown="setVirtualKey('ArrowLeft', true)" onmouseup="setVirtualKey('ArrowLeft', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">◀</button>
-            <button onmousedown="setVirtualKey('ArrowRight', true)" onmouseup="setVirtualKey('ArrowRight', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">▶</button>
-        </div>
-        <!-- Botones Salto y Disparo -->
-        <div class="pointer-events-auto bg-slate-950/70 p-2 rounded-2xl border border-slate-800 flex gap-2">
-            <button onclick="playerShoot()" class="w-12 h-12 rounded-xl bg-cyan-600 text-slate-950 font-black text-xs active:scale-95">DISPARO</button>
-            <button onmousedown="setVirtualKey('Space', true)" onmouseup="setVirtualKey('Space', false)" class="w-14 h-12 rounded-xl bg-amber-500 text-slate-950 font-black text-sm active:scale-95">SALTO ▲</button>
+            <div class="flex items-center gap-2.5 pointer-events-auto">
+                <button
+                    id="touch-shout"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Pedir paso ¡Permiso!"
+                    class="touch-btn h-12 sm:h-13 px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-teal-200 border-teal-400/50 font-bold text-xs tracking-wide whitespace-nowrap cursor-pointer"
+                >
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Z"></path>
+                        <path d="M16 9a4 4 0 0 1 0 6"></path>
+                        <path d="M19 6.5a8 8 0 0 1 0 11"></path>
+                    </svg>
+                    <span>¡PERMISO!</span>
+                </button>
+                <button
+                    id="touch-jump"
+                    type="button"
+                    tabindex="-1"
+                    aria-label="Saltar"
+                    class="touch-btn h-12 sm:h-13 px-4 rounded-xl bg-amber-500 text-slate-950 border-amber-300 font-extrabold text-xs sm:text-sm tracking-wide whitespace-nowrap cursor-pointer"
+                >
+                    SALTO ▲
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- PANTALLA DE INICIO (TITLE SCREEN) -->
-    <div id="start-screen" class="absolute inset-0 z-40 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
-        <div class="max-w-md w-full flex flex-col items-center gap-4 bg-slate-900/90 border-2 border-cyan-500/70 p-6 rounded-3xl shadow-2xl">
-            <span class="text-5xl">🧑‍🚀</span>
-            <div>
-                <span class="arcade-font text-[10px] text-cyan-400">AVENTURA DE PLATAFORMAS 2D</span>
-                <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">SUPER RAD-BOY</h1>
-                <p class="text-xs text-slate-400 mt-1">El Héroe del Plomo contra el Caos Cuántico</p>
-            </div>
+    <!-- PANTALLA DE TÍTULO (COMPOSICIÓN ASIMÉTRICA SOBRE EL CIELO DEL AMANECER VIVO) -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex flex-col justify-between p-6 sm:p-10 lg:p-14 pointer-events-none">
+        <div class="max-w-xl w-full mt-2 sm:mt-6 pointer-events-auto">
+            <!-- EMBLEMA SVG PERSONALIZADO: TURNO A TIEMPO -->
+            <svg viewBox="0 0 540 124" class="w-full max-w-[490px] h-auto drop-shadow-[0_6px_18px_rgba(2,6,23,0.75)]" role="img" aria-label="Turno a Tiempo">
+                <!-- Línea de tránsito integrada: Bus -> Metro -> Hospital -->
+                <line x1="14" y1="18" x2="296" y2="18" stroke="#2dd4bf" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="14" cy="18" r="6" fill="#f59e0b" stroke="#0f172a" stroke-width="2.5"/>
+                <circle cx="154" cy="18" r="6" fill="#34d399" stroke="#0f172a" stroke-width="2.5"/>
+                <circle cx="296" cy="18" r="6.5" fill="#f43f5e" stroke="#f8fafc" stroke-width="2.5"/>
+                <!-- Cruz médica integrada -->
+                <g transform="translate(314, 7)">
+                    <rect x="0" y="0" width="22" height="22" rx="5" fill="#f43f5e"/>
+                    <rect x="9" y="4" width="4" height="14" rx="1" fill="#ffffff"/>
+                    <rect x="4" y="9" width="14" height="4" rx="1" fill="#ffffff"/>
+                </g>
+                <text x="346" y="23" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" letter-spacing="1.5">06:45 → 08:00 AM</text>
+                <!-- Título principal con contorno nítido -->
+                <text x="6" y="84" fill="#ffffff" stroke="#0f172a" stroke-width="8" paint-order="stroke fill" font-family="Bricolage Grotesque, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5">TURNO A TIEMPO</text>
+                <text x="10" y="114" fill="#fde68a" stroke="#0f172a" stroke-width="4" paint-order="stroke fill" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="700">La odisea diaria de llegar al hospital</text>
+            </svg>
 
-            <p class="text-xs text-slate-300 leading-relaxed text-left bg-slate-950/80 p-3 rounded-xl border border-slate-800">
-                Corre y salta por los niveles del hospital. Salta sobre los fotones dispersos, recolecta monedas de plomo (Pb), obtén el colimador láser y llega a la consola PACS al final de cada fase.
+            <p class="mt-3 text-sm sm:text-base text-slate-100 leading-relaxed max-w-lg hud-stroke font-medium">
+                Cada mañana comienza igual: corre por la avenida para alcanzar el autobús, cruza el metro en hora punta y llega al hospital antes de las 08:00.
             </p>
 
-            <div class="text-[11px] text-slate-400 mono-console bg-slate-950/70 p-3 rounded-xl border border-slate-800 w-full text-left grid grid-cols-2 gap-2">
-                <div><b>A / D / ◀ ▶:</b> Correr</div>
-                <div><b>W / ESPACIO:</b> Saltar (Doble salto)</div>
-                <div><b>J / Z:</b> Disparar Haz Láser</div>
-                <div><b>Salto sobre enemigos:</b> Aplastar</div>
+            <!-- ITINERARIO LIMPIO SIN PÍLDORAS -->
+            <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-semibold text-slate-200 hud-stroke">
+                <span class="text-amber-300">06:45 Autobús</span>
+                <span class="text-slate-400" aria-hidden="true">·</span>
+                <span class="text-emerald-300">07:20 Metro</span>
+                <span class="text-slate-400" aria-hidden="true">·</span>
+                <span class="text-rose-300">07:50 Hospital</span>
             </div>
 
-            <button onclick="startGame()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
-                ¡Iniciar Aventura! ➔
-            </button>
+            <!-- ACCIÓN PRINCIPAL -->
+            <div class="mt-6 flex flex-wrap items-center gap-3">
+                <button
+                    id="btn-start-game"
+                    type="button"
+                    data-start="true"
+                    class="px-7 py-3.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-extrabold text-base tracking-tight shadow-[0_10px_28px_rgba(20,184,166,0.38)] transition-transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
+                >
+                    Comenzar Jornada
+                </button>
+                <a
+                    href="index.html"
+                    class="px-4 py-3.5 rounded-xl bg-slate-900/85 hover:bg-slate-800/90 border border-slate-600/50 text-slate-200 font-semibold text-sm transition-colors whitespace-nowrap"
+                >
+                    Volver al Hub
+                </a>
+            </div>
+        </div>
+
+        <!-- LÍNEA INFERIOR PLANA DE CONTROLES (UBICADA EN LA BANDA DE ASFALTO) -->
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-200/95 hud-stroke -mb-3 sm:-mb-6 lg:-mb-9">
+            <span>A / D o ◄ ► Correr · Espacio / W Saltar (Doble salto) · J / Z ¡Permiso! · P / Esc Pausa</span>
+            <span id="title-best-score" class="font-mono-num text-amber-200"></span>
         </div>
     </div>
 
-    <!-- MODAL DE GAME OVER -->
-    <div id="gameover-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
-        <div class="max-w-xs w-full bg-slate-900 border-2 border-rose-600 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
-            <span class="text-5xl">☠️</span>
-            <div>
-                <h2 class="arcade-font text-xl text-rose-500 uppercase">GAME OVER</h2>
-                <p class="text-xs text-slate-400 mt-1">Te has quedado sin vidas en el búnker.</p>
-            </div>
+    <!-- MODAL DE PAUSA -->
+    <div id="pause-modal" class="hidden fixed inset-0 z-40 bg-slate-950/72 flex items-center justify-center p-4">
+        <div class="modal-card max-w-sm w-full rounded-2xl p-6 text-center">
+            <h2 class="font-display text-2xl font-extrabold text-white">Jornada en Pausa</h2>
+            <p id="pause-subtitle" class="text-sm text-slate-300 mt-1">Tramo 1/3 · Rumbo al Autobús</p>
 
-            <button onclick="restartGame()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider transition shadow-lg">
-                Reintentar Nivel 🔄
-            </button>
-            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
-                Volver al Hub Rad-Play
-            </a>
+            <div class="mt-5 flex flex-col gap-2.5">
+                <button id="btn-resume" type="button" class="w-full py-3 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-sm transition-colors cursor-pointer">
+                    Reanudar
+                </button>
+                <button id="btn-restart-stage" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-sm transition-colors cursor-pointer">
+                    Reiniciar Tramo
+                </button>
+                <button id="btn-back-title" type="button" class="w-full py-2.5 rounded-xl bg-transparent hover:bg-slate-800/70 text-slate-300 font-medium text-sm transition-colors cursor-pointer">
+                    Volver al Título
+                </button>
+            </div>
         </div>
     </div>
 
-    <!-- MODAL DE NIVEL COMPLETADO (STAGE CLEAR) -->
-    <div id="stage-clear-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
-        <div class="max-w-sm w-full bg-slate-900 border-2 border-emerald-500 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
-            <span class="text-5xl">🚩</span>
-            <div>
-                <span class="arcade-font text-[10px] text-emerald-400">¡FASE SUPERADA!</span>
-                <h2 class="text-2xl font-black text-white mt-1">Consola PACS Conectada</h2>
-                <p class="text-xs text-slate-300 mt-1">Has restaurado la red diagnóstica de la sala.</p>
+    <!-- MODAL DE TRAMO SUPERADO / VICTORIA DE JORNADA -->
+    <div id="stage-clear-modal" class="hidden fixed inset-0 z-40 bg-slate-950/76 flex items-center justify-center p-4">
+        <div class="modal-card max-w-md w-full rounded-2xl p-6 text-center">
+            <div id="clear-icon-wrap" class="w-14 h-14 mx-auto rounded-2xl bg-teal-500/15 border border-teal-400/40 flex items-center justify-center text-teal-300">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                </svg>
+            </div>
+            <p id="clear-kicker" class="mt-3 text-xs font-semibold uppercase tracking-wider text-teal-300">Tramo 1 completado</p>
+            <h2 id="clear-title" class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">¡Alcanzaste el Autobús!</h2>
+            <p id="clear-subtitle" class="text-sm text-slate-300 mt-2 leading-relaxed"></p>
+
+            <div class="mt-5 grid grid-cols-3 gap-2.5 text-left">
+                <div class="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400 font-medium">Llegada</div>
+                    <div id="clear-clock" class="font-mono-num text-lg font-extrabold text-teal-300 mt-0.5">06:51</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400 font-medium">Cafés</div>
+                    <div id="clear-coffees" class="font-mono-num text-lg font-extrabold text-amber-300 mt-0.5">14</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400 font-medium">Puntos</div>
+                    <div id="clear-score" class="font-mono-num text-lg font-extrabold text-white mt-0.5">2450</div>
+                </div>
             </div>
 
-            <div class="w-full bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs mono-console flex flex-col gap-1.5 text-left">
-                <div class="flex justify-between text-slate-400">Puntuación Total: <span id="clear-score" class="font-bold text-white">4,850</span></div>
-                <div class="flex justify-between text-slate-400">Monedas Pb: <span id="clear-coins" class="font-bold text-amber-400">18</span></div>
+            <div class="mt-3 flex items-center justify-between text-xs text-slate-300 px-1">
+                <span>Bono puntualidad: <strong id="clear-bonus" class="font-mono-num text-emerald-300">+450</strong></span>
+                <span>Evaluación: <strong id="clear-rank" class="text-amber-300">Puntual Élite</strong></span>
             </div>
 
-            <button onclick="nextStage()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
-                Siguiente Nivel ➔
-            </button>
-            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
-                Volver al Menú Principal
-            </a>
+            <div class="mt-5 flex flex-col gap-2.5">
+                <button id="btn-next-stage" type="button" data-start="true" class="w-full py-3 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-extrabold text-sm tracking-wide transition-colors cursor-pointer">
+                    Ir al Metro ➔
+                </button>
+                <a href="index.html" class="py-2 text-xs text-slate-400 hover:text-white transition-colors">
+                    Volver al Hub Rad-Play
+                </a>
+            </div>
         </div>
     </div>
 
-    <!-- MOTOR DEL JUEGO DE PLATAFORMAS (ES6) -->
-    <script>
-        // ==========================================
-        // SISTEMA DE AUDIO PROCEDIMENTAL
-        // ==========================================
+    <!-- MODAL DE DERROTA (LLEGASTE TARDE AL TURNO) -->
+    <div id="gameover-modal" class="hidden fixed inset-0 z-40 bg-slate-950/78 flex items-center justify-center p-4">
+        <div class="modal-card max-w-md w-full rounded-2xl p-6 text-center border-rose-500/40">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center text-rose-300">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+            </div>
+            <p id="gameover-kicker" class="mt-3 text-xs font-semibold uppercase tracking-wider text-rose-300">Retraso en la ruta</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">¡Llegaste Tarde al Turno!</h2>
+            <p id="gameover-reason" class="text-sm text-slate-300 mt-2 leading-relaxed">
+                El transporte matinal te superó hoy. Respira hondo y vuelve a intentarlo.
+            </p>
+
+            <div class="mt-5 grid grid-cols-3 gap-2.5 text-left">
+                <div class="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400 font-medium">Progreso</div>
+                    <div id="gameover-progress" class="font-mono-num text-base font-extrabold text-rose-300 mt-0.5">Autobús</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400 font-medium">Cafés</div>
+                    <div id="gameover-coffees" class="font-mono-num text-base font-extrabold text-amber-300 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3">
+                    <div class="text-[11px] text-slate-400 font-medium">Puntos</div>
+                    <div id="gameover-score" class="font-mono-num text-base font-extrabold text-white mt-0.5">0</div>
+                </div>
+            </div>
+
+            <div class="mt-5 flex flex-col gap-2.5">
+                <button id="btn-retry-game" type="button" data-start="true" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display font-extrabold text-sm tracking-wide transition-colors cursor-pointer">
+                    Reintentar Jornada
+                </button>
+                <button id="btn-gameover-title" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition-colors cursor-pointer">
+                    Volver al Título
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            STAGES,
+            COMMUTE_QUIPS,
+            PHYSICS,
+            getStageConfig,
+            getDayLabel,
+            getDayModifiers,
+            formatCommuteClock,
+            computeRouteProgress,
+            createInitialPlayer,
+            buildStageLayout,
+            stepPlayerPhysics,
+            updateEnemyPolicy,
+            triggerEnemyKO,
+            evaluateCommuteOutcome,
+        } from './src/commute_platformer_logic.js';
+
+        // ============================================================
+        // PROCEDURAL WEB AUDIO (PITCH-VARIED SYNTH FEEDBACK)
+        // ============================================================
         let audioCtx = null;
-        let isAudioMuted = false;
+        let isMuted = false;
 
-        function initAudio() {
+        function ensureAudio() {
+            if (isMuted) return null;
             if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) audioCtx = new AudioContext();
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC) audioCtx = new AC();
             }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
         }
 
-        function playTone(freq, type = 'square', duration = 0.1, vol = 0.1) {
-            if (isAudioMuted) return;
-            initAudio();
-            if (!audioCtx) return;
+        function playTone(freq, type = 'triangle', duration = 0.1, vol = 0.09, slideTo = null) {
+            const ctxA = ensureAudio();
+            if (!ctxA) return;
             try {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
+                const jitter = 1 + (Math.random() - 0.5) * 0.12;
+                const osc = ctxA.createOscillator();
+                const gain = ctxA.createGain();
+                const now = ctxA.currentTime;
                 osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.frequency.setValueAtTime(freq * jitter, now);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo * jitter), now + duration);
+                }
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
                 osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + duration);
-            } catch (e) {}
+                gain.connect(ctxA.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            } catch (_) {}
         }
 
-        function sfxJump() {
-            playTone(320, 'square', 0.12, 0.15);
-            setTimeout(() => playTone(640, 'square', 0.14, 0.15), 60);
-        }
-
-        function sfxCoin() {
-            playTone(987, 'sine', 0.08, 0.15);
-            setTimeout(() => playTone(1318, 'sine', 0.18, 0.18), 70);
-        }
-
-        function sfxStomp() {
-            playTone(160, 'sawtooth', 0.1, 0.2);
-            setTimeout(() => playTone(80, 'noise', 0.15, 0.2), 40);
-        }
-
-        function sfxShoot() {
-            playTone(720, 'triangle', 0.08, 0.1);
-        }
-
-        function sfxStageClear() {
-            playTone(523, 'triangle', 0.12, 0.2);
-            setTimeout(() => playTone(659, 'triangle', 0.12, 0.2), 100);
-            setTimeout(() => playTone(784, 'triangle', 0.12, 0.2), 200);
-            setTimeout(() => playTone(1046, 'triangle', 0.35, 0.25), 300);
-        }
-
-        function toggleAudio() {
-            isAudioMuted = !isAudioMuted;
-            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
-        }
-
-        // ==========================================
-        // MOTOR DE FÍSICA Y NIVEL (CANVAS 2D)
-        // ==========================================
-        const canvas = document.getElementById('platform-canvas');
-        const ctx = canvas.getContext('2d');
-
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
-
-        let gameState = 'menu'; // menu, playing, clear, gameover
-        let score = 0;
-        let lives = 3;
-        let coins = 0;
-        let levelTime = 300;
-        let timeInterval = null;
-        let currentStageIdx = 1;
-
-        // Entidad del Jugador
-        const player = {
-            x: 80,
-            y: 300,
-            width: 32,
-            height: 44,
-            vx: 0,
-            vy: 0,
-            speed: 4.8,
-            jumpPower: -13.5,
-            isGrounded: false,
-            canDoubleJump: true,
-            facingRight: true,
-            hasLaserGun: true,
-            invincibleTimer: 0
+        const sfx = {
+            jump: () => playTone(280, 'triangle', 0.14, 0.11, 560),
+            doubleJump: () => playTone(420, 'sine', 0.15, 0.11, 780),
+            land: () => playTone(120, 'sine', 0.06, 0.07, 70),
+            coffee: () => {
+                playTone(880, 'sine', 0.08, 0.09);
+                setTimeout(() => playTone(1244, 'sine', 0.13, 0.1), 55);
+            },
+            badge: () => {
+                playTone(660, 'triangle', 0.09, 0.11);
+                setTimeout(() => playTone(990, 'triangle', 0.1, 0.11), 65);
+                setTimeout(() => playTone(1320, 'triangle', 0.16, 0.12), 130);
+            },
+            shout: () => {
+                playTone(540, 'triangle', 0.07, 0.1, 760);
+                setTimeout(() => playTone(680, 'sine', 0.09, 0.08, 420), 45);
+            },
+            telegraph: () => playTone(620, 'square', 0.08, 0.06, 840),
+            ko: () => {
+                playTone(220, 'sawtooth', 0.1, 0.12, 95);
+                setTimeout(() => playTone(460, 'triangle', 0.08, 0.08, 620), 45);
+            },
+            hurt: () => {
+                playTone(180, 'sawtooth', 0.18, 0.15, 72);
+                setTimeout(() => playTone(110, 'square', 0.16, 0.11, 55), 80);
+            },
+            stageClear: () => {
+                [523, 659, 784, 1046].forEach((f, idx) => {
+                    setTimeout(() => playTone(f, 'triangle', idx === 3 ? 0.3 : 0.12, 0.13), idx * 95);
+                });
+            },
+            gameover: () => {
+                [360, 310, 250, 180].forEach((f, idx) => {
+                    setTimeout(() => playTone(f, 'sawtooth', 0.18, 0.1), idx * 120);
+                });
+            },
         };
 
-        const gravity = 0.65;
+        // ============================================================
+        // CANVAS & ZERO-GC POOLED PARTICLES
+        // ============================================================
+        const canvas = document.getElementById('platform-canvas');
+        const ctx = canvas.getContext('2d');
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+
+        const MAX_PARTICLES = 120;
+        const particlePool = Array.from({ length: MAX_PARTICLES }, () => ({
+            active: false,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            size: 3,
+            color: '#ffffff',
+            life: 0,
+            maxLife: 0.4,
+            gravity: 300,
+        }));
+        let particleCursor = 0;
+
+        function spawnParticles(x, y, color, count = 8, spread = 180, grav = 420) {
+            for (let i = 0; i < count; i++) {
+                const pt = particlePool[particleCursor];
+                particleCursor = (particleCursor + 1) % MAX_PARTICLES;
+                pt.active = true;
+                pt.x = x;
+                pt.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const mag = (0.35 + Math.random() * 0.65) * spread;
+                pt.vx = Math.cos(angle) * mag;
+                pt.vy = Math.sin(angle) * mag - 70;
+                pt.size = 2.5 + Math.random() * 3;
+                pt.color = color;
+                pt.maxLife = 0.28 + Math.random() * 0.25;
+                pt.life = pt.maxLife;
+                pt.gravity = grav;
+            }
+        }
+
+        // Floating diegetic text cues ("+100", "¡Permiso!", "¡Se me va el bus!")
+        const floatTexts = [];
+        function spawnFloatText(x, y, text, color = '#fef08a') {
+            floatTexts.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
+            if (floatTexts.length > 16) floatTexts.shift();
+        }
+
+        // ============================================================
+        // GAME STATE & SIMULATION VARS
+        // ============================================================
+        const BEST_SCORE_KEY = 'turno_a_tiempo_best_v1';
+        let bestScore = Number(localStorage.getItem(BEST_SCORE_KEY) || '0');
+
+        let gameState = 'title'; // 'title' | 'playing' | 'paused' | 'clear' | 'gameover'
+        let currentStageIdx = 1;
+        let currentDay = 1;
+        let score = 0;
+        let lives = 3;
+        let coffees = 0;
+        let stageDamageTaken = 0;
+        let remainingTime = 75;
+        let totalStageTime = 75;
+        let stageLayout = null;
+        let player = null;
+        let shouts = [];
         let cameraX = 0;
+        let titlePanTime = 0;
+        let worldTime = 0;
+        let hitstopTimer = 0;
+        let shakeTrauma = 0;
+        let pendingClearOutcome = null;
+        let pendingDefeatTimer = 0;
+        let pendingDefeatReason = '';
+        let lastHudSecond = -1;
+        let lastHudPercent = -1;
+        let lastHudLives = -1;
+        let lastHudScore = -1;
+        let lastHudCoffees = -1;
+        let lastHudStageKey = '';
+        let lastHudCritical = null;
 
-        // Teclas activas
-        const keys = { ArrowLeft: false, ArrowRight: false, ArrowUp: false, a: false, d: false, w: false, ' ': false };
+        // Unified input hub (held + single-frame edge triggers)
+        const held = { left: false, right: false, jump: false };
+        const edges = { jumpJustPressed: false, jumpJustReleased: false, shoutJustPressed: false };
 
-        window.addEventListener('keydown', (e) => {
-            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
-            if (e.key === ' ' || e.code === 'Space' || e.key === 'w' || e.key === 'ArrowUp') {
-                playerJump();
-            }
-            if (e.key === 'j' || e.key === 'J' || e.key === 'z' || e.key === 'Z') {
-                playerShoot();
-            }
-        });
-        window.addEventListener('keyup', (e) => {
-            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
-        });
-
-        function setVirtualKey(key, isDown) {
-            if (key === 'Space' && isDown) playerJump();
-            else keys[key] = isDown;
+        function clearAllInputs() {
+            held.left = false;
+            held.right = false;
+            held.jump = false;
+            edges.jumpJustPressed = false;
+            edges.jumpJustReleased = false;
+            edges.shoutJustPressed = false;
+            document.querySelectorAll('.touch-btn').forEach((b) => b.classList.remove('is-pressed'));
         }
 
-        // Elementos del Nivel
-        let platforms = [];
-        let enemies = [];
-        let coinsList = [];
-        let projectiles = [];
-        let particles = [];
-        let flagpole = { x: 3800, y: 150, height: 350 };
+        // DOM References
+        const bodyEl = document.getElementById('game-body');
+        const hudEl = document.getElementById('game-hud');
+        const startScreenEl = document.getElementById('start-screen');
+        const pauseModalEl = document.getElementById('pause-modal');
+        const clearModalEl = document.getElementById('stage-clear-modal');
+        const gameoverModalEl = document.getElementById('gameover-modal');
+        const criticalVignetteEl = document.getElementById('critical-vignette');
 
-        // ==========================================
-        // CARGA Y GENERACIÓN DEL NIVEL
-        // ==========================================
-        function buildStage(stageNum) {
-            platforms = [];
-            enemies = [];
-            coinsList = [];
-            projectiles = [];
-            particles = [];
+        const hudHeartsEl = document.getElementById('hud-hearts');
+        const hudCoffeesEl = document.getElementById('hud-coffees');
+        const hudScoreEl = document.getElementById('hud-score');
+        const hudStageLabelEl = document.getElementById('hud-stage-label');
+        const hudStageMobileEl = document.getElementById('hud-stage-mobile');
+        const hudDayLabelEl = document.getElementById('hud-day-label');
+        const hudRouteFillEl = document.getElementById('hud-route-fill');
+        const hudRouteDotEl = document.getElementById('hud-route-dot');
+        const hudClockEl = document.getElementById('hud-clock');
+        const hudTimeSecEl = document.getElementById('hud-time-sec');
+        const hudClockStatusEl = document.getElementById('hud-clock-status');
+        const titleBestEl = document.getElementById('title-best-score');
 
-            // Suelo base continuo con algunos huecos/precipicios
-            let cx = 0;
-            while (cx < 4200) {
-                // Precipicio cada ~900 px
-                if (cx > 600 && cx % 900 === 0) {
-                    cx += 180; // hueco
-                    continue;
-                }
-                const blockWidth = 120;
-                platforms.push({ x: cx, y: canvas.height - 70, width: blockWidth, height: 80, type: 'ground' });
-                cx += blockWidth;
+        function setBodyState(nextState) {
+            gameState = nextState;
+            const mirrored = nextState === 'clear' ? 'gameover' : nextState;
+            bodyEl.dataset.state = mirrored;
+            bodyEl.dataset.stage = String(currentStageIdx);
+            bodyEl.dataset.day = String(currentDay);
+        }
+
+        function updateBestScore(candidate) {
+            if (candidate > bestScore) {
+                bestScore = candidate;
+                try {
+                    localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+                } catch (_) {}
+            }
+            titleBestEl.textContent = bestScore > 0 ? `Mejor marca: ${bestScore} pts` : '';
+        }
+
+        function renderHeartsHUD() {
+            let html = '';
+            for (let i = 0; i < 3; i++) {
+                const full = i < lives;
+                html += full
+                    ? `<svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6 4.4 13.3A5 5 0 0 1 11.5 6.2L12 6.8l.5-.6a5 5 0 0 1 7.1 7.1L12 20.6Z" fill="#f43f5e" stroke="#0f172a" stroke-width="1.8"/><path d="M7.5 8.8a2.3 2.3 0 0 1 2.2-1.4" stroke="#fecdd3" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>`
+                    : `<svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.6 4.4 13.3A5 5 0 0 1 11.5 6.2L12 6.8l.5-.6a5 5 0 0 1 7.1 7.1L12 20.6Z" fill="rgba(15,23,42,0.7)" stroke="#64748b" stroke-width="1.8" stroke-dasharray="2.5 2"/></svg>`;
+            }
+            hudHeartsEl.innerHTML = html;
+        }
+
+        function updateHUD(force = false) {
+            const scoreInt = Math.round(score);
+            if (force || scoreInt !== lastHudScore) {
+                lastHudScore = scoreInt;
+                hudScoreEl.textContent = String(scoreInt).padStart(5, '0');
+            }
+            if (force || coffees !== lastHudCoffees) {
+                lastHudCoffees = coffees;
+                hudCoffeesEl.textContent = String(coffees).padStart(2, '0');
             }
 
-            // Plataformas flotantes y bloques con premios
-            const floatData = [
-                { x: 300, y: canvas.height - 180, w: 160 },
-                { x: 550, y: canvas.height - 240, w: 120 },
-                { x: 750, y: canvas.height - 180, w: 140 },
-                { x: 1050, y: canvas.height - 220, w: 180 },
-                { x: 1350, y: canvas.height - 280, w: 140 },
-                { x: 1650, y: canvas.height - 200, w: 200 },
-                { x: 2000, y: canvas.height - 260, w: 150 },
-                { x: 2300, y: canvas.height - 200, w: 160 },
-                { x: 2600, y: canvas.height - 240, w: 180 },
-                { x: 2950, y: canvas.height - 280, w: 140 },
-                { x: 3300, y: canvas.height - 200, w: 200 }
-            ];
+            const stageKey = `${currentStageIdx}-${currentDay}`;
+            if (force || stageKey !== lastHudStageKey) {
+                lastHudStageKey = stageKey;
+                const cfg = getStageConfig(currentStageIdx);
+                const mods = getDayModifiers(currentDay);
+                hudStageLabelEl.textContent = `${cfg.code} · ${cfg.name}`;
+                hudStageMobileEl.textContent = `${cfg.code} · ${cfg.name}`;
+                hudDayLabelEl.textContent = `${getDayLabel(currentDay)}${mods.isRushHour ? ' · ' + mods.rushLabel : ''}`;
 
-            floatData.forEach(p => {
-                platforms.push({ x: p.x, y: p.y, width: p.w, height: 24, type: 'pipe' });
-                // Monedas sobre la plataforma
-                for (let mx = p.x + 20; mx < p.x + p.w - 10; mx += 35) {
-                    coinsList.push({ x: mx, y: p.y - 30, collected: false });
+                const nodeBus = document.getElementById('route-node-bus');
+                const nodeMetro = document.getElementById('route-node-metro');
+                const nodeHosp = document.getElementById('route-node-hospital');
+                nodeBus.className = currentStageIdx === 1 ? 'text-amber-300 font-bold' : currentStageIdx > 1 ? 'text-teal-300 font-semibold' : 'text-slate-400';
+                nodeMetro.className = currentStageIdx === 2 ? 'text-emerald-300 font-bold' : currentStageIdx > 2 ? 'text-teal-300 font-semibold' : 'text-slate-400';
+                nodeHosp.className = currentStageIdx === 3 ? 'text-rose-300 font-bold' : 'text-slate-400';
+            }
+
+            if (force || lives !== lastHudLives) {
+                lastHudLives = lives;
+                renderHeartsHUD();
+            }
+
+            const secInt = Math.max(0, Math.ceil(remainingTime));
+            if (force || secInt !== lastHudSecond) {
+                lastHudSecond = secInt;
+                hudClockEl.textContent = formatCommuteClock(currentStageIdx, remainingTime, totalStageTime);
+                hudTimeSecEl.textContent = `${secInt}s`;
+                if (secInt <= 12) {
+                    hudClockStatusEl.textContent = '¡TARDE!';
+                    hudClockStatusEl.className = 'text-[10px] font-extrabold tracking-wider uppercase text-rose-400 leading-none';
+                    hudTimeSecEl.className = 'font-mono-num text-[11px] font-extrabold text-rose-400 leading-none';
+                } else if (secInt <= 24) {
+                    hudClockStatusEl.textContent = 'APÚRATE';
+                    hudClockStatusEl.className = 'text-[10px] font-bold tracking-wider uppercase text-amber-300 leading-none';
+                    hudTimeSecEl.className = 'font-mono-num text-[11px] font-bold text-amber-300 leading-none';
+                } else {
+                    hudClockStatusEl.textContent = 'HORA';
+                    hudClockStatusEl.className = 'text-[10px] font-semibold tracking-wider uppercase text-slate-400 leading-none';
+                    hudTimeSecEl.className = 'font-mono-num text-[11px] font-bold text-amber-300 leading-none';
                 }
-            });
+            }
 
-            // Enemigos patrulleros (Fotones rebeldes / Ánodos)
-            const enemySpawns = [450, 800, 1150, 1450, 1850, 2200, 2500, 2850, 3100, 3450];
-            enemySpawns.forEach(ex => {
-                enemies.push({
-                    x: ex,
-                    y: canvas.height - 110,
-                    width: 28,
-                    height: 28,
-                    vx: -1.6,
-                    alive: true,
-                    type: Math.random() > 0.5 ? 'photon' : 'scatter'
-                });
-            });
+            if (stageLayout && player) {
+                const prog = computeRouteProgress(currentStageIdx, player.x, stageLayout.goal.x);
+                if (force || prog.percent !== lastHudPercent) {
+                    lastHudPercent = prog.percent;
+                    hudRouteFillEl.style.width = `${prog.percent}%`;
+                    hudRouteDotEl.style.left = `${prog.percent}%`;
+                }
+            }
 
-            flagpole.x = 3850;
-            flagpole.y = canvas.height - 420;
-            flagpole.height = 350;
+            const isCritical = gameState === 'playing' && (lives <= 1 || remainingTime <= 12);
+            if (force || isCritical !== lastHudCritical) {
+                lastHudCritical = isCritical;
+                criticalVignetteEl.style.opacity = isCritical ? '1' : '0';
+            }
+        }
 
-            // Reiniciar jugador
-            player.x = 80;
-            player.y = canvas.height - 150;
-            player.vx = 0; player.vy = 0;
+        // ============================================================
+        // STAGE LOADING & STATE TRANSITIONS
+        // ============================================================
+        function loadStage(stageIndex, dayNumber) {
+            currentStageIdx = stageIndex;
+            currentDay = dayNumber;
+            stageLayout = buildStageLayout(stageIndex, viewH, dayNumber);
+            player = createInitialPlayer(stageLayout.groundY);
+            shouts = [];
+            floatTexts.length = 0;
+            particlePool.forEach((p) => { p.active = false; });
+            remainingTime = stageLayout.timeLimit;
+            totalStageTime = stageLayout.timeLimit;
+            stageDamageTaken = 0;
+            pendingDefeatTimer = 0;
+            pendingDefeatReason = '';
+            hitstopTimer = 0;
+            shakeTrauma = 0;
             cameraX = 0;
-            levelTime = 300;
+            lastHudSecond = -1;
+            lastHudPercent = -1;
+            updateHUD(true);
         }
 
-        // ==========================================
-        // BUCLE PRINCIPAL DE JUEGO (60 FPS)
-        // ==========================================
-        function gameLoop() {
-            if (gameState === 'playing') {
-                updatePlayer();
-                updateEnemies();
-                updateProjectiles();
-                updateCamera();
-            }
-
-            renderGame();
-            requestAnimationFrame(gameLoop);
+        function hideAllModals() {
+            startScreenEl.classList.add('hidden');
+            pauseModalEl.classList.add('hidden');
+            clearModalEl.classList.add('hidden');
+            gameoverModalEl.classList.add('hidden');
         }
 
-        // ==========================================
-        // FÍSICA Y CONTROL DEL JUGADOR
-        // ==========================================
-        function updatePlayer() {
-            // Movimiento horizontal
-            player.vx = 0;
-            if (keys.a || keys.ArrowLeft) {
-                player.vx = -player.speed;
-                player.facingRight = false;
+        function startNewJourney(startDay = 1, fromUserGesture = true) {
+            if (fromUserGesture) ensureAudio();
+            if (document.activeElement && document.activeElement.blur) {
+                document.activeElement.blur();
             }
-            if (keys.d || keys.ArrowRight) {
-                player.vx = player.speed;
-                player.facingRight = true;
-            }
-
-            // Aplicar gravedad
-            player.vy += gravity;
-
-            // Mover en X y chequear colisiones
-            player.x += player.vx;
-            checkPlatformCollisionX();
-
-            // Mover en Y y chequear colisiones
-            player.y += player.vy;
-            player.isGrounded = false;
-            checkPlatformCollisionY();
-
-            // Invulnerabilidad
-            if (player.invincibleTimer > 0) player.invincibleTimer--;
-
-            // Caída al precipicio
-            if (player.y > canvas.height + 60) {
-                takePlayerDamage();
-            }
-
-            // Monedas
-            coinsList.forEach(c => {
-                if (!c.collected && Math.hypot(player.x - c.x, player.y - c.y) < 28) {
-                    c.collected = true;
-                    coins++;
-                    score += 100;
-                    sfxCoin();
-                    updateHUD();
-                }
-            });
-
-            // Llegada a la Meta (Flagpole PACS)
-            if (player.x > flagpole.x && Math.abs(player.y - flagpole.y) < flagpole.height) {
-                completeStage();
-            }
+            clearAllInputs();
+            hideAllModals();
+            score = 0;
+            lives = 3;
+            coffees = 0;
+            loadStage(1, startDay);
+            hudEl.classList.remove('hidden');
+            setBodyState('playing');
+            spawnFloatText(player.x + 16, player.y - 16, '¡A correr al autobús!', '#fde68a');
+            updateHUD(true);
         }
 
-        function playerJump() {
+        function pauseGame() {
             if (gameState !== 'playing') return;
-            if (player.isGrounded) {
-                player.vy = player.jumpPower;
-                player.isGrounded = false;
-                player.canDoubleJump = true;
-                sfxJump();
-            } else if (player.canDoubleJump) {
-                player.vy = player.jumpPower * 0.9;
-                player.canDoubleJump = false;
-                sfxJump();
-                createDust(player.x, player.y + player.height, '#38bdf8');
-            }
+            clearAllInputs();
+            const cfg = getStageConfig(currentStageIdx);
+            document.getElementById('pause-subtitle').textContent = `${getDayLabel(currentDay)} · ${cfg.code} ${cfg.name}`;
+            pauseModalEl.classList.remove('hidden');
+            setBodyState('paused');
         }
 
-        function playerShoot() {
-            if (gameState !== 'playing' || !player.hasLaserGun) return;
+        function resumeGame() {
+            if (gameState !== 'paused') return;
+            if (document.activeElement && document.activeElement.blur) {
+                document.activeElement.blur();
+            }
+            clearAllInputs();
+            pauseModalEl.classList.add('hidden');
+            setBodyState('playing');
+        }
+
+        function returnToTitle() {
+            clearAllInputs();
+            hideAllModals();
+            hudEl.classList.add('hidden');
+            loadStage(1, 1);
+            startScreenEl.classList.remove('hidden');
+            setBodyState('title');
+            criticalVignetteEl.style.opacity = '0';
+        }
+
+        function completeCurrentStage() {
+            if (gameState !== 'playing') return;
+            clearAllInputs();
+            sfx.stageClear();
+
+            const outcome = evaluateCommuteOutcome({
+                stageIndex: currentStageIdx,
+                dayNumber: currentDay,
+                score,
+                coffees,
+                remainingSeconds: remainingTime,
+                totalTimeLimit: totalStageTime,
+                damageTaken: stageDamageTaken,
+            });
+            pendingClearOutcome = outcome;
+            score = outcome.totalScore;
+            updateBestScore(score);
+
+            const cfg = outcome.stageConfig;
+            document.getElementById('clear-kicker').textContent = outcome.isFinalStage
+                ? `${getDayLabel(currentDay)} completado`
+                : `${cfg.code} completado · ${cfg.location}`;
+            document.getElementById('clear-title').textContent = cfg.goalTitle;
+            document.getElementById('clear-subtitle').textContent = cfg.goalSubtitle;
+            document.getElementById('clear-clock').textContent = outcome.arrivalClock;
+            document.getElementById('clear-coffees').textContent = String(outcome.coffees);
+            document.getElementById('clear-score').textContent = String(outcome.totalScore);
+            document.getElementById('clear-bonus').textContent = `+${outcome.punctualityBonus + outcome.cleanRunBonus}`;
+            document.getElementById('clear-rank').textContent = outcome.rank;
+
+            const nextBtn = document.getElementById('btn-next-stage');
+            nextBtn.textContent = outcome.isFinalStage
+                ? `Siguiente Día (Día ${outcome.nextDayNumber}) ➔`
+                : `${cfg.nextActionLabel} ➔`;
+
+            clearModalEl.classList.remove('hidden');
+            setBodyState(outcome.isFinalStage ? 'gameover' : 'clear');
+            updateHUD(true);
+        }
+
+        function advanceFromClearModal() {
+            if (!pendingClearOutcome) return;
+            if (document.activeElement && document.activeElement.blur) {
+                document.activeElement.blur();
+            }
+            const nextStage = pendingClearOutcome.nextStageIndex;
+            const nextDay = pendingClearOutcome.nextDayNumber;
+            const isNewDay = pendingClearOutcome.isFinalStage;
+            pendingClearOutcome = null;
+
+            clearAllInputs();
+            clearModalEl.classList.add('hidden');
+            if (isNewDay) {
+                lives = 3;
+            }
+            loadStage(nextStage, nextDay);
+            setBodyState('playing');
+            const cfg = getStageConfig(nextStage);
+            spawnFloatText(player.x + 16, player.y - 16, `¡${cfg.name}!`, '#5eead4');
+            updateHUD(true);
+        }
+
+        function triggerDefeat(reason) {
+            if (pendingDefeatTimer > 0 || gameState !== 'playing') return;
+            pendingDefeatReason = reason;
+            pendingDefeatTimer = 0.45; // brief dramatic beat before showing modal
+            shakeTrauma = 0.9;
+            sfx.gameover();
+        }
+
+        function finalizeDefeat() {
+            clearAllInputs();
+            updateBestScore(score);
+            const cfg = getStageConfig(currentStageIdx);
+            document.getElementById('gameover-kicker').textContent = `${getDayLabel(currentDay)} · ${cfg.code}`;
+            document.getElementById('gameover-reason').textContent = pendingDefeatReason || cfg.missReason;
+            document.getElementById('gameover-progress').textContent = cfg.shortName;
+            document.getElementById('gameover-coffees').textContent = String(coffees);
+            document.getElementById('gameover-score').textContent = String(Math.round(score));
+            gameoverModalEl.classList.remove('hidden');
+            setBodyState('gameover');
+            criticalVignetteEl.style.opacity = '0';
+        }
+
+        // ============================================================
+        // PLAYER ACTIONS: "¡PERMISO!" ACOUSTIC WAVE & DAMAGE
+        // ============================================================
+        function firePermisoWave() {
+            if (gameState !== 'playing' || !player || player.shoutCooldown > 0) return;
+            player.shoutCooldown = PHYSICS.shoutCooldown;
             const dir = player.facingRight ? 1 : -1;
-            projectiles.push({
-                x: player.x + (player.facingRight ? 35 : -10),
+            shouts.push({
+                x: player.x + (player.facingRight ? player.width + 6 : -6),
                 y: player.y + 18,
-                vx: dir * 10,
-                radius: 5,
-                life: 60
+                vx: dir * PHYSICS.shoutSpeed,
+                dir,
+                life: PHYSICS.shoutLife,
+                maxLife: PHYSICS.shoutLife,
             });
-            sfxShoot();
-        }
-
-        function checkPlatformCollisionY() {
-            platforms.forEach(p => {
-                // Aterrizar sobre plataforma
-                if (player.x + player.width > p.x && player.x < p.x + p.width) {
-                    if (player.vy >= 0 && player.y + player.height >= p.y && player.y + player.height <= p.y + p.height + player.vy) {
-                        player.y = p.y - player.height;
-                        player.vy = 0;
-                        player.isGrounded = true;
-                        player.canDoubleJump = true;
-                    }
-                }
-            });
-        }
-
-        function checkPlatformCollisionX() {
-            platforms.forEach(p => {
-                if (player.y + player.height > p.y && player.y < p.y + p.height) {
-                    if (player.vx > 0 && player.x + player.width >= p.x && player.x < p.x) {
-                        player.x = p.x - player.width;
-                    } else if (player.vx < 0 && player.x <= p.x + p.width && player.x > p.x) {
-                        player.x = p.x + p.width;
-                    }
-                }
-            });
-        }
-
-        // ==========================================
-        // ENEMIGOS Y COMBATE
-        // ==========================================
-        function updateEnemies() {
-            enemies.forEach(e => {
-                if (!e.alive) return;
-
-                e.x += e.vx;
-
-                // Rebotar en bordes de su plataforma imaginaria
-                if (e.x < cameraX - 100 || e.x > cameraX + canvas.width + 100) {
-                    e.vx = -e.vx;
-                }
-
-                // Colisión con Jugador
-                if (Math.abs(player.x - e.x) < 24 && Math.abs(player.y - e.y) < 32) {
-                    // Si el jugador cae desde arriba: Aplastamiento (Stomp)
-                    if (player.vy > 0 && player.y + player.height < e.y + 20) {
-                        e.alive = false;
-                        player.vy = player.jumpPower * 0.7; // Rebote
-                        score += 250;
-                        sfxStomp();
-                        createDust(e.x, e.y, '#f59e0b');
-                        updateHUD();
-                    } else if (player.invincibleTimer <= 0) {
-                        takePlayerDamage();
-                    }
-                }
-            });
-        }
-
-        function updateProjectiles() {
-            for (let i = projectiles.length - 1; i >= 0; i--) {
-                const pr = projectiles[i];
-                pr.x += pr.vx;
-                pr.life--;
-
-                // Colisión con enemigos
-                enemies.forEach(e => {
-                    if (e.alive && Math.hypot(pr.x - e.x, pr.y - e.y) < 22) {
-                        e.alive = false;
-                        pr.life = 0;
-                        score += 200;
-                        sfxStomp();
-                        createDust(e.x, e.y, '#38bdf8');
-                        updateHUD();
-                    }
-                });
-
-                if (pr.life <= 0) projectiles.splice(i, 1);
+            sfx.shout();
+            spawnParticles(
+                player.x + (player.facingRight ? player.width + 4 : -4),
+                player.y + 18,
+                '#5eead4',
+                5,
+                110,
+                0
+            );
+            if (Math.random() < 0.42) {
+                spawnFloatText(player.x + 12, player.y - 14, '¡Permiso!', '#99f6e4');
             }
         }
 
-        function takePlayerDamage() {
-            lives--;
-            sfxStomp();
-            shakeScreen();
-            updateHUD();
+        function applyPlayerHit(reasonIfFatal, fellInPit = false) {
+            if (pendingDefeatTimer > 0 || gameState !== 'playing') return;
+            if (!fellInPit && player.invincibleTimer > 0) return;
+
+            lives = Math.max(0, lives - 1);
+            stageDamageTaken++;
+            hitstopTimer = 0.055;
+            shakeTrauma = 0.72;
+            sfx.hurt();
+            spawnParticles(player.x + player.width / 2, player.y + 20, '#fb7185', 16, 220, 420);
+
+            const quip = COMMUTE_QUIPS[Math.floor(Math.random() * COMMUTE_QUIPS.length)];
+            spawnFloatText(player.x + 12, player.y - 20, quip, '#fda4af');
+            updateHUD(true);
 
             if (lives <= 0) {
-                gameOver();
+                triggerDefeat(reasonIfFatal || getStageConfig(currentStageIdx).missReason);
+                return;
+            }
+
+            player.invincibleTimer = 1.65;
+            if (fellInPit) {
+                player.x = player.lastSafeX;
+                player.y = player.lastSafeY - 24;
+                player.vx = 0;
+                player.vy = -260;
             } else {
-                player.invincibleTimer = 90; // Parpadeo de invulnerabilidad
-                player.y = canvas.height - 200;
-                player.vy = -8;
+                player.vy = -340;
+                player.vx = (player.facingRight ? -1 : 1) * 190;
             }
         }
 
-        function shakeScreen() {
-            const b = document.getElementById('game-body');
-            b.classList.add('shake-screen');
-            setTimeout(() => b.classList.remove('shake-screen'), 250);
+        // ============================================================
+        // SIMULATION STEP (CLAMPED DT + HITSTOP)
+        // ============================================================
+        function stepSimulation(dt) {
+            worldTime += dt;
+
+            if (gameState === 'title') {
+                titlePanTime += dt;
+                // Keep protagonist clearly framed in foreground while dawn street breathes gently
+                cameraX = 14 + Math.sin(titlePanTime * 0.35) * 14;
+                if (player) {
+                    player.walkDist += dt * 75;
+                }
+                return;
+            }
+
+            if (gameState !== 'playing' || !stageLayout || !player) return;
+
+            // Trauma shake & particle updates continue even during brief hitstop
+            shakeTrauma = Math.max(0, shakeTrauma - dt * 2.4);
+            updateParticlesAndText(dt);
+
+            if (pendingDefeatTimer > 0) {
+                pendingDefeatTimer -= dt;
+                if (pendingDefeatTimer <= 0) {
+                    finalizeDefeat();
+                }
+                return;
+            }
+
+            if (hitstopTimer > 0) {
+                hitstopTimer = Math.max(0, hitstopTimer - dt);
+                return;
+            }
+
+            // Commute countdown clock
+            remainingTime = Math.max(0, remainingTime - dt);
+            if (remainingTime <= 0) {
+                triggerDefeat(getStageConfig(currentStageIdx).missReason);
+                updateHUD(true);
+                return;
+            }
+
+            // Consume single-frame edge actions
+            if (edges.shoutJustPressed) {
+                firePermisoWave();
+            }
+
+            const physEvents = stepPlayerPhysics(
+                player,
+                {
+                    left: held.left,
+                    right: held.right,
+                    jumpJustPressed: edges.jumpJustPressed,
+                    jumpJustReleased: edges.jumpJustReleased,
+                },
+                stageLayout.platforms,
+                dt
+            );
+
+            edges.jumpJustPressed = false;
+            edges.jumpJustReleased = false;
+            edges.shoutJustPressed = false;
+
+            if (physEvents.jumped) {
+                sfx.jump();
+                spawnParticles(player.x + player.width / 2, player.y + player.height, '#e2e8f0', 5, 110, 260);
+            } else if (physEvents.doubleJumped) {
+                sfx.doubleJump();
+                spawnParticles(player.x + player.width / 2, player.y + player.height, '#5eead4', 7, 140, 180);
+            }
+            if (physEvents.landed) {
+                sfx.land();
+                spawnParticles(player.x + player.width / 2, player.y + player.height, '#cbd5e1', 4, 80, 220);
+            }
+
+            // Clamp player inside stage horizontal bounds
+            const maxX = stageLayout.stageConfig.length - player.width - 10;
+            if (player.x > maxX) player.x = maxX;
+
+            // Fall into pothole / metro tracks / roadwork trench
+            if (player.y > viewH + 75) {
+                const pitMsg = currentStageIdx === 1
+                    ? 'Caíste en un bache de la avenida y perdiste el autobús.'
+                    : currentStageIdx === 2
+                    ? 'Tropezaste junto a las vías del metro en hora punta.'
+                    : 'Caíste en la zanja de obras frente al hospital.';
+                applyPlayerHit(pitMsg, true);
+            }
+
+            // Pickups (Coffees & Express Transit Badges)
+            const pxCenter = player.x + player.width / 2;
+            const pyCenter = player.y + player.height / 2;
+            for (const item of stageLayout.pickups) {
+                if (item.collected) continue;
+                const dist = Math.hypot(pxCenter - item.x, pyCenter - item.y);
+                if (dist < 28) {
+                    item.collected = true;
+                    if (item.type === 'coffee') {
+                        coffees++;
+                        score += 100;
+                        sfx.coffee();
+                        spawnParticles(item.x, item.y, '#fbbf24', 7, 135, 220);
+                        spawnFloatText(item.x, item.y - 12, '+100 ☕', '#fde68a');
+                    } else {
+                        score += 300;
+                        sfx.badge();
+                        spawnParticles(item.x, item.y, '#2dd4bf', 12, 180, 200);
+                        spawnFloatText(item.x, item.y - 12, '+300 Pase Express', '#5eead4');
+                    }
+                    updateHUD();
+                }
+            }
+
+            // Update acoustic "¡Permiso!" waves
+            for (let i = shouts.length - 1; i >= 0; i--) {
+                const s = shouts[i];
+                s.x += s.vx * dt;
+                s.life -= dt;
+                for (const e of stageLayout.enemies) {
+                    if (!e.alive) continue;
+                    const ex = e.x + e.width / 2;
+                    const ey = e.y + e.height / 2;
+                    if (Math.hypot(s.x - ex, s.y - ey) < 30) {
+                        triggerEnemyKO(e, s.dir);
+                        s.life = 0;
+                        score += 150;
+                        hitstopTimer = 0.035;
+                        shakeTrauma = Math.max(shakeTrauma, 0.25);
+                        sfx.ko();
+                        spawnParticles(ex, ey, '#5eead4', 12, 200, 320);
+                        spawnFloatText(ex, ey - 16, '+150 ¡Paso!', '#99f6e4');
+                        updateHUD();
+                        break;
+                    }
+                }
+                if (s.life <= 0) shouts.splice(i, 1);
+            }
+
+            // Update enemies & player collision
+            for (const e of stageLayout.enemies) {
+                const eEv = updateEnemyPolicy(e, player, dt);
+                if (eEv.telegraphed) {
+                    sfx.telegraph();
+                    spawnFloatText(e.x + e.width / 2, e.y - 18, '¡Cuidado!', '#fbbf24');
+                }
+                if (!e.alive) continue;
+
+                // Forgiving AABB overlap
+                const overlapX = player.x + player.width - 5 > e.x + 3 && player.x + 5 < e.x + e.width - 3;
+                const overlapY = player.y + player.height - 3 > e.y + 3 && player.y + 4 < e.y + e.height - 3;
+                if (overlapX && overlapY) {
+                    const isStomp = player.vy > 40 && (player.y + player.height - player.vy * dt) <= e.y + 18;
+                    if (isStomp) {
+                        triggerEnemyKO(e, player.facingRight ? 1 : -1);
+                        player.vy = PHYSICS.jumpVelocity * 0.72;
+                        player.canDoubleJump = true;
+                        player.scaleX = 1.18;
+                        player.scaleY = 0.82;
+                        score += 200;
+                        hitstopTimer = 0.045;
+                        shakeTrauma = Math.max(shakeTrauma, 0.35);
+                        sfx.ko();
+                        spawnParticles(e.x + e.width / 2, e.y + 8, '#fbbf24', 14, 210, 360);
+                        spawnFloatText(e.x + e.width / 2, e.y - 12, '+200 ¡Esquivado!', '#fde68a');
+                        updateHUD();
+                    } else {
+                        applyPlayerHit(null, false);
+                    }
+                }
+            }
+
+            // Smooth look-ahead camera tracking
+            const lookAhead = player.facingRight ? 75 : -45;
+            const targetCam = player.x + lookAhead - viewW * 0.36;
+            const maxCam = Math.max(0, stageLayout.stageConfig.length - viewW);
+            const damp = 1 - Math.exp(-8.5 * dt);
+            cameraX += (Math.max(0, Math.min(maxCam, targetCam)) - cameraX) * damp;
+
+            // Goal trigger (Reach Bus doors / Metro doors / Hospital Clock-in)
+            if (player.x + player.width >= stageLayout.goal.x + 28) {
+                completeCurrentStage();
+                return;
+            }
+
+            updateHUD();
         }
 
-        function createDust(x, y, color) {
-            for (let i = 0; i < 8; i++) {
-                particles.push({
-                    x, y,
-                    vx: (Math.random() - 0.5) * 6,
-                    vy: (Math.random() - 0.5) * 6,
-                    color,
-                    alpha: 1.0
-                });
+        function updateParticlesAndText(dt) {
+            for (let i = 0; i < MAX_PARTICLES; i++) {
+                const pt = particlePool[i];
+                if (!pt.active) continue;
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.vy += pt.gravity * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) pt.active = false;
+            }
+            for (let i = floatTexts.length - 1; i >= 0; i--) {
+                const ft = floatTexts[i];
+                ft.y -= 34 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatTexts.splice(i, 1);
             }
         }
 
-        function updateCamera() {
-            // Seguir al jugador con suavidad
-            const targetCam = player.x - canvas.width * 0.35;
-            cameraX += (targetCam - cameraX) * 0.1;
-            cameraX = Math.max(0, Math.min(3200, cameraX));
-        }
-
-        // ==========================================
-        // RENDERIZADO VISUAL
-        // ==========================================
-        function renderGame() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Fondo con Efecto Parallax de Búnker Radiológico
-            renderParallaxBackground();
+        // ============================================================
+        // HIGH-CRAFT CANVAS 2D RENDERER (3 DISTINCT COMMUTE WORLDS)
+        // ============================================================
+        function renderScene() {
+            if (!stageLayout || !player) return;
 
             ctx.save();
-            ctx.translate(-cameraX, 0);
-
-            // Dibujar Partículas
-            for (let i = particles.length - 1; i >= 0; i--) {
-                const pt = particles[i];
-                pt.x += pt.vx;
-                pt.y += pt.vy;
-                pt.alpha -= 0.04;
-                ctx.fillStyle = pt.color;
-                ctx.globalAlpha = Math.max(0, pt.alpha);
-                ctx.beginPath();
-                ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
-                ctx.fill();
-                if (pt.alpha <= 0) particles.splice(i, 1);
+            // Subtle decaying camera shake on heavy impacts
+            if (shakeTrauma > 0.01) {
+                const mag = shakeTrauma * shakeTrauma * 11;
+                ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
             }
-            ctx.globalAlpha = 1.0;
 
-            // Dibujar Plataformas
-            platforms.forEach(p => {
-                if (p.type === 'ground') {
-                    // Suelo de hormigón plomado
+            // 1) Parallax Environment Backdrop (Bus Dawn / Underground Metro / Morning Hospital)
+            renderBackdrop(currentStageIdx);
+
+            // 2) World Space
+            ctx.save();
+            ctx.translate(-Math.round(cameraX), 0);
+
+            renderPitsAndGround(stageLayout);
+            renderStartSignpost(currentStageIdx, stageLayout.groundY);
+            renderElevatedPlatforms(stageLayout);
+            renderGoalLandmark(stageLayout.goal, currentStageIdx);
+            renderPickups(stageLayout.pickups);
+            renderEnemies(stageLayout.enemies);
+            renderShouts();
+            renderHealthcarePlayer(player);
+            renderParticlesAndFloatText();
+
+            ctx.restore();
+            ctx.restore();
+        }
+
+        function renderStartSignpost(stageIdx, groundY) {
+            const sx = 185;
+            if (sx < cameraX - 120 || sx > cameraX + viewW + 120) return;
+            const cfg = stageIdx === 1
+                ? { bg: '#0284c7', text: 'AUTOBÚS 104 ➔' }
+                : stageIdx === 2
+                ? { bg: '#059669', text: 'ANDÉN METRO ➔' }
+                : { bg: '#e11d48', text: 'HOSPITAL 08:00 ➔' };
+
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(sx, groundY - 78, 5, 78);
+            ctx.fillStyle = cfg.bg;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(sx - 12, groundY - 98, 122, 26, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(cfg.text, sx + 49, groundY - 85);
+        }
+
+        let cachedGradGroundY = -1;
+        let cachedSkyStage1 = null;
+        let cachedSkyStage3 = null;
+        let cachedLampCone = null;
+
+        function ensureCachedGradients(groundY) {
+            if (cachedGradGroundY === groundY) return;
+            cachedGradGroundY = groundY;
+
+            cachedSkyStage1 = ctx.createLinearGradient(0, 0, 0, groundY);
+            cachedSkyStage1.addColorStop(0, '#131d38');
+            cachedSkyStage1.addColorStop(0.48, '#2b3a63');
+            cachedSkyStage1.addColorStop(0.82, '#b96953');
+            cachedSkyStage1.addColorStop(1, '#f4ba74');
+
+            cachedSkyStage3 = ctx.createLinearGradient(0, 0, 0, groundY);
+            cachedSkyStage3.addColorStop(0, '#1e6091');
+            cachedSkyStage3.addColorStop(0.55, '#5aa9d6');
+            cachedSkyStage3.addColorStop(1, '#dceff9');
+
+            cachedLampCone = ctx.createLinearGradient(0, groundY - 156, 0, groundY);
+            cachedLampCone.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+            cachedLampCone.addColorStop(1, 'rgba(254, 240, 138, 0)');
+        }
+
+        function renderBackdrop(stageIdx) {
+            const groundY = stageLayout.groundY;
+            ensureCachedGradients(groundY);
+
+            if (stageIdx === 1) {
+                // TRAMO 1: AMANECER URBANO RUMBO AL AUTOBÚS (06:45 AM)
+                ctx.fillStyle = cachedSkyStage1;
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                // Soft rising dawn sun glow on horizon
+                const sunX = viewW * 0.78 - cameraX * 0.04;
+                const sunY = groundY - 46;
+                ctx.fillStyle = 'rgba(255, 224, 150, 0.22)';
+                ctx.beginPath();
+                ctx.arc(sunX, sunY, 135, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255, 240, 195, 0.45)';
+                ctx.beginPath();
+                ctx.arc(sunX, sunY, 64, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Soft drifting layered dawn clouds
+                ctx.fillStyle = 'rgba(254, 215, 170, 0.2)';
+                for (let i = 0; i < 5; i++) {
+                    const cx = ((i * 320 - cameraX * 0.08 + worldTime * 6) % (viewW + 260)) - 130;
+                    const cy = 92 + (i % 3) * 46;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+                    ctx.arc(cx + 24, cy - 8, 26, 0, Math.PI * 2);
+                    ctx.arc(cx + 52, cy, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Far apartment silhouettes (parallax 0.18)
+                const bOffset = -(cameraX * 0.18) % 180;
+                for (let x = bOffset - 180; x < viewW + 220; x += 180) {
+                    const idx = Math.abs(Math.round((x - bOffset) / 180));
+                    const h = 130 + ((idx * 53) % 115);
+                    ctx.fillStyle = '#1b2645';
+                    ctx.fillRect(x, groundY - h, 142, h);
+                    // Warm lit morning apartment windows
+                    ctx.fillStyle = 'rgba(253, 224, 142, 0.45)';
+                    for (let wy = groundY - h + 18; wy < groundY - 30; wy += 24) {
+                        for (let wx = x + 16; wx < x + 124; wx += 26) {
+                            if ((wx + wy + idx) % 3 !== 0) {
+                                ctx.fillRect(wx, wy, 12, 13);
+                            }
+                        }
+                    }
+                }
+
+                // Midground streetlamps with warm amber cones (parallax 0.48)
+                const lampStep = 310;
+                const lOffset = -(cameraX * 0.48) % lampStep;
+                for (let lx = lOffset - lampStep; lx < viewW + lampStep; lx += lampStep) {
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(lx, groundY - 165, 6, 165);
+                    ctx.fillRect(lx, groundY - 165, 28, 5);
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillRect(lx + 18, groundY - 160, 12, 4);
+
+                    ctx.fillStyle = cachedLampCone;
+                    ctx.beginPath();
+                    ctx.moveTo(lx + 16, groundY - 156);
+                    ctx.lineTo(lx + 32, groundY - 156);
+                    ctx.lineTo(lx + 72, groundY);
+                    ctx.lineTo(lx - 24, groundY);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                return;
+            }
+
+            if (stageIdx === 2) {
+                // TRAMO 2: ESTACIÓN SUBTERRÁNEA DEL METRO (07:20 AM)
+                // Concrete ceiling & ceramic tiled metro station wall
+                ctx.fillStyle = '#151f30';
+                ctx.fillRect(0, 0, viewW, viewH);
+
+                // Tiled wall band
+                const wallTop = Math.max(70, groundY - 310);
+                ctx.fillStyle = '#243247';
+                ctx.fillRect(0, wallTop, viewW, groundY - wallTop);
+
+                // Subtle subway tile grid (parallax 0.35)
+                const tileW = 48;
+                const tileH = 24;
+                const tOff = -(cameraX * 0.35) % tileW;
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let x = tOff; x < viewW; x += tileW) {
+                    ctx.moveTo(x, wallTop);
+                    ctx.lineTo(x, groundY);
+                }
+                for (let y = wallTop; y < groundY; y += tileH) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(viewW, y);
+                }
+                ctx.stroke();
+
+                // Iconic Metro Line colored stripe (Emerald + Teal transit ribbon)
+                ctx.fillStyle = '#059669';
+                ctx.fillRect(0, wallTop + 68, viewW, 22);
+                ctx.fillStyle = '#34d399';
+                ctx.fillRect(0, wallTop + 90, viewW, 4);
+
+                // Station name plaques & route signs (parallax 0.35)
+                const signStep = 440;
+                const sOff = -(cameraX * 0.35) % signStep;
+                const stationNames = ['LÍNEA 2 · CENTRO', 'TRASBORDO SUR', 'ANDÉN HOSPITAL', 'DIRECCIÓN URGENCIAS'];
+                let sIdx = 0;
+                for (let sx = sOff - signStep; sx < viewW + signStep; sx += signStep) {
+                    const label = stationNames[(Math.abs(Math.floor((sx - sOff) / signStep)) + sIdx) % stationNames.length];
+                    sIdx++;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(sx + 60, wallTop + 56, 178, 44, 6);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.font = '700 12px "JetBrains Mono", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(label, sx + 149, wallTop + 78);
+                }
+
+                // Overhead fluorescent light fixtures & steel station pillars (parallax 0.55)
+                const colStep = 340;
+                const cOff = -(cameraX * 0.55) % colStep;
+                for (let cx = cOff - colStep; cx < viewW + colStep; cx += colStep) {
+                    // Ceiling lamp
+                    ctx.fillStyle = '#e0f2fe';
+                    ctx.fillRect(cx + 80, wallTop - 16, 120, 7);
+                    const glow = ctx.createLinearGradient(0, wallTop - 9, 0, wallTop + 120);
+                    glow.addColorStop(0, 'rgba(224, 242, 254, 0.16)');
+                    glow.addColorStop(1, 'rgba(224, 242, 254, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.fillRect(cx + 55, wallTop - 9, 170, 125);
+
+                    // Steel pillar
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(cx, wallTop - 30, 26, groundY - wallTop + 30);
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(cx + 4, wallTop - 30, 4, groundY - wallTop + 30);
+                }
+                return;
+            }
+
+            // TRAMO 3: MAÑANA LUMINOSA CAMINO AL HOSPITAL (07:50 AM)
+            ctx.fillStyle = cachedSkyStage3;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // Crisp morning layered clouds
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            for (let i = 0; i < 5; i++) {
+                const cx = ((i * 330 - cameraX * 0.08 + worldTime * 9) % (viewW + 260)) - 130;
+                const cy = 92 + (i % 3) * 44;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+                ctx.arc(cx + 26, cy - 9, 28, 0, Math.PI * 2);
+                ctx.arc(cx + 54, cy, 21, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Distant medical campus buildings (parallax 0.2)
+            const bStep = 220;
+            const bOff = -(cameraX * 0.2) % bStep;
+            for (let x = bOff - bStep; x < viewW + bStep; x += bStep) {
+                const idx = Math.abs(Math.round((x - bOff) / bStep));
+                const h = 120 + ((idx * 47) % 100);
+                ctx.fillStyle = '#8eb3cc';
+                ctx.fillRect(x, groundY - h, 168, h);
+                ctx.fillStyle = 'rgba(241, 245, 249, 0.55)';
+                for (let wy = groundY - h + 16; wy < groundY - 26; wy += 22) {
+                    ctx.fillRect(x + 14, wy, 140, 8);
+                }
+            }
+
+            // Street trees along hospital avenue (parallax 0.46)
+            const treeStep = 260;
+            const tOff = -(cameraX * 0.46) % treeStep;
+            for (let tx = tOff - treeStep; tx < viewW + treeStep; tx += treeStep) {
+                ctx.fillStyle = '#6b4f3a';
+                ctx.fillRect(tx + 24, groundY - 68, 12, 68);
+                ctx.fillStyle = '#2d8a63';
+                ctx.beginPath();
+                ctx.arc(tx + 30, groundY - 84, 34, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#40a87c';
+                ctx.beginPath();
+                ctx.arc(tx + 22, groundY - 92, 20, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function renderPitsAndGround(layout) {
+            // Draw thematic hazard pits first
+            for (const pit of layout.hazardsPits) {
+                if (pit.x + pit.width < cameraX - 80 || pit.x > cameraX + viewW + 80) continue;
+                if (pit.type === 'manhole') {
+                    // Rain puddle / open roadwork manhole with orange cone markers
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillRect(pit.x, pit.y + 8, pit.width, pit.height);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.globalAlpha = 0.25;
+                    ctx.fillRect(pit.x + 4, pit.y + 18, pit.width - 8, 10);
+                    ctx.globalAlpha = 1;
+                    drawCone(pit.x - 12, pit.y);
+                    drawCone(pit.x + pit.width + 12, pit.y);
+                } else if (pit.type === 'tracks') {
+                    // Recessed electrified metro tracks
+                    ctx.fillStyle = '#090d16';
+                    ctx.fillRect(pit.x, pit.y + 6, pit.width, pit.height);
+                    ctx.fillStyle = '#475569';
+                    ctx.fillRect(pit.x, pit.y + 34, pit.width, 4);
+                    ctx.fillRect(pit.x, pit.y + 48, pit.width, 4);
+                    ctx.fillStyle = '#78350f';
+                    for (let rx = pit.x + 10; rx < pit.x + pit.width - 8; rx += 22) {
+                        ctx.fillRect(rx, pit.y + 30, 8, 26);
+                    }
+                    // Yellow danger stripe near edge
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(pit.x - 16, pit.y, 14, 7);
+                    ctx.fillRect(pit.x + pit.width + 2, pit.y, 14, 7);
+                } else {
+                    // Hospital avenue roadwork trench
+                    ctx.fillStyle = '#1e1b18';
+                    ctx.fillRect(pit.x, pit.y + 8, pit.width, pit.height);
+                    drawCone(pit.x - 12, pit.y);
+                    drawCone(pit.x + pit.width + 12, pit.y);
+                }
+            }
+
+            // Draw solid ground segments
+            for (const p of layout.platforms) {
+                if (p.type !== 'ground') continue;
+                if (p.x + p.width < cameraX - 80 || p.x > cameraX + viewW + 80) continue;
+
+                if (p.style === 'bus') {
+                    // Dawn sidewalk & asphalt curb
                     ctx.fillStyle = '#1e293b';
                     ctx.fillRect(p.x, p.y, p.width, p.height);
-                    ctx.fillStyle = '#0284c7'; // Borde superior cyan
-                    ctx.fillRect(p.x, p.y, p.width, 6);
-                } else {
-                    // Plataforma flotante tecnológica
-                    ctx.fillStyle = '#0f172a';
+                    ctx.fillStyle = '#64748b';
+                    ctx.fillRect(p.x, p.y, p.width, 14);
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(p.x, p.y + 14, p.width, 4);
+                    // Sidewalk concrete joints
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+                    for (let sx = Math.ceil(p.x / 60) * 60; sx < p.x + p.width; sx += 60) {
+                        ctx.fillRect(sx, p.y, 2, 14);
+                    }
+                } else if (p.style === 'metro') {
+                    // Metro concrete platform with tactile yellow safety border
+                    ctx.fillStyle = '#1e293b';
                     ctx.fillRect(p.x, p.y, p.width, p.height);
-                    ctx.strokeStyle = '#38bdf8';
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.fillRect(p.x, p.y, p.width, 12);
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(p.x, p.y + 12, p.width, 5);
+                } else {
+                    // Crisp hospital avenue concrete & crosswalk markings
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(p.x, p.y, p.width, p.height);
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.fillRect(p.x, p.y, p.width, 13);
+                    ctx.fillStyle = '#0ea5e9';
+                    ctx.fillRect(p.x, p.y + 13, p.width, 4);
+                    // Subtle white road dashes
+                    ctx.fillStyle = 'rgba(248, 250, 252, 0.45)';
+                    for (let dx = Math.ceil(p.x / 90) * 90; dx < p.x + p.width - 30; dx += 90) {
+                        ctx.fillRect(dx, p.y + 34, 38, 6);
+                    }
+                }
+            }
+        }
+
+        function drawCone(cx, groundY) {
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.moveTo(cx, groundY - 22);
+            ctx.lineTo(cx - 9, groundY);
+            ctx.lineTo(cx + 9, groundY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(cx - 5, groundY - 12, 10, 4);
+        }
+
+        function renderElevatedPlatforms(layout) {
+            for (const p of layout.platforms) {
+                if (p.type !== 'elevated') continue;
+                if (p.x + p.width < cameraX - 80 || p.x > cameraX + viewW + 80) continue;
+
+                if (p.style === 'awning') {
+                    // Striped café/shop awning
+                    ctx.fillStyle = '#e11d48';
+                    ctx.beginPath();
+                    ctx.roundRect(p.x, p.y, p.width, p.height, 6);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff1f2';
+                    for (let sx = p.x + 14; sx < p.x + p.width - 10; sx += 28) {
+                        ctx.fillRect(sx, p.y, 12, p.height);
+                    }
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(p.x, p.y, p.width, p.height);
+                } else if (p.style === 'car_roof') {
+                    // Parked commuter car roof silhouette
+                    ctx.fillStyle = '#3b82f6';
+                    ctx.beginPath();
+                    ctx.roundRect(p.x, p.y, p.width, p.height, [10, 10, 3, 3]);
+                    ctx.fill();
+                    ctx.fillStyle = '#93c5fd';
+                    ctx.fillRect(p.x + 14, p.y + 6, p.width - 28, 7);
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (p.style === 'bus_bench') {
+                    // Wooden bus stop bench
+                    ctx.fillStyle = '#b45309';
+                    ctx.beginPath();
+                    ctx.roundRect(p.x, p.y, p.width, p.height - 4, 4);
+                    ctx.fill();
+                    ctx.fillStyle = '#d97706';
+                    ctx.fillRect(p.x + 4, p.y + 3, p.width - 8, 5);
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(p.x + 14, p.y + p.height - 4, 8, 12);
+                    ctx.fillRect(p.x + p.width - 22, p.y + p.height - 4, 8, 12);
+                } else if (p.style === 'mezzanine' || p.style === 'escalator' || p.style === 'ticket_booth') {
+                    // Steel & emerald metro walkways
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.roundRect(p.x, p.y, p.width, p.height, 4);
+                    ctx.fill();
+                    ctx.fillStyle = p.style === 'ticket_booth' ? '#10b981' : '#38bdf8';
+                    ctx.fillRect(p.x, p.y, p.width, 5);
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(p.x, p.y, p.width, p.height);
+                } else if (p.style === 'ambulance_roof') {
+                    // White ambulance roof with medical red stripe & gentle blue lightbar
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.roundRect(p.x, p.y, p.width, p.height, [8, 8, 3, 3]);
+                    ctx.fill();
+                    ctx.fillStyle = '#ef4444';
+                    ctx.fillRect(p.x + 8, p.y + 10, p.width - 16, 5);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(p.x + p.width / 2 - 14, p.y - 6, 28, 6);
+                    ctx.strokeStyle = '#1e293b';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(p.x, p.y, p.width, p.height);
+                } else {
+                    // Construction scaffold / crosswalk deck
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.fillRect(p.x, p.y, p.width, p.height);
+                    ctx.fillStyle = '#1e293b';
+                    for (let sx = p.x + 8; sx < p.x + p.width - 8; sx += 24) {
+                        ctx.fillRect(sx, p.y + 4, 10, p.height - 8);
+                    }
+                    ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = 2;
                     ctx.strokeRect(p.x, p.y, p.width, p.height);
                 }
-            });
+            }
+        }
 
-            // Dibujar Monedas de Plomo (Pb)
-            coinsList.forEach(c => {
-                if (!c.collected) {
-                    ctx.fillStyle = '#f59e0b';
-                    ctx.beginPath();
-                    ctx.arc(c.x, c.y, 9, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = '#fef08a';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
+        function renderGoalLandmark(goal, stageIdx) {
+            const gx = goal.x;
+            const gy = goal.y;
+            const pulse = 0.5 + 0.5 * Math.sin(worldTime * 6);
 
-                    ctx.fillStyle = '#000000';
-                    ctx.font = '8px monospace';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('Pb', c.x, c.y);
-                }
-            });
-
-            // Dibujar Enemigos (Fotones de Radiación Dispersa)
-            enemies.forEach(e => {
-                if (!e.alive) return;
-                ctx.fillStyle = e.type === 'photon' ? '#ef4444' : '#f59e0b';
+            if (stageIdx === 1) {
+                // CITY BUS WAITING AT PARADERO 104
+                // Bus stop sign pole
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(gx - 28, gy - 118, 6, 118);
+                ctx.fillStyle = '#0284c7';
                 ctx.beginPath();
-                ctx.arc(e.x + e.width / 2, e.y + e.height / 2, e.width / 2, 0, Math.PI * 2);
+                ctx.roundRect(gx - 56, gy - 142, 66, 28, 6);
                 ctx.fill();
-
-                // Ojos enojados de fotón
                 ctx.fillStyle = '#ffffff';
+                ctx.font = '800 10px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('PARADERO', gx - 23, gy - 124);
+
+                // Bus body
+                ctx.fillStyle = '#f59e0b';
                 ctx.beginPath();
-                ctx.arc(e.x + 8, e.y + 10, 3, 0, Math.PI * 2);
-                ctx.arc(e.x + 20, e.y + 10, 3, 0, Math.PI * 2);
+                ctx.roundRect(gx + 6, gy - 102, 210, 86, [12, 18, 6, 6]);
                 ctx.fill();
-            });
+                ctx.fillStyle = '#dc2626';
+                ctx.fillRect(gx + 6, gy - 44, 210, 14);
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
 
-            // Dibujar Proyectiles Láser
-            projectiles.forEach(pr => {
-                ctx.fillStyle = '#38bdf8';
-                ctx.shadowColor = '#0284c7';
-                ctx.shadowBlur = 10;
-                ctx.beginPath();
-                ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.shadowBlur = 0;
-            });
+                // Windows
+                ctx.fillStyle = '#e0f2fe';
+                for (let wx = gx + 62; wx < gx + 190; wx += 42) {
+                    ctx.beginPath();
+                    ctx.roundRect(wx, gy - 88, 34, 34, 4);
+                    ctx.fill();
+                }
+                // Open boarding door with welcoming beacon
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(gx + 18, gy - 84, 34, 68);
+                ctx.fillStyle = `rgba(45, 212, 191, ${0.45 + pulse * 0.45})`;
+                ctx.fillRect(gx + 22, gy - 80, 26, 62);
 
-            // Dibujar Poste de Meta PACS
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(flagpole.x, flagpole.y, 10, flagpole.height);
-            // Bandera superior
-            ctx.fillStyle = '#10b981';
-            ctx.beginPath();
-            ctx.moveTo(flagpole.x + 10, flagpole.y);
-            ctx.lineTo(flagpole.x + 60, flagpole.y + 25);
-            ctx.lineTo(flagpole.x + 10, flagpole.y + 50);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillText('🖥️ PACS', flagpole.x + 20, flagpole.y + 80);
+                // Destination LED display
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(gx + 70, gy - 100, 110, 14);
+                ctx.fillStyle = '#fde047';
+                ctx.font = '700 9px "JetBrains Mono", monospace';
+                ctx.fillText('104 · METRO', gx + 125, gy - 90);
 
-            // Dibujar Jugador (Super Rad-Boy)
-            if (player.invincibleTimer % 4 < 2) {
-                drawPlayer();
+                // Wheels
+                [gx + 54, gx + 172].forEach((wx) => {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(wx, gy - 14, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#94a3b8';
+                    ctx.beginPath();
+                    ctx.arc(wx, gy - 14, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                return;
             }
 
-            ctx.restore();
-        }
+            if (stageIdx === 2) {
+                // METRO SUBWAY TRAIN WAITING AT PLATFORM 2
+                // Overhead sign
+                ctx.fillStyle = '#059669';
+                ctx.beginPath();
+                ctx.roundRect(gx - 24, gy - 156, 140, 26, 6);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '800 11px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('METRO · ANDÉN 2', gx + 46, gy - 139);
 
-        function drawPlayer() {
-            ctx.save();
-            ctx.translate(player.x + player.width / 2, player.y + player.height / 2);
-            if (!player.facingRight) ctx.scale(-1, 1);
+                // Sleek silver metro car
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.roundRect(gx + 4, gy - 110, 230, 102, [14, 18, 4, 4]);
+                ctx.fill();
+                ctx.fillStyle = '#10b981';
+                ctx.fillRect(gx + 4, gy - 42, 230, 14);
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
 
-            // Traje de astronauta / radioprotección
-            ctx.fillStyle = '#0284c7';
-            ctx.beginPath();
-            ctx.roundRect(-14, -20, 28, 40, 6);
-            ctx.fill();
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 2;
-            ctx.stroke();
+                // Open sliding metro doors with blinking amber warning lamp
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(gx + 22, gy - 90, 44, 80);
+                ctx.fillStyle = `rgba(52, 211, 153, ${0.42 + pulse * 0.45})`;
+                ctx.fillRect(gx + 26, gy - 86, 36, 74);
 
-            // Visor dorado del casco
-            ctx.fillStyle = '#f59e0b';
-            ctx.beginPath();
-            ctx.roundRect(0, -16, 12, 12, 3);
-            ctx.fill();
+                ctx.fillStyle = pulse > 0.5 ? '#facc15' : '#ca8a04';
+                ctx.beginPath();
+                ctx.arc(gx + 44, gy - 98, 5, 0, Math.PI * 2);
+                ctx.fill();
 
-            // Colimador de mano (Arma de rayo)
-            ctx.fillStyle = '#64748b';
-            ctx.fillRect(10, -2, 10, 6);
-
-            ctx.restore();
-        }
-
-        function renderParallaxBackground() {
-            // Fondo degradado
-            const bg = ctx.createLinearGradient(0, 0, 0, canvas.height);
-            bg.addColorStop(0, '#030712');
-            bg.addColorStop(1, '#0c1527');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Tuberías de helio y pantallas de fondo (Parallax suave)
-            ctx.strokeStyle = '#111c33';
-            ctx.lineWidth = 20;
-            ctx.beginPath();
-            ctx.moveTo(0, canvas.height - 250);
-            ctx.lineTo(canvas.width, canvas.height - 250);
-            ctx.stroke();
-        }
-
-        // ==========================================
-        // GESTIÓN DE ESTADOS Y HUD
-        // ==========================================
-        function updateHUD() {
-            document.getElementById('hud-score').innerText = String(score).padStart(5, '0');
-            document.getElementById('hud-lives').innerText = `x${lives}`;
-            document.getElementById('hud-coins').innerText = `x${String(coins).padStart(2, '0')}`;
-            document.getElementById('hud-time').innerText = levelTime;
-        }
-
-        function startGame() {
-            initAudio();
-            document.getElementById('start-screen').classList.add('hidden');
-            score = 0;
-            lives = 3;
-            coins = 0;
-            buildStage(1);
-            gameState = 'playing';
-
-            if (timeInterval) clearInterval(timeInterval);
-            timeInterval = setInterval(() => {
-                if (gameState === 'playing' && levelTime > 0) {
-                    levelTime--;
-                    document.getElementById('hud-time').innerText = levelTime;
-                    if (levelTime <= 0) takePlayerDamage();
+                // Illuminated train windows
+                ctx.fillStyle = '#bae6fd';
+                for (let wx = gx + 80; wx < gx + 210; wx += 48) {
+                    ctx.beginPath();
+                    ctx.roundRect(wx, gy - 90, 38, 36, 5);
+                    ctx.fill();
                 }
-            }, 1000);
+                return;
+            }
 
-            updateHUD();
-            requestAnimationFrame(gameLoop);
+            // STAGE 3: HOSPITAL GENERAL ENTRANCE + RELOJ MARCADOR 08:00
+            // Building facade
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(gx + 10, gy - 196, 230, 196);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(gx + 10, gy - 196, 230, 196);
+
+            // Teal architectural canopy
+            ctx.fillStyle = '#0f766e';
+            ctx.fillRect(gx - 4, gy - 112, 250, 18);
+
+            // Bold red cross emblem & HOSPITAL title
+            ctx.fillStyle = '#e11d48';
+            ctx.beginPath();
+            ctx.roundRect(gx + 28, gy - 178, 36, 36, 7);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(gx + 42, gy - 172, 8, 24);
+            ctx.fillRect(gx + 34, gy - 164, 24, 8);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '800 18px "Bricolage Grotesque", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('HOSPITAL', gx + 74, gy - 162);
+            ctx.fillStyle = '#0d9488';
+            ctx.font = '700 11px "JetBrains Mono", monospace';
+            ctx.fillText('MARCAR TURNO · 08:00', gx + 74, gy - 144);
+
+            // Automatic glass entrance doors
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(gx + 28, gy - 94, 72, 94);
+            ctx.fillStyle = `rgba(56, 189, 248, ${0.42 + pulse * 0.35})`;
+            ctx.fillRect(gx + 33, gy - 89, 29, 89);
+            ctx.fillRect(gx + 66, gy - 89, 29, 89);
+
+            // Clock-in terminal beside door
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(gx - 18, gy - 58, 22, 58);
+            ctx.fillStyle = pulse > 0.5 ? '#2dd4bf' : '#14b8a6';
+            ctx.fillRect(gx - 14, gy - 52, 14, 14);
         }
 
-        function completeStage() {
-            gameState = 'clear';
-            sfxStageClear();
-            document.getElementById('clear-score').innerText = score;
-            document.getElementById('clear-coins').innerText = coins;
-            document.getElementById('stage-clear-modal').classList.remove('hidden');
+        function renderPickups(pickups) {
+            for (const item of pickups) {
+                if (item.collected) continue;
+                if (item.x < cameraX - 40 || item.x > cameraX + viewW + 40) continue;
+
+                const bob = Math.sin(worldTime * 4.2 + item.phase) * 4;
+                const y = item.y + bob;
+
+                if (item.type === 'coffee') {
+                    // Takeaway morning coffee cup matching HUD icon 1:1
+                    ctx.save();
+                    ctx.translate(item.x, y);
+                    // Steam wisp
+                    ctx.strokeStyle = 'rgba(254, 243, 199, 0.75)';
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(-3, -12);
+                    ctx.quadraticCurveTo(-5, -17, -2, -20);
+                    ctx.moveTo(3, -12);
+                    ctx.quadraticCurveTo(5, -17, 2, -20);
+                    ctx.stroke();
+
+                    // Cup body
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(-8, -8);
+                    ctx.lineTo(8, -8);
+                    ctx.lineTo(6, 10);
+                    ctx.lineTo(-6, 10);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Cardboard heat sleeve
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(-6.8, -2, 13.6, 7);
+
+                    // White lid
+                    ctx.fillStyle = '#f8fafc';
+                    ctx.beginPath();
+                    ctx.roundRect(-9.5, -11, 19, 4, 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    // Express Transit Card / Hospital Pass (+300)
+                    ctx.save();
+                    ctx.translate(item.x, y);
+                    ctx.fillStyle = '#14b8a6';
+                    ctx.strokeStyle = '#f8fafc';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(-12, -9, 24, 18, 4);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillRect(-8, -4, 7, 5);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(2, -4, 6, 2);
+                    ctx.fillRect(2, 0, 6, 2);
+                    ctx.restore();
+                }
+            }
         }
 
-        function nextStage() {
-            document.getElementById('stage-clear-modal').classList.add('hidden');
-            currentStageIdx++;
-            document.getElementById('hud-stage').innerText = `${currentStageIdx}-1 BÚNKER ACELERADOR`;
-            buildStage(currentStageIdx);
-            gameState = 'playing';
+        function renderEnemies(enemies) {
+            for (const e of enemies) {
+                if (!e.alive && e.koTimer <= 0) continue;
+                if (e.x + e.width < cameraX - 80 || e.x > cameraX + viewW + 80) continue;
+
+                ctx.save();
+                ctx.translate(e.x + e.width / 2, e.y + e.height / 2);
+                if (!e.alive) {
+                    ctx.globalAlpha = Math.max(0, e.koTimer / 0.42);
+                    ctx.rotate((0.42 - e.koTimer) * 9);
+                }
+                if (!e.facingRight) ctx.scale(-1, 1);
+
+                const isFlash = e.hitFlash > 0;
+
+                if (e.policy === 'commuter') {
+                    // Distracted commuter staring at glowing phone
+                    const stride = Math.sin(worldTime * 10 + e.bobPhase) * 4;
+                    // Legs
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(-7 + stride, 8, 5, 13);
+                    ctx.fillRect(2 - stride, 8, 5, 13);
+                    // Coat/jacket
+                    ctx.fillStyle = isFlash ? '#ffffff' : (e.stageTheme === 'metro' ? '#6366f1' : '#e11d48');
+                    ctx.beginPath();
+                    ctx.roundRect(-10, -10, 20, 20, 5);
+                    ctx.fill();
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 1.8;
+                    ctx.stroke();
+                    // Head looking down at phone
+                    ctx.fillStyle = '#fed7aa';
+                    ctx.beginPath();
+                    ctx.arc(2, -15, 7, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    // Glowing smartphone in hands
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(10, -7, 4, 8);
+                } else if (e.policy === 'scooter') {
+                    // Rushing electric scooter + rider
+                    // Wheels
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(-11, 12, 5, 0, Math.PI * 2);
+                    ctx.arc(12, 12, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Deck & handlebar
+                    ctx.strokeStyle = '#f59e0b';
+                    ctx.lineWidth = 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-12, 11);
+                    ctx.lineTo(12, 11);
+                    ctx.lineTo(9, -12);
+                    ctx.stroke();
+                    // Rider torso leaning forward
+                    ctx.fillStyle = isFlash ? '#ffffff' : '#ea580c';
+                    ctx.beginPath();
+                    ctx.roundRect(-9, -11, 15, 18, 4);
+                    ctx.fill();
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 1.6;
+                    ctx.stroke();
+                    // Helmet
+                    ctx.fillStyle = '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(1, -16, 6.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Telegraph warning flare before dash!
+                    if (e.state === 'telegraph') {
+                        ctx.fillStyle = '#fde047';
+                        ctx.beginPath();
+                        ctx.moveTo(14, -10);
+                        ctx.lineTo(38, -22);
+                        ctx.lineTo(38, 2);
+                        ctx.closePath();
+                        ctx.globalAlpha = 0.45;
+                        ctx.fill();
+                        ctx.globalAlpha = 1;
+                    }
+                } else {
+                    // Aerial bobber: Urban Pigeon/Gull (Stage 1 & 3) or Station Maintenance Drone (Stage 2)
+                    if (e.stageTheme === 'metro') {
+                        ctx.fillStyle = isFlash ? '#ffffff' : '#f59e0b';
+                        ctx.beginPath();
+                        ctx.roundRect(-13, -7, 26, 14, 6);
+                        ctx.fill();
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 1.8;
+                        ctx.stroke();
+                        ctx.fillStyle = '#ef4444';
+                        ctx.beginPath();
+                        ctx.arc(5, 0, 3.5, 0, Math.PI * 2);
+                        ctx.fill();
+                        // Spinning rotor bar
+                        ctx.strokeStyle = '#cbd5e1';
+                        ctx.lineWidth = 2;
+                        const rw = 10 + Math.sin(worldTime * 35) * 6;
+                        ctx.beginPath();
+                        ctx.moveTo(-rw, -11);
+                        ctx.lineTo(rw, -11);
+                        ctx.stroke();
+                    } else {
+                        // Flapping urban pigeon / gull
+                        const flap = Math.sin(worldTime * 16 + e.bobPhase) * 9;
+                        ctx.fillStyle = isFlash ? '#ffffff' : (e.stageTheme === 'hospital' ? '#f8fafc' : '#94a3b8');
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        ctx.ellipse(0, 2, 13, 8, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                        // Wing
+                        ctx.fillStyle = e.stageTheme === 'hospital' ? '#cbd5e1' : '#64748b';
+                        ctx.beginPath();
+                        ctx.moveTo(-4, 0);
+                        ctx.lineTo(-10, -10 + flap);
+                        ctx.lineTo(6, -3);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                        // Beak
+                        ctx.fillStyle = '#f59e0b';
+                        ctx.beginPath();
+                        ctx.moveTo(12, 0);
+                        ctx.lineTo(18, 2);
+                        ctx.lineTo(12, 4);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                }
+
+                ctx.restore();
+
+                // Crisp world-space telegraph "!" icon above scooter (unflipped)
+                if (e.alive && e.policy === 'scooter' && e.state === 'telegraph') {
+                    ctx.fillStyle = '#facc15';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(e.x + e.width / 2, e.y - 16, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = '800 13px "JetBrains Mono", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('!', e.x + e.width / 2, e.y - 15.5);
+                }
+            }
         }
 
-        function gameOver() {
-            gameState = 'gameover';
-            document.getElementById('gameover-modal').classList.remove('hidden');
+        function renderShouts() {
+            for (const s of shouts) {
+                const alpha = Math.max(0, s.life / s.maxLife);
+                ctx.save();
+                ctx.translate(s.x, s.y);
+                if (s.dir < 0) ctx.scale(-1, 1);
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = '#5eead4';
+                ctx.lineWidth = 3.2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(-4, 0, 12, -0.75, 0.75);
+                ctx.stroke();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2.2;
+                ctx.beginPath();
+                ctx.arc(3, 0, 17, -0.65, 0.65);
+                ctx.stroke();
+                ctx.restore();
+            }
         }
 
-        function restartGame() {
-            document.getElementById('gameover-modal').classList.add('hidden');
-            startGame();
+        function renderHealthcarePlayer(p) {
+            if (p.invincibleTimer > 0 && Math.floor(p.invincibleTimer * 16) % 2 === 0) {
+                return;
+            }
+
+            const cx = p.x + p.width / 2;
+            const bottomY = p.y + p.height;
+            const stride = p.isGrounded ? Math.sin(p.walkDist * 0.11) * 7 : 5;
+            const coatFlutter = Math.abs(p.vx) > 25 ? -5 - Math.sin(worldTime * 18) * 2.5 : -1;
+
+            ctx.save();
+            ctx.translate(cx, bottomY);
+            ctx.scale(p.scaleX * (p.facingRight ? 1 : -1), p.scaleY);
+
+            // Soft ground shadow when near ground
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.28)';
+            ctx.beginPath();
+            ctx.ellipse(0, -1, 13, 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Shift backpack behind torso
+            ctx.fillStyle = '#1e3a5f';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.roundRect(-14, -33, 9, 17, 3);
+            ctx.fill();
+            ctx.stroke();
+
+            // Scrubs legs & running shoes
+            ctx.fillStyle = '#0f766e';
+            ctx.fillRect(-6 + stride * 0.6, -15, 5.5, 11);
+            ctx.fillRect(1 - stride * 0.6, -15, 5.5, 11);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(-7 + stride * 0.6, -5, 8, 5);
+            ctx.fillRect(0 - stride * 0.6, -5, 8, 5);
+
+            // Scrubs tunic
+            ctx.fillStyle = '#14b8a6';
+            ctx.beginPath();
+            ctx.roundRect(-9, -34, 18, 21, 5);
+            ctx.fill();
+
+            // Flowing white clinical coat
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ctx.moveTo(-9, -34);
+            ctx.lineTo(7, -34);
+            ctx.lineTo(8, -14);
+            ctx.lineTo(-9 + coatFlutter, -12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Stethoscope draped around collar
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, -31, 6, 0.15, Math.PI - 0.15);
+            ctx.stroke();
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.arc(5, -24, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hospital ID badge clipped to coat
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(2, -28, 4.5, 5.5);
+
+            // Head & expressive face
+            ctx.fillStyle = '#fed7aa';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ctx.arc(0, -41, 8.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Hair
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath();
+            ctx.arc(-1, -43.5, 8.2, Math.PI * 0.95, Math.PI * 2.05);
+            ctx.fill();
+
+            // Eye
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(3.5, -41.5, 1.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
         }
+
+        function renderParticlesAndFloatText() {
+            for (let i = 0; i < MAX_PARTICLES; i++) {
+                const pt = particlePool[i];
+                if (!pt.active) continue;
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            ctx.font = '700 13px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            for (const ft of floatTexts) {
+                const alpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.globalAlpha = alpha;
+                ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+                ctx.lineWidth = 3.5;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        // ============================================================
+        // RESIZE & MAIN 60FPS RAF LOOP
+        // ============================================================
+        function handleResize() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            canvas.width = Math.floor(viewW * dpr);
+            canvas.height = Math.floor(viewH * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            // Reposition ground smoothly on resize
+            if (stageLayout && player) {
+                const prevGround = stageLayout.groundY;
+                const nextGround = Math.max(320, Math.round(viewH - 76));
+                const dy = nextGround - prevGround;
+                if (dy !== 0) {
+                    stageLayout.groundY = nextGround;
+                    stageLayout.goal.y = nextGround;
+                    stageLayout.platforms.forEach((pl) => { pl.y += dy; });
+                    stageLayout.hazardsPits.forEach((pt) => { pt.y += dy; });
+                    stageLayout.pickups.forEach((pk) => { pk.y += dy; });
+                    stageLayout.enemies.forEach((en) => { en.y += dy; en.baseY += dy; });
+                    player.y += dy;
+                    player.lastSafeY += dy;
+                }
+            }
+        }
+        window.addEventListener('resize', handleResize);
+
+        let lastFrameTime = performance.now();
+        let needsStaticRender = true;
+        function frame(now) {
+            const rawDt = (now - lastFrameTime) / 1000;
+            lastFrameTime = now;
+            const dt = Math.min(Math.max(rawDt, 0), 0.05);
+
+            if (gameState === 'playing' || gameState === 'title') {
+                stepSimulation(dt);
+                renderScene();
+                needsStaticRender = true;
+            } else if (needsStaticRender) {
+                renderScene();
+                needsStaticRender = false;
+            }
+            requestAnimationFrame(frame);
+        }
+
+        // ============================================================
+        // KEYBOARD, POINTER & UI EVENT WIRING
+        // ============================================================
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('icon-sound-on').classList.toggle('hidden', isMuted);
+            document.getElementById('icon-sound-off').classList.toggle('hidden', !isMuted);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const code = e.code;
+
+            if (gameState === 'title') {
+                if (code === 'Enter' || code === 'Space') {
+                    e.preventDefault();
+                    startNewJourney(1);
+                }
+                return;
+            }
+
+            if (gameState === 'clear') {
+                if (code === 'Enter' || code === 'Space') {
+                    e.preventDefault();
+                    advanceFromClearModal();
+                }
+                return;
+            }
+
+            if (code === 'KeyP' || code === 'Escape') {
+                e.preventDefault();
+                if (gameState === 'playing') pauseGame();
+                else if (gameState === 'paused') resumeGame();
+                return;
+            }
+
+            if (code === 'KeyM') {
+                toggleMute();
+                return;
+            }
+
+            if (gameState !== 'playing') return;
+
+            if (code === 'ArrowLeft' || code === 'KeyA') held.left = true;
+            if (code === 'ArrowRight' || code === 'KeyD') held.right = true;
+            if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+                e.preventDefault();
+                if (!held.jump) {
+                    edges.jumpJustPressed = true;
+                }
+                held.jump = true;
+            }
+            if (code === 'KeyJ' || code === 'KeyZ' || code === 'KeyF') {
+                if (!e.repeat) edges.shoutJustPressed = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            const code = e.code;
+            if (code === 'ArrowLeft' || code === 'KeyA') held.left = false;
+            if (code === 'ArrowRight' || code === 'KeyD') held.right = false;
+            if (code === 'Space' || code === 'ArrowUp' || code === 'KeyW') {
+                if (held.jump) edges.jumpJustReleased = true;
+                held.jump = false;
+            }
+        });
+
+        // Release stuck keys cleanly on focus loss (without auto-pausing)
+        window.addEventListener('blur', clearAllInputs);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) clearAllInputs();
+        });
+
+        // Utility & modal buttons
+        document.getElementById('btn-start-game').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            startNewJourney(1);
+        });
+        document.getElementById('btn-sound').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            toggleMute();
+        });
+        document.getElementById('btn-pause').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            if (gameState === 'playing') pauseGame();
+            else if (gameState === 'paused') resumeGame();
+        });
+        document.getElementById('btn-resume').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            resumeGame();
+        });
+        document.getElementById('btn-restart-stage').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            pauseModalEl.classList.add('hidden');
+            lives = Math.max(lives, 2);
+            loadStage(currentStageIdx, currentDay);
+            setBodyState('playing');
+        });
+        document.getElementById('btn-back-title').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            returnToTitle();
+        });
+        document.getElementById('btn-next-stage').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            advanceFromClearModal();
+        });
+        document.getElementById('btn-retry-game').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            startNewJourney(currentDay);
+        });
+        document.getElementById('btn-gameover-title').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            returnToTitle();
+        });
+
+        // Pointer-unified touch buttons
+        function bindHoldButton(el, onDown, onUp) {
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                el.classList.add('is-pressed');
+                onDown();
+            });
+            const release = (e) => {
+                e.preventDefault();
+                el.classList.remove('is-pressed');
+                onUp();
+            };
+            el.addEventListener('pointerup', release);
+            el.addEventListener('pointercancel', release);
+            el.addEventListener('pointerleave', release);
+        }
+
+        bindHoldButton(
+            document.getElementById('touch-left'),
+            () => { held.left = true; },
+            () => { held.left = false; }
+        );
+        bindHoldButton(
+            document.getElementById('touch-right'),
+            () => { held.right = true; },
+            () => { held.right = false; }
+        );
+        bindHoldButton(
+            document.getElementById('touch-jump'),
+            () => {
+                if (!held.jump) edges.jumpJustPressed = true;
+                held.jump = true;
+            },
+            () => {
+                if (held.jump) edges.jumpJustReleased = true;
+                held.jump = false;
+            }
+        );
+        bindHoldButton(
+            document.getElementById('touch-shout'),
+            () => { edges.shoutJustPressed = true; },
+            () => {}
+        );
+
+        // ============================================================
+        // BOOTSTRAP (SUPPORTS ?autostart=1 FOR TESTABILITY)
+        // ============================================================
+        handleResize();
+        updateBestScore(bestScore);
+        loadStage(1, 1);
+
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('autostart') === '1') {
+            const reqStage = Number(params.get('stage') || '1');
+            const clampedStage = reqStage >= 1 && reqStage <= STAGES.length ? reqStage : 1;
+            startNewJourney(1, false);
+            if (clampedStage !== 1) {
+                loadStage(clampedStage, 1);
+            }
+        } else {
+            setBodyState('title');
+        }
+
+        requestAnimationFrame(frame);
     </script>
 </body>
 </html>

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    body {
+      overscroll-behavior-y: contain; 
+      touch-action: none; 
+    }
+    .swipe-left {
+      transform: translateX(-150%) rotate(-15deg);
+      opacity: 0;
+    }
+    .swipe-right {
+      transform: translateX(150%) rotate(15deg);
+      opacity: 0;
+    }
+    .flash-correct {
+      box-shadow: inset 0 0 50px rgba(52, 211, 153, 0.8);
+    }
+    .flash-incorrect {
+      box-shadow: inset 0 0 50px rgba(239, 68, 68, 0.8);
+    }
+    .card-transition {
+      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-white overflow-hidden selection:bg-cyan-500/30">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback } = React;
+
+    // --- ÍCONOS SVG ---
+    const Flame = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+    );
+    const Clock = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    );
+    const Zap = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    );
+    const ArrowLeft = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+    );
+    const ArrowRight = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+    );
+    const Trophy = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+    );
+    const RefreshCw = ({ className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    );
+
+    // --- BASE DE DATOS ---
+    const rawMriData = [
+      { id: 't1_brain_ax', name: 'T1 Cerebro Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/09/MRI-T1-axial-image-of-the-brain-e1694777562521-768x705.jpg' },
+      { id: 't1_cspine_sag', name: 'T1 Col Cervical Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-sagittal-image-of-the-cervical-spine-1024x687.jpg' },
+      { id: 't1_lspine_sag', name: 'T1 Col Lumbar Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-sagittal-image-of-the-lumbar-spine-768x628.jpg' },
+      { id: 't1_hips_cor', name: 'T1 Caderas Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/mri-hips-coronal-t1-image-2.jpg' },
+      { id: 't1_knee_sag', name: 'T1 Rodilla Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/09/T1-MRI-sasirral-image-of-knee-in-3T-scanner-e1694778440934-768x576.jpg' },
+      { id: 't1_shoulder_cor', name: 'T1 Hombro Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-coronal-image-of-the-shoulder-1024x709.jpg' },
+      { id: 't1_wrist_cor', name: 'T1 Muñeca Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/MRI-wrist-coronal-t1-image-2.jpg' },
+      { id: 't2_brain_ax', name: 'T2 Cerebro Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-axial-sequence-used-in-brain-imaging-e1693433516207-768x612.jpg' },
+      { id: 't2_cspine_sag', name: 'T2 Col Cervical Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-Sagittal-sequence-used-in-c-spine-imaging-e1693434046956-1024x710.jpg' },
+      { id: 't2_lspine_sag', name: 'T2 Col Lumbar Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-weighted-turbo-spin-echo-sagittal-image-of-spine-1024x598.jpg' },
+      { id: 't2_abd_cor', name: 'T2 Abdomen Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-weighted-turbo-spin-echo-coronal-image-of-the-abdomen-and-pelvis-e1693433794580-1024x720.jpg' },
+      { id: 't2_knee_ax', name: 'T2 Rodilla Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/t2-knee.jpg.webp' },
+      { id: 't1_pediatric_brain_ax', name: 'T1 Cerebro Pediátrico Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/mri-pediatric-brain-t1-axial-image-3.jpg' },
+      { id: 't1_brain_cor', name: 'T1 Cerebro Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-coronal-image-of-the-brain-1024x714.jpg' },
+      { id: 't1_orbits_cor', name: 'T1 Órbitas Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/mri-orbits-coronal-t1-image-2.jpg' },
+      { id: 't1_neck_ax', name: 'T1 Cuello Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/MRI-NECK-AXIAL-T1-TSE-IMAGE-5.jpg' },
+      { id: 't1_tspine_sag', name: 'T1 Col Torácica Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/09/T1-MRI-image-of-thoracic-spine-e1694778710907.jpg' },
+      { id: 't1_lspine_ax', name: 'T1 Col Lumbar Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-axial-image-of-the-lumbar-spine-1024x598.jpg' },
+      { id: 't1_pelvis_ax', name: 'T1 Pelvis Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-axial-image-of-the-pelvis-1024x598.jpg' },
+      { id: 't1_sij_cor', name: 'T1 Sacroilíacas Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-coronal-image-of-the-SIJ-1024x598.jpg' },
+      { id: 't1_ankle_sag', name: 'T1 Tobillo Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-sagittal-image-of-the-ankle-e1694778529166.jpg' },
+      { id: 't1_foot_cor', name: 'T1 Pie Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-coronal-image-of-the-foot.jpg' },
+      { id: 't1_shoulder_ax', name: 'T1 Hombro Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T1-weighted-turbo-spin-echo-axial-image-of-the-shoulder.jpg' },
+      { id: 't1_elbow_cor', name: 'T1 Codo Cor', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/mri-elbow-coronal-t1-image-2-400x400.jpg' },
+      { id: 't1_gyne_pelvis_ax_fs', name: 'T1 Pelvis Gine Ax FS', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/gyne-pelvis-ca-endometrium-axial-sfov-t1-fs-2.jpg' },
+      { id: 't1_cardiac_sa_fs', name: 'T1 Cardíaco Eje Corto FS', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/09/Cardiac-T1-FS-short-axis-view-image-e1694210990516.jpg' },
+      { id: 't2_brain_sag', name: 'T2 Cerebro Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-sagittal-sequence-used-in-brain-imaging-e1693433638214.jpg' },
+      { id: 't2_neck_ax', name: 'T2 Cuello Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/T2-AXIAL-NECK.jpg.webp' },
+      { id: 't2_chest_ax', name: 'T2 Tórax Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/MRI-chest-axial-t2-image-3.jpg.webp' },
+      { id: 't2_lspine_ax', name: 'T2 Col Lumbar Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-weighted-turbo-spin-echo-axial-image-of-l-spine-e1693433419793-1024x648.jpg' },
+      { id: 't2_pelvis_ax', name: 'T2 Pelvis Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/t2-4.jpg.webp' },
+      { id: 't2_abd_ax', name: 'T2 Abdomen Ax', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-weighted-turbo-spin-echo-axial-image-of-the-abdomen-e1693433245717-768x608.jpg' },
+      { id: 't2_gyne_pelvis_sag', name: 'T2 Pelvis Gine Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/gyne-pelvis-ca-endometrium-sag-image-2.jpg' },
+      { id: 't2_hip_sag', name: 'T2 Cadera Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-Sagittal-sequence-used-in-hip-imaging-1024x598.jpg' },
+      { id: 't2_arm_sag', name: 'T2 Brazo Sag', imageUrl: 'https://mrimaster.com/wp-content/uploads/2023/08/T2-Sagittal-sequence-used-in-arm-imaging-e1693432987951-768x677.jpg' },
+      { id: 't2_chest_ax_fs', name: 'T2 Tórax Ax FS', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/MRI-chest-axial-t2-fat-sat-image-3.jpg.webp' },
+      { id: 't2_pancreas_ax_fs', name: 'T2 Páncreas Ax FS', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/MRI-PANCREAS-T2-TSE-AXIAL-FAT-SAT-2.jpg.webp' },
+      { id: 't2_knee_sag_fs', name: 'T2 Rodilla Sag FS', imageUrl: 'https://mrimaster.com/wp-content/uploads/2022/11/t2-fs-knee.jpg' },
+    ];
+
+    const mriData = rawMriData.map(item => ({
+      ...item,
+      type: item.id.startsWith('t1') ? 'T1' : 'T2',
+      displayTitle: item.name.replace(/^(T1|T2)\s/i, '') 
+    }));
+
+    function RadiologicalSwipe() {
+      // --- ESTADOS ---
+      const [gameState, setGameState] = useState('menu'); 
+      const [currentCard, setCurrentCard] = useState(null);
+      const [score, setScore] = useState(0);
+      const [errors, setErrors] = useState(0);
+      const [streak, setStreak] = useState(0);
+      const [maxStreak, setMaxStreak] = useState(0);
+      const [timeLeft, setTimeLeft] = useState(60);
+      
+      const [swipeState, setSwipeState] = useState(''); 
+      const [feedback, setFeedback] = useState(null); 
+      
+      const [dragStart, setDragStart] = useState(null);
+      const [dragOffset, setDragOffset] = useState(0);
+      const isDragging = dragStart !== null;
+
+      // --- FUNCIONES CORE ---
+      const startGame = () => {
+        setScore(0);
+        setErrors(0);
+        setStreak(0);
+        setMaxStreak(0);
+        setTimeLeft(60);
+        pickNextCard();
+        setGameState('playing');
+      };
+
+      const pickNextCard = () => {
+        const randomIndex = Math.floor(Math.random() * mriData.length);
+        setCurrentCard(mriData[randomIndex]);
+        setSwipeState('');
+        setFeedback(null);
+        setDragOffset(0);
+      };
+
+      useEffect(() => {
+        let timer;
+        if (gameState === 'playing' && timeLeft > 0) {
+          timer = setInterval(() => {
+            setTimeLeft(prev => {
+              if (prev <= 1) {
+                setGameState('results');
+                return 0;
+              }
+              return prev - 1;
+            });
+          }, 1000);
+        }
+        return () => clearInterval(timer);
+      }, [gameState, timeLeft]);
+
+      // Usamos useCallback para que la referencia esté actualizada en el EventListener del teclado
+      const handleDecision = useCallback((decisionType) => {
+        if (swipeState !== '' || !currentCard) return; 
+        
+        const isCorrect = decisionType === currentCard.type;
+        const direction = decisionType === 'T1' ? 'left' : 'right';
+
+        setSwipeState(direction);
+        setFeedback(isCorrect ? 'correct' : 'incorrect');
+
+        if (isCorrect) {
+          setScore(s => s + 1);
+          setStreak(s => {
+            const newStreak = s + 1;
+            setMaxStreak(max => newStreak > max ? newStreak : max);
+            return newStreak;
+          });
+        } else {
+          setErrors(e => e + 1);
+          setStreak(0);
+        }
+
+        setTimeout(() => {
+          pickNextCard();
+        }, 400);
+      }, [currentCard, swipeState]);
+
+      // --- EVENT LISTENER DEL TECLADO ---
+      useEffect(() => {
+        const handleKeyDown = (e) => {
+          if (gameState !== 'playing' || swipeState !== '') return;
+          
+          if (e.key === 'ArrowLeft') {
+            handleDecision('T1');
+          } else if (e.key === 'ArrowRight') {
+            handleDecision('T2');
+          }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+      }, [gameState, swipeState, handleDecision]);
+
+      // --- MANEJO DE EVENTOS (DRAG/SWIPE) ---
+      const onDragStart = (clientX) => {
+        if (swipeState !== '') return;
+        setDragStart(clientX);
+      };
+      
+      const onDragMove = (clientX) => {
+        if (!isDragging) return;
+        const offset = clientX - dragStart;
+        setDragOffset(offset);
+      };
+
+      const onDragEnd = () => {
+        if (!isDragging) return;
+        setDragStart(null);
+        
+        if (dragOffset > 100) {
+          handleDecision('T2'); 
+        } else if (dragOffset < -100) {
+          handleDecision('T1'); 
+        } else {
+          setDragOffset(0);
+        }
+      };
+
+      const handleMouseDown = (e) => onDragStart(e.clientX);
+      const handleMouseMove = (e) => onDragMove(e.clientX);
+      const handleMouseUp = () => onDragEnd();
+      const handleMouseLeave = () => onDragEnd();
+
+      const handleTouchStart = (e) => onDragStart(e.touches[0].clientX);
+      const handleTouchMove = (e) => onDragMove(e.touches[0].clientX);
+      const handleTouchEnd = () => onDragEnd();
+
+      const getCardStyle = () => {
+        if (swipeState === 'left') return { transform: 'translateX(-150%) rotate(-15deg)', opacity: 0 };
+        if (swipeState === 'right') return { transform: 'translateX(150%) rotate(15deg)', opacity: 0 };
+        
+        if (isDragging) {
+          const rotation = dragOffset * 0.05;
+          return {
+            transform: `translateX(${dragOffset}px) rotate(${rotation}deg)`,
+            transition: 'none'
+          };
+        }
+        
+        return { transform: 'translateX(0) rotate(0)', opacity: 1 };
+      };
+
+      const getDragOverlayOpacity = (type) => {
+        if (!isDragging) return 0;
+        if (type === 'T1' && dragOffset < 0) return Math.min(Math.abs(dragOffset) / 100, 0.8);
+        if (type === 'T2' && dragOffset > 0) return Math.min(dragOffset / 100, 0.8);
+        return 0;
+      };
+
+      // --- PANTALLAS ---
+      if (gameState === 'menu') {
+        return (
+          <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-slate-900 to-slate-800">
+            <div className="w-full max-w-md bg-slate-800/80 backdrop-blur-md p-8 rounded-3xl border border-cyan-500/30 shadow-2xl text-center">
+              <Zap className="w-16 h-16 text-cyan-400 mx-auto mb-4 animate-pulse" />
+              <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-white mb-2">
+                TINDER RADIOLÓGICO
+              </h1>
+              <p className="text-slate-400 mb-8 text-sm">Decisiones rápidas. Afina tu ojo clínico.</p>
+
+              {/* Menú Simplificado: Solo T1 vs T2 */}
+              <div className="mb-8 bg-slate-900/60 py-4 px-6 rounded-2xl border border-cyan-500/20 inline-block shadow-inner">
+                <span className="text-cyan-200 text-xs font-bold uppercase tracking-widest block mb-1">Modo de Entrenamiento</span>
+                <p className="text-white font-black text-xl">Potenciación: T1 vs T2</p>
+              </div>
+
+              <div className="flex gap-4 mb-8 justify-center text-slate-300 text-sm font-semibold">
+                <div className="flex items-center gap-1 bg-slate-900 px-3 py-1 rounded-lg border border-slate-700">
+                  <ArrowLeft className="w-4 h-4 text-cyan-400"/> T1
+                </div>
+                <div className="flex items-center gap-1 bg-slate-900 px-3 py-1 rounded-lg border border-slate-700">
+                  T2 <ArrowRight className="w-4 h-4 text-fuchsia-400"/>
+                </div>
+              </div>
+
+              <button 
+                onClick={startGame}
+                className="w-full py-4 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl font-bold text-lg shadow-[0_0_20px_rgba(6,182,212,0.4)] transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              >
+                INICIAR TIMER (60s)
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (gameState === 'results') {
+        const accuracy = score + errors > 0 ? Math.round((score / (score + errors)) * 100) : 0;
+        return (
+          <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-gradient-to-b from-slate-900 to-slate-800">
+            <div className="w-full max-w-md bg-slate-800/80 backdrop-blur-md p-8 rounded-3xl border border-emerald-500/30 shadow-2xl text-center animate-in zoom-in duration-500">
+              <Trophy className="w-20 h-20 text-emerald-400 mx-auto mb-4 drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]" />
+              <h2 className="text-4xl font-black text-white mb-2">¡Tiempo!</h2>
+              <p className="text-emerald-200 mb-8 font-medium">Análisis de rendimiento</p>
+
+              <div className="grid grid-cols-2 gap-4 mb-8">
+                <div className="bg-slate-900 p-4 rounded-2xl border border-slate-700">
+                  <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Aciertos</p>
+                  <p className="text-3xl font-bold text-emerald-400">{score}</p>
+                </div>
+                <div className="bg-slate-900 p-4 rounded-2xl border border-slate-700">
+                  <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Errores</p>
+                  <p className="text-3xl font-bold text-red-400">{errors}</p>
+                </div>
+                <div className="bg-slate-900 p-4 rounded-2xl border border-slate-700">
+                  <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Precisión</p>
+                  <p className="text-3xl font-bold text-cyan-400">{accuracy}%</p>
+                </div>
+                <div className="bg-slate-900 p-4 rounded-2xl border border-slate-700">
+                  <p className="text-slate-400 text-xs uppercase tracking-wider mb-1">Racha Max</p>
+                  <p className="text-3xl font-bold text-amber-400">{maxStreak}</p>
+                </div>
+              </div>
+
+              <button 
+                onClick={() => setGameState('menu')}
+                className="flex items-center justify-center w-full gap-2 py-4 bg-slate-700 hover:bg-slate-600 text-white rounded-xl font-bold text-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
+              >
+                <RefreshCw className="w-5 h-5" /> Jugar de Nuevo
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      // --- GAMEPLAY SCREEN ---
+      return (
+        <div className={`min-h-screen flex flex-col transition-colors duration-300 ${feedback === 'correct' ? 'bg-emerald-900/40' : feedback === 'incorrect' ? 'bg-red-900/40' : 'bg-slate-900'}`}>
+          
+          <div className="flex justify-between items-center p-6 max-w-xl w-full mx-auto">
+            <div className="flex items-center gap-2 bg-slate-800 px-4 py-2 rounded-full border border-slate-700">
+              <Flame className={`w-5 h-5 ${streak >= 3 ? 'text-amber-500 animate-bounce' : 'text-slate-500'}`} />
+              <span className="font-bold text-white text-lg">{streak}</span>
+            </div>
+            
+            <div className={`flex items-center gap-2 px-5 py-2 rounded-full font-mono text-xl font-bold ${timeLeft <= 10 ? 'bg-red-500/20 text-red-400 animate-pulse border border-red-500/50' : 'bg-slate-800 text-cyan-400 border border-slate-700'}`}>
+              <Clock className="w-5 h-5" />
+              {timeLeft}s
+            </div>
+
+            <div className="flex flex-col items-end">
+              <span className="text-emerald-400 font-bold text-lg">{score}</span>
+              <span className="text-red-400 font-bold text-xs">-{errors}</span>
+            </div>
+          </div>
+
+          <div className="flex-1 relative flex items-center justify-center p-4 overflow-hidden">
+            {currentCard && (
+              <div 
+                className="absolute w-full max-w-sm aspect-[3/4] z-10 select-none touch-none"
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUp}
+                onMouseLeave={handleMouseLeave}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+              >
+                <div 
+                  className={`w-full h-full relative bg-black rounded-3xl overflow-hidden shadow-2xl border-4 ${feedback === 'correct' ? 'border-emerald-500' : feedback === 'incorrect' ? 'border-red-500' : 'border-slate-700'} ${isDragging ? '' : 'card-transition'}`}
+                  style={getCardStyle()}
+                >
+                  <div className="absolute inset-0 bg-cyan-500 flex items-center justify-center z-20 pointer-events-none" style={{ opacity: getDragOverlayOpacity('T1') }}>
+                    <span className="text-6xl font-black text-white transform -rotate-12 border-8 border-white p-4 rounded-xl">T1</span>
+                  </div>
+                  
+                  <div className="absolute inset-0 bg-fuchsia-500 flex items-center justify-center z-20 pointer-events-none" style={{ opacity: getDragOverlayOpacity('T2') }}>
+                    <span className="text-6xl font-black text-white transform rotate-12 border-8 border-white p-4 rounded-xl">T2</span>
+                  </div>
+
+                  <img 
+                    src={currentCard.imageUrl} 
+                    alt="MRI" 
+                    draggable="false"
+                    className="w-full h-full object-cover grayscale opacity-90 contrast-125 pointer-events-none" 
+                  />
+                  
+                  <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/80 to-transparent p-6 pt-12 text-center pointer-events-none">
+                    <h3 className="text-xl font-bold text-white tracking-wide">{currentCard.displayTitle}</h3>
+                    <p className="text-slate-400 text-sm mt-1">¿Qué potenciación es?</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            <div className="absolute w-full max-w-sm aspect-[3/4] bg-slate-800 rounded-3xl border-4 border-slate-700 scale-95 translate-y-4 opacity-50 z-0"></div>
+          </div>
+
+          <div className="p-8 max-w-md w-full mx-auto flex justify-between items-center gap-6 z-20">
+            <button 
+              onClick={() => handleDecision('T1')}
+              disabled={swipeState !== ''}
+              className="flex-1 py-5 rounded-2xl bg-slate-800 border-2 border-cyan-500/50 text-cyan-400 font-black text-2xl shadow-[0_4px_0_rgba(6,182,212,0.3)] active:shadow-[0_0px_0_rgba(6,182,212,0.3)] active:translate-y-1 transition-all disabled:opacity-50 flex flex-col items-center gap-1"
+            >
+              <ArrowLeft className="w-6 h-6" /> T1
+            </button>
+            
+            <button 
+              onClick={() => handleDecision('T2')}
+              disabled={swipeState !== ''}
+              className="flex-1 py-5 rounded-2xl bg-slate-800 border-2 border-fuchsia-500/50 text-fuchsia-400 font-black text-2xl shadow-[0_4px_0_rgba(217,70,239,0.3)] active:shadow-[0_0px_0_rgba(217,70,239,0.3)] active:translate-y-1 transition-all disabled:opacity-50 flex flex-col items-center gap-1"
+            >
+              <ArrowRight className="w-6 h-6" /> T2
+            </button>
+          </div>
+          
+          <div className="text-center pb-4 text-slate-500 text-xs font-medium uppercase tracking-widest hidden sm:block">
+            Usa las flechas del teclado (← →) o desliza la tarjeta
+          </div>
+
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<RadiologicalSwipe />);
+  </script>
+</body>
+</html>

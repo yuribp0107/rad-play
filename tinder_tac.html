@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tinder de TAC | Rad-Play</title>
+  <meta name="description" content="Entrenamiento contrarreloj de 60 segundos de Tomografía Computarizada: Ventanas WW/WL en placas HD, planos MPR/3D y fases de contraste yodado." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: contain;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #050a10;
+      color: #f1f5f9;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage-bg {
+      background-color: #050a10;
+      background-image:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(45, 212, 191, 0.11), transparent 70%),
+        radial-gradient(ellipse 55% 45% at 85% 90%, rgba(245, 158, 11, 0.08), transparent 65%);
+    }
+    .card-spring {
+      transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.32s ease-out;
+    }
+    .card-enter {
+      animation: cardEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes cardEnter {
+      from { opacity: 0.45; transform: scale(0.95) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .vignette-layer {
+      pointer-events: none;
+      transition: opacity 0.2s ease-out;
+    }
+    .vignette-correct {
+      box-shadow: inset 0 0 90px rgba(16, 185, 129, 0.45);
+    }
+    .vignette-incorrect {
+      box-shadow: inset 0 0 90px rgba(239, 68, 68, 0.48);
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid #2dd4bf;
+      outline-offset: 2px;
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop {
+      animation: modalPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .hero-deck-card {
+      transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: transform;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card-spring, .hero-deck-card, .vignette-layer { transition-duration: 0.01ms; }
+      .card-enter, .modal-pop { animation: none; }
+    }
+  </style>
+</head>
+<body data-state="title" class="stage-bg text-slate-100 h-full overflow-x-hidden select-none">
+
+  <div id="vignette-overlay" class="vignette-layer fixed inset-0 z-40 opacity-0" aria-hidden="true"></div>
+
+  <!-- ==================== SCREEN 1: TITLE / MENU ==================== -->
+  <main id="screen-title" class="min-h-screen flex flex-col justify-between px-4 sm:px-8 py-5 max-w-5xl mx-auto">
+    <div class="flex items-center justify-between gap-4">
+      <a
+        href="index.html"
+        class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-200 hover:text-teal-300 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+        title="Volver al Hub de Rad-Play"
+      >
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Volver al Hub</span>
+      </a>
+
+      <button
+        id="btn-mute-title"
+        type="button"
+        class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-teal-300 transition-colors cursor-pointer"
+        aria-label="Activar o silenciar sonido"
+        title="Sonido (M)"
+      >
+        <svg class="icon-audio-on w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg class="icon-audio-off w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="22" x2="16" y1="9" y2="15" />
+          <line x1="16" x2="22" y1="9" y2="15" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="my-auto py-6 sm:py-8 grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <!-- Left Column -->
+      <div class="md:col-span-7 flex flex-col items-center md:items-start text-center md:text-left">
+        <!-- Custom SVG CT Gantry Crest -->
+        <svg class="w-16 h-16 mb-5" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="4" y="4" width="56" height="56" rx="16" fill="#09151d" stroke="#1e293b" stroke-width="2" />
+          <circle cx="32" cy="32" r="20" stroke="#2dd4bf" stroke-width="3.5" opacity="0.9" />
+          <circle cx="32" cy="32" r="11" stroke="#5eead4" stroke-width="1.5" stroke-dasharray="3 3" />
+          <circle cx="32" cy="32" r="4" fill="#2dd4bf" />
+          <path d="M14 50 L22 44 M50 50 L42 44" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+        </svg>
+
+        <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight text-white leading-[1.08] mb-3" style="text-wrap: balance;">
+          Tinder de TAC
+        </h1>
+        <p class="text-slate-300 text-base sm:text-lg max-w-md leading-relaxed mb-6">
+          Decisiones rápidas en 60 segundos: domina ventanas Hounsfield (WW/WL), reconstrucciones MPR/3D y fases del bolo de contraste.
+        </p>
+
+        <!-- Mode Selector & Rules Card -->
+        <div class="w-full max-w-md bg-[#0c141f] border border-slate-800 rounded-2xl p-5 mb-6 text-left">
+          <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-800/80">
+            <span class="text-xs font-semibold text-slate-400">Modo de entrenamiento</span>
+            <span id="title-deck-count" class="text-xs font-mono-num text-teal-300 font-semibold">18 estudios · 72 tarjetas</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-950 border border-slate-800 rounded-xl mb-4" role="tablist" aria-label="Modo de juego tomográfico">
+            <button type="button" role="tab" data-mode="verify" aria-selected="true" class="mode-tab px-2.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer bg-teal-400 text-slate-950 whitespace-nowrap">
+              Todo TAC
+            </button>
+            <button type="button" role="tab" data-mode="windows" aria-selected="false" class="mode-tab px-2.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">
+              Ventanas HD
+            </button>
+            <button type="button" role="tab" data-mode="contrast" aria-selected="false" class="mode-tab px-2.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">
+              Fases EV
+            </button>
+          </div>
+
+          <p id="title-mode-desc" class="text-sm font-semibold text-white mb-4">Ventanas HD, Planos MPR y Fases EV</p>
+
+          <div class="grid grid-cols-2 gap-3 text-sm font-semibold">
+            <div id="title-cue-left" class="flex items-center gap-2 bg-slate-950/90 border border-rose-500/35 rounded-xl px-3 py-2.5 text-rose-300">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 19-7-7 7-7" /><path d="M19 12H5" />
+              </svg>
+              <span id="title-cue-left-text" class="truncate">No coincide</span>
+            </div>
+            <div id="title-cue-right" class="flex items-center justify-end gap-2 bg-slate-950/90 border border-teal-500/35 rounded-xl px-3 py-2.5 text-teal-300">
+              <span id="title-cue-right-text" class="truncate">Sí coincide</span>
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="w-full max-w-md flex flex-col gap-3">
+          <button
+            id="btn-start"
+            data-start="true"
+            type="button"
+            class="w-full py-4 px-6 bg-teal-400 hover:bg-teal-300 active:translate-y-0.5 text-slate-950 rounded-xl font-extrabold text-base sm:text-lg tracking-wide transition-all cursor-pointer shadow-lg shadow-teal-950/60"
+          >
+            Iniciar Timer (60s)
+          </button>
+
+          <p id="title-best-record" class="text-xs sm:text-sm font-mono-num text-slate-400 text-center md:text-left min-h-[1.25rem]">
+            Sin récord local aún · Pulsa Enter o haz clic para comenzar
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Column: 3-Card CT Showcase Fan -->
+      <div class="md:col-span-5 hidden md:flex items-center justify-center relative py-6" id="hero-deck-stage">
+        <div class="absolute w-60 aspect-[3/4] rounded-3xl bg-[#0c141f] border border-rose-500/40 -rotate-12 -translate-x-16 translate-y-3 opacity-90 pointer-events-none flex items-start justify-start px-3 py-3.5 shadow-xl" id="hero-peek-left-box">
+          <span id="hero-peek-left" class="font-mono-num text-xs font-extrabold tracking-tight text-rose-300">← FALSO</span>
+        </div>
+        <div class="absolute w-60 aspect-[3/4] rounded-3xl bg-[#0c141f] border border-teal-500/40 rotate-12 translate-x-16 translate-y-3 opacity-90 pointer-events-none flex items-start justify-end px-3 py-3.5 shadow-xl" id="hero-peek-right-box">
+          <span id="hero-peek-right" class="font-mono-num text-xs font-extrabold tracking-tight text-teal-300">MATCH →</span>
+        </div>
+        <div id="hero-deck-card" class="hero-deck-card relative w-[272px] aspect-[3/4] rounded-3xl overflow-hidden bg-black border-2 border-slate-700 shadow-2xl">
+          <img
+            src="/src/assets/images/ct_ventana_pulmonar_1797551591903.jpg"
+            alt="Corte tomográfico en Ventana Pulmonar"
+            draggable="false"
+            class="w-full h-full object-contain bg-black grayscale contrast-115 pb-16"
+          />
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/90 to-transparent p-5 pt-12">
+            <p class="text-xs font-mono-num text-teal-300 mb-0.5">Corte TC HD de ejemplo</p>
+            <h2 class="text-lg font-bold text-white">Ventana Pulmonar</h2>
+            <p class="text-xs text-slate-300 mt-0.5">WW 1500 · WL -600 UH</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="text-center text-xs text-slate-400 font-medium py-2">
+      ← / A : Izquierda &nbsp;·&nbsp; → / D : Derecha &nbsp;·&nbsp; Desliza el corte &nbsp;·&nbsp; P / Esc : Pausa &nbsp;·&nbsp; M : Sonido
+    </footer>
+  </main>
+
+  <!-- ==================== SCREEN 2: ACTIVE GAMEPLAY ==================== -->
+  <section id="screen-playing" class="hidden h-[100dvh] flex flex-col justify-between overflow-hidden px-3 sm:px-6 py-3 sm:py-4 max-w-2xl mx-auto">
+    <header class="w-full flex items-center justify-between gap-2 sm:gap-4 bg-[#0c141f]/95 border border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 shrink-0 z-20">
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <a
+          href="index.html"
+          tabindex="-1"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-teal-300 transition-colors shrink-0"
+          aria-label="Volver al Hub de Rad-Play"
+          title="Volver al Hub"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </a>
+
+        <div class="flex items-center gap-1.5" aria-label="Racha actual">
+          <svg id="hud-streak-icon" class="w-5 h-5 text-slate-500 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+          </svg>
+          <div class="leading-none">
+            <span class="block text-[10px] font-semibold text-slate-400">Racha</span>
+            <span id="hud-streak" class="font-mono-num font-bold text-base sm:text-lg text-white">0</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="hud-timer-box" class="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-teal-300 transition-colors">
+        <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+        </svg>
+        <span id="hud-timer" class="font-mono-num text-xl sm:text-2xl font-bold tracking-tight">60s</span>
+        <span id="hud-timer-urgent-label" class="hidden text-[11px] font-bold text-red-300 whitespace-nowrap">¡Rápido!</span>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="text-right leading-tight pr-1">
+          <div class="font-mono-num text-base sm:text-lg font-bold text-emerald-400" id="hud-score" aria-label="Aciertos">0</div>
+          <div class="font-mono-num text-xs font-semibold text-red-400" id="hud-errors" aria-label="Errores">-0</div>
+        </div>
+
+        <button
+          id="btn-mute-play"
+          type="button"
+          tabindex="-1"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-teal-300 transition-colors cursor-pointer"
+          aria-label="Activar o silenciar sonido"
+          title="Sonido (M)"
+        >
+          <svg class="icon-audio-on w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          </svg>
+          <svg class="icon-audio-off w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="22" x2="16" y1="9" y2="15" />
+            <line x1="16" x2="22" y1="9" y2="15" />
+          </svg>
+        </button>
+
+        <button
+          id="btn-pause"
+          type="button"
+          tabindex="-1"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-slate-300 hover:text-white transition-colors cursor-pointer"
+          aria-label="Pausar partida"
+          title="Pausa (P)"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Card Arena -->
+    <div class="flex-1 min-h-0 relative flex flex-col items-center justify-center py-3 sm:py-4">
+      <div class="relative w-full max-w-[330px] sm:max-w-[360px] aspect-[3/4] max-h-[54vh] sm:max-h-[470px] flex items-center justify-center">
+        <div class="absolute inset-0 bg-[#0c141f] rounded-3xl border-2 border-slate-800 scale-95 translate-y-3 opacity-60 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+          <div class="w-full h-full flex items-center justify-center">
+            <span class="font-mono-num text-xs text-slate-600 font-semibold">Siguiente corte TC</span>
+          </div>
+        </div>
+
+        <div
+          id="active-card-wrapper"
+          data-testid="ct-card"
+          class="absolute inset-0 z-10 select-none touch-none cursor-grab active:cursor-grabbing"
+        >
+          <div id="active-card" class="w-full h-full relative bg-black rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700 card-spring">
+            <div id="overlay-left" class="absolute inset-0 bg-rose-600/85 flex items-center justify-center z-20 pointer-events-none" style="opacity: 0;" aria-hidden="true">
+              <span id="stamp-left" class="text-4xl sm:text-5xl font-black text-white -rotate-12 border-8 border-white px-4 py-2 rounded-2xl tracking-wider">FALSO</span>
+            </div>
+
+            <div id="overlay-right" class="absolute inset-0 bg-teal-600/85 flex items-center justify-center z-20 pointer-events-none" style="opacity: 0;" aria-hidden="true">
+              <span id="stamp-right" class="text-4xl sm:text-5xl font-black text-white rotate-12 border-8 border-white px-4 py-2 rounded-2xl tracking-wider">MATCH</span>
+            </div>
+
+            <div id="card-media-slot" class="w-full h-full bg-black relative flex items-center justify-center pb-24 p-2"></div>
+
+            <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black via-black/90 to-transparent px-5 pb-5 pt-14 text-center pointer-events-none z-10">
+              <h2 id="card-title" class="text-lg sm:text-xl font-bold text-white tracking-tight leading-snug">Cargando corte...</h2>
+              <p id="card-subtitle" class="text-slate-300 text-xs sm:text-sm mt-1 leading-snug"></p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="h-8 mt-3 flex items-center justify-center" aria-live="polite">
+        <p id="feedback-label" class="text-sm font-bold tracking-wide opacity-0 transition-opacity duration-150"></p>
+      </div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="w-full max-w-md mx-auto shrink-0 pb-1 sm:pb-2 z-20">
+      <div class="grid grid-cols-2 gap-4 sm:gap-5">
+        <button
+          id="btn-left"
+          type="button"
+          class="min-h-[64px] sm:min-h-[72px] py-3.5 px-4 rounded-2xl bg-[#0c141f] hover:bg-slate-800/90 border-2 border-rose-500/60 hover:border-rose-400 text-rose-300 font-extrabold text-lg sm:text-xl shadow-[0_4px_0_rgba(244,63,94,0.28)] active:shadow-none active:translate-y-1 transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+        >
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 19-7-7 7-7" /><path d="M19 12H5" />
+          </svg>
+          <span id="btn-left-label">FALSO</span>
+        </button>
+
+        <button
+          id="btn-right"
+          type="button"
+          class="min-h-[64px] sm:min-h-[72px] py-3.5 px-4 rounded-2xl bg-[#0c141f] hover:bg-slate-800/90 border-2 border-teal-500/60 hover:border-teal-400 text-teal-300 font-extrabold text-lg sm:text-xl shadow-[0_4px_0_rgba(45,212,191,0.28)] active:shadow-none active:translate-y-1 transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+        >
+          <span id="btn-right-label">MATCH</span>
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+
+      <p class="text-center pt-2.5 text-slate-400 text-xs font-medium hidden sm:block">
+        Flechas del teclado (← / →) o desliza el corte TC
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: PAUSE ==================== -->
+  <div id="modal-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" class="hidden fixed inset-0 z-50 bg-[#040810]/88 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-[#0c141f] border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl text-center modal-pop">
+      <h2 id="pause-title" class="text-2xl font-extrabold text-white mb-1">Juego en Pausa</h2>
+      <p class="text-sm text-slate-400 mb-5">El temporizador está detenido</p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-6 bg-slate-950/90 border border-slate-800 rounded-2xl p-3.5">
+        <div>
+          <span class="block text-[11px] text-slate-400">Tiempo</span>
+          <span id="pause-stat-time" class="font-mono-num text-lg font-bold text-teal-300">60s</span>
+        </div>
+        <div>
+          <span class="block text-[11px] text-slate-400">Aciertos</span>
+          <span id="pause-stat-score" class="font-mono-num text-lg font-bold text-emerald-400">0</span>
+        </div>
+        <div>
+          <span class="block text-[11px] text-slate-400">Racha</span>
+          <span id="pause-stat-streak" class="font-mono-num text-lg font-bold text-amber-400">0</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-resume" type="button" class="w-full py-3.5 px-5 bg-teal-400 hover:bg-teal-300 text-slate-950 font-extrabold text-sm sm:text-base rounded-xl transition-colors cursor-pointer">
+          Continuar
+        </button>
+        <button id="btn-pause-restart" type="button" class="w-full py-3 px-5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer">
+          Reiniciar Partida (60s)
+        </button>
+        <button id="btn-pause-menu" type="button" class="w-full py-2.5 px-5 bg-transparent hover:bg-slate-800/60 text-slate-300 hover:text-white font-semibold text-sm rounded-xl transition-colors cursor-pointer">
+          Menú Principal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 3: RESULTS ==================== -->
+  <section id="screen-results" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-lg bg-[#0c141f] border border-slate-700/90 rounded-3xl p-6 sm:p-8 shadow-2xl text-center modal-pop">
+      <svg class="w-16 h-16 text-emerald-400 mx-auto mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+        <path d="M4 22h16" />
+        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+      </svg>
+
+      <h2 class="text-3xl sm:text-4xl font-extrabold text-white mb-1">¡Tiempo!</h2>
+      <p id="results-rank" class="text-teal-300 font-semibold text-sm sm:text-base mb-1">Análisis de rendimiento</p>
+      <p id="results-new-record" class="hidden text-xs font-mono-num text-amber-300 font-bold mb-5">
+        ★ Nuevo récord personal en este modo
+      </p>
+
+      <div class="grid grid-cols-2 gap-3 sm:gap-4 my-6">
+        <div class="bg-slate-950/90 p-4 rounded-2xl border border-slate-800">
+          <p class="text-slate-400 text-xs font-semibold mb-1">Aciertos</p>
+          <p id="res-score" class="font-mono-num text-3xl font-bold text-emerald-400">0</p>
+        </div>
+        <div class="bg-slate-950/90 p-4 rounded-2xl border border-slate-800">
+          <p class="text-slate-400 text-xs font-semibold mb-1">Errores</p>
+          <p id="res-errors" class="font-mono-num text-3xl font-bold text-red-400">0</p>
+        </div>
+        <div class="bg-slate-950/90 p-4 rounded-2xl border border-slate-800">
+          <p class="text-slate-400 text-xs font-semibold mb-1">Precisión</p>
+          <p id="res-accuracy" class="font-mono-num text-3xl font-bold text-teal-400">0%</p>
+        </div>
+        <div class="bg-slate-950/90 p-4 rounded-2xl border border-slate-800">
+          <p class="text-slate-400 text-xs font-semibold mb-1">Racha Máx</p>
+          <p id="res-max-streak" class="font-mono-num text-3xl font-bold text-amber-400">0</p>
+        </div>
+      </div>
+
+      <div id="missed-review-section" class="hidden text-left mb-6 bg-slate-950/75 border border-slate-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-bold text-slate-300">Repaso de errores</h3>
+          <span id="missed-review-count" class="text-xs font-mono-num text-slate-400">0 casos</span>
+        </div>
+        <ul id="missed-review-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs"></ul>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="btn-play-again" data-start="true" type="button" class="flex-1 inline-flex items-center justify-center gap-2 py-3.5 px-5 bg-teal-400 hover:bg-teal-300 text-slate-950 rounded-xl font-extrabold text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" />
+          </svg>
+          <span>Jugar de Nuevo</span>
+        </button>
+
+        <button id="btn-results-menu" type="button" class="py-3.5 px-5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl font-bold text-sm transition-colors cursor-pointer whitespace-nowrap">
+          Menú
+        </button>
+
+        <a href="index.html" class="inline-flex items-center justify-center py-3.5 px-4 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white rounded-xl font-semibold text-sm transition-colors whitespace-nowrap">
+          Hub
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <script type="module">
+    import {
+      CT_MODES,
+      GAME_DURATION_SECONDS,
+      SWIPE_THRESHOLD_PX,
+      buildCtDeck,
+      createRunState,
+      getCurrentCard,
+      getUpcomingCards,
+      evaluateDecision,
+      tickTimer,
+      evaluateDragRelease,
+      getDragOverlayOpacity,
+      computeResults,
+      isNewBestRecord,
+    } from './src/tinder_tac_logic.js';
+    import { getCtCardSvgMarkup } from './src/ct_visuals_svg.js';
+
+    const STORAGE_KEY = 'radplay_tinder_tac_best_v1';
+    const SWIPE_ANIMATION_MS = 340;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const parsedDuration = Number(urlParams.get('duration'));
+    const configuredDuration =
+      Number.isFinite(parsedDuration) && parsedDuration >= 3 && parsedDuration <= 300
+        ? Math.floor(parsedDuration)
+        : GAME_DURATION_SECONDS;
+
+    const requestedMode = urlParams.get('mode');
+    let selectedMode = CT_MODES[requestedMode] ? requestedMode : 'verify';
+
+    const dom = {
+      vignette: document.getElementById('vignette-overlay'),
+      screenTitle: document.getElementById('screen-title'),
+      screenPlaying: document.getElementById('screen-playing'),
+      screenResults: document.getElementById('screen-results'),
+      modalPause: document.getElementById('modal-pause'),
+
+      modeTabs: document.querySelectorAll('.mode-tab'),
+      titleDeckCount: document.getElementById('title-deck-count'),
+      titleModeDesc: document.getElementById('title-mode-desc'),
+      titleCueLeft: document.getElementById('title-cue-left'),
+      titleCueLeftText: document.getElementById('title-cue-left-text'),
+      titleCueRight: document.getElementById('title-cue-right'),
+      titleCueRightText: document.getElementById('title-cue-right-text'),
+      heroPeekLeftBox: document.getElementById('hero-peek-left-box'),
+      heroPeekLeft: document.getElementById('hero-peek-left'),
+      heroPeekRightBox: document.getElementById('hero-peek-right-box'),
+      heroPeekRight: document.getElementById('hero-peek-right'),
+      heroDeckStage: document.getElementById('hero-deck-stage'),
+      heroDeckCard: document.getElementById('hero-deck-card'),
+      titleBestRecord: document.getElementById('title-best-record'),
+      btnStart: document.getElementById('btn-start'),
+
+      hudStreakIcon: document.getElementById('hud-streak-icon'),
+      hudStreak: document.getElementById('hud-streak'),
+      hudTimerBox: document.getElementById('hud-timer-box'),
+      hudTimer: document.getElementById('hud-timer'),
+      hudTimerUrgentLabel: document.getElementById('hud-timer-urgent-label'),
+      hudScore: document.getElementById('hud-score'),
+      hudErrors: document.getElementById('hud-errors'),
+
+      activeCardWrapper: document.getElementById('active-card-wrapper'),
+      activeCard: document.getElementById('active-card'),
+      overlayLeft: document.getElementById('overlay-left'),
+      overlayRight: document.getElementById('overlay-right'),
+      stampLeft: document.getElementById('stamp-left'),
+      stampRight: document.getElementById('stamp-right'),
+      cardMediaSlot: document.getElementById('card-media-slot'),
+      cardTitle: document.getElementById('card-title'),
+      cardSubtitle: document.getElementById('card-subtitle'),
+      feedbackLabel: document.getElementById('feedback-label'),
+
+      btnLeft: document.getElementById('btn-left'),
+      btnRight: document.getElementById('btn-right'),
+      btnLeftLabel: document.getElementById('btn-left-label'),
+      btnRightLabel: document.getElementById('btn-right-label'),
+      btnPause: document.getElementById('btn-pause'),
+      btnResume: document.getElementById('btn-resume'),
+      btnPauseRestart: document.getElementById('btn-pause-restart'),
+      btnPauseMenu: document.getElementById('btn-pause-menu'),
+      pauseStatTime: document.getElementById('pause-stat-time'),
+      pauseStatScore: document.getElementById('pause-stat-score'),
+      pauseStatStreak: document.getElementById('pause-stat-streak'),
+
+      resultsRank: document.getElementById('results-rank'),
+      resultsNewRecord: document.getElementById('results-new-record'),
+      resScore: document.getElementById('res-score'),
+      resErrors: document.getElementById('res-errors'),
+      resAccuracy: document.getElementById('res-accuracy'),
+      resMaxStreak: document.getElementById('res-max-streak'),
+      missedReviewSection: document.getElementById('missed-review-section'),
+      missedReviewCount: document.getElementById('missed-review-count'),
+      missedReviewList: document.getElementById('missed-review-list'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+      btnResultsMenu: document.getElementById('btn-results-menu'),
+      muteButtons: [
+        document.getElementById('btn-mute-title'),
+        document.getElementById('btn-mute-play'),
+      ],
+    };
+
+    let runState = null;
+    let currentPhase = 'title';
+    let swipeLocked = false;
+    let timerIntervalId = null;
+    let swipeTimeoutId = null;
+    let feedbackFadeId = null;
+    let audioEnabled = true;
+    let audioCtx = null;
+    let renderCounter = 0;
+    const preloadedUrls = new Set();
+
+    let activePointerId = null;
+    let dragStartX = 0;
+    let dragOffsetX = 0;
+
+    function playTone(freq, duration, type = 'sine', gainVal = 0.06, delay = 0) {
+      if (!audioEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const start = audioCtx.currentTime + delay;
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(gainVal, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      } catch (_err) {}
+    }
+
+    function playSound(kind) {
+      if (kind === 'correct') {
+        playTone(587.33, 0.09, 'triangle', 0.065, 0);
+        playTone(880, 0.14, 'triangle', 0.065, 0.065);
+      } else if (kind === 'incorrect') {
+        playTone(220, 0.14, 'sawtooth', 0.04, 0);
+        playTone(175, 0.18, 'sawtooth', 0.04, 0.08);
+      } else if (kind === 'tick') {
+        playTone(720, 0.045, 'sine', 0.03, 0);
+      } else if (kind === 'finish') {
+        playTone(523.25, 0.12, 'triangle', 0.07, 0);
+        playTone(659.25, 0.12, 'triangle', 0.07, 0.1);
+        playTone(783.99, 0.14, 'triangle', 0.07, 0.2);
+        playTone(1046.5, 0.28, 'triangle', 0.075, 0.31);
+      } else if (kind === 'start') {
+        playTone(440, 0.08, 'triangle', 0.05, 0);
+        playTone(660, 0.11, 'triangle', 0.055, 0.06);
+      }
+    }
+
+    function syncMuteIcons() {
+      document.querySelectorAll('.icon-audio-on').forEach((el) => el.classList.toggle('hidden', !audioEnabled));
+      document.querySelectorAll('.icon-audio-off').forEach((el) => el.classList.toggle('hidden', audioEnabled));
+    }
+
+    function toggleMute() {
+      audioEnabled = !audioEnabled;
+      syncMuteIcons();
+      if (audioEnabled) playTone(520, 0.06, 'sine', 0.04);
+    }
+
+    function loadRecords() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch (_err) {
+        return {};
+      }
+    }
+
+    function saveBestRecord(modeId, results) {
+      const records = loadRecords();
+      if (isNewBestRecord(records[modeId], results)) {
+        records[modeId] = {
+          score: results.score,
+          accuracy: results.accuracy,
+          maxStreak: results.maxStreak,
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        } catch (_err) {}
+        return true;
+      }
+      return false;
+    }
+
+    function applyModeStyling(modeId) {
+      const cfg = CT_MODES[modeId];
+      const deckSize = buildCtDeck(modeId).length;
+      const baseLabel = modeId === 'verify' ? '18 estudios' : modeId === 'windows' ? '6 placas HD' : '6 fases EV';
+      dom.titleDeckCount.textContent = `${baseLabel} · ${deckSize} tarjetas`;
+      dom.titleModeDesc.textContent = cfg.shortDesc;
+      dom.titleCueLeftText.textContent = cfg.leftChoice.fullLabel;
+      dom.titleCueRightText.textContent = cfg.rightChoice.fullLabel;
+      dom.heroPeekLeft.textContent = `← ${cfg.leftChoice.stamp}`;
+      dom.heroPeekRight.textContent = `${cfg.rightChoice.stamp} →`;
+      dom.stampLeft.textContent = cfg.leftChoice.stamp;
+      dom.stampRight.textContent = cfg.rightChoice.stamp;
+      dom.btnLeftLabel.textContent = cfg.leftChoice.shortLabel;
+      dom.btnRightLabel.textContent = cfg.rightChoice.shortLabel;
+      dom.btnLeft.setAttribute('aria-label', `Izquierda: ${cfg.leftChoice.fullLabel}`);
+      dom.btnRight.setAttribute('aria-label', `Derecha: ${cfg.rightChoice.fullLabel}`);
+
+      const isContrast = modeId === 'contrast';
+      dom.overlayLeft.className = `absolute inset-0 ${isContrast ? 'bg-amber-600/85' : 'bg-rose-600/85'} flex items-center justify-center z-20 pointer-events-none`;
+      dom.overlayRight.className = 'absolute inset-0 bg-teal-600/85 flex items-center justify-center z-20 pointer-events-none';
+
+      dom.btnLeft.className = isContrast
+        ? 'min-h-[64px] sm:min-h-[72px] py-3.5 px-4 rounded-2xl bg-[#0c141f] hover:bg-slate-800/90 border-2 border-amber-500/60 hover:border-amber-400 text-amber-300 font-extrabold text-lg sm:text-xl shadow-[0_4px_0_rgba(245,158,11,0.28)] active:shadow-none active:translate-y-1 transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap'
+        : 'min-h-[64px] sm:min-h-[72px] py-3.5 px-4 rounded-2xl bg-[#0c141f] hover:bg-slate-800/90 border-2 border-rose-500/60 hover:border-rose-400 text-rose-300 font-extrabold text-lg sm:text-xl shadow-[0_4px_0_rgba(244,63,94,0.28)] active:shadow-none active:translate-y-1 transition-all disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap';
+
+      dom.titleCueLeft.className = isContrast
+        ? 'flex items-center gap-2 bg-slate-950/90 border border-amber-500/35 rounded-xl px-3 py-2.5 text-amber-300'
+        : 'flex items-center gap-2 bg-slate-950/90 border border-rose-500/35 rounded-xl px-3 py-2.5 text-rose-300';
+
+      dom.heroPeekLeftBox.className = `absolute w-60 aspect-[3/4] rounded-3xl bg-[#0c141f] border ${isContrast ? 'border-amber-500/40' : 'border-rose-500/40'} -rotate-12 -translate-x-16 translate-y-3 opacity-90 pointer-events-none flex items-start justify-start px-3 py-3.5 shadow-xl`;
+      dom.heroPeekLeft.className = `font-mono-num text-xs font-extrabold tracking-tight ${isContrast ? 'text-amber-300' : 'text-rose-300'}`;
+      dom.heroPeekRightBox.className = 'absolute w-60 aspect-[3/4] rounded-3xl bg-[#0c141f] border border-teal-500/40 rotate-12 translate-x-16 translate-y-3 opacity-90 pointer-events-none flex items-start justify-end px-3 py-3.5 shadow-xl';
+      dom.heroPeekRight.className = 'font-mono-num text-xs font-extrabold tracking-tight text-teal-300';
+
+      dom.modeTabs.forEach((tab) => {
+        const active = tab.dataset.mode === modeId;
+        tab.setAttribute('aria-selected', String(active));
+        tab.className = active
+          ? 'mode-tab px-2.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer bg-teal-400 text-slate-950 whitespace-nowrap'
+          : 'mode-tab px-2.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer text-slate-400 hover:text-white whitespace-nowrap';
+      });
+
+      const best = loadRecords()[modeId];
+      if (best && best.score > 0) {
+        dom.titleBestRecord.textContent = `Récord (${cfg.name}): ${best.score} aciertos · ${best.accuracy}% precisión · racha ${best.maxStreak}`;
+      } else {
+        dom.titleBestRecord.textContent = 'Sin récord local aún · Pulsa Enter o haz clic para comenzar';
+      }
+    }
+
+    function clearAllTimers() {
+      if (timerIntervalId !== null) { clearInterval(timerIntervalId); timerIntervalId = null; }
+      if (swipeTimeoutId !== null) { clearTimeout(swipeTimeoutId); swipeTimeoutId = null; }
+      if (feedbackFadeId !== null) { clearTimeout(feedbackFadeId); feedbackFadeId = null; }
+    }
+
+    function setPhase(nextPhase) {
+      currentPhase = nextPhase;
+      document.body.dataset.state = nextPhase;
+      dom.screenTitle.classList.toggle('hidden', nextPhase !== 'title');
+      dom.screenPlaying.classList.toggle('hidden', nextPhase !== 'playing' && nextPhase !== 'paused');
+      dom.modalPause.classList.toggle('hidden', nextPhase !== 'paused');
+      dom.screenResults.classList.toggle('hidden', nextPhase !== 'gameover');
+      if (nextPhase === 'title') applyModeStyling(selectedMode);
+    }
+
+    function preloadUpcoming() {
+      if (!runState) return;
+      getUpcomingCards(runState, 2).forEach((card) => {
+        if (card.imageUrl && !preloadedUrls.has(card.imageUrl)) {
+          preloadedUrls.add(card.imageUrl);
+          const pre = new Image();
+          pre.src = card.imageUrl;
+        }
+      });
+    }
+
+    function renderHud() {
+      if (!runState) return;
+      dom.hudScore.textContent = String(runState.score);
+      dom.hudErrors.textContent = `-${runState.errors}`;
+      dom.hudStreak.textContent = String(runState.streak);
+      dom.hudTimer.textContent = `${runState.timeLeft}s`;
+
+      const hotStreak = runState.streak >= 3;
+      dom.hudStreakIcon.classList.toggle('text-amber-400', hotStreak);
+      dom.hudStreakIcon.classList.toggle('text-slate-500', !hotStreak);
+
+      const urgent = runState.timeLeft <= 10 && currentPhase === 'playing';
+      dom.hudTimerBox.classList.toggle('border-red-500/60', urgent);
+      dom.hudTimerBox.classList.toggle('bg-red-950/60', urgent);
+      dom.hudTimerBox.classList.toggle('text-red-300', urgent);
+      dom.hudTimerBox.classList.toggle('border-slate-800', !urgent);
+      dom.hudTimerBox.classList.toggle('bg-slate-950', !urgent);
+      dom.hudTimerBox.classList.toggle('text-teal-300', !urgent);
+      dom.hudTimerUrgentLabel.classList.toggle('hidden', !urgent);
+
+      dom.btnLeft.disabled = swipeLocked || currentPhase !== 'playing';
+      dom.btnRight.disabled = swipeLocked || currentPhase !== 'playing';
+    }
+
+    function resetCardVisuals() {
+      dom.activeCard.classList.remove('border-emerald-400', 'border-red-500');
+      dom.activeCard.classList.add('border-slate-700', 'card-spring');
+      dom.activeCard.style.transform = 'translateX(0px) rotate(0deg)';
+      dom.activeCard.style.opacity = '1';
+      dom.overlayLeft.style.opacity = '0';
+      dom.overlayRight.style.opacity = '0';
+    }
+
+    function renderCurrentCard(animateEnter = false) {
+      const card = getCurrentCard(runState);
+      if (!card) return;
+
+      resetCardVisuals();
+      dom.cardTitle.textContent = card.cardTitle;
+      dom.cardSubtitle.textContent = card.cardSubtitle;
+      dom.activeCardWrapper.dataset.cardId = card.id;
+
+      dom.cardMediaSlot.innerHTML = '';
+      if (card.imageUrl) {
+        const img = document.createElement('img');
+        img.src = card.imageUrl;
+        img.alt = `Tomografía Computarizada ${card.reviewTitle}`;
+        img.draggable = false;
+        img.decoding = 'async';
+        img.className = 'w-full h-full object-contain grayscale pointer-events-none';
+        if (card.imgFilter) {
+          img.style.filter = `grayscale(1) ${card.imgFilter}`;
+        }
+        dom.cardMediaSlot.appendChild(img);
+      } else {
+        renderCounter += 1;
+        const wrap = document.createElement('div');
+        wrap.className = 'w-full h-full flex items-center justify-center p-3 pointer-events-none';
+        wrap.innerHTML = getCtCardSvgMarkup(card, `card_${renderCounter}`);
+        dom.cardMediaSlot.appendChild(wrap);
+      }
+
+      if (animateEnter) {
+        dom.activeCard.classList.remove('card-enter');
+        void dom.activeCard.offsetWidth;
+        dom.activeCard.classList.add('card-enter');
+      }
+      preloadUpcoming();
+    }
+
+    function flashFeedback(outcome) {
+      dom.vignette.classList.remove('vignette-correct', 'vignette-incorrect');
+      dom.vignette.classList.add(outcome.isCorrect ? 'vignette-correct' : 'vignette-incorrect');
+      dom.vignette.style.opacity = '1';
+
+      dom.feedbackLabel.textContent = outcome.isCorrect
+        ? `✓ Correcto · ${outcome.expectedLabel}`
+        : `✗ Incorrecto · ${outcome.expectedLabel}`;
+      dom.feedbackLabel.className = `text-sm font-bold tracking-wide transition-opacity duration-150 ${
+        outcome.isCorrect ? 'text-emerald-400' : 'text-red-400'
+      }`;
+      dom.feedbackLabel.style.opacity = '1';
+
+      if (feedbackFadeId !== null) clearTimeout(feedbackFadeId);
+      feedbackFadeId = setTimeout(() => { dom.vignette.style.opacity = '0'; }, 240);
+    }
+
+    function startCountdownLoop() {
+      if (timerIntervalId !== null) clearInterval(timerIntervalId);
+      timerIntervalId = setInterval(() => {
+        if (currentPhase !== 'playing' || !runState) return;
+        runState = tickTimer(runState);
+        if (runState.phase === 'gameover') {
+          finishGame();
+        } else {
+          if (runState.timeLeft <= 10) playSound('tick');
+          renderHud();
+        }
+      }, 1000);
+    }
+
+    function startGame(options = {}) {
+      const { silent = false } = options;
+      clearAllTimers();
+      swipeLocked = false;
+      activePointerId = null;
+      dragOffsetX = 0;
+
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+
+      applyModeStyling(selectedMode);
+      runState = createRunState(selectedMode, configuredDuration);
+      dom.feedbackLabel.style.opacity = '0';
+      dom.vignette.style.opacity = '0';
+
+      setPhase('playing');
+      renderCurrentCard(true);
+      renderHud();
+      startCountdownLoop();
+      if (!silent) playSound('start');
+    }
+
+    function pauseGame() {
+      if (currentPhase !== 'playing' || !runState) return;
+      if (timerIntervalId !== null) { clearInterval(timerIntervalId); timerIntervalId = null; }
+      activePointerId = null;
+      dragOffsetX = 0;
+      if (!swipeLocked) resetCardVisuals();
+      dom.pauseStatTime.textContent = `${runState.timeLeft}s`;
+      dom.pauseStatScore.textContent = String(runState.score);
+      dom.pauseStatStreak.textContent = String(runState.streak);
+      setPhase('paused');
+    }
+
+    function resumeGame() {
+      if (currentPhase !== 'paused' || !runState) return;
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      setPhase('playing');
+      renderHud();
+      startCountdownLoop();
+    }
+
+    function finishGame() {
+      clearAllTimers();
+      swipeLocked = false;
+      activePointerId = null;
+      dom.vignette.style.opacity = '0';
+
+      const snapshot = computeResults(runState);
+      const isNewBest = saveBestRecord(runState.modeId, snapshot);
+
+      dom.resScore.textContent = String(snapshot.score);
+      dom.resErrors.textContent = String(snapshot.errors);
+      dom.resAccuracy.textContent = `${snapshot.accuracy}%`;
+      dom.resMaxStreak.textContent = String(snapshot.maxStreak);
+      const evaluatedLabel = snapshot.totalAnswered === 1 ? '1 corte evaluado' : `${snapshot.totalAnswered} cortes evaluados`;
+      dom.resultsRank.textContent = `${snapshot.rankTitle} · ${evaluatedLabel}`;
+      dom.resultsNewRecord.classList.toggle('hidden', !isNewBest);
+
+      const missed = runState.missedCards || [];
+      if (missed.length > 0) {
+        dom.missedReviewSection.classList.remove('hidden');
+        dom.missedReviewCount.textContent = `${missed.length} ${missed.length === 1 ? 'caso' : 'casos'}`;
+        dom.missedReviewList.innerHTML = '';
+        missed.forEach((item) => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg bg-slate-900/80 border border-slate-800/80';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'text-slate-200 font-medium truncate';
+          nameSpan.textContent = item.reviewTitle;
+
+          const answerSpan = document.createElement('span');
+          answerSpan.className = 'font-mono-num font-bold text-teal-300 shrink-0';
+          answerSpan.textContent = item.expectedLabel;
+
+          li.appendChild(nameSpan);
+          li.appendChild(answerSpan);
+          dom.missedReviewList.appendChild(li);
+        });
+      } else {
+        dom.missedReviewSection.classList.add('hidden');
+      }
+
+      setPhase('gameover');
+      playSound('finish');
+    }
+
+    function handleDecision(direction) {
+      if (currentPhase !== 'playing' || swipeLocked || !runState) return;
+      const { nextState, outcome } = evaluateDecision(runState, direction);
+      if (!outcome) return;
+
+      swipeLocked = true;
+      runState = nextState;
+
+      dom.activeCard.classList.add('card-spring');
+      dom.activeCard.classList.remove('border-slate-700');
+      dom.activeCard.classList.add(outcome.isCorrect ? 'border-emerald-400' : 'border-red-500');
+
+      const flyX = outcome.direction === 'left' ? '-145%' : '145%';
+      const flyRot = outcome.direction === 'left' ? '-15deg' : '15deg';
+      dom.activeCard.style.transform = `translateX(${flyX}) rotate(${flyRot})`;
+      dom.activeCard.style.opacity = '0';
+      dom.overlayLeft.style.opacity = outcome.direction === 'left' ? '0.65' : '0';
+      dom.overlayRight.style.opacity = outcome.direction === 'right' ? '0.65' : '0';
+
+      flashFeedback(outcome);
+      playSound(outcome.isCorrect ? 'correct' : 'incorrect');
+      renderHud();
+
+      swipeTimeoutId = setTimeout(() => {
+        swipeLocked = false;
+        if (currentPhase === 'playing') {
+          renderCurrentCard(true);
+          renderHud();
+        }
+      }, SWIPE_ANIMATION_MS);
+    }
+
+    dom.activeCardWrapper.addEventListener('pointerdown', (e) => {
+      if (currentPhase !== 'playing' || swipeLocked) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      activePointerId = e.pointerId;
+      dragStartX = e.clientX;
+      dragOffsetX = 0;
+      dom.activeCard.classList.remove('card-spring', 'card-enter');
+      dom.activeCardWrapper.setPointerCapture(e.pointerId);
+    });
+
+    dom.activeCardWrapper.addEventListener('pointermove', (e) => {
+      if (activePointerId !== e.pointerId || swipeLocked || currentPhase !== 'playing') return;
+      dragOffsetX = e.clientX - dragStartX;
+      dom.activeCard.style.transform = `translateX(${dragOffsetX}px) rotate(${dragOffsetX * 0.045}deg)`;
+      dom.overlayLeft.style.opacity = String(getDragOverlayOpacity(dragOffsetX, 'left', true, SWIPE_THRESHOLD_PX));
+      dom.overlayRight.style.opacity = String(getDragOverlayOpacity(dragOffsetX, 'right', true, SWIPE_THRESHOLD_PX));
+    });
+
+    function finishPointerDrag(e) {
+      if (activePointerId !== e.pointerId) return;
+      try { dom.activeCardWrapper.releasePointerCapture(e.pointerId); } catch (_err) {}
+      activePointerId = null;
+      const committed = evaluateDragRelease(dragOffsetX, SWIPE_THRESHOLD_PX);
+      dragOffsetX = 0;
+      if (committed) handleDecision(committed);
+      else resetCardVisuals();
+    }
+
+    dom.activeCardWrapper.addEventListener('pointerup', finishPointerDrag);
+    dom.activeCardWrapper.addEventListener('pointercancel', finishPointerDrag);
+
+    if (dom.heroDeckStage && dom.heroDeckCard) {
+      dom.heroDeckStage.addEventListener('pointermove', (e) => {
+        const rect = dom.heroDeckStage.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+        dom.heroDeckCard.style.transform = `perspective(700px) rotateY(${(nx * 6).toFixed(1)}deg) rotateX(${(-ny * 5).toFixed(1)}deg)`;
+      });
+      dom.heroDeckStage.addEventListener('pointerleave', () => {
+        dom.heroDeckCard.style.transform = 'perspective(700px) rotateY(0deg) rotateX(0deg)';
+      });
+    }
+
+    dom.modeTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        selectedMode = tab.dataset.mode;
+        applyModeStyling(selectedMode);
+      });
+    });
+
+    dom.btnStart.addEventListener('click', () => startGame());
+    dom.btnPlayAgain.addEventListener('click', () => startGame());
+    dom.btnLeft.addEventListener('click', () => { dom.btnLeft.blur(); handleDecision('left'); });
+    dom.btnRight.addEventListener('click', () => { dom.btnRight.blur(); handleDecision('right'); });
+    dom.btnPause.addEventListener('click', () => { dom.btnPause.blur(); pauseGame(); });
+    dom.btnResume.addEventListener('click', resumeGame);
+    dom.btnPauseRestart.addEventListener('click', () => startGame());
+    dom.btnPauseMenu.addEventListener('click', () => { clearAllTimers(); setPhase('title'); });
+    dom.btnResultsMenu.addEventListener('click', () => { clearAllTimers(); setPhase('title'); });
+    dom.muteButtons.forEach((btn) => btn?.addEventListener('click', () => { btn.blur(); toggleMute(); }));
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat) return;
+      const key = e.key;
+      const lower = key.toLowerCase();
+      if (lower === 'm') { toggleMute(); return; }
+      if (currentPhase === 'title') {
+        if (key === 'Enter' || key === ' ') { e.preventDefault(); startGame(); }
+        return;
+      }
+      if (currentPhase === 'playing') {
+        if (key === 'ArrowLeft' || lower === 'a') { e.preventDefault(); handleDecision('left'); }
+        else if (key === 'ArrowRight' || lower === 'd') { e.preventDefault(); handleDecision('right'); }
+        else if (key === 'Escape' || lower === 'p') { e.preventDefault(); pauseGame(); }
+        return;
+      }
+      if (currentPhase === 'paused') {
+        if (key === 'Escape' || lower === 'p') { e.preventDefault(); resumeGame(); }
+        return;
+      }
+      if (currentPhase === 'gameover') {
+        if (key === 'Enter' || key === ' ') { e.preventDefault(); startGame(); }
+      }
+    });
+
+    syncMuteIcons();
+    applyModeStyling(selectedMode);
+    if (urlParams.get('autostart') === '1') {
+      startGame({ silent: true });
+    } else {
+      setPhase('title');
+    }
+  </script>
+</body>
+</html>

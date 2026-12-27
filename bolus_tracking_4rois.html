@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bolus Tracking 4-ROI: Desafío Clínico | Rad-Play</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #090b10;
+      color: #f5f5f5;
+      margin: 0;
+      padding: 0;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #14171f; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    input[type="range"]:disabled,
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    input[type="range"]:focus-visible,
+    button:focus-visible,
+    a:focus-visible,
+    select:focus-visible {
+      outline: 2px solid #10b981;
+      outline-offset: 2px;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-in {
+      animation: modalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .modal-in { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-[#090b10] text-slate-100 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col select-none antialiased">
+
+  <!-- TOP BAR (3 ZONES) -->
+  <header class="flex flex-wrap items-center justify-between gap-4 px-4 py-2.5 border-b border-slate-800/90 bg-[#0c1018]/95 shrink-0">
+    <!-- Zone 1: Back + Brand -->
+    <div class="flex items-center gap-3 min-w-0">
+      <a
+        href="index.html"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-slate-200 hover:text-emerald-400 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
+        title="Volver al Hub de Rad-Play"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Hub</span>
+      </a>
+
+      <svg class="text-emerald-500 shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+      </svg>
+
+      <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap shrink-0">
+        Bolus Tracking 4-ROI
+      </h1>
+    </div>
+
+    <!-- Zone 2: Mode Switch & Live Game Score Metadata -->
+    <div class="flex items-center gap-4 flex-wrap">
+      <div class="flex items-center gap-1 p-1 bg-slate-900 border border-slate-800 rounded-lg" role="tablist" aria-label="Modo de uso">
+        <button
+          id="mode-btn-game"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          class="px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer bg-emerald-600 text-white"
+        >
+          Modo Casos
+        </button>
+        <button
+          id="mode-btn-sandbox"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          class="px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer text-slate-400 hover:text-white"
+        >
+          Modo Libre
+        </button>
+      </div>
+
+      <div id="hud-score-strip" class="flex items-center gap-2.5 text-xs font-mono-num text-slate-300">
+        <span>Puntos: <strong id="hud-score" class="text-emerald-400">0</strong></span>
+        <span class="text-slate-600" aria-hidden="true">·</span>
+        <span>Racha: <strong id="hud-streak" class="text-amber-400">0</strong></span>
+        <span class="text-slate-600 hidden sm:inline" aria-hidden="true">·</span>
+        <span class="hidden sm:inline">Estrellas: <strong id="hud-stars" class="text-yellow-400">0/24</strong></span>
+        <span class="text-slate-600 hidden md:inline" aria-hidden="true">·</span>
+        <span class="hidden md:inline text-slate-400">Récord: <strong id="hud-best" class="text-cyan-400">0</strong></span>
+      </div>
+    </div>
+
+    <!-- Zone 3: Speed, Audio & Clock -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-0.5 p-0.5 bg-slate-900 border border-slate-800 rounded-lg" aria-label="Velocidad de simulación">
+        <button type="button" data-speed="1" class="speed-btn px-2 py-1 text-[11px] font-mono-num rounded transition-colors cursor-pointer text-slate-400 hover:text-white">1x</button>
+        <button type="button" data-speed="2" class="speed-btn px-2 py-1 text-[11px] font-mono-num rounded transition-colors cursor-pointer bg-slate-700 text-white font-bold">2x</button>
+        <button type="button" data-speed="4" class="speed-btn px-2 py-1 text-[11px] font-mono-num rounded transition-colors cursor-pointer text-slate-400 hover:text-white">4x</button>
+      </div>
+
+      <button
+        id="btn-audio"
+        type="button"
+        class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
+        title="Silenciar / Activar sonido"
+        aria-label="Silenciar o activar sonido"
+      >
+        <svg id="icon-audio-on" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+        <svg id="icon-audio-off" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="23" y1="9" x2="17" y2="15" />
+          <line x1="17" y1="9" x2="23" y2="15" />
+        </svg>
+      </button>
+
+      <div class="text-xs font-mono-num text-slate-300 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800 whitespace-nowrap">
+        T: <span id="header-time" class="text-emerald-400 font-bold">0.0</span>s
+      </div>
+    </div>
+  </header>
+
+  <!-- CLINICAL CASE BRIEF BAR (Visible in Modo Casos) -->
+  <section id="case-bar" class="border-b border-slate-800/90 bg-[#0f1522] px-4 py-2.5 shrink-0">
+    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+      <!-- Case selector & clinical vignette -->
+      <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            id="btn-prev-case"
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title="Caso anterior"
+            aria-label="Caso anterior"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <select
+            id="case-select"
+            aria-label="Seleccionar caso clínico"
+            class="bg-slate-900 border border-slate-700 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 cursor-pointer"
+          ></select>
+          <button
+            id="btn-next-case"
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title="Siguiente caso"
+            aria-label="Siguiente caso"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="case-title" class="text-xs sm:text-sm font-bold text-white truncate"></h2>
+            <span id="case-stars-done" class="text-xs text-yellow-400 font-mono-num"></span>
+            <span id="case-difficulty" class="text-[11px] font-mono-num text-cyan-400"></span>
+          </div>
+          <p id="case-patient" class="text-xs text-slate-300 leading-snug"></p>
+        </div>
+      </div>
+
+      <!-- Case Target Goals -->
+      <div id="case-goals" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono-num text-slate-200 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-1.5 shrink-0"></div>
+    </div>
+  </section>
+
+  <!-- 4-PANEL WORKSPACE GRID -->
+  <main class="grid grid-cols-1 lg:grid-cols-2 lg:grid-rows-2 gap-3.5 p-3.5 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden">
+
+    <!-- PANEL A: VISOR AXIAL (4 ROIs) -->
+    <section class="bg-[#111520] rounded-xl border border-slate-800 relative overflow-hidden flex flex-col shadow-lg min-h-[270px] lg:min-h-0">
+      <div class="flex items-center justify-between px-3.5 pt-2.5 pb-1 shrink-0 z-10">
+        <div class="flex items-center gap-2 font-bold">
+          <span class="bg-slate-800 px-2 py-0.5 rounded text-xs text-white font-mono-num">A</span>
+          <span class="text-xs sm:text-sm tracking-wide text-slate-100">Visor Axial (4 ROIs)</span>
+          <span class="text-[11px] font-normal text-slate-400 hidden sm:inline">· Haz clic en un vaso para ubicar el Trigger</span>
+        </div>
+        <span class="text-[11px] font-mono-num text-slate-400">WW 400 · WL 100</span>
+      </div>
+      <div id="wrap-canvas-a" class="flex-1 min-h-0 w-full p-2 pt-1">
+        <canvas id="canvas-a" class="w-full h-full block rounded-lg bg-black"></canvas>
+      </div>
+    </section>
+
+    <!-- PANEL B: DINÁMICA DE REALCE (HU) -->
+    <section class="bg-[#111520] rounded-xl border border-slate-800 relative overflow-hidden flex flex-col shadow-lg min-h-[270px] lg:min-h-0">
+      <div class="flex items-center justify-between px-3.5 pt-2.5 pb-1 shrink-0 z-10">
+        <div class="flex items-center gap-2 font-bold">
+          <span class="bg-slate-800 px-2 py-0.5 rounded text-xs text-white font-mono-num">B</span>
+          <span class="text-xs sm:text-sm tracking-wide text-slate-100">Dinámica de Realce (HU)</span>
+        </div>
+        <span id="badge-kv-htp" class="text-[11px] font-mono-num text-amber-400 whitespace-nowrap">
+          100 kV · x1.15
+        </span>
+      </div>
+      <div id="wrap-canvas-b" class="flex-1 min-h-0 w-full p-2 pt-1">
+        <canvas id="canvas-b" class="w-full h-full block"></canvas>
+      </div>
+    </section>
+
+    <!-- PANEL C: PROTOCOLO DE INYECCIÓN Y PACIENTE -->
+    <section class="bg-[#111520] rounded-xl border border-slate-800 relative flex flex-col p-3.5 shadow-lg overflow-y-auto min-h-[340px] lg:min-h-0">
+      <div class="flex items-center justify-between gap-2 font-bold mb-2.5 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="bg-slate-800 px-2 py-0.5 rounded text-xs text-white font-mono-num">C</span>
+          <svg class="text-amber-400 shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+          <span class="text-xs sm:text-sm tracking-wide text-slate-100">Protocolo de Inyección y Paciente</span>
+        </div>
+        <span id="patient-lock-hint" class="text-[11px] font-medium text-rose-300/90 whitespace-nowrap">
+          Fisiología fija del caso
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-3.5 flex-1 min-h-0">
+        <!-- Sliders y Selector de ROI -->
+        <div class="md:col-span-3 grid grid-cols-2 gap-x-3.5 gap-y-2.5 content-start">
+          <!-- Selector ROI Trigger -->
+          <div class="col-span-2">
+            <div class="flex justify-between text-xs font-medium mb-1 text-slate-300">
+              <span>ROI de Disparo (Bolus Tracking)</span>
+              <span id="val-roi-name" class="font-mono-num text-blue-400">ROI 3 · Art. Pulmonar</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Seleccionar ROI Trigger">
+              <button type="button" data-roi="1" class="roi-btn py-1.5 px-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap truncate cursor-pointer">1 Aorta Asc</button>
+              <button type="button" data-roi="2" class="roi-btn py-1.5 px-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap truncate cursor-pointer">2 Aorta Desc</button>
+              <button type="button" data-roi="3" class="roi-btn py-1.5 px-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap truncate cursor-pointer">3 Art. Pulm</button>
+              <button type="button" data-roi="4" class="roi-btn py-1.5 px-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap truncate cursor-pointer">4 Vena Cava</button>
+            </div>
+          </div>
+
+          <!-- Flujo -->
+          <div>
+            <label for="input-flujo" class="flex justify-between text-xs font-medium mb-1 text-slate-300">
+              <span>Flujo</span>
+              <span id="val-flujo" class="font-mono-num text-blue-400">4.0 mL/s</span>
+            </label>
+            <input
+              id="input-flujo"
+              type="range"
+              min="2.0"
+              max="7.0"
+              step="0.1"
+              value="4.0"
+              class="w-full accent-blue-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+
+          <!-- kV -->
+          <div>
+            <label for="input-kv" class="flex justify-between text-xs font-medium mb-1 text-slate-300">
+              <span>Voltaje (kV)</span>
+              <span id="val-kv" class="font-mono-num text-amber-400">100 kV</span>
+            </label>
+            <input
+              id="input-kv"
+              type="range"
+              min="80"
+              max="140"
+              step="10"
+              value="100"
+              class="w-full accent-amber-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+
+          <!-- Concentración de Yodo -->
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1 text-slate-300">
+              <span>Conc. Yodo (mgI/mL)</span>
+            </div>
+            <div id="conc-buttons" class="flex gap-1" role="group" aria-label="Concentración de yodo">
+              <button type="button" data-conc="300" class="conc-btn flex-1 py-1 rounded text-xs font-mono-num border transition-colors whitespace-nowrap cursor-pointer">300</button>
+              <button type="button" data-conc="320" class="conc-btn flex-1 py-1 rounded text-xs font-mono-num border transition-colors whitespace-nowrap cursor-pointer">320</button>
+              <button type="button" data-conc="350" class="conc-btn flex-1 py-1 rounded text-xs font-mono-num border transition-colors whitespace-nowrap cursor-pointer">350</button>
+              <button type="button" data-conc="370" class="conc-btn flex-1 py-1 rounded text-xs font-mono-num border transition-colors whitespace-nowrap cursor-pointer">370</button>
+            </div>
+          </div>
+
+          <!-- Volumen de Contraste -->
+          <div>
+            <label for="input-volumen" class="flex justify-between text-xs font-medium mb-1 text-slate-300">
+              <span>Vol. Contraste</span>
+              <span id="val-volumen" class="font-mono-num text-cyan-400">80 mL</span>
+            </label>
+            <input
+              id="input-volumen"
+              type="range"
+              min="30"
+              max="150"
+              step="5"
+              value="80"
+              class="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+
+          <!-- Volumen de Suero -->
+          <div class="col-span-2">
+            <label for="input-suero" class="flex justify-between text-xs font-medium mb-1 text-slate-300">
+              <span>Vol. Suero (Saline Flush)</span>
+              <span id="val-suero" class="font-mono-num text-slate-300">30 mL</span>
+            </label>
+            <input
+              id="input-suero"
+              type="range"
+              min="0"
+              max="60"
+              step="5"
+              value="30"
+              class="w-full accent-slate-400 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+
+          <!-- Tránsito Pulmonar Base (PTT) -->
+          <div class="col-span-2 border border-rose-900/50 bg-rose-950/20 px-2.5 py-2 rounded-lg">
+            <label for="input-ptt" class="flex justify-between gap-2 text-xs font-medium mb-1 text-rose-200">
+              <span>Tránsito Pulmonar Base (VI / Hemodinámica)</span>
+              <span id="val-ptt" class="font-mono-num text-rose-400 whitespace-nowrap shrink-0">8s (Normal)</span>
+            </label>
+            <input
+              id="input-ptt"
+              type="range"
+              min="5"
+              max="22"
+              step="1"
+              value="8"
+              class="w-full accent-rose-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+
+          <!-- Hipertensión Pulmonar / Sobrecarga VD -->
+          <div class="col-span-2 border border-fuchsia-900/50 bg-fuchsia-950/20 px-2.5 py-2 rounded-lg">
+            <label for="input-htp" class="flex justify-between gap-2 text-xs font-medium mb-1 text-fuchsia-200">
+              <span>Hipertensión Pulmonar / Sobrecarga VD</span>
+              <span id="val-htp" class="font-mono-num text-fuchsia-400 whitespace-nowrap shrink-0">0/100 (Normal)</span>
+            </label>
+            <input
+              id="input-htp"
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value="0"
+              class="w-full accent-fuchsia-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+            />
+          </div>
+        </div>
+
+        <!-- Resumen de Parámetros y Acciones -->
+        <div class="md:col-span-2 flex flex-col justify-between bg-slate-950/60 p-3 rounded-lg border border-slate-800">
+          <div class="space-y-1.5 text-xs">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span class="text-slate-400">T. Inyección Total</span>
+              <span id="stat-duracion" class="font-mono-num text-slate-100">27.5 s</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span class="text-slate-400">Presión Pico Est.</span>
+              <span id="stat-psi-est" class="font-mono-num text-red-400">210 PSI</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span class="text-slate-400">Factor kV</span>
+              <span id="stat-factor-kv" class="font-mono-num text-amber-400">x1.15</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span class="text-slate-400">HTP / VD</span>
+              <span id="stat-htp-label" class="font-mono-num text-fuchsia-400">Normal</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span class="text-slate-400">+ Retraso AP / Pico</span>
+              <span id="stat-ap-mods" class="font-mono-num text-fuchsia-300">+0.0s · 100%</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span class="text-slate-400">HU pico base</span>
+              <span id="stat-hu-max" class="font-mono-num text-cyan-400">394 HU</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span id="label-stat-umbral" class="text-slate-400">Umbral (ROI 3)</span>
+              <span id="stat-umbral" class="font-mono-num text-emerald-400">150 HU</span>
+            </div>
+
+            <div class="flex items-center justify-between border-b border-slate-800 pb-1">
+              <span id="label-stat-trigger" class="text-slate-400">Trigger estimado</span>
+              <span id="stat-trigger-est" class="font-mono-num text-emerald-400">12.3 s</span>
+            </div>
+
+            <div class="pt-0.5">
+              <label for="input-umbral" class="sr-only">Umbral Trigger en HU</label>
+              <input
+                id="input-umbral"
+                type="range"
+                min="50"
+                max="250"
+                step="10"
+                value="150"
+                class="w-full accent-emerald-500 h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div class="flex gap-2 mt-2.5">
+            <button
+              id="btn-toggle"
+              type="button"
+              class="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-3 rounded-lg shadow-lg shadow-emerald-950/60 text-xs transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <svg id="icon-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="5 3 19 12 5 21 5 3" />
+              </svg>
+              <svg id="icon-stop" class="hidden" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              </svg>
+              <span id="btn-toggle-label">INYECTAR Y EVALUAR</span>
+            </button>
+
+            <button
+              id="btn-skip-eval"
+              type="button"
+              class="hidden items-center justify-center px-2.5 py-2 bg-cyan-700 hover:bg-cyan-600 text-white font-semibold rounded-lg text-xs transition-colors whitespace-nowrap cursor-pointer"
+              title="Saltar al resultado del caso"
+            >
+              Resultado
+            </button>
+
+            <button
+              id="btn-reset"
+              type="button"
+              class="flex items-center justify-center px-2.5 py-2 bg-slate-700 hover:bg-slate-600 text-white font-bold rounded-lg transition-colors cursor-pointer"
+              title="Reiniciar simulación"
+              aria-label="Reiniciar simulación"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL D: PRESIÓN DEL INYECTOR (PSI) -->
+    <section class="bg-[#111520] rounded-xl border border-slate-800 relative overflow-hidden flex flex-col shadow-lg min-h-[270px] lg:min-h-0">
+      <div class="flex items-center justify-between px-3.5 pt-2.5 pb-1 shrink-0 z-10">
+        <div class="flex items-center gap-2 font-bold">
+          <span class="bg-slate-800 px-2 py-0.5 rounded text-xs text-white font-mono-num">D</span>
+          <svg class="text-red-400 shrink-0" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m12 14 4-4" />
+            <path d="M3.34 16A10 10 0 1 1 20.66 16" />
+          </svg>
+          <span class="text-xs sm:text-sm tracking-wide text-slate-100">Presión del Inyector (PSI)</span>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] font-mono-num">
+          <span id="psi-limit-badge" class="text-amber-400">Límite: ≤ 280 PSI</span>
+          <span id="live-psi-badge" class="text-red-400 font-bold">0 PSI</span>
+        </div>
+      </div>
+      <div id="wrap-canvas-d" class="flex-1 min-h-0 w-full p-2 pt-1">
+        <canvas id="canvas-d" class="w-full h-full block"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: EVALUACIÓN DEL CASO -->
+  <div id="eval-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="eval-title">
+    <div class="modal-in w-full max-w-xl bg-[#111726] border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-800 flex items-center justify-between gap-4">
+        <div>
+          <p id="eval-case-tag" class="text-xs font-mono-num text-cyan-400"></p>
+          <h3 id="eval-title" class="text-lg font-extrabold text-white"></h3>
+        </div>
+        <div class="text-right shrink-0">
+          <div id="eval-stars" class="text-xl tracking-wider leading-none mb-1"></div>
+          <div id="eval-points" class="text-sm font-mono-num font-bold text-emerald-400"></div>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <!-- Criterios evaluados -->
+        <div id="eval-criteria-list" class="space-y-2"></div>
+
+        <!-- Perla clínica -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5">
+          <div class="text-xs font-bold text-cyan-400 mb-1">Perla Clínica</div>
+          <p id="eval-pearl" class="text-xs text-slate-300 leading-relaxed"></p>
+        </div>
+
+        <!-- Botones -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            id="btn-eval-inspect"
+            type="button"
+            class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+          >
+            Ver Curvas
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-eval-retry"
+              type="button"
+              class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Reintentar Caso
+            </button>
+            <button
+              id="btn-eval-next"
+              type="button"
+              class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
+            >
+              Siguiente Caso →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: RESUMEN FINAL DE CAMPAÑA -->
+  <div id="summary-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="summary-title">
+    <div class="modal-in w-full max-w-lg bg-[#111726] border border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-6 py-5 border-b border-slate-800 text-center">
+        <p class="text-xs font-mono-num text-emerald-400 mb-1">Guardia Completada</p>
+        <h3 id="summary-title" class="text-2xl font-extrabold text-white">Resumen de Desempeño</h3>
+        <p id="summary-rank" class="text-sm font-semibold text-cyan-300 mt-1"></p>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Puntaje Total</div>
+            <div id="summary-score" class="text-xl font-extrabold font-mono-num text-emerald-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Estrellas</div>
+            <div id="summary-stars" class="text-xl font-extrabold font-mono-num text-yellow-400 mt-0.5">0/24</div>
+          </div>
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Mejor Récord</div>
+            <div id="summary-best" class="text-xl font-extrabold font-mono-num text-cyan-400 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <div id="summary-cases-grid" class="grid grid-cols-2 gap-2 text-xs"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            id="btn-summary-close"
+            type="button"
+            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Seguir Practicando
+          </button>
+          <button
+            id="btn-summary-restart"
+            type="button"
+            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            Nueva Guardia (Reiniciar)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ---------------- AUDIO SINTETIZADO (WEB AUDIO API) ----------------
+
+      let audioCtx = null;
+      let audioEnabled = true;
+
+      function ensureAudio() {
+        if (!audioEnabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, duration = 0.12, type = 'sine', gainLevel = 0.08, delay = 0) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainLevel, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function sfxClick() { playTone(520, 0.05, 'triangle', 0.05); }
+      function sfxStart() { playTone(440, 0.08, 'sine', 0.07); playTone(660, 0.12, 'sine', 0.07, 0.07); }
+      function sfxTrigger() { playTone(880, 0.12, 'sine', 0.09); playTone(1174, 0.22, 'sine', 0.09, 0.1); }
+      function sfxSuccess() {
+        playTone(523.25, 0.12, 'triangle', 0.08, 0);
+        playTone(659.25, 0.12, 'triangle', 0.08, 0.1);
+        playTone(783.99, 0.22, 'triangle', 0.09, 0.2);
+      }
+      function sfxFail() {
+        playTone(300, 0.15, 'sawtooth', 0.05, 0);
+        playTone(220, 0.25, 'sawtooth', 0.05, 0.14);
+      }
+
+      // ---------------- MODELO FISIOLÓGICO Y HEMODINÁMICO ----------------
+
+      function interpolarFactorKv(kv) {
+        const puntos = [
+          { kv: 80, factor: 1.45 },
+          { kv: 90, factor: 1.28 },
+          { kv: 100, factor: 1.15 },
+          { kv: 120, factor: 1.00 },
+          { kv: 140, factor: 0.88 }
+        ];
+
+        if (kv <= puntos[0].kv) return puntos[0].factor;
+        if (kv >= puntos[puntos.length - 1].kv) return puntos[puntos.length - 1].factor;
+
+        for (let i = 0; i < puntos.length - 1; i++) {
+          const a = puntos[i];
+          const b = puntos[i + 1];
+          if (kv >= a.kv && kv <= b.kv) {
+            const f = (kv - a.kv) / (b.kv - a.kv);
+            return a.factor + f * (b.factor - a.factor);
+          }
+        }
+        return 1.0;
+      }
+
+      function obtenerEtiquetaHtpRvd(valor) {
+        if (valor < 10) return 'Normal';
+        if (valor < 35) return 'Leve';
+        if (valor < 65) return 'Moderada';
+        return 'Severa';
+      }
+
+      function calcularModificadoresHtpRvd(severidad) {
+        const s = Math.max(0, Math.min(100, severidad)) / 100;
+        const zonaCompensada = Math.min(s, 0.4) / 0.4;
+        const zonaDescompensada = s <= 0.4 ? 0 : (s - 0.4) / 0.6;
+
+        return {
+          extraDelayPA: 3.0 * s,
+          extraDelayAorta: 5.5 * s,
+          extraDelaySVC: 1.2 * s,
+
+          extraDispersionPA: 0.45 * s,
+          extraDispersionAorta: 0.75 * s,
+          extraDispersionSVC: 0.20 * s,
+
+          peakPenaltyPA: 1 - (0.04 * zonaCompensada) - (0.26 * zonaDescompensada),
+          peakPenaltyAorta: 1 - (0.03 * zonaCompensada) - (0.32 * zonaDescompensada),
+          peakPenaltySVC: 1 - (0.05 * s),
+
+          washoutFactorPA: 1 + (0.50 * s),
+          washoutFactorAorta: 1 + (0.35 * s),
+          washoutFactorSVC: 1 + (0.25 * s)
+        };
+      }
+
+      function calcularParametrosFisiologicos(flujo, volumen, kv, concentracion, volumenSuero) {
+        const duracionContraste = volumen / flujo;
+        const duracionSuero = volumenSuero / flujo;
+        const duracionInyeccionTotal = duracionContraste + duracionSuero;
+
+        const tiempoLlegada = Math.max(2, 12 - (flujo * 0.6));
+        const tiempoPeak = tiempoLlegada + (duracionContraste * 0.7) - (volumenSuero > 0 ? 1 : 0);
+        const finalTiempoPeak = Math.max(tiempoLlegada + 1, tiempoPeak);
+
+        const factorKv = interpolarFactorKv(kv);
+
+        const huBasal = 40;
+        const ratioConcentracion = concentracion / 300;
+        const aporteTasa = flujo * ratioConcentracion * 30;
+        const aporteVol = volumen * ratioConcentracion * 0.6;
+        const bonoSuero = volumenSuero > 0 ? 1.15 : 1.0;
+
+        const huMax = huBasal + (100 + aporteTasa + aporteVol) * factorKv * bonoSuero;
+
+        return {
+          duracionContraste,
+          duracionSuero,
+          duracionInyeccionTotal,
+          tiempoLlegada,
+          tiempoPeak: finalTiempoPeak,
+          huMax,
+          huBasal,
+          volumenSuero,
+          factorKv
+        };
+      }
+
+      function obtenerHUenTiempoVaso(t, params, vaso) {
+        const { tiempoLlegada, tiempoPeak, huMax, huBasal, volumenSuero } = params;
+
+        const vLlegada = tiempoLlegada + vaso.delay;
+        const vPeak = vLlegada + (tiempoPeak - tiempoLlegada) * vaso.dispersion;
+        const peakFactor = vaso.peakFactor ?? 1;
+        const washoutFactor = vaso.washoutFactor ?? 1;
+
+        const vHuMax = huBasal + ((huMax - huBasal) * peakFactor) / vaso.dispersion;
+
+        if (t < vLlegada) return huBasal;
+
+        if (t < vPeak) {
+          const progreso = (t - vLlegada) / (vPeak - vLlegada);
+          return huBasal + (vHuMax - huBasal) * Math.sin((progreso * Math.PI) / 2);
+        } else {
+          const tasaDecaimientoBase = (volumenSuero > 0 ? 0.15 : 0.08) / vaso.dispersion;
+          const tasaDecaimiento = tasaDecaimientoBase / washoutFactor;
+          return huBasal + (vHuMax - huBasal) * Math.exp(-(t - vPeak) * tasaDecaimiento);
+        }
+      }
+
+      function obtenerPresion(t, flujo, duracionContraste, duracionSuero) {
+        const presionMaxContraste = flujo * 45 + 30;
+        const presionMaxSuero = flujo * 25 + 15;
+        const tiempoRampa = 0.5;
+        const durTotal = duracionContraste + duracionSuero;
+
+        if (t < 0) return 0;
+        if (t < tiempoRampa) return presionMaxContraste * (t / tiempoRampa);
+        if (t <= duracionContraste) return presionMaxContraste;
+
+        if (duracionSuero > 0 && t <= durTotal) {
+          const tSuero = t - duracionContraste;
+          if (tSuero < 0.2) {
+            return presionMaxContraste - (presionMaxContraste - presionMaxSuero) * (tSuero / 0.2);
+          }
+          return presionMaxSuero;
+        }
+
+        const tEnd = t - durTotal;
+        const currentPres = duracionSuero > 0 ? presionMaxSuero : presionMaxContraste;
+        if (tEnd < tiempoRampa) return currentPres * (1 - tEnd / tiempoRampa);
+        return 0;
+      }
+
+      function estimarTiempoTrigger(params, vaso, umbralHU, maxT = 50, dt = 0.05) {
+        for (let t = 0; t <= maxT; t += dt) {
+          if (obtenerHUenTiempoVaso(t, params, vaso) >= umbralHU) return t;
+        }
+        return null;
+      }
+
+      function calcularRealceEnVentana(tTrigger, params, vaso) {
+        if (tTrigger === null) return { avg: 40, peak: 40 };
+        const start = tTrigger + 2.0;
+        const end = Math.min(TIEMPO_MAXIMO_SIMULACION, tTrigger + 8.0);
+        if (start >= TIEMPO_MAXIMO_SIMULACION) return { avg: 40, peak: 40 };
+
+        let sum = 0;
+        let count = 0;
+        let peak = 0;
+        for (let t = start; t <= end; t += 0.2) {
+          const hu = obtenerHUenTiempoVaso(t, params, vaso);
+          sum += hu;
+          if (hu > peak) peak = hu;
+          count++;
+        }
+        return {
+          avg: count > 0 ? Math.round(sum / count) : 40,
+          peak: Math.round(peak)
+        };
+      }
+
+      // ---------------- BANCO DE 8 CASOS CLÍNICOS ----------------
+
+      const CLINICAL_CASES = [
+        {
+          id: 1,
+          code: 'Caso 1/8',
+          title: 'Sospecha de TEP Estándar',
+          difficulty: 'Básico',
+          patient: 'Mujer 48a con disnea súbita y dímero D elevado. Acceso antecubital 18G. Hemodinámica normal.',
+          ptt: 8,
+          htpRvd: 0,
+          allowedRois: [3],
+          roiGoalLabel: 'ROI 3 (Art. Pulmonar)',
+          targets: [{ roiId: 3, name: 'Art. Pulmonar', minHu: 330 }],
+          maxPsi: 280,
+          constraint: {
+            label: 'Suero Flush ≥ 30 mL',
+            check: (s) => s.volumenSuero >= 30,
+            actual: (s) => `${s.volumenSuero} mL`
+          },
+          startPreset: { flujo: 3.5, volumen: 70, kv: 120, concentracion: 300, volumenSuero: 15, umbralHU: 150, triggerRoiId: 1 },
+          pearl: 'En Angio-TC de TEP el ROI se ubica en el tronco de la Arteria Pulmonar (ROI 3). Combinar 100 kV, flujo ≥ 4.5 mL/s y flush salino ≥ 30 mL compacta el bolo y reduce el artefacto en la VCS.'
+        },
+        {
+          id: 2,
+          code: 'Caso 2/8',
+          title: 'Disección Aórtica Aguda (Código Aorta)',
+          difficulty: 'Básico',
+          patient: 'Hombre 62a con dolor torácico desgarrante interescapular. Acceso 18G. Tránsito pulmonar conservado.',
+          ptt: 9,
+          htpRvd: 5,
+          allowedRois: [1, 2],
+          roiGoalLabel: 'ROI 1 o 2 (Aorta)',
+          targets: [{ roiId: 1, name: 'Aorta Asc.', minHu: 260 }],
+          maxPsi: 290,
+          constraint: {
+            label: 'Suero Flush ≥ 30 mL',
+            check: (s) => s.volumenSuero >= 30,
+            actual: (s) => `${s.volumenSuero} mL`
+          },
+          startPreset: { flujo: 3.5, volumen: 70, kv: 120, concentracion: 300, volumenSuero: 15, umbralHU: 120, triggerRoiId: 3 },
+          pearl: 'Para Angio-TC de aorta torácica el trigger debe vigilar la Aorta (ROI 1 o 2) y no la Arteria Pulmonar; además un umbral entre 150–180 HU y mayor volumen aseguran realce homogéneo de toda la luz.'
+        },
+        {
+          id: 3,
+          code: 'Caso 3/8',
+          title: 'Nefroprotección en IRC (Bajo Contraste)',
+          difficulty: 'Intermedio',
+          patient: 'Mujer 71a con TFG 34 mL/min y sospecha de TEP. Vía 18G. Requiere protocolo ahorrador de yodo.',
+          ptt: 10,
+          htpRvd: 10,
+          allowedRois: [3],
+          roiGoalLabel: 'ROI 3 (Art. Pulmonar)',
+          targets: [{ roiId: 3, name: 'Art. Pulmonar', minHu: 340 }],
+          maxPsi: 270,
+          constraint: {
+            label: 'Contraste ≤ 60 mL',
+            check: (s) => s.volumen <= 60,
+            actual: (s) => `${s.volumen} mL`
+          },
+          startPreset: { flujo: 4.0, volumen: 90, kv: 120, concentracion: 300, volumenSuero: 20, umbralHU: 150, triggerRoiId: 3 },
+          pearl: 'Al reducir el voltaje a 80–90 kV nos acercamos al borde K del yodo (33.2 keV), multiplicando la atenuación (x1.28–x1.45) y logrando excelente realce diagnóstico con ≤ 60 mL de contraste.'
+        },
+        {
+          id: 4,
+          code: 'Caso 4/8',
+          title: 'Acceso Venoso Frágil (Catéter 20G)',
+          difficulty: 'Intermedio',
+          patient: 'Hombre 59a oncológico con venas frágiles y catéter 20G distal. Control de aorta torácica.',
+          ptt: 9,
+          htpRvd: 0,
+          allowedRois: [1, 2],
+          roiGoalLabel: 'ROI 1 o 2 (Aorta)',
+          targets: [{ roiId: 1, name: 'Aorta Asc.', minHu: 260 }],
+          maxPsi: 215,
+          constraint: {
+            label: 'Contraste ≤ 95 mL',
+            check: (s) => s.volumen <= 95,
+            actual: (s) => `${s.volumen} mL`
+          },
+          startPreset: { flujo: 5.2, volumen: 100, kv: 120, concentracion: 300, volumenSuero: 20, umbralHU: 150, triggerRoiId: 1 },
+          pearl: 'Cuando el calibre venoso limita la presión (≤ 215 PSI, flujo ≤ 4.1 mL/s), se compensa la menor tasa de entrega de yodo aumentando la concentración (350–370 mgI/mL) y bajando el kV a 80–90 kV.'
+        },
+        {
+          id: 5,
+          code: 'Caso 5/8',
+          title: 'TEP con Hipertensión Pulmonar Severa',
+          difficulty: 'Avanzado',
+          patient: 'Mujer 66a con HTP severa y sobrecarga del VD (65/100). Disnea aguda. Acceso antecubital 18G.',
+          ptt: 11,
+          htpRvd: 65,
+          allowedRois: [3],
+          roiGoalLabel: 'ROI 3 (Art. Pulmonar)',
+          targets: [{ roiId: 3, name: 'Art. Pulmonar', minHu: 270 }],
+          maxPsi: 290,
+          constraint: {
+            label: 'Suero Flush ≥ 35 mL',
+            check: (s) => s.volumenSuero >= 35,
+            actual: (s) => `${s.volumenSuero} mL`
+          },
+          startPreset: { flujo: 3.8, volumen: 75, kv: 120, concentracion: 300, volumenSuero: 20, umbralHU: 160, triggerRoiId: 3 },
+          pearl: 'La sobrecarga del VD retrasa la llegada, dispersa el bolo y reduce el pico efectivo en la Arteria Pulmonar. Usar 80–90 kV, alta concentración (350–370), buen flujo y flush salino ≥ 35 mL rescata el realce.'
+        },
+        {
+          id: 6,
+          code: 'Caso 6/8',
+          title: 'Insuficiencia Cardíaca (Bajo Gasto / PTT 17s)',
+          difficulty: 'Avanzado',
+          patient: 'Hombre 74a con FEVI 25% y tránsito pulmonar muy prolongado (17s). Aneurisma de aorta torácica.',
+          ptt: 17,
+          htpRvd: 25,
+          allowedRois: [1, 2],
+          roiGoalLabel: 'ROI 1 o 2 (Aorta)',
+          targets: [{ roiId: 1, name: 'Aorta Asc.', minHu: 220 }],
+          maxPsi: 275,
+          constraint: {
+            label: 'Suero Flush ≥ 35 mL',
+            check: (s) => s.volumenSuero >= 35,
+            actual: (s) => `${s.volumenSuero} mL`
+          },
+          startPreset: { flujo: 4.0, volumen: 70, kv: 120, concentracion: 300, volumenSuero: 20, umbralHU: 130, triggerRoiId: 3 },
+          pearl: 'En bajo gasto cardíaco el tiempo de tránsito pulmonar duplica la dispersión del bolo hacia la aorta. El Bolus Tracking en Aorta evita escanear antes de tiempo, mientras 80–90 kV y mayor volumen sostienen el pico.'
+        },
+        {
+          id: 7,
+          code: 'Caso 7/8',
+          title: 'Paciente IMC Elevado (Exigencia ≥ 120 kV)',
+          difficulty: 'Avanzado',
+          patient: 'Hombre 52a con IMC 39 kg/m² y sospecha de TEP. Requiere ≥ 120 kV para penetrar el tórax sin ruido cuántico.',
+          ptt: 9,
+          htpRvd: 15,
+          allowedRois: [3],
+          roiGoalLabel: 'ROI 3 (Art. Pulmonar)',
+          targets: [{ roiId: 3, name: 'Art. Pulmonar', minHu: 300 }],
+          maxPsi: 300,
+          constraint: {
+            label: 'Voltaje ≥ 120 kV',
+            check: (s) => s.kv >= 120,
+            actual: (s) => `${s.kv} kV`
+          },
+          startPreset: { flujo: 3.8, volumen: 75, kv: 100, concentracion: 300, volumenSuero: 25, umbralHU: 150, triggerRoiId: 3 },
+          pearl: 'A 120 kV el factor de atenuación del yodo baja a x1.00. En pacientes con alto IMC se compensa elevando la tasa de entrega de yodo (IDR): concentración 350–370 mgI/mL, flujo 5.0–5.8 mL/s y flush salino.'
+        },
+        {
+          id: 8,
+          code: 'Caso 8/8',
+          title: 'Desafío Maestro: Triple Descarte con HTP',
+          difficulty: 'Experto',
+          patient: 'Mujer 68a con dolor torácico agudo, disnea y HTP moderada (45/100). Evaluar Aorta y Art. Pulmonar juntas.',
+          ptt: 12,
+          htpRvd: 45,
+          allowedRois: [1],
+          roiGoalLabel: 'ROI 1 (Aorta Asc.)',
+          targets: [
+            { roiId: 1, name: 'Aorta Asc.', minHu: 210 },
+            { roiId: 3, name: 'Art. Pulmonar', minHu: 260 }
+          ],
+          maxPsi: 285,
+          constraint: {
+            label: 'Suero Flush ≥ 30 mL',
+            check: (s) => s.volumenSuero >= 30,
+            actual: (s) => `${s.volumenSuero} mL`
+          },
+          startPreset: { flujo: 4.0, volumen: 80, kv: 120, concentracion: 300, volumenSuero: 20, umbralHU: 150, triggerRoiId: 3 },
+          pearl: 'El protocolo de Triple Descarte requiere un bolo prolongado (105–130 mL) con trigger en Aorta Ascendente (ROI 1) y 80–90 kV / 370 mgI/mL para mantener ambas circulaciones (pulmonar y sistémica) opacificadas en la misma ventana.'
+        }
+      ];
+
+      // ---------------- ESTADO Y PERSISTENCIA LOCAL ----------------
+
+      const TIEMPO_MAXIMO_SIMULACION = 50;
+      const STORAGE_KEY = 'radplay_bolus4roi_progress_v1';
+
+      function loadSavedProgress() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return { bestTotalScore: 0, caseBest: {} };
+          const parsed = JSON.parse(raw);
+          return {
+            bestTotalScore: Number(parsed.bestTotalScore) || 0,
+            caseBest: parsed.caseBest && typeof parsed.caseBest === 'object' ? parsed.caseBest : {}
+          };
+        } catch {
+          return { bestTotalScore: 0, caseBest: {} };
+        }
+      }
+
+      function saveProgress() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            bestTotalScore: game.bestTotalScore,
+            caseBest: game.caseBest
+          }));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
+      const saved = loadSavedProgress();
+
+      const game = {
+        mode: 'game', // 'game' | 'sandbox'
+        caseIndex: 0,
+        speed: 2,
+        totalScore: 0,
+        streak: 0,
+        attemptsByCase: {},
+        sessionResults: {}, // caseId -> { score, stars, passed }
+        bestTotalScore: saved.bestTotalScore,
+        caseBest: saved.caseBest
+      };
+
+      const state = {
+        triggerRoiId: 3,
+        flujo: 4.0,
+        volumen: 80,
+        kv: 100,
+        umbralHU: 150,
+        concentracion: 300,
+        volumenSuero: 30,
+        ptt: 8,
+        htpRvd: 0,
+        simulando: false,
+        tiempoActual: 0,
+        lastTimestamp: 0,
+        tiempoTrigger: null,
+        triggerSoundPlayed: false,
+        evalShownForRun: false,
+        animFrameId: null
+      };
+
+      let vesselHitboxes = [];
+
+      // ---------------- REFERENCIAS DOM ----------------
+
+      const el = {
+        headerTime: document.getElementById('header-time'),
+        badgeKvHtp: document.getElementById('badge-kv-htp'),
+        livePsiBadge: document.getElementById('live-psi-badge'),
+        psiLimitBadge: document.getElementById('psi-limit-badge'),
+        patientLockHint: document.getElementById('patient-lock-hint'),
+
+        modeBtnGame: document.getElementById('mode-btn-game'),
+        modeBtnSandbox: document.getElementById('mode-btn-sandbox'),
+        hudScoreStrip: document.getElementById('hud-score-strip'),
+        hudScore: document.getElementById('hud-score'),
+        hudStreak: document.getElementById('hud-streak'),
+        hudStars: document.getElementById('hud-stars'),
+        hudBest: document.getElementById('hud-best'),
+
+        speedButtons: Array.from(document.querySelectorAll('.speed-btn')),
+        btnAudio: document.getElementById('btn-audio'),
+        iconAudioOn: document.getElementById('icon-audio-on'),
+        iconAudioOff: document.getElementById('icon-audio-off'),
+
+        caseBar: document.getElementById('case-bar'),
+        caseSelect: document.getElementById('case-select'),
+        btnPrevCase: document.getElementById('btn-prev-case'),
+        btnNextCase: document.getElementById('btn-next-case'),
+        caseTitle: document.getElementById('case-title'),
+        caseStarsDone: document.getElementById('case-stars-done'),
+        caseDifficulty: document.getElementById('case-difficulty'),
+        casePatient: document.getElementById('case-patient'),
+        caseGoals: document.getElementById('case-goals'),
+
+        canvasA: document.getElementById('canvas-a'),
+        canvasB: document.getElementById('canvas-b'),
+        canvasD: document.getElementById('canvas-d'),
+
+        roiButtons: Array.from(document.querySelectorAll('.roi-btn')),
+        valRoiName: document.getElementById('val-roi-name'),
+
+        inputFlujo: document.getElementById('input-flujo'),
+        inputKv: document.getElementById('input-kv'),
+        inputVolumen: document.getElementById('input-volumen'),
+        inputSuero: document.getElementById('input-suero'),
+        inputPtt: document.getElementById('input-ptt'),
+        inputHtp: document.getElementById('input-htp'),
+        inputUmbral: document.getElementById('input-umbral'),
+        concButtons: Array.from(document.querySelectorAll('.conc-btn')),
+
+        valFlujo: document.getElementById('val-flujo'),
+        valKv: document.getElementById('val-kv'),
+        valVolumen: document.getElementById('val-volumen'),
+        valSuero: document.getElementById('val-suero'),
+        valPtt: document.getElementById('val-ptt'),
+        valHtp: document.getElementById('val-htp'),
+
+        statDuracion: document.getElementById('stat-duracion'),
+        statPsiEst: document.getElementById('stat-psi-est'),
+        statFactorKv: document.getElementById('stat-factor-kv'),
+        statHtpLabel: document.getElementById('stat-htp-label'),
+        statApMods: document.getElementById('stat-ap-mods'),
+        statHuMax: document.getElementById('stat-hu-max'),
+        labelStatUmbral: document.getElementById('label-stat-umbral'),
+        statUmbral: document.getElementById('stat-umbral'),
+        labelStatTrigger: document.getElementById('label-stat-trigger'),
+        statTriggerEst: document.getElementById('stat-trigger-est'),
+
+        btnToggle: document.getElementById('btn-toggle'),
+        btnToggleLabel: document.getElementById('btn-toggle-label'),
+        iconPlay: document.getElementById('icon-play'),
+        iconStop: document.getElementById('icon-stop'),
+        btnSkipEval: document.getElementById('btn-skip-eval'),
+        btnReset: document.getElementById('btn-reset'),
+
+        evalModal: document.getElementById('eval-modal'),
+        evalCaseTag: document.getElementById('eval-case-tag'),
+        evalTitle: document.getElementById('eval-title'),
+        evalStars: document.getElementById('eval-stars'),
+        evalPoints: document.getElementById('eval-points'),
+        evalCriteriaList: document.getElementById('eval-criteria-list'),
+        evalPearl: document.getElementById('eval-pearl'),
+        btnEvalInspect: document.getElementById('btn-eval-inspect'),
+        btnEvalRetry: document.getElementById('btn-eval-retry'),
+        btnEvalNext: document.getElementById('btn-eval-next'),
+
+        summaryModal: document.getElementById('summary-modal'),
+        summaryRank: document.getElementById('summary-rank'),
+        summaryScore: document.getElementById('summary-score'),
+        summaryStars: document.getElementById('summary-stars'),
+        summaryBest: document.getElementById('summary-best'),
+        summaryCasesGrid: document.getElementById('summary-cases-grid'),
+        btnSummaryClose: document.getElementById('btn-summary-close'),
+        btnSummaryRestart: document.getElementById('btn-summary-restart')
+      };
+
+      const protocolInputs = [
+        el.inputFlujo,
+        el.inputKv,
+        el.inputVolumen,
+        el.inputSuero,
+        el.inputUmbral,
+        ...el.concButtons,
+        ...el.roiButtons
+      ];
+
+      function getCurrentCase() {
+        return CLINICAL_CASES[game.caseIndex];
+      }
+
+      function obtenerDerivados() {
+        const paramsFisiologicos = calcularParametrosFisiologicos(
+          state.flujo,
+          state.volumen,
+          state.kv,
+          state.concentracion,
+          state.volumenSuero
+        );
+        const modsHtpRvd = calcularModificadoresHtpRvd(state.htpRvd);
+
+        const vasosROIs = [
+          {
+            id: 1,
+            nombre: 'Aorta Asc.',
+            color: '#ef4444',
+            offsetX: 0,
+            offsetY: -0.12,
+            radio: 0.045,
+            delay: state.ptt + modsHtpRvd.extraDelayAorta,
+            dispersion: 1 + (state.ptt / 25) + modsHtpRvd.extraDispersionAorta,
+            peakFactor: modsHtpRvd.peakPenaltyAorta,
+            washoutFactor: modsHtpRvd.washoutFactorAorta
+          },
+          {
+            id: 2,
+            nombre: 'Aorta Desc.',
+            color: '#f97316',
+            offsetX: 0.05,
+            offsetY: 0.15,
+            radio: 0.035,
+            delay: state.ptt + 2 + modsHtpRvd.extraDelayAorta,
+            dispersion: 1.1 + (state.ptt / 25) + modsHtpRvd.extraDispersionAorta,
+            peakFactor: modsHtpRvd.peakPenaltyAorta,
+            washoutFactor: modsHtpRvd.washoutFactorAorta
+          },
+          {
+            id: 3,
+            nombre: 'Art. Pulmonar',
+            color: '#3b82f6',
+            offsetX: 0.08,
+            offsetY: -0.01,
+            radio: 0.045,
+            delay: 0 + modsHtpRvd.extraDelayPA,
+            dispersion: 1.0 + modsHtpRvd.extraDispersionPA,
+            peakFactor: modsHtpRvd.peakPenaltyPA,
+            washoutFactor: modsHtpRvd.washoutFactorPA
+          },
+          {
+            id: 4,
+            nombre: 'Vena Cava Sup.',
+            color: '#a855f7',
+            offsetX: -0.11,
+            offsetY: -0.08,
+            radio: 0.035,
+            delay: -3.5 + modsHtpRvd.extraDelaySVC,
+            dispersion: 0.85 + modsHtpRvd.extraDispersionSVC,
+            peakFactor: modsHtpRvd.peakPenaltySVC,
+            washoutFactor: modsHtpRvd.washoutFactorSVC
+          }
+        ];
+
+        const roiTrigger = vasosROIs.find((v) => v.id === state.triggerRoiId) || vasosROIs[2];
+        const tiempoTriggerEstimado = estimarTiempoTrigger(
+          paramsFisiologicos,
+          roiTrigger,
+          state.umbralHU,
+          TIEMPO_MAXIMO_SIMULACION
+        );
+        const presionPicoEst = Math.round(state.flujo * 45 + 30);
+
+        return { paramsFisiologicos, modsHtpRvd, vasosROIs, roiTrigger, tiempoTriggerEstimado, presionPicoEst };
+      }
+
+      // ---------------- CARGA DE CASO CLÍNICO ----------------
+
+      function populateCaseSelect() {
+        el.caseSelect.innerHTML = '';
+        CLINICAL_CASES.forEach((c, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          const bestStars = (game.sessionResults[c.id]?.stars ?? game.caseBest[c.id]?.stars ?? 0);
+          const starStr = bestStars > 0 ? ` ${'★'.repeat(bestStars)}` : '';
+          opt.textContent = `${c.code}: ${c.title}${starStr}`;
+          if (idx === game.caseIndex) opt.selected = true;
+          el.caseSelect.appendChild(opt);
+        });
+      }
+
+      function loadCase(index, applyPreset = true) {
+        detenerSimulacion(false);
+        hideEvalModal();
+
+        game.caseIndex = Math.max(0, Math.min(CLINICAL_CASES.length - 1, index));
+        const c = getCurrentCase();
+
+        state.ptt = c.ptt;
+        state.htpRvd = c.htpRvd;
+
+        if (applyPreset && c.startPreset) {
+          state.flujo = c.startPreset.flujo;
+          state.volumen = c.startPreset.volumen;
+          state.kv = c.startPreset.kv;
+          state.concentracion = c.startPreset.concentracion;
+          state.volumenSuero = c.startPreset.volumenSuero;
+          state.umbralHU = c.startPreset.umbralHU;
+          state.triggerRoiId = c.startPreset.triggerRoiId;
+        }
+
+        state.tiempoActual = 0;
+        state.tiempoTrigger = null;
+        state.triggerSoundPlayed = false;
+        state.evalShownForRun = false;
+
+        syncInputsFromState();
+        populateCaseSelect();
+        actualizarUI();
+      }
+
+      function syncInputsFromState() {
+        el.inputFlujo.value = String(state.flujo);
+        el.inputKv.value = String(state.kv);
+        el.inputVolumen.value = String(state.volumen);
+        el.inputSuero.value = String(state.volumenSuero);
+        el.inputPtt.value = String(state.ptt);
+        el.inputHtp.value = String(state.htpRvd);
+        el.inputUmbral.value = String(state.umbralHU);
+      }
+
+      // ---------------- EVALUACIÓN Y PUNTUACIÓN DEL CASO ----------------
+
+      function evaluarCasoActual() {
+        const c = getCurrentCase();
+        const derivados = obtenerDerivados();
+        const { paramsFisiologicos, vasosROIs, roiTrigger, tiempoTriggerEstimado, presionPicoEst } = derivados;
+
+        const tTrig = state.tiempoTrigger !== null ? state.tiempoTrigger : tiempoTriggerEstimado;
+        const criteria = [];
+
+        // 1. ROI Trigger correcto (200 pts)
+        const roiOk = c.allowedRois.includes(state.triggerRoiId);
+        const ptsRoi = roiOk ? 200 : 0;
+        criteria.push({
+          name: 'Ubicación ROI Trigger',
+          passed: roiOk,
+          points: ptsRoi,
+          maxPoints: 200,
+          detail: `Seleccionado: ROI ${roiTrigger.id} (${roiTrigger.nombre}) · Meta: ${c.roiGoalLabel}`
+        });
+
+        // 2. Disparo de Trigger alcanzado (150 pts)
+        const triggerOk = tTrig !== null && tTrig >= 3.0 && tTrig <= 44.0;
+        const ptsTrigger = triggerOk ? 150 : 0;
+        criteria.push({
+          name: 'Disparo de Bolus Tracking',
+          passed: triggerOk,
+          points: ptsTrigger,
+          maxPoints: 150,
+          detail: tTrig !== null
+            ? `Disparo a los ${tTrig.toFixed(1)} s (Umbral ${state.umbralHU} HU)`
+            : `No alcanzó el umbral de ${state.umbralHU} HU dentro de ${TIEMPO_MAXIMO_SIMULACION} s`
+        });
+
+        // 3. Realce Diagnóstico en Ventana de Escaneo [tTrig+2s, tTrig+8s] (350 pts)
+        let enhanceRatioSum = 0;
+        const enhanceDetails = [];
+        let allTargetsMet = triggerOk;
+
+        c.targets.forEach((target) => {
+          const vaso = vasosROIs.find((v) => v.id === target.roiId);
+          const res = calcularRealceEnVentana(triggerOk ? tTrig : null, paramsFisiologicos, vaso);
+          const met = triggerOk && res.avg >= target.minHu;
+          if (!met) allTargetsMet = false;
+          const ratio = triggerOk ? Math.min(1, Math.max(0, (res.avg - 40) / Math.max(1, target.minHu - 40))) : 0;
+          enhanceRatioSum += ratio;
+          enhanceDetails.push(`${target.name}: ${res.avg} HU (meta ≥ ${target.minHu} HU)`);
+        });
+
+        const avgRatio = enhanceRatioSum / c.targets.length;
+        const ptsEnhance = allTargetsMet ? 350 : Math.round(avgRatio * 240);
+        criteria.push({
+          name: 'Realce Diagnóstico (Ventana 6s)',
+          passed: allTargetsMet,
+          points: ptsEnhance,
+          maxPoints: 350,
+          detail: enhanceDetails.join(' · ')
+        });
+
+        // 4. Seguridad de Presión del Catéter (150 pts)
+        const psiOk = presionPicoEst <= c.maxPsi;
+        const psiMarginOver = presionPicoEst - c.maxPsi;
+        const ptsPsi = psiOk ? 150 : (psiMarginOver <= 20 ? 60 : 0);
+        criteria.push({
+          name: 'Seguridad de Presión (PSI)',
+          passed: psiOk,
+          points: ptsPsi,
+          maxPoints: 150,
+          detail: `Pico: ${presionPicoEst} PSI · Límite del acceso: ≤ ${c.maxPsi} PSI`
+        });
+
+        // 5. Restricción Clínica del Caso (150 pts)
+        const constraintOk = c.constraint.check(state);
+        const ptsConstraint = constraintOk ? 150 : 0;
+        criteria.push({
+          name: `Objetivo Clínico (${c.constraint.label})`,
+          passed: constraintOk,
+          points: ptsConstraint,
+          maxPoints: 150,
+          detail: `Configurado: ${c.constraint.actual(state)} · Requisito: ${c.constraint.label}`
+        });
+
+        const baseScore = ptsRoi + ptsTrigger + ptsEnhance + ptsPsi + ptsConstraint;
+        const passed = triggerOk && baseScore >= 600;
+
+        let stars = 0;
+        if (passed) {
+          if (baseScore >= 880 && roiOk && allTargetsMet && psiOk && constraintOk) stars = 3;
+          else if (baseScore >= 750) stars = 2;
+          else stars = 1;
+        }
+
+        game.attemptsByCase[c.id] = (game.attemptsByCase[c.id] || 0) + 1;
+        const isFirstTry = game.attemptsByCase[c.id] === 1;
+
+        let bonus = 0;
+        if (passed) {
+          game.streak += 1;
+          bonus += (game.streak - 1) * 50;
+          if (isFirstTry) bonus += 50;
+        } else {
+          game.streak = 0;
+        }
+
+        const totalCasePoints = baseScore + bonus;
+
+        const prevSession = game.sessionResults[c.id];
+        if (!prevSession || totalCasePoints > prevSession.score || stars > prevSession.stars) {
+          game.sessionResults[c.id] = {
+            score: Math.max(prevSession?.score || 0, totalCasePoints),
+            stars: Math.max(prevSession?.stars || 0, stars),
+            passed: Boolean(prevSession?.passed || passed)
+          };
+        }
+
+        // Recalcular total de la guardia actual
+        game.totalScore = Object.values(game.sessionResults).reduce((acc, r) => acc + r.score, 0);
+        if (game.totalScore > game.bestTotalScore) {
+          game.bestTotalScore = game.totalScore;
+        }
+
+        // Guardar mejor marca histórica por caso
+        const prevBest = game.caseBest[c.id];
+        if (!prevBest || stars > prevBest.stars || totalCasePoints > prevBest.score) {
+          game.caseBest[c.id] = {
+            score: Math.max(prevBest?.score || 0, totalCasePoints),
+            stars: Math.max(prevBest?.stars || 0, stars)
+          };
+        }
+        saveProgress();
+
+        if (passed) sfxSuccess();
+        else sfxFail();
+
+        populateCaseSelect();
+        actualizarHudJuego();
+        mostrarModalEvaluacion(c, {
+          criteria,
+          baseScore,
+          bonus,
+          totalCasePoints,
+          stars,
+          passed,
+          isFirstTry
+        });
+      }
+
+      function mostrarModalEvaluacion(c, result) {
+        el.evalCaseTag.textContent = `${c.code} · ${c.title}`;
+        el.evalTitle.textContent = result.passed
+          ? (result.stars === 3 ? '¡Protocolo Óptimo!' : 'Estudio Diagnóstico Aprobado')
+          : 'Protocolo Subóptimo — Reajustar';
+        el.evalTitle.className = `text-lg font-extrabold ${result.passed ? 'text-emerald-300' : 'text-rose-300'}`;
+
+        const filled = '★'.repeat(result.stars);
+        const empty = '☆'.repeat(3 - result.stars);
+        el.evalStars.innerHTML = `<span class="text-yellow-400">${filled}</span><span class="text-slate-600">${empty}</span>`;
+
+        const bonusText = result.bonus > 0 ? ` (+${result.bonus} bono)` : '';
+        el.evalPoints.textContent = `${result.totalCasePoints} pts${bonusText}`;
+        el.evalPoints.className = `text-sm font-mono-num font-bold ${result.passed ? 'text-emerald-400' : 'text-rose-400'}`;
+
+        el.evalCriteriaList.innerHTML = '';
+        result.criteria.forEach((cr) => {
+          const row = document.createElement('div');
+          row.className = `flex items-start justify-between gap-3 p-2.5 rounded-lg border ${
+            cr.passed ? 'bg-emerald-950/25 border-emerald-800/60' : 'bg-rose-950/25 border-rose-800/60'
+          }`;
+          row.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-xs font-bold ${cr.passed ? 'text-emerald-300' : 'text-rose-300'}">
+                ${cr.passed ? '✓' : '✕'} ${cr.name}
+              </div>
+              <div class="text-[11px] text-slate-300 font-mono-num mt-0.5">${cr.detail}</div>
+            </div>
+            <div class="text-xs font-mono-num font-bold shrink-0 ${cr.passed ? 'text-emerald-400' : 'text-rose-400'}">
+              ${cr.points}/${cr.maxPoints}
+            </div>
+          `;
+          el.evalCriteriaList.appendChild(row);
+        });
+
+        el.evalPearl.textContent = c.pearl;
+
+        const isLastCase = game.caseIndex === CLINICAL_CASES.length - 1;
+        el.btnEvalNext.textContent = isLastCase ? 'Ver Resumen Final →' : 'Siguiente Caso →';
+
+        el.evalModal.classList.remove('hidden');
+      }
+
+      function hideEvalModal() {
+        el.evalModal.classList.add('hidden');
+      }
+
+      function mostrarResumenFinal() {
+        hideEvalModal();
+
+        const totalStars = Object.values(game.sessionResults).reduce((acc, r) => acc + r.stars, 0);
+        const maxStars = CLINICAL_CASES.length * 3;
+        const passedCount = Object.values(game.sessionResults).filter((r) => r.passed).length;
+
+        let rank = 'Residente en Entrenamiento';
+        if (totalStars >= 21) rank = 'Especialista Maestro en Hemodinámica TC';
+        else if (totalStars >= 16) rank = 'Tecnólogo Senior en Angio-TC';
+        else if (totalStars >= 10) rank = 'Operador Clínico Competente';
+
+        el.summaryRank.textContent = `${rank} · ${passedCount}/${CLINICAL_CASES.length} casos aprobados`;
+        el.summaryScore.textContent = `${game.totalScore}`;
+        el.summaryStars.textContent = `${totalStars}/${maxStars}`;
+        el.summaryBest.textContent = `${game.bestTotalScore}`;
+
+        el.summaryCasesGrid.innerHTML = '';
+        CLINICAL_CASES.forEach((c) => {
+          const r = game.sessionResults[c.id];
+          const stars = r ? r.stars : 0;
+          const score = r ? r.score : 0;
+          const card = document.createElement('div');
+          card.className = 'flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-800 rounded-lg px-3 py-2';
+          card.innerHTML = `
+            <span class="text-slate-200 truncate font-medium">${c.id}. ${c.title}</span>
+            <span class="font-mono-num shrink-0 text-yellow-400">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)} <span class="text-slate-400">${score}</span></span>
+          `;
+          el.summaryCasesGrid.appendChild(card);
+        });
+
+        el.summaryModal.classList.remove('hidden');
+      }
+
+      // ---------------- CANVAS HD HELPER ----------------
+
+      function prepararCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(240, Math.floor(rect.width));
+        const height = Math.max(170, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, width, height };
+      }
+
+      // ---------------- DIBUJO PANEL A: VISOR AXIAL ----------------
+
+      function dibujarPanelA_CT(t, derivados) {
+        const { ctx, width, height } = prepararCanvas(el.canvasA);
+        const { paramsFisiologicos, vasosROIs } = derivados;
+
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        const aspect = 5 / 3;
+        let sceneW = width;
+        let sceneH = width / aspect;
+        if (sceneH > height) {
+          sceneH = height;
+          sceneW = height * aspect;
+        }
+
+        const centroX = width / 2;
+        const centroY = height / 2;
+
+        // Silueta de tórax
+        ctx.fillStyle = '#20242c';
+        ctx.beginPath();
+        ctx.ellipse(centroX, centroY, sceneW * 0.45, sceneH * 0.35, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Campos pulmonares
+        ctx.fillStyle = '#05070a';
+        ctx.beginPath();
+        ctx.ellipse(centroX - sceneW * 0.2, centroY, sceneW * 0.15, sceneH * 0.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(centroX + sceneW * 0.2, centroY, sceneW * 0.15, sceneH * 0.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        vesselHitboxes = [];
+
+        vasosROIs.forEach((vaso) => {
+          const huActual = obtenerHUenTiempoVaso(t, paramsFisiologicos, vaso);
+
+          const win = 400;
+          const level = 100;
+          const minHU = level - win / 2;
+          const maxHU = level + win / 2;
+
+          let intensidad = (huActual - minHU) / (maxHU - minHU);
+          intensidad = Math.max(0, Math.min(1, intensidad));
+
+          const valorGris = Math.floor(intensidad * 255);
+
+          const vX = centroX + sceneW * vaso.offsetX;
+          const vY = centroY + sceneH * vaso.offsetY;
+          const vR = sceneW * vaso.radio;
+
+          vesselHitboxes.push({ id: vaso.id, x: vX, y: vY, r: Math.max(vR * 1.35, 22) });
+
+          // Lumen vascular
+          ctx.fillStyle = `rgb(${valorGris}, ${valorGris}, ${valorGris})`;
+          ctx.beginPath();
+          ctx.arc(vX, vY, vR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const isTriggerRoi = vaso.id === state.triggerRoiId;
+
+          // Anillo externo si es el ROI de Trigger activo
+          if (isTriggerRoi) {
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(vX, vY, vR + 4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Círculo ROI punteado
+          ctx.strokeStyle = vaso.color;
+          ctx.lineWidth = isTriggerRoi ? 2 : 1.5;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(vX, vY, vR * 0.62, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Número ROI
+          ctx.fillStyle = vaso.color;
+          ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(vaso.id.toString(), vX, vY);
+
+          // Etiqueta de vaso
+          ctx.font = isTriggerRoi ? '700 10.5px "Plus Jakarta Sans", sans-serif' : '600 10px "Plus Jakarta Sans", sans-serif';
+          const labelYOffset = (vaso.id === 1 || vaso.id === 3) ? (-vR - 12) : (vR + 12);
+          ctx.fillStyle = isTriggerRoi ? '#34d399' : vaso.color;
+          ctx.fillText(isTriggerRoi ? `${vaso.nombre} [ROI]` : vaso.nombre, vX, vY + labelYOffset);
+
+          if (isTriggerRoi && huActual >= state.umbralHU && state.tiempoTrigger === null) {
+            state.tiempoTrigger = t;
+            if (!state.triggerSoundPlayed && state.simulando) {
+              state.triggerSoundPlayed = true;
+              sfxTrigger();
+            }
+          }
+        });
+
+        // Indicador de ventana de escaneo [tTrigger + 2s, tTrigger + 8s] y disparo
+        if (state.tiempoTrigger !== null && t >= state.tiempoTrigger) {
+          const elapsedSinceTrigger = t - state.tiempoTrigger;
+          if (elapsedSinceTrigger <= 8.0) {
+            const scanningNow = elapsedSinceTrigger >= 2.0;
+            ctx.fillStyle = scanningNow ? '#10b981' : '#f59e0b';
+            ctx.font = '800 14px "Plus Jakarta Sans", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            const msg = scanningNow
+              ? '¡ESCANEO DIAGNÓSTICO EN CURSO!'
+              : `¡TRIGGER ALCANZADO! Retardo diagnóstico (${(2.0 - elapsedSinceTrigger).toFixed(1)}s)`;
+            ctx.fillText(msg, centroX, Math.max(20, height * 0.09));
+
+            ctx.strokeStyle = scanningNow ? 'rgba(16, 185, 129, 0.7)' : 'rgba(245, 158, 11, 0.6)';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(3, 3, width - 6, height - 6);
+          }
+        }
+      }
+
+      // ---------------- DIBUJO PANEL B: CURVA HU ----------------
+
+      function dibujarPanelB_CurvaHU(tActual, derivados) {
+        const { ctx, width, height } = prepararCanvas(el.canvasB);
+        const { paramsFisiologicos, vasosROIs, tiempoTriggerEstimado } = derivados;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const padLeft = 42;
+        const padRight = 18;
+        const padTop = 26;
+        const padBottom = 26;
+        const plotWidth = width - padLeft - padRight;
+        const plotHeight = height - padTop - padBottom;
+
+        const maxTiempoX = TIEMPO_MAXIMO_SIMULACION;
+        const maxHuY = Math.max(600, Math.ceil((paramsFisiologicos.huMax * 1.25) / 100) * 100);
+
+        const mapX = (t) => padLeft + (t / maxTiempoX) * plotWidth;
+        const mapY = (hu) => height - padBottom - (hu / maxHuY) * plotHeight;
+
+        // Banda de ventana de escaneo (en vivo o predictiva)
+        const activeTrig = state.tiempoTrigger !== null ? state.tiempoTrigger : (game.mode === 'game' ? tiempoTriggerEstimado : null);
+        if (activeTrig !== null && activeTrig + 2.0 < maxTiempoX) {
+          const x1 = mapX(activeTrig + 2.0);
+          const x2 = mapX(Math.min(maxTiempoX, activeTrig + 8.0));
+          ctx.fillStyle = state.tiempoTrigger !== null ? 'rgba(16, 185, 129, 0.14)' : 'rgba(16, 185, 129, 0.06)';
+          ctx.fillRect(x1, padTop, Math.max(0, x2 - x1), plotHeight);
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.75)';
+          ctx.font = '700 9.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText('ESCANEO 6s', (x1 + x2) / 2, padTop + 4);
+        }
+
+        // Rejilla
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i <= maxHuY; i += 100) {
+          const y = mapY(i);
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(width - padRight, y);
+        }
+        for (let i = 0; i <= maxTiempoX; i += 5) {
+          const x = mapX(i);
+          ctx.moveTo(x, height - padBottom);
+          ctx.lineTo(x, padTop);
+        }
+        ctx.stroke();
+
+        // Etiquetas de ejes
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= maxHuY; i += 100) {
+          ctx.fillText(i.toString(), padLeft - 6, mapY(i));
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let i = 0; i <= maxTiempoX; i += 5) {
+          ctx.fillText(i.toString(), mapX(i), height - padBottom + 6);
+        }
+
+        // Línea de meta diagnóstica del caso (si está en Modo Casos)
+        if (game.mode === 'game') {
+          const c = getCurrentCase();
+          const primaryTarget = c.targets[0];
+          const targetY = mapY(primaryTarget.minHu);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.1;
+          ctx.setLineDash([3, 4]);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, targetY);
+          ctx.lineTo(width - padRight, targetY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = '700 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`Meta ${primaryTarget.name} ≥ ${primaryTarget.minHu} HU`, width - padRight - 4, targetY - 3);
+        }
+
+        // Línea de umbral Trigger
+        const thresholdY = mapY(state.umbralHU);
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, thresholdY);
+        ctx.lineTo(width - padRight, thresholdY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#10b981';
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(`Umbral Trigger (${state.umbralHU} HU)`, width - padRight - 4, thresholdY - 3);
+
+        // Info superior derecha (kV + HTP/VD)
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`${state.kv} kV | x${paramsFisiologicos.factorKv.toFixed(2)}`, width - padRight - 4, 4);
+
+        ctx.fillStyle = '#fb7185';
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.fillText(`HTP/VD: ${obtenerEtiquetaHtpRvd(state.htpRvd)}`, width - padRight - 4, padTop + 4);
+
+        // Curvas por ROI
+        vasosROIs.forEach((vaso) => {
+          const isTrigger = vaso.id === state.triggerRoiId;
+
+          // Curva predictiva completa (en modo juego más tenue antes de inyectar para no regalar todo, pero útil)
+          ctx.strokeStyle = vaso.color;
+          ctx.globalAlpha = game.mode === 'sandbox' ? 0.30 : 0.22;
+          ctx.lineWidth = isTrigger ? 2.2 : 1.7;
+          ctx.beginPath();
+          for (let t = 0; t <= maxTiempoX; t += 0.5) {
+            const hu = obtenerHUenTiempoVaso(t, paramsFisiologicos, vaso);
+            if (t === 0) ctx.moveTo(mapX(t), mapY(hu));
+            else ctx.lineTo(mapX(t), mapY(hu));
+          }
+          ctx.stroke();
+
+          if (tActual > 0) {
+            ctx.globalAlpha = 1.0;
+            ctx.lineWidth = isTrigger ? 3.0 : 2.2;
+            ctx.beginPath();
+            for (let t = 0; t <= tActual; t += 0.1) {
+              const hu = obtenerHUenTiempoVaso(t, paramsFisiologicos, vaso);
+              if (t === 0) ctx.moveTo(mapX(t), mapY(hu));
+              else ctx.lineTo(mapX(t), mapY(hu));
+            }
+            ctx.stroke();
+
+            const huActual = obtenerHUenTiempoVaso(tActual, paramsFisiologicos, vaso);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(mapX(tActual), mapY(huActual), 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        ctx.globalAlpha = 1.0;
+
+        // Leyenda de ROIs con lectura en vivo
+        let legendY = padTop + 10;
+        vasosROIs.forEach((vaso) => {
+          const huNow = Math.round(obtenerHUenTiempoVaso(tActual, paramsFisiologicos, vaso));
+          const isTrig = vaso.id === state.triggerRoiId;
+          ctx.fillStyle = vaso.color;
+          ctx.font = '700 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const tag = isTrig ? ' ★' : '';
+          const suffix = tActual > 0 ? ` (${huNow} HU)` : '';
+          ctx.fillText(`ROI ${vaso.id}: ${vaso.nombre}${tag}${suffix}`, padLeft + 8, legendY);
+          legendY += 14;
+        });
+      }
+
+      // ---------------- DIBUJO PANEL D: PRESIÓN (PSI) ----------------
+
+      function dibujarPanelD_Presion(tActual, derivados) {
+        const { ctx, width, height } = prepararCanvas(el.canvasD);
+        const { paramsFisiologicos } = derivados;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const padLeft = 42;
+        const padRight = 18;
+        const padTop = 18;
+        const padBottom = 26;
+        const plotWidth = width - padLeft - padRight;
+        const plotHeight = height - padTop - padBottom;
+        const maxTiempoX = TIEMPO_MAXIMO_SIMULACION;
+        const maxPsiY = 360;
+
+        const mapX = (t) => padLeft + (t / maxTiempoX) * plotWidth;
+        const mapY = (psi) => height - padBottom - (psi / maxPsiY) * plotHeight;
+
+        const { duracionContraste, duracionSuero } = paramsFisiologicos;
+        const xEndContraste = Math.min(width - padRight, mapX(duracionContraste));
+        const xEndSuero = Math.min(width - padRight, mapX(duracionContraste + duracionSuero));
+
+        // Bandas de fase Contraste / Suero
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.07)';
+        ctx.fillRect(mapX(0), padTop, Math.max(0, xEndContraste - mapX(0)), plotHeight);
+
+        if (duracionSuero > 0) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.10)';
+          ctx.fillRect(xEndContraste, padTop, Math.max(0, xEndSuero - xEndContraste), plotHeight);
+        }
+
+        // Rejilla
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i <= maxPsiY; i += 100) {
+          const y = mapY(i);
+          ctx.moveTo(padLeft, y);
+          ctx.lineTo(width - padRight, y);
+        }
+        for (let i = 0; i <= maxTiempoX; i += 5) {
+          const x = mapX(i);
+          ctx.moveTo(x, height - padBottom);
+          ctx.lineTo(x, padTop);
+        }
+        ctx.stroke();
+
+        // Etiquetas de ejes
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i <= 300; i += 100) {
+          ctx.fillText(i.toString(), padLeft - 6, mapY(i));
+        }
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let i = 0; i <= maxTiempoX; i += 5) {
+          ctx.fillText(i.toString(), mapX(i), height - padBottom + 6);
+        }
+
+        // Línea límite de seguridad del catéter (en Modo Casos)
+        if (game.mode === 'game') {
+          const c = getCurrentCase();
+          const limY = mapY(c.maxPsi);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          ctx.moveTo(padLeft, limY);
+          ctx.lineTo(width - padRight, limY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#f59e0b';
+          ctx.font = '700 10px "JetBrains Mono", monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`Límite Catéter (${c.maxPsi} PSI)`, width - padRight - 4, limY - 3);
+        }
+
+        // Etiquetas de fases
+        ctx.font = '600 10px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        if (duracionContraste > 2) {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+          ctx.fillText('Contraste', mapX(Math.min(maxTiempoX, duracionContraste) / 2), padTop + 5);
+        }
+        if (duracionSuero > 2 && duracionContraste < maxTiempoX) {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.75)';
+          const midSuero = duracionContraste + Math.min(duracionSuero, maxTiempoX - duracionContraste) / 2;
+          ctx.fillText('Suero', mapX(midSuero), padTop + 5);
+        }
+
+        // Curva predictiva de presión
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let t = 0; t <= maxTiempoX; t += 0.5) {
+          const psi = obtenerPresion(t, state.flujo, duracionContraste, duracionSuero);
+          if (t === 0) ctx.moveTo(mapX(t), mapY(psi));
+          else ctx.lineTo(mapX(t), mapY(psi));
+        }
+        ctx.stroke();
+
+        // Curva en tiempo real
+        let psiActual = 0;
+        if (tActual > 0) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (let t = 0; t <= tActual; t += 0.1) {
+            const psi = obtenerPresion(t, state.flujo, duracionContraste, duracionSuero);
+            if (t === 0) ctx.moveTo(mapX(t), mapY(psi));
+            else ctx.lineTo(mapX(t), mapY(psi));
+          }
+          ctx.stroke();
+
+          psiActual = obtenerPresion(tActual, state.flujo, duracionContraste, duracionSuero);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(mapX(tActual), mapY(psiActual), 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        el.livePsiBadge.textContent = `${Math.round(psiActual)} PSI`;
+      }
+
+      // ---------------- SINCRONIZACIÓN UI ----------------
+
+      function actualizarHudJuego() {
+        const totalStars = Object.values(game.sessionResults).reduce((acc, r) => acc + r.stars, 0);
+        el.hudScore.textContent = String(game.totalScore);
+        el.hudStreak.textContent = String(game.streak);
+        el.hudStars.textContent = `${totalStars}/${CLINICAL_CASES.length * 3}`;
+        el.hudBest.textContent = String(game.bestTotalScore);
+      }
+
+      function actualizarBarraCaso(derivados) {
+        const isGame = game.mode === 'game';
+        el.caseBar.classList.toggle('hidden', !isGame);
+        el.hudScoreStrip.classList.toggle('hidden', !isGame);
+        el.psiLimitBadge.classList.toggle('hidden', !isGame);
+        el.patientLockHint.classList.toggle('hidden', !isGame);
+
+        if (!isGame) return;
+
+        const c = getCurrentCase();
+        const res = game.sessionResults[c.id];
+        el.caseTitle.textContent = c.title;
+        el.caseDifficulty.textContent = `· ${c.difficulty}`;
+        el.caseStarsDone.textContent = res ? '★'.repeat(res.stars) + '☆'.repeat(3 - res.stars) : '';
+        el.casePatient.textContent = c.patient;
+        el.psiLimitBadge.textContent = `Límite: ≤ ${c.maxPsi} PSI`;
+
+        el.btnPrevCase.disabled = state.simulando || game.caseIndex === 0;
+        el.btnNextCase.disabled = state.simulando || game.caseIndex === CLINICAL_CASES.length - 1;
+        el.caseSelect.disabled = state.simulando;
+
+        const roiOk = c.allowedRois.includes(state.triggerRoiId);
+        const psiOk = derivados.presionPicoEst <= c.maxPsi;
+        const consOk = c.constraint.check(state);
+        const targetsText = c.targets.map((t) => `${t.name} ≥ ${t.minHu} HU`).join(' + ');
+
+        el.caseGoals.innerHTML = `
+          <span class="${roiOk ? 'text-emerald-400' : 'text-slate-300'}">${roiOk ? '✓' : '○'} ${c.roiGoalLabel}</span>
+          <span class="text-slate-600" aria-hidden="true">·</span>
+          <span class="text-cyan-300">◎ ${targetsText}</span>
+          <span class="text-slate-600" aria-hidden="true">·</span>
+          <span class="${psiOk ? 'text-emerald-400' : 'text-rose-400'}">${psiOk ? '✓' : '▲'} ≤ ${c.maxPsi} PSI</span>
+          <span class="text-slate-600" aria-hidden="true">·</span>
+          <span class="${consOk ? 'text-emerald-400' : 'text-amber-300'}">${consOk ? '✓' : '○'} ${c.constraint.label}</span>
+        `;
+      }
+
+      function actualizarUI() {
+        const derivados = obtenerDerivados();
+        const { paramsFisiologicos, modsHtpRvd, roiTrigger, tiempoTriggerEstimado, presionPicoEst } = derivados;
+        const htpLabel = obtenerEtiquetaHtpRvd(state.htpRvd);
+        const isGame = game.mode === 'game';
+        const c = getCurrentCase();
+
+        // Botones de modo
+        el.modeBtnGame.className = `px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+          isGame ? 'bg-emerald-600 text-white' : 'text-slate-400 hover:text-white'
+        }`;
+        el.modeBtnGame.setAttribute('aria-selected', isGame ? 'true' : 'false');
+
+        el.modeBtnSandbox.className = `px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+          !isGame ? 'bg-cyan-600 text-white' : 'text-slate-400 hover:text-white'
+        }`;
+        el.modeBtnSandbox.setAttribute('aria-selected', !isGame ? 'true' : 'false');
+
+        // Header & Panel B badge
+        el.headerTime.textContent = state.tiempoActual.toFixed(1);
+        el.badgeKvHtp.textContent = `${state.kv} kV · x${paramsFisiologicos.factorKv.toFixed(2)}`;
+
+        // ROI selector buttons
+        el.valRoiName.textContent = `ROI ${roiTrigger.id} · ${roiTrigger.nombre}`;
+        el.valRoiName.style.color = roiTrigger.color;
+
+        el.roiButtons.forEach((btn) => {
+          const id = parseInt(btn.dataset.roi, 10);
+          const active = id === state.triggerRoiId;
+          btn.className = `roi-btn py-1.5 px-1 rounded-md text-[11px] font-semibold border transition-colors whitespace-nowrap truncate cursor-pointer ${
+            active
+              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+              : 'bg-slate-900 border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+          }`;
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        // Valores de sliders
+        el.valFlujo.textContent = `${state.flujo.toFixed(1)} mL/s`;
+        el.valKv.textContent = `${state.kv} kV`;
+        el.valVolumen.textContent = `${state.volumen} mL`;
+        el.valSuero.textContent = `${state.volumenSuero} mL`;
+        el.valPtt.textContent = `${state.ptt}s ${state.ptt > 10 ? '(Prolongado)' : '(Normal)'}`;
+        el.valHtp.textContent = `${state.htpRvd}/100 (${htpLabel})`;
+
+        // Estadísticas Panel C
+        el.statDuracion.textContent = `${paramsFisiologicos.duracionInyeccionTotal.toFixed(1)} s`;
+        el.statPsiEst.textContent = `${presionPicoEst} PSI`;
+        const overPsi = isGame && presionPicoEst > c.maxPsi;
+        el.statPsiEst.className = `font-mono-num font-bold ${overPsi ? 'text-rose-400' : 'text-slate-200'}`;
+
+        el.statFactorKv.textContent = `x${paramsFisiologicos.factorKv.toFixed(2)}`;
+        el.statHtpLabel.textContent = htpLabel;
+        el.statApMods.textContent = `+${modsHtpRvd.extraDelayPA.toFixed(1)}s · ${(modsHtpRvd.peakPenaltyPA * 100).toFixed(0)}%`;
+        el.statHuMax.textContent = `${paramsFisiologicos.huMax.toFixed(0)} HU`;
+
+        el.labelStatUmbral.textContent = `Umbral (ROI ${state.triggerRoiId})`;
+        el.statUmbral.textContent = `${state.umbralHU} HU`;
+        el.statTriggerEst.textContent =
+          tiempoTriggerEstimado !== null ? `${tiempoTriggerEstimado.toFixed(1)} s` : 'No alcanza';
+
+        // Botones de concentración
+        el.concButtons.forEach((btn) => {
+          const val = parseInt(btn.dataset.conc, 10);
+          const activo = val === state.concentracion;
+          btn.className = `conc-btn flex-1 py-1 rounded text-xs font-mono-num border transition-colors whitespace-nowrap cursor-pointer ${
+            activo
+              ? 'bg-purple-500/20 border-purple-500 text-purple-300 font-bold'
+              : 'bg-slate-900 border-slate-700 text-slate-400 hover:bg-slate-800'
+          }`;
+          btn.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        });
+
+        // Bloqueo de controles
+        protocolInputs.forEach((ctrl) => {
+          ctrl.disabled = state.simulando;
+        });
+        // PTT y HTP/VD se bloquean durante el caso (fisiología del paciente) o durante la simulación
+        el.inputPtt.disabled = state.simulando || isGame;
+        el.inputHtp.disabled = state.simulando || isGame;
+
+        // Botón principal
+        if (state.simulando) {
+          el.btnToggle.classList.remove('bg-emerald-600', 'hover:bg-emerald-500', 'shadow-emerald-950/60');
+          el.btnToggle.classList.add('bg-red-600', 'hover:bg-red-500', 'shadow-red-950/60');
+          el.iconPlay.classList.add('hidden');
+          el.iconStop.classList.remove('hidden');
+          el.btnToggleLabel.textContent = 'DETENER';
+          el.btnSkipEval.classList.toggle('hidden', !isGame);
+          el.btnSkipEval.classList.toggle('flex', isGame);
+        } else {
+          el.btnToggle.classList.remove('bg-red-600', 'hover:bg-red-500', 'shadow-red-950/60');
+          el.btnToggle.classList.add('bg-emerald-600', 'hover:bg-emerald-500', 'shadow-emerald-950/60');
+          el.iconPlay.classList.remove('hidden');
+          el.iconStop.classList.add('hidden');
+          el.btnToggleLabel.textContent = isGame ? 'INYECTAR Y EVALUAR' : 'INICIAR';
+          el.btnSkipEval.classList.add('hidden');
+          el.btnSkipEval.classList.remove('flex');
+        }
+
+        actualizarHudJuego();
+        actualizarBarraCaso(derivados);
+        renderizarTodosLosPaneles(state.tiempoActual, derivados);
+      }
+
+      function renderizarTodosLosPaneles(t, derivadosPrecalculados) {
+        const derivados = derivadosPrecalculados || obtenerDerivados();
+        dibujarPanelA_CT(t, derivados);
+        dibujarPanelB_CurvaHU(t, derivados);
+        dibujarPanelD_Presion(t, derivados);
+      }
+
+      // ---------------- BUCLE DE ANIMACIÓN ----------------
+
+      function finalizarCorridaCaso() {
+        state.simulando = false;
+        if (state.animFrameId !== null) {
+          cancelAnimationFrame(state.animFrameId);
+          state.animFrameId = null;
+        }
+        state.lastTimestamp = 0;
+        actualizarUI();
+
+        if (game.mode === 'game' && !state.evalShownForRun) {
+          state.evalShownForRun = true;
+          evaluarCasoActual();
+        }
+      }
+
+      function loopAnimacion(timestamp) {
+        if (!state.simulando) return;
+        if (!state.lastTimestamp) state.lastTimestamp = timestamp;
+
+        const dtReal = Math.min(0.1, (timestamp - state.lastTimestamp) / 1000);
+        state.lastTimestamp = timestamp;
+        state.tiempoActual = Math.min(TIEMPO_MAXIMO_SIMULACION, state.tiempoActual + dtReal * game.speed);
+
+        el.headerTime.textContent = state.tiempoActual.toFixed(1);
+        renderizarTodosLosPaneles(state.tiempoActual);
+
+        // En Modo Casos, finalizar automáticamente al completar la ventana de escaneo (tTrigger + 8.5s) o al llegar a 50s
+        const scanDoneInGame =
+          game.mode === 'game' &&
+          state.tiempoTrigger !== null &&
+          state.tiempoActual >= Math.min(TIEMPO_MAXIMO_SIMULACION, state.tiempoTrigger + 8.5);
+
+        if (state.tiempoActual >= TIEMPO_MAXIMO_SIMULACION || scanDoneInGame) {
+          finalizarCorridaCaso();
+          return;
+        }
+
+        state.animFrameId = requestAnimationFrame(loopAnimacion);
+      }
+
+      function iniciarSimulacion() {
+        if (state.simulando) return;
+        hideEvalModal();
+        state.tiempoTrigger = null;
+        state.triggerSoundPlayed = false;
+        state.evalShownForRun = false;
+        state.simulando = true;
+        state.tiempoActual = 0;
+        state.lastTimestamp = 0;
+        sfxStart();
+        actualizarUI();
+        state.animFrameId = requestAnimationFrame(loopAnimacion);
+      }
+
+      function detenerSimulacion(shouldUpdateUi = true) {
+        state.simulando = false;
+        if (state.animFrameId !== null) {
+          cancelAnimationFrame(state.animFrameId);
+          state.animFrameId = null;
+        }
+        state.lastTimestamp = 0;
+        if (shouldUpdateUi) actualizarUI();
+      }
+
+      function reiniciarSimulacion() {
+        detenerSimulacion(false);
+        state.tiempoTrigger = null;
+        state.triggerSoundPlayed = false;
+        state.evalShownForRun = false;
+        state.tiempoActual = 0;
+        actualizarUI();
+      }
+
+      function saltarAlResultado() {
+        if (!state.simulando || game.mode !== 'game') return;
+        const derivados = obtenerDerivados();
+        const tTrig = derivados.tiempoTriggerEstimado;
+        state.tiempoTrigger = tTrig;
+        state.tiempoActual = tTrig !== null ? Math.min(TIEMPO_MAXIMO_SIMULACION, tTrig + 8.5) : TIEMPO_MAXIMO_SIMULACION;
+        finalizarCorridaCaso();
+      }
+
+      // ---------------- EVENTOS ----------------
+
+      el.modeBtnGame.addEventListener('click', () => {
+        if (game.mode === 'game') return;
+        sfxClick();
+        game.mode = 'game';
+        loadCase(game.caseIndex, true);
+      });
+
+      el.modeBtnSandbox.addEventListener('click', () => {
+        if (game.mode === 'sandbox') return;
+        sfxClick();
+        detenerSimulacion(false);
+        hideEvalModal();
+        game.mode = 'sandbox';
+        reiniciarSimulacion();
+      });
+
+      el.speedButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfxClick();
+          game.speed = parseInt(btn.dataset.speed, 10);
+          el.speedButtons.forEach((b) => {
+            const active = parseInt(b.dataset.speed, 10) === game.speed;
+            b.className = `speed-btn px-2 py-1 text-[11px] font-mono-num rounded transition-colors cursor-pointer ${
+              active ? 'bg-slate-700 text-white font-bold' : 'text-slate-400 hover:text-white'
+            }`;
+          });
+        });
+      });
+
+      el.btnAudio.addEventListener('click', () => {
+        audioEnabled = !audioEnabled;
+        el.iconAudioOn.classList.toggle('hidden', !audioEnabled);
+        el.iconAudioOff.classList.toggle('hidden', audioEnabled);
+        if (audioEnabled) sfxClick();
+      });
+
+      el.caseSelect.addEventListener('change', (e) => {
+        sfxClick();
+        loadCase(parseInt(e.target.value, 10), true);
+      });
+
+      el.btnPrevCase.addEventListener('click', () => {
+        if (game.caseIndex > 0) {
+          sfxClick();
+          loadCase(game.caseIndex - 1, true);
+        }
+      });
+
+      el.btnNextCase.addEventListener('click', () => {
+        if (game.caseIndex < CLINICAL_CASES.length - 1) {
+          sfxClick();
+          loadCase(game.caseIndex + 1, true);
+        }
+      });
+
+      // Click directo sobre vasos en Panel A para elegir ROI Trigger
+      el.canvasA.addEventListener('click', (e) => {
+        if (state.simulando) return;
+        const rect = el.canvasA.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        for (const hb of vesselHitboxes) {
+          const dist = Math.hypot(x - hb.x, y - hb.y);
+          if (dist <= hb.r) {
+            state.triggerRoiId = hb.id;
+            sfxClick();
+            reiniciarSimulacion();
+            return;
+          }
+        }
+      });
+
+      el.canvasA.addEventListener('mousemove', (e) => {
+        if (state.simulando) {
+          el.canvasA.style.cursor = 'default';
+          return;
+        }
+        const rect = el.canvasA.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const overVessel = vesselHitboxes.some((hb) => Math.hypot(x - hb.x, y - hb.y) <= hb.r);
+        el.canvasA.style.cursor = overVessel ? 'pointer' : 'default';
+      });
+
+      el.roiButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.simulando) return;
+          state.triggerRoiId = parseInt(btn.dataset.roi, 10);
+          sfxClick();
+          reiniciarSimulacion();
+        });
+      });
+
+      el.inputFlujo.addEventListener('input', (e) => {
+        state.flujo = parseFloat(e.target.value);
+        reiniciarSimulacion();
+      });
+
+      el.inputKv.addEventListener('input', (e) => {
+        state.kv = parseInt(e.target.value, 10);
+        reiniciarSimulacion();
+      });
+
+      el.inputVolumen.addEventListener('input', (e) => {
+        state.volumen = parseFloat(e.target.value);
+        reiniciarSimulacion();
+      });
+
+      el.inputSuero.addEventListener('input', (e) => {
+        state.volumenSuero = parseFloat(e.target.value);
+        reiniciarSimulacion();
+      });
+
+      el.inputPtt.addEventListener('input', (e) => {
+        if (game.mode === 'game') return;
+        state.ptt = parseInt(e.target.value, 10);
+        reiniciarSimulacion();
+      });
+
+      el.inputHtp.addEventListener('input', (e) => {
+        if (game.mode === 'game') return;
+        state.htpRvd = parseInt(e.target.value, 10);
+        reiniciarSimulacion();
+      });
+
+      el.inputUmbral.addEventListener('input', (e) => {
+        state.umbralHU = parseFloat(e.target.value);
+        reiniciarSimulacion();
+      });
+
+      el.concButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (state.simulando) return;
+          state.concentracion = parseInt(btn.dataset.conc, 10);
+          sfxClick();
+          reiniciarSimulacion();
+        });
+      });
+
+      el.btnToggle.addEventListener('click', () => {
+        if (state.simulando) detenerSimulacion();
+        else iniciarSimulacion();
+      });
+
+      el.btnSkipEval.addEventListener('click', () => {
+        saltarAlResultado();
+      });
+
+      el.btnReset.addEventListener('click', () => {
+        sfxClick();
+        reiniciarSimulacion();
+      });
+
+      // Modal Evaluación
+      el.btnEvalInspect.addEventListener('click', () => {
+        sfxClick();
+        hideEvalModal();
+      });
+
+      el.btnEvalRetry.addEventListener('click', () => {
+        sfxClick();
+        hideEvalModal();
+        reiniciarSimulacion();
+      });
+
+      el.btnEvalNext.addEventListener('click', () => {
+        sfxClick();
+        if (game.caseIndex < CLINICAL_CASES.length - 1) {
+          loadCase(game.caseIndex + 1, true);
+        } else {
+          mostrarResumenFinal();
+        }
+      });
+
+      // Modal Resumen Final
+      el.btnSummaryClose.addEventListener('click', () => {
+        sfxClick();
+        el.summaryModal.classList.add('hidden');
+      });
+
+      el.btnSummaryRestart.addEventListener('click', () => {
+        sfxClick();
+        el.summaryModal.classList.add('hidden');
+        game.totalScore = 0;
+        game.streak = 0;
+        game.attemptsByCase = {};
+        game.sessionResults = {};
+        loadCase(0, true);
+      });
+
+      // ResizeObserver para nitidez constante en Canvas
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          renderizarTodosLosPaneles(state.tiempoActual);
+        });
+        ro.observe(document.getElementById('wrap-canvas-a'));
+        ro.observe(document.getElementById('wrap-canvas-b'));
+        ro.observe(document.getElementById('wrap-canvas-d'));
+      } else {
+        window.addEventListener('resize', () => renderizarTodosLosPaneles(state.tiempoActual));
+      }
+
+      // Inicializar en Caso 1
+      loadCase(0, true);
+    })();
+  </script>
+</body>
+</html>

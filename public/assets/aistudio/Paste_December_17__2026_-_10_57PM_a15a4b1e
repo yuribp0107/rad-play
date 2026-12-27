@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Arco-C Rush: Pabellón y Escopia ALARA</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      touch-action: none;
+    }
+    .clinical-badge {
+      transform: skewX(-5deg);
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.6), 0 10px 20px rgba(0, 0, 0, 0.4);
+    }
+    .clinical-badge > * {
+      transform: skewX(5deg);
+    }
+    .triage-card {
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+    .touch-btn {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .touch-btn:active {
+      transform: scale(0.92);
+    }
+    @keyframes pulseCrit {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); }
+      50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+    }
+    .crit-pulse {
+      animation: pulseCrit 0.95s infinite;
+    }
+    @keyframes alertVignette {
+      0%, 100% { box-shadow: inset 0 0 40px rgba(239, 68, 68, 0.0); }
+      50% { box-shadow: inset 0 0 95px rgba(239, 68, 68, 0.6); }
+    }
+    .alert-vignette-active {
+      animation: alertVignette 0.75s ease-in-out 3;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950">
+
+  <!-- Main Game Viewport -->
+  <div id="game-wrapper" class="relative flex-1 w-full h-full overflow-hidden flex items-center justify-center bg-slate-950">
+    <canvas id="gameCanvas" class="block w-full h-full"></canvas>
+
+    <!-- Red Vignette Overlay for Sterile Field / ALARA Alarms -->
+    <div id="alert-vignette" class="pointer-events-none absolute inset-0 z-10"></div>
+
+    <!-- TOP-LEFT: Active Fluoroscopy Requests -->
+    <div id="tickets-bar" class="pointer-events-none absolute top-2 left-2 right-32 flex flex-wrap gap-1.5 items-start z-20"></div>
+
+    <!-- TOP-RIGHT: Utility Buttons -->
+    <div class="absolute top-2 right-2 flex items-center gap-1.5 z-30">
+      <button id="btn-mute" title="Silenciar / Activar sonido" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-sm font-bold shadow-lg border border-slate-600/70 flex items-center justify-center transition">
+        🔊
+      </button>
+      <button id="btn-help" title="Guía Clínica y Controles" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-sm font-extrabold shadow-lg border border-slate-600/70 flex items-center justify-center transition">
+        ?
+      </button>
+      <button id="btn-pause" title="Pausa (P)" class="w-9 h-9 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-white text-sm font-extrabold shadow-lg border border-slate-600/70 flex items-center justify-center transition">
+        ⏸
+      </button>
+    </div>
+
+    <!-- CENTER-TOP: Clinical Toast / Event Banner -->
+    <div id="toast-box" class="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 z-30 transition-all duration-200 opacity-0 scale-95 max-w-[92vw]">
+      <div id="toast-inner" class="px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold shadow-2xl border-2 text-center bg-slate-900/95 text-white border-amber-400"></div>
+    </div>
+
+    <!-- BOTTOM-LEFT: Score, Streak & Live ALARA Radiological Mini-HUD -->
+    <div class="pointer-events-none absolute bottom-2.5 left-2.5 z-20 flex items-end gap-2">
+      <div class="clinical-badge bg-gradient-to-b from-teal-600 to-cyan-800 border-2 border-cyan-300/70 rounded-xl px-3 py-1.5 min-w-[112px]">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-[9px] font-bold uppercase tracking-wider text-cyan-100">Puntaje</span>
+          <span id="hud-shift-name" class="text-[9px] font-extrabold text-amber-200">Turno 1</span>
+        </div>
+        <div id="hud-score" class="text-xl sm:text-2xl font-black leading-none text-white drop-shadow">0</div>
+        <div class="mt-1 flex items-center gap-1.5">
+          <span id="hud-streak" class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[9px] font-black">RACHA x1</span>
+          <span id="hud-served" class="text-[9px] font-bold text-cyan-100">0 escop.</span>
+        </div>
+      </div>
+
+      <!-- Live ALARA Radiological Mini-HUD -->
+      <div id="alara-hud" class="bg-slate-950/95 border-2 border-emerald-500/70 rounded-xl px-2.5 py-1.5 shadow-2xl w-52 sm:w-64">
+        <div class="flex items-center justify-between text-[9px] font-extrabold uppercase tracking-wider mb-0.5">
+          <span class="text-cyan-300 truncate">☢️ MONITOR ALARA</span>
+          <span id="alara-pct-label" class="text-emerald-300 font-black">ALARA 100%</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <canvas id="doseCanvas" width="104" height="32" class="rounded bg-slate-900 border border-slate-700/80"></canvas>
+          <div class="flex flex-col leading-tight text-right flex-1">
+            <div class="text-[11px] font-black text-amber-300 tabular-nums"><span id="hud-proj">AP 0°</span> <span id="hud-drape" class="text-[9px]"></span></div>
+            <div class="text-[10px] font-black text-sky-400 tabular-nums"><span id="hud-dose">0.0</span> <span class="text-[8px] font-bold text-slate-400">µSv</span></div>
+          </div>
+        </div>
+        <div class="mt-1 w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="alara-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM-RIGHT: Timer & Dash Cooldown -->
+    <div class="pointer-events-none absolute bottom-2.5 right-2.5 z-20 flex items-end gap-2">
+      <div class="hidden sm:flex flex-col items-end bg-slate-900/90 border border-slate-600/80 rounded-xl px-2.5 py-1.5 shadow-lg">
+        <span class="text-[9px] font-extrabold uppercase tracking-wider text-sky-300">Impulso (Shift)</span>
+        <div class="mt-1 w-16 h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="hud-dash-bar" class="h-full bg-sky-400 transition-all duration-75" style="width: 100%"></div>
+        </div>
+      </div>
+      <div class="clinical-badge bg-gradient-to-b from-teal-600 to-cyan-800 border-2 border-cyan-300/70 rounded-xl px-3.5 py-1.5 min-w-[106px]">
+        <div class="text-[9px] font-bold uppercase tracking-wider text-cyan-100 text-right">Turno</div>
+        <div id="hud-timer" class="text-xl sm:text-2xl font-black leading-none text-white text-right tabular-nums drop-shadow">02:30</div>
+        <div class="mt-1 w-full h-1.5 bg-slate-900/60 rounded-full overflow-hidden">
+          <div id="hud-timer-bar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ON-SCREEN TOUCH / MOUSE CONTROLS -->
+    <div id="touch-controls" class="absolute bottom-20 left-2.5 right-2.5 flex items-end justify-between pointer-events-none z-20 sm:bottom-2.5 sm:left-1/2 sm:-translate-x-1/2 sm:right-auto sm:justify-center">
+      <!-- Mobile D-Pad -->
+      <div id="dpad-cluster" class="pointer-events-auto grid grid-cols-3 gap-1 w-28 h-28 sm:hidden opacity-90">
+        <div></div>
+        <button data-dir="up" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">▲</button>
+        <div></div>
+        <button data-dir="left" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">◀</button>
+        <div class="rounded-lg bg-slate-900/50 border border-slate-700/50"></div>
+        <button data-dir="right" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">▶</button>
+        <div></div>
+        <button data-dir="down" class="touch-btn rounded-lg bg-slate-800/85 border border-slate-500 text-white font-black text-base flex items-center justify-center shadow">▼</button>
+        <div></div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="pointer-events-auto flex items-center gap-1.5 bg-slate-900/85 backdrop-blur px-2 py-1.5 rounded-2xl border border-slate-600/60 shadow-xl">
+        <button id="btn-act-interact" class="touch-btn px-2 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[10px] sm:text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>🦾 Acoplar/Equip.</span>
+          <span class="text-[8px] font-bold opacity-80">ESPACIO</span>
+        </button>
+        <button id="btn-act-rotate" class="touch-btn px-2 py-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-[10px] sm:text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>🔄 Rotar</span>
+          <span class="text-[8px] font-bold opacity-80">TECLA R</span>
+        </button>
+        <button id="btn-act-shoot" class="touch-btn px-2 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[10px] sm:text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>☢️ Escopia</span>
+          <span class="text-[8px] font-bold opacity-80">TECLA E</span>
+        </button>
+        <button id="btn-act-dash" class="touch-btn px-2 py-1.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-[10px] sm:text-[11px] shadow flex flex-col items-center leading-tight">
+          <span>⚡ Impulso</span>
+          <span class="text-[8px] font-bold opacity-80">SHIFT</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- START / LEVEL SELECT MODAL -->
+    <div id="modal-start" class="absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+      <div class="bg-slate-900 border-2 border-cyan-400/50 rounded-3xl max-w-3xl w-full p-4 sm:p-6 shadow-2xl my-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[11px] font-extrabold tracking-wider uppercase border border-cyan-400/40">Pabellón Quirúrgico • Fluoroscopia ALARA</span>
+            <h1 class="text-2xl sm:text-3xl font-black text-white mt-1 tracking-tight">Arco-C Rush: Pabellón y Escopia ALARA</h1>
+          </div>
+          <div class="text-3xl sm:text-4xl">☢️🦾🏥</div>
+        </div>
+
+        <p class="text-slate-300 text-xs sm:text-sm mb-3 leading-relaxed">
+          Opera el <strong>Arco en C</strong> en pabellón: verifica que todo el personal tenga <strong>Delantal Plomado</strong> y <strong>Protector Tiroideo</strong>, coloca <strong>Funda Estéril</strong> para proyecciones laterales, acopla el equipo en la zona anatómica solicitada sin romper el <strong>Campo Estéril</strong> y dispara la escopia.
+        </p>
+
+        <!-- 3 Pillars Legend -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3.5">
+          <div class="rounded-2xl bg-slate-800/90 border border-cyan-400/40 p-2.5">
+            <div class="text-xs font-black text-cyan-300 mb-1">🦾 Posicionamiento Arco en C</div>
+            <p class="text-[11px] text-slate-200 leading-snug">
+              Acopla el Arco en C con <strong>Espacio</strong>, condúcelo al carril verde de <strong>TÓRAX/COLUMNA</strong> o <strong>CADERA/EXTREM.</strong> y rota entre <strong>AP 0° / OBL 30° / LAT 90°</strong> con <strong>R</strong>.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-slate-800/90 border border-amber-400/40 p-2.5">
+            <div class="text-xs font-black text-amber-300 mb-1">🧥 Blindaje Plomado + Tiroideo</div>
+            <p class="text-[11px] text-slate-200 leading-snug">
+              Equipa a todo el personal que muestre alerta con <strong>🧥 Delantal</strong> y <strong>🛡️ Tiroideo</strong>. Disparar con alguien sin blindaje penaliza gravemente <strong>ALARA (-20%)</strong>.
+            </p>
+          </div>
+          <div class="rounded-2xl bg-slate-800/90 border border-rose-500/50 p-2.5">
+            <div class="text-xs font-black text-rose-300 mb-1">🟦 Campo Estéril & ALARA</div>
+            <p class="text-[11px] text-slate-200 leading-snug">
+              Nunca invadas el perímetro azul de la Mesa Quirúrgica o Mesa Mayo (<strong>-15% ALARA</strong>). Para <strong>LAT 90°</strong> coloca antes <strong>🟦 Funda Estéril</strong> al Arco en C.
+            </p>
+          </div>
+        </div>
+
+        <!-- Shift Selection -->
+        <div class="mb-3.5">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Selecciona el Turno Quirúrgico</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="shift-selector">
+            <button data-shift="0" class="shift-opt rounded-xl p-2.5 border-2 border-cyan-400 bg-cyan-500/20 text-left transition">
+              <div class="text-xs font-black text-white">Turno 1 • Trauma Programada</div>
+              <div class="text-[10px] text-cyan-200 font-bold">3 Profesionales • AP y OBL • 2:30</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Proyecciones estándar, sin relevos rápidos.</div>
+            </button>
+            <button data-shift="1" class="shift-opt rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/80 hover:border-slate-500 text-left transition">
+              <div class="text-xs font-black text-white">Turno 2 • Urgencia y Columna</div>
+              <div class="text-[10px] text-amber-300 font-bold">4 Profesionales • AP/OBL/LAT • 3:00</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Funda estéril en LAT 90°, relevos sin blindaje y cables.</div>
+            </button>
+            <button data-shift="2" class="shift-opt rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/80 hover:border-slate-500 text-left transition">
+              <div class="text-xs font-black text-white">Turno 3 • Politrauma & CPRE</div>
+              <div class="text-[10px] text-rose-300 font-bold">5 Profesionales • Guardia • 3:00</div>
+              <div class="text-[10px] text-slate-300 mt-0.5">Secuencias rápidas AP/OBL/LAT y múltiples relevos.</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Controls strip -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 bg-slate-800/75 rounded-xl px-3 py-2 mb-3.5 border border-slate-700">
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">WASD / ↑↓←→</kbd> Moverse</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">Espacio</kbd> Acoplar / Equipar</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">R</kbd> Rotar AP/OBL/LAT</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">E</kbd> Disparar Escopia</span>
+          <span><kbd class="px-1.5 py-0.5 rounded bg-slate-700 font-bold text-white">Shift</kbd> Impulso</span>
+        </div>
+
+        <button id="btn-start-game" class="w-full py-3 rounded-2xl bg-gradient-to-r from-cyan-400 to-teal-500 hover:from-cyan-300 hover:to-teal-400 text-slate-950 font-black text-base shadow-xl transition active:scale-[0.99]">
+          ☢️ ¡INGRESAR A PABELLÓN!
+        </button>
+      </div>
+    </div>
+
+    <!-- HELP / PAUSE MODAL -->
+    <div id="modal-pause" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border-2 border-slate-600 rounded-3xl max-w-md w-full p-5 shadow-2xl">
+        <h2 id="pause-title" class="text-xl font-black text-white mb-2">Pabellón en Pausa</h2>
+        <div class="space-y-2 text-xs text-slate-300 mb-5 leading-relaxed">
+          <p><strong>1. Protege al personal:</strong> Toma <strong>🧥 Delantal</strong> o <strong>🛡️ Tiroideo</strong> abajo con <kbd class="px-1 rounded bg-slate-700 text-white">Espacio</kbd> y entrégalo a quien tenga alerta parpadeante.</p>
+          <p><strong>2. Funda Estéril:</strong> Si la orden pide <strong>LAT 90°</strong> (o marca 🟦), lleva una <strong>🟦 Funda Arco</strong> al Arco en C antes de disparar.</p>
+          <p><strong>3. Posiciona y Rota:</strong> Acopla el Arco en C con <kbd class="px-1 rounded bg-slate-700 text-white">Espacio</kbd>, llévalo al carril verde (<strong>TÓRAX</strong> o <strong>CADERA</strong>) sin chocar el Campo Estéril, y rota con <kbd class="px-1 rounded bg-slate-700 text-white">R</kbd>.</p>
+          <p><strong>4. Dispara Escopia:</strong> Pulsa <kbd class="px-1 rounded bg-slate-700 text-white">E</kbd> junto al Arco en C. ¡Nunca dispares si falta blindaje en alguien!</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-resume" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">Continuar</button>
+          <button id="btn-restart-from-pause" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">Reiniciar</button>
+          <button id="btn-menu-from-pause" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm border border-slate-600">Menú</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / ALARA AUDIT MODAL -->
+    <div id="modal-end" class="hidden absolute inset-0 z-40 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div class="bg-slate-900 border-2 border-amber-400/70 rounded-3xl max-w-md w-full p-5 shadow-2xl text-center my-auto">
+        <div class="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">Auditoría ALARA de Pabellón</div>
+        <h2 id="end-title" class="text-xl font-black text-white mt-0.5">Turno Completado</h2>
+        <div id="end-rank" class="inline-block mt-1.5 px-3 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-extrabold">Especialista en Escopia</div>
+        <div id="end-stars" class="text-4xl my-2.5 tracking-widest">⭐⭐⭐</div>
+
+        <div class="grid grid-cols-2 gap-2 my-3 text-left">
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Puntaje Total</div>
+            <div id="end-score" class="text-2xl font-black text-cyan-300">0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Escopias OK / Fallidas</div>
+            <div id="end-served" class="text-xl font-black text-emerald-400">0 / 0</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Indicador ALARA Final</div>
+            <div id="end-alara" class="text-xl font-black text-emerald-300">100%</div>
+          </div>
+          <div class="bg-slate-800/90 rounded-xl p-2.5 border border-slate-700">
+            <div class="text-[9px] uppercase font-bold text-slate-400">Campo Est. / Dosis µSv</div>
+            <div id="end-details" class="text-lg font-black text-amber-300">0 • 0.0 µSv</div>
+          </div>
+        </div>
+
+        <div class="flex gap-2 mt-4">
+          <button id="btn-play-again" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm">Repetir Turno</button>
+          <button id="btn-next-shift" class="flex-1 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-sm">Siguiente Turno</button>
+        </div>
+        <button id="btn-back-menu" class="mt-2 w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs border border-slate-700">Volver al Menú</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. WEB AUDIO API SOUND ENGINE (OR & Fluoroscopy)
+  // =========================================================================
+  class ORSoundFX {
+    constructor() { this.ctx = null; this.muted = false; }
+    init() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    }
+    tone(freq, dur, type = 'sine', vol = 0.12, delay = 0) {
+      if (this.muted) return;
+      this.init();
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime + delay;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+    fluoroBeep() {
+      this.tone(1760, 0.24, 'sine', 0.13, 0);
+      this.tone(1760, 0.08, 'triangle', 0.06, 0.02);
+    }
+    rotateServo() {
+      this.tone(320, 0.06, 'triangle', 0.1, 0);
+      this.tone(480, 0.08, 'sine', 0.1, 0.05);
+    }
+    equipGear() {
+      this.tone(540, 0.07, 'triangle', 0.12, 0);
+      this.tone(820, 0.1, 'sine', 0.12, 0.05);
+    }
+    couple() {
+      this.tone(420, 0.06, 'square', 0.08, 0);
+      this.tone(620, 0.08, 'triangle', 0.1, 0.04);
+    }
+    sterileAlarm() {
+      this.tone(190, 0.16, 'sawtooth', 0.18, 0);
+      this.tone(140, 0.2, 'sawtooth', 0.18, 0.14);
+    }
+    alaraSiren() {
+      this.tone(880, 0.12, 'sawtooth', 0.16, 0);
+      this.tone(620, 0.12, 'sawtooth', 0.16, 0.12);
+      this.tone(880, 0.12, 'sawtooth', 0.16, 0.24);
+      // Geiger crackle
+      for (let i = 0; i < 6; i++) {
+        this.tone(2400 + Math.random() * 1200, 0.012, 'square', 0.08, i * 0.05);
+      }
+    }
+    shotOk() {
+      this.tone(523.25, 0.08, 'triangle', 0.14, 0.18);
+      this.tone(659.25, 0.08, 'triangle', 0.14, 0.25);
+      this.tone(1046.5, 0.18, 'triangle', 0.16, 0.32);
+    }
+    dash() { this.tone(260, 0.08, 'sawtooth', 0.06); this.tone(480, 0.08, 'triangle', 0.07, 0.03); }
+    bump() { this.tone(140, 0.14, 'sawtooth', 0.14); }
+    error() { this.tone(210, 0.14, 'sawtooth', 0.12); this.tone(160, 0.18, 'sawtooth', 0.12, 0.1); }
+    countdown() { this.tone(920, 0.07, 'sine', 0.09); }
+    shiftEnd() {
+      this.tone(523.25, 0.14, 'triangle', 0.15, 0);
+      this.tone(659.25, 0.14, 'triangle', 0.15, 0.12);
+      this.tone(783.99, 0.14, 'triangle', 0.15, 0.24);
+      this.tone(1046.5, 0.35, 'triangle', 0.17, 0.36);
+    }
+  }
+  const sfx = new ORSoundFX();
+
+  // =========================================================================
+  // 2. CLINICAL DATA: PROJECTIONS, ZONES, PROCEDURES & SHIFTS
+  // =========================================================================
+  const COLS = 18;
+  const ROWS = 11;
+
+  const PROJECTIONS = [
+    { id: 'AP',  label: 'AP 0°',   short: 'AP',  color: '#38bdf8', badge: 'bg-sky-600 text-white' },
+    { id: 'OBL', label: 'OBL 30°', short: 'OBL', color: '#f59e0b', badge: 'bg-amber-500 text-slate-950' },
+    { id: 'LAT', label: 'LAT 90°', short: 'LAT', color: '#a855f7', badge: 'bg-purple-600 text-white' }
+  ];
+
+  const ZONES = {
+    TORAX:  { id: 'TORAX',  label: 'TÓRAX / COLUMNA', short: 'TÓRAX',  minC: 6, maxC: 8.5 },
+    CADERA: { id: 'CADERA', label: 'CADERA / EXTREM.', short: 'CADERA', minC: 8.5, maxC: 11.5 }
+  };
+
+  const ITEMS = {
+    APRON:   { id: 'APRON',   name: 'Delantal Pb', icon: '🧥', color: '#38bdf8', bg: '#0c4a6e' },
+    THYROID: { id: 'THYROID', name: 'Tiroideo',    icon: '🛡️', color: '#facc15', bg: '#713f12' },
+    DRAPE:   { id: 'DRAPE',   name: 'Funda Arco',  icon: '🟦', color: '#22d3ee', bg: '#164e63' },
+    TRASH:   { id: 'TRASH',   name: 'Dejar Ítem',  icon: '🗑️', color: '#f87171', bg: '#7f1d1d' }
+  };
+
+  const PROCEDURES = [
+    { title: 'Osteosíntesis Radio',   zone: 'CADERA', proj: 0, reqDrape: false, minShift: 0, basePts: 190 },
+    { title: 'Reducción Cadera DHS',  zone: 'CADERA', proj: 1, reqDrape: false, minShift: 0, basePts: 210 },
+    { title: 'Marcapasos Definitivo', zone: 'TORAX',  proj: 0, reqDrape: false, minShift: 0, basePts: 200 },
+    { title: 'Colangiografía Intraop',zone: 'TORAX',  proj: 1, reqDrape: false, minShift: 0, basePts: 220 },
+    { title: 'Clavo Endomed. Fémur',  zone: 'CADERA', proj: 2, reqDrape: true,  minShift: 1, basePts: 270 },
+    { title: 'Tornillos Pediculares', zone: 'TORAX',  proj: 2, reqDrape: true,  minShift: 1, basePts: 280 },
+    { title: 'CPRE Biliar Compleja',  zone: 'TORAX',  proj: 1, reqDrape: false, minShift: 1, basePts: 240 },
+    { title: 'Fijación Pelvis Urg.',  zone: 'CADERA', proj: 2, reqDrape: true,  minShift: 2, basePts: 310 }
+  ];
+
+  const SHIFTS = [
+    {
+      name: 'Turno 1', label: 'Traumatología Programada', duration: 150,
+      staffCount: 3, hasLat: false, reliefInterval: 999, cables: 1,
+      spawnInterval: 11.0, maxOrders: 2, patience: 48, starTargets: [450, 850, 1250]
+    },
+    {
+      name: 'Turno 2', label: 'Urgencia y Columna', duration: 180,
+      staffCount: 4, hasLat: true, reliefInterval: 26, cables: 2,
+      spawnInterval: 9.0, maxOrders: 3, patience: 42, starTargets: [750, 1350, 1950]
+    },
+    {
+      name: 'Turno 3', label: 'Politrauma & CPRE Nocturna', duration: 180,
+      staffCount: 5, hasLat: true, reliefInterval: 19, cables: 3,
+      spawnInterval: 7.5, maxOrders: 3, patience: 38, starTargets: [950, 1650, 2400]
+    }
+  ];
+
+  // =========================================================================
+  // 3. MAP LAYOUT (18 x 11 Operating Room)
+  // =========================================================================
+  function buildMap() {
+    const grid = [];
+    for (let r = 0; r < ROWS; r++) {
+      const row = [];
+      for (let c = 0; c < COLS; c++) {
+        let type = 'FLOOR';
+        if (r === 0) {
+          if (c >= 13 && c <= 16) type = 'PACS';
+          else type = 'WALL';
+        } else if (r === ROWS - 1) {
+          if (c === 2 || c === 3) type = 'ST_APRON';
+          else if (c === 6 || c === 7) type = 'ST_THYROID';
+          else if (c === 10 || c === 11) type = 'ST_DRAPE';
+          else if (c === 14 || c === 15) type = 'ST_TRASH';
+          else type = 'WALL';
+        } else if (c === 0 || c === COLS - 1) {
+          type = 'WALL';
+        } else {
+          // Operating Table (Rows 4..6, Cols 6..11)
+          if (r >= 4 && r <= 6 && c >= 6 && c <= 11) type = 'TABLE';
+          // Anesthesia Machine (Row 5, Cols 4..5)
+          else if (r === 5 && (c === 4 || c === 5)) type = 'ANESTHESIA';
+          // Mayo Stand (Row 4, Col 12)
+          else if (r === 4 && c === 12) type = 'MAYO';
+        }
+        row.push({ r, c, type });
+      }
+      grid.push(row);
+    }
+    return grid;
+  }
+
+  // =========================================================================
+  // 4. GAME STATE
+  // =========================================================================
+  let selectedShiftIdx = 0;
+  let state = {
+    mode: 'MENU',
+    shiftIdx: 0,
+    grid: buildMap(),
+    player: null,
+    carm: null,
+    staff: [],
+    cables: [],
+    orders: [],
+    nextOrderId: 1,
+    particles: [],
+    popups: [],
+    radPulses: [],
+    pacsFlash: { time: 0, proj: 0, zone: 'TORAX' },
+    score: 0,
+    streak: 1,
+    servedCount: 0,
+    failedShots: 0,
+    sterileBreaches: 0,
+    alara: 100,
+    totalDose: 0,
+    doseHistory: new Array(36).fill(0),
+    timeLeft: 150,
+    lastSecondTick: 150,
+    spawnTimer: 1.5,
+    reliefTimer: 25,
+    shakeTime: 0,
+    sterileCooldown: 0
+  };
+
+  function resetEntities(cfg) {
+    state.player = {
+      x: 3.0, y: 8.5,
+      dirX: 1, dirY: 0,
+      heldItem: null, // 'APRON' | 'THYROID' | 'DRAPE' | null
+      coupled: false,
+      dashTime: 0, dashCd: 0,
+      stunTime: 0,
+      walkPhase: 0
+    };
+
+    state.carm = {
+      x: 14.5, y: 5.5,
+      proj: 0, // 0: AP, 1: OBL, 2: LAT
+      draped: false
+    };
+
+    // Staff Roster
+    const roster = [
+      { id: 'cirujano',    name: 'Cirujano',    x: 8.5,  y: 3.2, apron: true,  thyroid: false, moving: false, color: '#0284c7' },
+      { id: 'arsenalera',  name: 'Arsenalera',  x: 12.6, y: 5.2, apron: true,  thyroid: true,  moving: false, color: '#0d9488' },
+      { id: 'anestesista', name: 'Anestesista', x: 3.5,  y: 5.2, apron: false, thyroid: true,  moving: false, color: '#6366f1' },
+      { id: 'becado',      name: 'Becado',      x: 10.5, y: 7.8, apron: true,  thyroid: false, moving: false, color: '#0891b2' },
+      { id: 'circulante',  name: 'Circulante',  x: 5.0,  y: 2.0, apron: true,  thyroid: false, moving: true,  vx: 1, vy: 0, speed: 1.8, color: '#ec4899' }
+    ];
+    state.staff = roster.slice(0, cfg.staffCount).map(s => ({ ...s, bob: Math.random() * 6 }));
+
+    // Floor Cables
+    const cableSpots = [
+      { x: 5.2, y: 7.4, r: 0.48 },
+      { x: 13.5, y: 3.2, r: 0.48 },
+      { x: 12.2, y: 7.6, r: 0.48 }
+    ];
+    state.cables = cableSpots.slice(0, cfg.cables);
+  }
+
+  function initShift(shiftIdx) {
+    state.shiftIdx = shiftIdx;
+    const cfg = SHIFTS[shiftIdx];
+    state.grid = buildMap();
+    resetEntities(cfg);
+    state.orders = [];
+    state.nextOrderId = 1;
+    state.particles = [];
+    state.popups = [];
+    state.radPulses = [];
+    state.pacsFlash = { time: 0, proj: 0, zone: 'TORAX' };
+    state.score = 0;
+    state.streak = 1;
+    state.servedCount = 0;
+    state.failedShots = 0;
+    state.sterileBreaches = 0;
+    state.alara = 100;
+    state.totalDose = 0;
+    state.doseHistory = new Array(36).fill(0);
+    state.timeLeft = cfg.duration;
+    state.lastSecondTick = cfg.duration;
+    state.spawnTimer = 2.0;
+    state.reliefTimer = cfg.reliefInterval;
+    state.shakeTime = 0;
+    state.sterileCooldown = 0;
+    state.mode = 'PLAYING';
+
+    spawnOrder();
+    updateHUD();
+    renderTicketsDOM();
+  }
+
+  function spawnOrder() {
+    const cfg = SHIFTS[state.shiftIdx];
+    if (state.orders.length >= cfg.maxOrders) return;
+    const pool = PROCEDURES.filter(p => p.minShift <= state.shiftIdx && (cfg.hasLat || p.proj !== 2));
+    const tpl = pool[Math.floor(Math.random() * pool.length)];
+    state.orders.push({
+      id: state.nextOrderId++,
+      title: tpl.title,
+      zone: tpl.zone,
+      proj: tpl.proj,
+      reqDrape: tpl.reqDrape,
+      basePts: tpl.basePts,
+      maxTime: cfg.patience,
+      timeLeft: cfg.patience
+    });
+    renderTicketsDOM();
+  }
+
+  function triggerVignette() {
+    const el = document.getElementById('alert-vignette');
+    el.classList.remove('alert-vignette-active');
+    void el.offsetWidth;
+    el.classList.add('alert-vignette-active');
+  }
+
+  // =========================================================================
+  // 5. INPUT & PLAYER ACTIONS
+  // =========================================================================
+  const keys = { up: false, down: false, left: false, right: false };
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space',' '].includes(e.key)) e.preventDefault();
+    sfx.init();
+    const k = e.key.toLowerCase();
+    if (k === 'w' || e.key === 'ArrowUp') keys.up = true;
+    if (k === 's' || e.key === 'ArrowDown') keys.down = true;
+    if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
+    if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
+
+    if (state.mode === 'PLAYING') {
+      if (e.code === 'Space') handleInteract();
+      if (k === 'r') handleRotate();
+      if (k === 'e') handleShoot();
+      if (k === 'shift') handleDash();
+      if (k === 'p' || k === 'escape') togglePause();
+    } else if (state.mode === 'PAUSED') {
+      if (k === 'p' || k === 'escape') togglePause();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || e.key === 'ArrowUp') keys.up = false;
+    if (k === 's' || e.key === 'ArrowDown') keys.down = false;
+    if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
+    if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
+  });
+
+  function getNearbyStation(p) {
+    const offsets = [[0, 0.85], [0, -0.85], [0.85, 0], [-0.85, 0], [0, 1.1]];
+    for (const [dx, dy] of offsets) {
+      const tx = Math.floor(p.x + dx);
+      const ty = Math.floor(p.y + dy);
+      if (ty >= 0 && ty < ROWS && tx >= 0 && tx < COLS) {
+        const t = state.grid[ty][tx];
+        if (t.type.startsWith('ST_')) return t;
+      }
+    }
+    return null;
+  }
+
+  function handleDash() {
+    if (state.mode !== 'PLAYING') return;
+    const p = state.player;
+    if (p.stunTime > 0 || p.dashCd > 0) return;
+    p.dashTime = 0.2;
+    p.dashCd = 0.85;
+    sfx.dash();
+  }
+
+  function handleInteract() {
+    if (state.mode !== 'PLAYING') return;
+    const p = state.player;
+    if (p.stunTime > 0) return;
+
+    // 1. If already coupled to C-Arm, uncouple it
+    if (p.coupled) {
+      p.coupled = false;
+      sfx.couple();
+      addPopup(p.x, p.y - 0.5, 'Arco en C frenado', '#94a3b8');
+      return;
+    }
+
+    // 2. If holding an item, try giving it to nearby staff or C-Arm
+    if (p.heldItem) {
+      if (p.heldItem === 'DRAPE') {
+        if (Math.hypot(p.x - state.carm.x, p.y - state.carm.y) < 1.35) {
+          state.carm.draped = true;
+          p.heldItem = null;
+          sfx.equipGear();
+          addPopup(state.carm.x, state.carm.y - 0.6, '🟦 ¡Funda Estéril OK!', '#22d3ee');
+          updateHUD();
+          return;
+        }
+      } else {
+        for (const s of state.staff) {
+          if (Math.hypot(p.x - s.x, p.y - s.y) < 1.25) {
+            if (p.heldItem === 'APRON' && !s.apron) {
+              s.apron = true;
+              p.heldItem = null;
+              state.score += 25;
+              sfx.equipGear();
+              addPopup(s.x, s.y - 0.6, '🧥 +Delantal (+25)', '#38bdf8');
+              updateHUD();
+              return;
+            }
+            if (p.heldItem === 'THYROID' && !s.thyroid) {
+              s.thyroid = true;
+              p.heldItem = null;
+              state.score += 25;
+              sfx.equipGear();
+              addPopup(s.x, s.y - 0.6, '🛡️ +Tiroideo (+25)', '#facc15');
+              updateHUD();
+              return;
+            }
+          }
+        }
+      }
+      // Or drop at trash station
+      const st = getNearbyStation(p);
+      if (st && st.type === 'ST_TRASH') {
+        p.heldItem = null;
+        sfx.couple();
+        addPopup(p.x, p.y - 0.5, 'Ítem guardado', '#94a3b8');
+        return;
+      }
+      showToast('Entrega el equipo al personal con alerta o al Arco en C (o déjalo en 🗑️)', 'slate');
+      return;
+    }
+
+    // 3. Pick up item from station
+    const st = getNearbyStation(p);
+    if (st) {
+      const id = st.type.replace('ST_', '');
+      if (id !== 'TRASH') {
+        p.heldItem = id;
+        sfx.equipGear();
+        addPopup(p.x, p.y - 0.6, `${ITEMS[id].icon} ${ITEMS[id].name}`, ITEMS[id].color);
+        return;
+      }
+    }
+
+    // 4. Couple to C-Arm if nearby
+    if (Math.hypot(p.x - state.carm.x, p.y - state.carm.y) < 1.3) {
+      p.coupled = true;
+      sfx.couple();
+      addPopup(state.carm.x, state.carm.y - 0.6, '🦾 Arco en C acoplado', '#38bdf8');
+    }
+  }
+
+  function handleRotate() {
+    if (state.mode !== 'PLAYING') return;
+    const p = state.player;
+    if (!p.coupled && Math.hypot(p.x - state.carm.x, p.y - state.carm.y) > 1.5) {
+      showToast('Acércate o acopla el Arco en C para rotar la proyección (AP / OBL / LAT)', 'slate');
+      return;
+    }
+    state.carm.proj = (state.carm.proj + 1) % 3;
+    const pr = PROJECTIONS[state.carm.proj];
+    sfx.rotateServo();
+    addPopup(state.carm.x, state.carm.y - 0.6, `🔄 ${pr.label}`, pr.color);
+    updateHUD();
+  }
+
+  function getCArmZone() {
+    const cx = state.carm.x, cy = state.carm.y;
+    const inDockY = (cy >= 2.3 && cy <= 3.9) || (cy >= 6.9 && cy <= 8.4);
+    if (!inDockY) return null;
+    if (cx >= 5.6 && cx <= 8.6) return 'TORAX';
+    if (cx > 8.6 && cx <= 11.8) return 'CADERA';
+    return null;
+  }
+
+  function penalizeAlara(amount, ptsLoss, msg) {
+    state.alara = Math.max(0, state.alara - amount);
+    state.score = Math.max(0, state.score - ptsLoss);
+    state.streak = 1;
+    state.shakeTime = 0.35;
+    triggerVignette();
+    showToast(msg, 'rose');
+    updateHUD();
+    if (state.alara <= 0) {
+      endShift(true);
+    }
+  }
+
+  function handleShoot() {
+    if (state.mode !== 'PLAYING') return;
+    const p = state.player;
+    if (!p.coupled && Math.hypot(p.x - state.carm.x, p.y - state.carm.y) > 1.7) {
+      showToast('Debes estar junto al Arco en C para disparar la escopia', 'slate');
+      return;
+    }
+
+    // 1. Check ALARA Staff Shielding
+    const unprotected = [];
+    for (const s of state.staff) {
+      if (!s.apron || !s.thyroid) {
+        const missing = !s.apron && !s.thyroid ? 'Delantal y Tiroideo' : (!s.apron ? 'Delantal Plomado' : 'Protector Tiroideo');
+        unprotected.push(`${s.name} sin ${missing}`);
+      }
+    }
+
+    if (unprotected.length > 0) {
+      state.failedShots++;
+      state.totalDose += 12.5 * unprotected.length;
+      state.doseHistory.push(1.0);
+      state.radPulses.push({ x: state.carm.x, y: state.carm.y, r: 0.3, maxR: 6.5, life: 0.7, color: '#ef4444' });
+      sfx.alaraSiren();
+      penalizeAlara(20 * unprotected.length, 80, `☢️ ¡PENALIZACIÓN ALARA! ${unprotected[0]}`);
+      return;
+    }
+
+    // 2. Check Zone & Matching Order
+    const zone = getCArmZone();
+    if (!zone) {
+      state.failedShots++;
+      state.totalDose += 3.5;
+      state.doseHistory.push(0.55);
+      state.radPulses.push({ x: state.carm.x, y: state.carm.y, r: 0.2, maxR: 2.5, life: 0.45, color: '#f59e0b' });
+      sfx.error();
+      penalizeAlara(8, 25, '☢️ Disparo fuera de zona: acopla el Arco en C en carril TÓRAX o CADERA');
+      return;
+    }
+
+    const matchIdx = state.orders.findIndex(o => o.zone === zone && o.proj === state.carm.proj);
+    if (matchIdx === -1) {
+      state.failedShots++;
+      state.totalDose += 4.0;
+      state.doseHistory.push(0.6);
+      state.radPulses.push({ x: state.carm.x, y: state.carm.y, r: 0.2, maxR: 2.8, life: 0.45, color: '#f59e0b' });
+      sfx.error();
+      const first = state.orders[0];
+      const hint = first ? `se solicitó ${PROJECTIONS[first.proj].label} en ${ZONES[first.zone].short}` : 'sin orden activa';
+      penalizeAlara(8, 25, `☢️ Disparo fallido: ${hint}`);
+      return;
+    }
+
+    const order = state.orders[matchIdx];
+    if (order.reqDrape && !state.carm.draped) {
+      state.failedShots++;
+      state.sterileBreaches++;
+      sfx.sterileAlarm();
+      penalizeAlara(15, 50, '🟦 ¡Falta Funda Estéril en el Arco en C para proyección LAT 90°!');
+      return;
+    }
+
+    // 3. PERFECT ALARA FLUOROSCOPY SHOT!
+    sfx.fluoroBeep();
+    sfx.shotOk();
+    state.totalDose += 1.2;
+    state.doseHistory.push(0.35);
+    state.radPulses.push({ x: state.carm.x, y: state.carm.y, r: 0.2, maxR: 2.4, life: 0.5, color: '#38bdf8' });
+    state.pacsFlash = { time: 2.6, proj: order.proj, zone: order.zone };
+
+    const speedBonus = Math.round((order.timeLeft / order.maxTime) * 70);
+    const gained = Math.round((order.basePts + speedBonus) * (1 + (state.streak - 1) * 0.2));
+    state.score += gained;
+    state.servedCount++;
+    state.streak = Math.min(5, state.streak + 1);
+    state.alara = Math.min(100, state.alara + 3);
+    state.orders.splice(matchIdx, 1);
+
+    // Consume sterile drape after a LAT shot so next LAT requires fresh check
+    if (order.reqDrape) state.carm.draped = false;
+
+    for (let i = 0; i < 16; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.4 + Math.random() * 2.2;
+      state.particles.push({
+        x: state.carm.x, y: state.carm.y,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
+        life: 0.6, maxLife: 0.6, color: i % 2 === 0 ? '#fde047' : '#38bdf8', size: 4
+      });
+    }
+    addPopup(state.carm.x, state.carm.y - 0.7, `☢️ ¡ESCOPIA OK! +${gained}`, '#4ade80');
+    showToast(`✅ ${order.title} (${PROJECTIONS[order.proj].label}) aprobada — +3% ALARA`, 'emerald');
+    renderTicketsDOM();
+    updateHUD();
+  }
+
+  // =========================================================================
+  // 6. UPDATE LOOP
+  // =========================================================================
+  function isTileSolid(r, c) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return true;
+    return state.grid[r][c].type !== 'FLOOR';
+  }
+
+  function isSterileTile(r, c) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
+    const t = state.grid[r][c].type;
+    return t === 'TABLE' || t === 'MAYO';
+  }
+
+  function canWalk(x, y, rad) {
+    const pts = [[x - rad, y - rad], [x + rad, y - rad], [x - rad, y + rad], [x + rad, y + rad]];
+    for (const [cx, cy] of pts) {
+      if (isTileSolid(Math.floor(cy), Math.floor(cx))) return false;
+    }
+    return true;
+  }
+
+  function touchesSterile(x, y, rad) {
+    const pts = [[x - rad, y - rad], [x + rad, y - rad], [x - rad, y + rad], [x + rad, y + rad]];
+    for (const [cx, cy] of pts) {
+      if (isSterileTile(Math.floor(cy), Math.floor(cx))) return true;
+    }
+    return false;
+  }
+
+  function update(dt) {
+    if (state.mode !== 'PLAYING') return;
+    const cfg = SHIFTS[state.shiftIdx];
+    const p = state.player;
+
+    // 1. Timer
+    state.timeLeft -= dt;
+    const wholeSec = Math.ceil(state.timeLeft);
+    if (wholeSec <= 10 && wholeSec > 0 && wholeSec < state.lastSecondTick) sfx.countdown();
+    state.lastSecondTick = wholeSec;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      endShift(false);
+      return;
+    }
+
+    // 2. Spawn Orders
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      spawnOrder();
+      state.spawnTimer = cfg.spawnInterval * (0.85 + Math.random() * 0.3);
+    }
+
+    // 3. Periodic Staff Reliefs (lose apron or thyroid shield)
+    if (cfg.reliefInterval < 500) {
+      state.reliefTimer -= dt;
+      if (state.reliefTimer <= 0) {
+        const s = state.staff[Math.floor(Math.random() * state.staff.length)];
+        if (Math.random() < 0.5) s.thyroid = false;
+        else s.apron = false;
+        showToast(`⚠️ Relevo en pabellón: ${s.name} ingresó sin blindaje completo`, 'amber');
+        state.reliefTimer = cfg.reliefInterval * (0.85 + Math.random() * 0.3);
+      }
+    }
+
+    // 4. Player & C-Arm Movement
+    if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+    if (p.dashTime > 0) p.dashTime = Math.max(0, p.dashTime - dt);
+    if (p.stunTime > 0) p.stunTime = Math.max(0, p.stunTime - dt);
+    if (state.sterileCooldown > 0) state.sterileCooldown = Math.max(0, state.sterileCooldown - dt);
+
+    if (p.stunTime <= 0) {
+      let mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      let my = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      if (mx !== 0 || my !== 0) {
+        const len = Math.hypot(mx, my);
+        mx /= len; my /= len;
+        p.dirX = mx; p.dirY = my;
+        p.walkPhase += dt * (p.dashTime > 0 ? 22 : 13);
+      }
+
+      let onCable = false;
+      for (const cb of state.cables) {
+        if (Math.hypot(p.x - cb.x, p.y - cb.y) < cb.r + 0.15) { onCable = true; break; }
+      }
+
+      let speed = (p.dashTime > 0 ? 9.0 : 4.7) * (p.coupled ? 0.85 : 1.05);
+      if (onCable && p.coupled && p.dashTime <= 0) speed *= 0.55;
+
+      const nx = p.x + mx * speed * dt;
+      const ny = p.y + my * speed * dt;
+      const rad = 0.28;
+
+      // Check Sterile Field breach before blocking
+      if (state.sterileCooldown <= 0 && (touchesSterile(nx, p.y, rad) || touchesSterile(p.x, ny, rad))) {
+        state.sterileCooldown = 1.6;
+        state.sterileBreaches++;
+        sfx.sterileAlarm();
+        addPopup(p.x, p.y - 0.6, '⚠️ ¡CAMPO ESTÉRIL!', '#f43f5e');
+        penalizeAlara(15, 50, '⚠️ ¡ROMPISTE EL CAMPO ESTÉRIL! (-15% ALARA)');
+      }
+
+      if (canWalk(nx, p.y, rad)) p.x = nx;
+      if (canWalk(p.x, ny, rad)) p.y = ny;
+
+      if (p.coupled) {
+        const targetX = p.x + p.dirX * 0.55;
+        const targetY = p.y + p.dirY * 0.55;
+        if (canWalk(targetX, state.carm.y, 0.34)) state.carm.x = targetX;
+        if (canWalk(state.carm.x, targetY, 0.34)) state.carm.y = targetY;
+      }
+    }
+
+    // 5. Patrolling Circulating Nurse
+    for (const s of state.staff) {
+      s.bob += dt * 4.5;
+      if (!s.moving) continue;
+      const nx = s.x + s.vx * s.speed * dt;
+      if (nx < 2.2 || nx > 15.2) s.vx *= -1;
+      else s.x = nx;
+
+      if (Math.hypot(p.x - s.x, p.y - s.y) < 0.58 && p.dashTime <= 0 && p.stunTime <= 0) {
+        p.stunTime = 0.45;
+        sfx.bump();
+        addPopup(p.x, p.y - 0.5, '¡Permiso!', '#fde047');
+      }
+    }
+
+    // 6. Order Timers
+    let listChanged = false;
+    for (let i = state.orders.length - 1; i >= 0; i--) {
+      state.orders[i].timeLeft -= dt;
+      if (state.orders[i].timeLeft <= 0) {
+        const exp = state.orders.splice(i, 1)[0];
+        state.failedShots++;
+        state.streak = 1;
+        state.score = Math.max(0, state.score - 40);
+        sfx.error();
+        showToast(`⏰ Demora en ${exp.title} (-40 pts)`, 'amber');
+        listChanged = true;
+      }
+    }
+    if (listChanged) renderTicketsDOM();
+    else updateTicketBarsOnly();
+
+    // 7. Visual FX Timers
+    if (state.pacsFlash.time > 0) state.pacsFlash.time = Math.max(0, state.pacsFlash.time - dt);
+    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    state.doseHistory.push(0.05 + Math.random() * 0.03);
+    if (state.doseHistory.length > 36) state.doseHistory.shift();
+
+    for (let i = state.radPulses.length - 1; i >= 0; i--) {
+      const rp = state.radPulses[i];
+      rp.r += (rp.maxR - rp.r) * dt * 6;
+      rp.life -= dt;
+      if (rp.life <= 0) state.radPulses.splice(i, 1);
+    }
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pop = state.popups[i];
+      pop.y -= dt * 0.9; pop.life -= dt;
+      if (pop.life <= 0) state.popups.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  function addPopup(x, y, text, color) {
+    state.popups.push({ x, y, text, color, life: 1.2, maxLife: 1.2 });
+  }
+
+  // =========================================================================
+  // 7. CANVAS RENDERING (18x11 Operating Room)
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const doseCanvas = document.getElementById('doseCanvas');
+  const doseCtx = doseCanvas.getContext('2d');
+  let tileSize = 48;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  function resizeCanvas() {
+    const wrapper = document.getElementById('game-wrapper');
+    const rect = wrapper.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(320, Math.floor(rect.width * dpr));
+    canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const padX = 8, padTop = 76, padBottom = 64;
+    const availW = Math.max(260, rect.width - padX * 2);
+    const availH = Math.max(180, rect.height - padTop - padBottom);
+    tileSize = Math.floor(Math.min(availW / COLS, availH / ROWS));
+    offsetX = Math.floor((rect.width - tileSize * COLS) / 2);
+    offsetY = Math.floor(padTop + (availH - tileSize * ROWS) / 2);
+    render();
+  }
+
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function render() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    const bgGrad = ctx.createRadialGradient(w / 2, h / 2, 60, w / 2, h / 2, Math.max(w, h) * 0.78);
+    bgGrad.addColorStop(0, '#132a33');
+    bgGrad.addColorStop(1, '#090e1a');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    if (state.shakeTime > 0) {
+      const mag = 6 * (state.shakeTime / 0.35);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+    ctx.translate(offsetX, offsetY);
+
+    const ts = tileSize;
+    const pulse = (Math.sin(performance.now() * 0.009) + 1) * 0.5;
+
+    // 1. Clinical OR Floor Tiles
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        ctx.fillStyle = ((r + c) % 2 === 0) ? '#e6f4f1' : '#d5ebe7';
+        ctx.fillRect(c * ts, r * ts, ts, ts);
+        ctx.strokeStyle = 'rgba(15, 118, 110, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(c * ts + 0.5, r * ts + 0.5, ts - 1, ts - 1);
+      }
+    }
+
+    // 2. Safe Docking Lanes (North Row 3 & South Row 7, Cols 6..11)
+    const activeOrder = state.orders[0];
+    const drawDock = (x, y, wTiles, label, highlight) => {
+      ctx.fillStyle = highlight ? `rgba(16, 185, 129, ${0.18 + pulse * 0.14})` : 'rgba(16, 185, 129, 0.1)';
+      drawRoundRect(x + 2, y + 2, wTiles * ts - 4, ts - 4, 8); ctx.fill();
+      ctx.strokeStyle = highlight ? '#10b981' : 'rgba(16, 185, 129, 0.5)';
+      ctx.lineWidth = highlight ? 2.5 : 1.5;
+      ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#065f46';
+      ctx.font = `900 ${Math.max(7, Math.floor(ts * 0.15))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x + (wTiles * ts) / 2, y + ts * 0.56);
+    };
+    drawDock(6 * ts, 3 * ts, 3, 'TÓRAX / COLUMNA', activeOrder && activeOrder.zone === 'TORAX');
+    drawDock(9 * ts, 3 * ts, 3, 'CADERA / EXTREM.', activeOrder && activeOrder.zone === 'CADERA');
+    drawDock(6 * ts, 7 * ts, 3, 'TÓRAX / COLUMNA', activeOrder && activeOrder.zone === 'TORAX');
+    drawDock(9 * ts, 7 * ts, 3, 'CADERA / EXTREM.', activeOrder && activeOrder.zone === 'CADERA');
+
+    // 3. Floor Cables
+    for (const cb of state.cables) {
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(cb.x * ts, cb.y * ts, cb.r * ts * 0.65, 0, Math.PI * 1.6);
+      ctx.stroke();
+      ctx.font = `${Math.max(9, Math.floor(ts * 0.22))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡', cb.x * ts, cb.y * ts + 4);
+    }
+
+    // 4. Walls, PACS Monitor, Stations
+    const needApron = state.staff.some(s => !s.apron);
+    const needThyroid = state.staff.some(s => !s.thyroid);
+    const needDrape = state.orders.some(o => o.reqDrape) && !state.carm.draped;
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const tile = state.grid[r][c];
+        const x = c * ts, y = r * ts;
+        if (tile.type === 'WALL') {
+          ctx.fillStyle = '#334155'; ctx.fillRect(x, y, ts, ts);
+          ctx.fillStyle = '#475569'; ctx.fillRect(x + 2, y + 2, ts - 4, ts - 6);
+        } else if (tile.type.startsWith('ST_')) {
+          const id = tile.type.replace('ST_', '');
+          const it = ITEMS[id];
+          const hl = (id === 'APRON' && needApron) || (id === 'THYROID' && needThyroid) || (id === 'DRAPE' && needDrape);
+          ctx.fillStyle = it.bg;
+          drawRoundRect(x + 1, y + 1, ts - 2, ts - 2, 6); ctx.fill();
+          ctx.strokeStyle = hl ? `rgba(253, 224, 71, ${0.5 + pulse * 0.5})` : it.color;
+          ctx.lineWidth = hl ? 3.5 : 2; ctx.stroke();
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.font = `${Math.max(11, Math.floor(ts * 0.3))}px sans-serif`;
+          ctx.fillText(it.icon, x + ts / 2, y + ts * 0.38);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.13))}px Inter, sans-serif`;
+          ctx.fillText(it.name.split(' ')[0], x + ts / 2, y + ts * 0.78);
+          ctx.textBaseline = 'alphabetic';
+        }
+      }
+    }
+
+    // PACS Monitor (Row 0, Cols 13..16)
+    ctx.fillStyle = '#0f172a';
+    drawRoundRect(13 * ts + 2, 2, 4 * ts - 4, ts - 4, 6); ctx.fill();
+    ctx.strokeStyle = state.pacsFlash.time > 0 ? '#38bdf8' : '#475569';
+    ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = state.pacsFlash.time > 0 ? '#e0f2fe' : '#64748b';
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.18))}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    if (state.pacsFlash.time > 0) {
+      ctx.fillText(`🩻 PACS: ${PROJECTIONS[state.pacsFlash.proj].label} OK`, 15 * ts, ts * 0.6);
+    } else {
+      ctx.fillText('🖥️ TORRE PACS / ESCOPIA', 15 * ts, ts * 0.6);
+    }
+
+    // 5. Operating Table & Sterile Field Perimeter
+    // Glowing Cyan Sterile Border
+    ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
+    drawRoundRect(6 * ts - 4, 4 * ts - 4, 6 * ts + 8, 3 * ts + 8, 12); ctx.fill();
+    ctx.strokeStyle = '#06b6d4';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 4]); ctx.stroke(); ctx.setLineDash([]);
+
+    // Surgical Table & Draped Patient
+    ctx.fillStyle = '#0284c7';
+    drawRoundRect(6 * ts + 4, 4 * ts + 6, 6 * ts - 8, 3 * ts - 12, 10); ctx.fill();
+    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2; ctx.stroke();
+    // Divider between Torax & Cadera
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.moveTo(9 * ts, 4 * ts + 8); ctx.lineTo(9 * ts, 7 * ts - 8); ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.16))}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('CAMPO ESTÉRIL — NO INVADIR', 9 * ts, 5.58 * ts);
+
+    // Anesthesia Machine (Row 5, Cols 4..5)
+    ctx.fillStyle = '#1e293b';
+    drawRoundRect(4 * ts + 3, 5 * ts + 3, 2 * ts - 6, ts - 6, 7); ctx.fill();
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.15))}px Inter, sans-serif`;
+    ctx.fillText('🫁 ANESTESIA', 5 * ts, 5.58 * ts);
+
+    // Mayo Stand (Row 4, Col 12)
+    ctx.fillStyle = '#0891b2';
+    drawRoundRect(12 * ts + 3, 4 * ts + 3, ts - 6, ts - 6, 6); ctx.fill();
+    ctx.strokeStyle = '#67e8f9'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${Math.max(7, Math.floor(ts * 0.14))}px Inter, sans-serif`;
+    ctx.fillText('MAYO', 12.5 * ts, 4.56 * ts);
+
+    // 6. Staff Members
+    for (const s of state.staff) {
+      const sx = s.x * ts, sy = s.y * ts + Math.sin(s.bob) * 1.5;
+      // Body
+      ctx.fillStyle = s.apron ? '#1e3a8a' : s.color;
+      ctx.beginPath(); ctx.arc(sx, sy, ts * 0.24, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = s.apron ? '#93c5fd' : '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+      // Thyroid collar
+      if (s.thyroid) {
+        ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(sx, sy - ts * 0.04, ts * 0.17, 0.2, Math.PI - 0.2); ctx.stroke();
+      }
+      // Head
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(sx, sy - ts * 0.14, ts * 0.15, 0, Math.PI * 2); ctx.fill();
+
+      // Missing protection blinking alert
+      if (!s.apron || !s.thyroid) {
+        const missIcon = !s.apron && !s.thyroid ? '⚠️🧥🛡️' : (!s.apron ? '⚠️🧥' : '⚠️🛡️');
+        ctx.fillStyle = pulse > 0.5 ? '#dc2626' : '#f59e0b';
+        drawRoundRect(sx - ts * 0.5, sy - ts * 0.68, ts * 1.0, ts * 0.34, 5); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.17))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(missIcon, sx, sy - ts * 0.45);
+      }
+    }
+
+    // 7. C-Arm (Arco en C)
+    if (state.carm) {
+      const cx = state.carm.x * ts, cy = state.carm.y * ts;
+      const pr = PROJECTIONS[state.carm.proj];
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      if (state.carm.draped) {
+        ctx.fillStyle = 'rgba(34, 211, 238, 0.25)';
+        ctx.beginPath(); ctx.arc(0, 0, ts * 0.54, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.stroke();
+      }
+
+      // C-Arm Base
+      ctx.fillStyle = '#e2e8f0';
+      drawRoundRect(-ts * 0.3, -ts * 0.24, ts * 0.6, ts * 0.48, 6); ctx.fill();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Rotating C-Arc visual representation
+      const angle = state.carm.proj === 0 ? 0 : (state.carm.proj === 1 ? Math.PI / 6 : Math.PI / 2);
+      ctx.rotate(angle);
+      ctx.strokeStyle = pr.color;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, ts * 0.36, -Math.PI * 0.7, Math.PI * 0.7);
+      ctx.stroke();
+      // Tube & Detector ends
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-ts * 0.38, -ts * 0.28, ts * 0.16, ts * 0.16);
+      ctx.fillRect(-ts * 0.38, ts * 0.12, ts * 0.16, ts * 0.16);
+      ctx.restore();
+
+      // Projection label above C-Arm
+      ctx.fillStyle = '#0f172a';
+      drawRoundRect(cx - ts * 0.46, cy - ts * 0.72, ts * 0.92, ts * 0.3, 4); ctx.fill();
+      ctx.fillStyle = pr.color;
+      ctx.font = `900 ${Math.max(8, Math.floor(ts * 0.15))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(pr.label, cx, cy - ts * 0.52);
+    }
+
+    // 8. Radiation Pulses
+    for (const rp of state.radPulses) {
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = Math.max(0, rp.life / 0.7);
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(rp.x * ts, rp.y * ts, rp.r * ts, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // 9. Player
+    const p = state.player;
+    if (p) {
+      const px = p.x * ts, py = p.y * ts;
+      const bob = Math.sin(p.walkPhase) * 2;
+      ctx.strokeStyle = p.coupled ? '#38bdf8' : '#10b981';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(px, py + ts * 0.2, ts * 0.3, ts * 0.14, 0, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.fillStyle = '#0f766e';
+      ctx.beginPath(); ctx.arc(px, py + bob * 0.5, ts * 0.23, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#99f6e4'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath(); ctx.arc(px, py - ts * 0.13 + bob, ts * 0.16, 0, Math.PI * 2); ctx.fill();
+
+      if (p.heldItem) {
+        ctx.font = `${Math.max(12, Math.floor(ts * 0.3))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(ITEMS[p.heldItem].icon, px + ts * 0.28, py - ts * 0.22);
+      }
+    }
+
+    // 10. Particles & Popups
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath(); ctx.arc(pt.x * ts, pt.y * ts, pt.size, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const pop of state.popups) {
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.font = `900 ${Math.max(10, Math.floor(ts * 0.22))}px Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = '#0f172a';
+      ctx.strokeText(pop.text, pop.x * ts, pop.y * ts);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x * ts, pop.y * ts);
+    }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    renderDoseMonitor();
+  }
+
+  function renderDoseMonitor() {
+    const w = doseCanvas.width, h = doseCanvas.height;
+    doseCtx.fillStyle = '#0f172a';
+    doseCtx.fillRect(0, 0, w, h);
+    doseCtx.strokeStyle = state.alara < 40 ? '#f43f5e' : '#34d399';
+    doseCtx.lineWidth = 1.6;
+    doseCtx.beginPath();
+    const hist = state.doseHistory;
+    for (let i = 0; i < hist.length; i++) {
+      const x = (i / (hist.length - 1)) * w;
+      const y = h - 3 - hist[i] * (h - 6);
+      if (i === 0) doseCtx.moveTo(x, y); else doseCtx.lineTo(x, y);
+    }
+    doseCtx.stroke();
+  }
+
+  // =========================================================================
+  // 8. HUD & ORDER CARDS DOM
+  // =========================================================================
+  const ticketsBar = document.getElementById('tickets-bar');
+  const hudScore = document.getElementById('hud-score');
+  const hudStreak = document.getElementById('hud-streak');
+  const hudServed = document.getElementById('hud-served');
+  const hudTimer = document.getElementById('hud-timer');
+  const hudTimerBar = document.getElementById('hud-timer-bar');
+  const hudShiftName = document.getElementById('hud-shift-name');
+  const hudDashBar = document.getElementById('hud-dash-bar');
+
+  function updateHUD() {
+    const cfg = SHIFTS[state.shiftIdx];
+    hudScore.textContent = state.score;
+    hudStreak.textContent = `RACHA x${state.streak}`;
+    hudServed.textContent = `${state.servedCount} escop.`;
+    hudShiftName.textContent = cfg.name;
+
+    const secs = Math.max(0, Math.ceil(state.timeLeft));
+    hudTimer.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+    hudTimerBar.style.width = `${Math.max(0, Math.min(100, (state.timeLeft / cfg.duration) * 100))}%`;
+    hudTimerBar.className = `h-full transition-all duration-300 ${secs <= 20 ? 'bg-rose-500' : (secs <= 50 ? 'bg-amber-400' : 'bg-emerald-400')}`;
+
+    if (state.player) {
+      hudDashBar.style.width = `${Math.max(0, Math.min(100, (1 - state.player.dashCd / 0.85) * 100))}%`;
+    }
+
+    if (state.carm) {
+      document.getElementById('hud-proj').textContent = PROJECTIONS[state.carm.proj].label;
+      document.getElementById('hud-drape').textContent = state.carm.draped ? '🟦' : '';
+    }
+    document.getElementById('hud-dose').textContent = state.totalDose.toFixed(1);
+
+    const alaraPct = Math.round(state.alara);
+    const alaraLabel = document.getElementById('alara-pct-label');
+    const alaraBar = document.getElementById('alara-bar');
+    alaraLabel.textContent = `ALARA ${alaraPct}%`;
+    alaraBar.style.width = `${alaraPct}%`;
+    if (alaraPct > 75) {
+      alaraBar.className = 'h-full bg-emerald-400 transition-all duration-150';
+      alaraLabel.className = 'text-emerald-300 font-black';
+    } else if (alaraPct >= 40) {
+      alaraBar.className = 'h-full bg-amber-400 transition-all duration-150';
+      alaraLabel.className = 'text-amber-300 font-black';
+    } else {
+      alaraBar.className = 'h-full bg-rose-500 transition-all duration-150';
+      alaraLabel.className = 'text-rose-400 font-black animate-pulse';
+    }
+  }
+
+  function renderTicketsDOM() {
+    ticketsBar.innerHTML = '';
+    for (const o of state.orders) {
+      const pr = PROJECTIONS[o.proj];
+      const zn = ZONES[o.zone];
+      const pct = Math.max(0, Math.min(100, (o.timeLeft / o.maxTime) * 100));
+      const card = document.createElement('div');
+      card.className = `triage-card rounded-xl bg-slate-900/95 border-2 ${o.reqDrape ? 'border-purple-400' : 'border-cyan-500/70'} overflow-hidden w-40 sm:w-44`;
+      card.innerHTML = `
+        <div class="h-1.5 w-full bg-slate-800">
+          <div class="ticket-bar h-full bg-emerald-400" data-bar-id="${o.id}" style="width: ${pct}%"></div>
+        </div>
+        <div class="px-2 py-1.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${pr.badge}">${pr.label}</span>
+            <span class="text-[9px] font-black text-cyan-300">${zn.short}</span>
+          </div>
+          <div class="text-[10px] font-black text-white truncate mt-0.5">${o.title}</div>
+          <div class="text-[9px] font-bold ${o.reqDrape ? 'text-cyan-300' : 'text-slate-400'} mt-0.5">${o.reqDrape ? '🟦 Requiere Funda Estéril' : '✓ Verificar blindaje'}</div>
+        </div>
+      `;
+      ticketsBar.appendChild(card);
+    }
+  }
+
+  function updateTicketBarsOnly() {
+    for (const o of state.orders) {
+      const el = ticketsBar.querySelector(`[data-bar-id="${o.id}"]`);
+      if (!el) continue;
+      const pct = Math.max(0, Math.min(100, (o.timeLeft / o.maxTime) * 100));
+      el.style.width = `${pct}%`;
+      el.className = `ticket-bar h-full ${pct > 50 ? 'bg-emerald-400' : (pct > 25 ? 'bg-amber-400' : 'bg-rose-500')}`;
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg, tone = 'amber') {
+    const box = document.getElementById('toast-box');
+    const inner = document.getElementById('toast-inner');
+    const tones = {
+      rose: 'border-rose-400 text-rose-100 bg-rose-950/95',
+      amber: 'border-amber-400 text-amber-100 bg-slate-900/95',
+      emerald: 'border-emerald-400 text-emerald-100 bg-emerald-950/95',
+      slate: 'border-sky-400 text-sky-100 bg-slate-900/95'
+    };
+    inner.className = `px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold shadow-2xl border-2 text-center ${tones[tone] || tones.amber}`;
+    inner.textContent = msg;
+    box.classList.remove('opacity-0', 'scale-95');
+    box.classList.add('opacity-100', 'scale-100');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      box.classList.add('opacity-0', 'scale-95');
+      box.classList.remove('opacity-100', 'scale-100');
+    }, 2800);
+  }
+
+  // =========================================================================
+  // 9. MODALS, AUDIT & CONTROLS
+  // =========================================================================
+  const modalStart = document.getElementById('modal-start');
+  const modalPause = document.getElementById('modal-pause');
+  const modalEnd = document.getElementById('modal-end');
+
+  function togglePause(isHelp = false) {
+    if (state.mode === 'PLAYING') {
+      state.mode = 'PAUSED';
+      document.getElementById('pause-title').textContent = isHelp ? 'Guía Clínica de Pabellón' : 'Pabellón en Pausa';
+      modalPause.classList.remove('hidden');
+    } else if (state.mode === 'PAUSED') {
+      state.mode = 'PLAYING';
+      modalPause.classList.add('hidden');
+    }
+  }
+
+  function endShift(suspended = false) {
+    state.mode = 'ENDED';
+    sfx.shiftEnd();
+    const cfg = SHIFTS[state.shiftIdx];
+    let stars = 0;
+    if (!suspended) {
+      if (state.score >= cfg.starTargets[0]) stars = 1;
+      if (state.score >= cfg.starTargets[1]) stars = 2;
+      if (state.score >= cfg.starTargets[2]) stars = 3;
+    }
+    const ranks = ['Inducción en Pabellón', 'Operador de Escopia', 'Especialista Arco en C', 'Líder ALARA de Pabellón 🏆'];
+
+    document.getElementById('end-title').textContent = suspended ? 'Suspensión por Incidente ALARA' : `${cfg.name} (${cfg.label})`;
+    document.getElementById('end-rank').textContent = suspended ? 'Revisión de Bioseguridad Requerida' : ranks[stars];
+    document.getElementById('end-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    document.getElementById('end-score').textContent = state.score;
+    document.getElementById('end-served').textContent = `${state.servedCount} / ${state.failedShots}`;
+    document.getElementById('end-alara').textContent = `${Math.round(state.alara)}%`;
+    document.getElementById('end-details').textContent = `${state.sterileBreaches} • ${state.totalDose.toFixed(1)} µSv`;
+
+    const nextBtn = document.getElementById('btn-next-shift');
+    if (state.shiftIdx < SHIFTS.length - 1 && !suspended) nextBtn.classList.remove('hidden');
+    else nextBtn.classList.add('hidden');
+    modalEnd.classList.remove('hidden');
+  }
+
+  document.querySelectorAll('.shift-opt').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedShiftIdx = Number(btn.dataset.shift);
+      document.querySelectorAll('.shift-opt').forEach(b => {
+        const active = Number(b.dataset.shift) === selectedShiftIdx;
+        b.className = active
+          ? 'shift-opt rounded-xl p-2.5 border-2 border-cyan-400 bg-cyan-500/20 text-left transition'
+          : 'shift-opt rounded-xl p-2.5 border-2 border-slate-700 bg-slate-800/80 hover:border-slate-500 text-left transition';
+      });
+    });
+  });
+
+  document.getElementById('btn-start-game').addEventListener('click', () => { sfx.init(); modalStart.classList.add('hidden'); initShift(selectedShiftIdx); });
+  document.getElementById('btn-pause').addEventListener('click', () => togglePause(false));
+  document.getElementById('btn-help').addEventListener('click', () => togglePause(true));
+  document.getElementById('btn-resume').addEventListener('click', () => togglePause(false));
+  document.getElementById('btn-restart-from-pause').addEventListener('click', () => { modalPause.classList.add('hidden'); initShift(state.shiftIdx); });
+  document.getElementById('btn-menu-from-pause').addEventListener('click', () => { modalPause.classList.add('hidden'); state.mode = 'MENU'; modalStart.classList.remove('hidden'); });
+  document.getElementById('btn-play-again').addEventListener('click', () => { modalEnd.classList.add('hidden'); initShift(state.shiftIdx); });
+  document.getElementById('btn-next-shift').addEventListener('click', () => { modalEnd.classList.add('hidden'); selectedShiftIdx = Math.min(SHIFTS.length - 1, state.shiftIdx + 1); initShift(selectedShiftIdx); });
+  document.getElementById('btn-back-menu').addEventListener('click', () => { modalEnd.classList.add('hidden'); state.mode = 'MENU'; modalStart.classList.remove('hidden'); });
+  document.getElementById('btn-mute').addEventListener('click', (e) => { sfx.muted = !sfx.muted; e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊'; });
+
+  document.getElementById('btn-act-interact').addEventListener('click', () => { sfx.init(); handleInteract(); });
+  document.getElementById('btn-act-rotate').addEventListener('click', () => { sfx.init(); handleRotate(); });
+  document.getElementById('btn-act-shoot').addEventListener('click', () => { sfx.init(); handleShoot(); });
+  document.getElementById('btn-act-dash').addEventListener('click', () => { sfx.init(); handleDash(); });
+
+  document.querySelectorAll('[data-dir]').forEach(btn => {
+    const dir = btn.dataset.dir;
+    const down = (e) => { e.preventDefault(); sfx.init(); keys[dir] = true; };
+    const up = (e) => { e.preventDefault(); keys[dir] = false; };
+    btn.addEventListener('mousedown', down); btn.addEventListener('mouseup', up); btn.addEventListener('mouseleave', up);
+    btn.addEventListener('touchstart', down, { passive: false }); btn.addEventListener('touchend', up, { passive: false });
+  });
+
+  // =========================================================================
+  // 10. MAIN ANIMATION LOOP
+  // =========================================================================
+  let rafId = null;
+  let lastTime = 0;
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+    lastTime = now;
+    update(dt);
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('load', () => {
+    resetEntities(SHIFTS[0]);
+    resizeCanvas();
+    lastTime = performance.now();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>

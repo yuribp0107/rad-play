@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guardia RM: Comando de Turnos</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome 6 CDN -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    @keyframes pulseAbsent {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.8); }
+      50% { box-shadow: 0 0 0 5px rgba(244, 63, 94, 0); }
+    }
+    .cell-absent { animation: pulseAbsent 1.6s infinite; }
+
+    @keyframes pulseSwapTarget {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.8); }
+      50% { box-shadow: 0 0 0 5px rgba(16, 185, 129, 0); }
+    }
+    .cell-swap-target { animation: pulseSwapTarget 1.2s infinite; }
+
+    .game-btn {
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .game-btn:active { transform: translateY(1px) scale(0.98); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 selection:bg-cyan-500/30">
+
+  <!-- ==================== PANTALLA DE INICIO (MATRIZ 2x2 + SANDBOX) ==================== -->
+  <div id="startScreen" class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950">
+    <div class="max-w-6xl w-full bg-slate-900/90 border border-slate-700/80 rounded-3xl shadow-2xl p-5 sm:p-8 backdrop-blur-md">
+      <!-- Header -->
+      <div class="flex flex-col md:flex-row items-center justify-between gap-4 mb-6 border-b border-slate-800 pb-5">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/30 text-2xl sm:text-3xl text-white shrink-0">
+            <i class="fa-solid fa-magnet"></i>
+          </div>
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 mb-1">
+              Simulador Táctico PACS / Resonancia Magnética
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Guardia RM: <span class="text-cyan-400">Comando de Turnos</span>
+            </h1>
+            <p class="text-slate-400 text-xs sm:text-sm mt-0.5">
+              Coordina rotativas, permutas, licencias y vacaciones evitando choques de turno, fatiga y sobrecosto TELERAD.
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openHelpModal()" class="game-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs sm:text-sm font-semibold flex items-center gap-2">
+            <i class="fa-solid fa-circle-question text-cyan-400"></i> Guía
+          </button>
+          <button onclick="toggleAudio()" id="startAudioBtn" class="game-btn p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600" title="Audio">
+            <i class="fa-solid fa-volume-high text-cyan-400"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Título Matriz -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+          <i class="fa-solid fa-layer-group text-cyan-400"></i> Matriz de Dificultad (Estructura × Tamaño de Staff)
+        </h2>
+        <span class="text-[11px] text-slate-400">Progresa del Nivel 1 al 4 o entrena en el Simulador Libre</span>
+      </div>
+
+      <!-- Matriz 2x2 de Niveles -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <!-- NIVEL 1 -->
+        <button onclick="startMode(1)" class="game-btn text-left group p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400/80 transition-all shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">NIVEL 1 • BÁSICO</span>
+            <span class="text-amber-400 text-xs tracking-widest">★☆☆☆</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-emerald-300 transition-colors">
+            Solo por Área <span class="text-slate-400 font-normal">(Staff Pequeño)</span>
+          </h3>
+          <p class="text-slate-400 text-xs mt-1.5 leading-relaxed">
+            4 áreas unificadas (Neuro, Cuerpo, Pediatría, MSK) con 9 radiólogos. Ideal para dominar coberturas, permutas y control de fatiga.
+          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-table-cells text-emerald-400 mr-1"></i>4 Áreas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>9 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>1 Semana</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>3 Tickets</span>
+          </div>
+        </button>
+
+        <!-- NIVEL 2 -->
+        <button onclick="startMode(2)" class="game-btn text-left group p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400/80 transition-all shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">NIVEL 2 • INTERMEDIO</span>
+            <span class="text-amber-400 text-xs tracking-widest">★★☆☆</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-cyan-300 transition-colors">
+            Solo por Área <span class="text-slate-400 font-normal">(Staff Grande)</span>
+          </h3>
+          <p class="text-slate-400 text-xs mt-1.5 leading-relaxed">
+            4 áreas unificadas con 18 radiólogos en 2 semanas navegables. Gestiona vacaciones, congresos y equidad de carga global.
+          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-table-cells text-cyan-400 mr-1"></i>4 Áreas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>18 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>2 Semanas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>5 Tickets</span>
+          </div>
+        </button>
+
+        <!-- NIVEL 3 -->
+        <button onclick="startMode(3)" class="game-btn text-left group p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-amber-400/80 transition-all shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">NIVEL 3 • AVANZADO</span>
+            <span class="text-amber-400 text-xs tracking-widest">★★★☆</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-amber-300 transition-colors">
+            Área + Ambulatorio y Hospitalizado <span class="text-slate-400 font-normal">(Staff Pequeño)</span>
+          </h3>
+          <p class="text-slate-400 text-xs mt-1.5 leading-relaxed">
+            7 flujos clínicos (AMB / HOSP / URG) con solo 9 radiólogos. Evita choques simultáneos usando franjas partidas y TELERAD estratégico.
+          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-diagram-project text-amber-400 mr-1"></i>7 Flujos</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>9 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>1 Semana</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>5 Tickets</span>
+          </div>
+        </button>
+
+        <!-- NIVEL 4 -->
+        <button onclick="startMode(4)" class="game-btn text-left group p-5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-rose-400/80 transition-all shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">NIVEL 4 • EXPERTO</span>
+            <span class="text-amber-400 text-xs tracking-widest">★★★★</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-rose-300 transition-colors">
+            Área + Ambulatorio y Hospitalizado <span class="text-slate-400 font-normal">(Staff Grande)</span>
+          </h3>
+          <p class="text-slate-400 text-xs mt-1.5 leading-relaxed">
+            7 flujos clínicos completos con 18 radiólogos en 2 semanas. Vacaciones cruzadas, doble baja en Cuerpo, congreso MSK y operación cero choques.
+          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-diagram-project text-rose-400 mr-1"></i>7 Flujos</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-users text-cyan-400 mr-1"></i>18 Staff</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-regular fa-calendar text-slate-400 mr-1"></i>2 Semanas</span>
+            <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700"><i class="fa-solid fa-ticket text-amber-400 mr-1"></i>6 Tickets</span>
+          </div>
+        </button>
+      </div>
+
+      <!-- MODO SANDBOX -->
+      <button onclick="startMode('sandbox')" class="game-btn w-full text-left group p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-cyan-950/90 via-slate-800/90 to-slate-800/90 hover:from-cyan-900/80 border border-cyan-500/40 hover:border-cyan-400 transition-all shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">SANDBOX • LIBRE</span>
+            <span class="text-xs text-cyan-300/80 font-mono">Configurable en vivo</span>
+          </div>
+          <h3 class="text-base sm:text-lg font-bold text-white group-hover:text-cyan-300 transition-colors flex items-center gap-2">
+            <i class="fa-solid fa-sliders text-cyan-400"></i> Modo Simulador Libre
+          </h3>
+          <p class="text-slate-300 text-xs mt-1">
+            Elige cualquier fecha, alterna entre 4 áreas o 7 flujos (Amb/Hosp), cambia entre Staff Pequeño (9) y Grande (18), marca ausencias manuales y exporta CSV.
+          </p>
+        </div>
+        <span class="px-4 py-2 rounded-xl bg-cyan-600 group-hover:bg-cyan-500 text-white text-xs font-bold shrink-0 text-center">
+          Abrir Simulador <i class="fa-solid fa-arrow-right ml-1"></i>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== PANTALLA PRINCIPAL DE JUEGO ==================== -->
+  <div id="gameScreen" class="hidden flex-col min-h-screen">
+    <!-- Barra HUD Superior -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 py-2.5">
+      <div class="max-w-[1720px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
+        <!-- Izquierda: Selector de Nivel y Etiqueta -->
+        <div class="flex items-center gap-2">
+          <button onclick="returnToMenu()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5" title="Cambiar Nivel">
+            <i class="fa-solid fa-layer-group text-cyan-400"></i>
+            <span class="hidden sm:inline">Cambiar Nivel</span>
+          </button>
+          <div>
+            <select id="missionSelector" onchange="handleMissionSelect(this.value)" class="bg-slate-800 border border-slate-700 text-white text-xs font-bold rounded-lg px-2.5 py-1 focus:outline-none focus:border-cyan-400">
+              <option value="1">Nivel 1: Solo Área (Staff Pequeño)</option>
+              <option value="2">Nivel 2: Solo Área (Staff Grande)</option>
+              <option value="3">Nivel 3: Área+Amb/Hosp (Staff Pequeño)</option>
+              <option value="4">Nivel 4: Área+Amb/Hosp (Staff Grande)</option>
+              <option value="sandbox">Modo Simulador Libre (Sandbox)</option>
+            </select>
+            <div id="hudStructureBadge" class="text-[10px] font-semibold text-cyan-300 mt-0.5"></div>
+          </div>
+        </div>
+
+        <!-- Centro: KPIs en vivo -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-2.5 py-1 text-center min-w-[76px]">
+            <div class="text-[10px] text-slate-400 font-semibold">Tickets</div>
+            <div id="kpiTickets" class="text-xs font-extrabold text-emerald-400 font-mono">0/0</div>
+          </div>
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-2.5 py-1 text-center min-w-[76px]">
+            <div class="text-[10px] text-slate-400 font-semibold">Ausentes</div>
+            <div id="kpiAbsent" class="text-xs font-extrabold text-rose-400 font-mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-2.5 py-1 text-center min-w-[76px]">
+            <div class="text-[10px] text-slate-400 font-semibold">Choques</div>
+            <div id="kpiClashes" class="text-xs font-extrabold text-orange-400 font-mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-2.5 py-1 text-center min-w-[76px]">
+            <div class="text-[10px] text-slate-400 font-semibold">Fatiga</div>
+            <div id="kpiFatigue" class="text-xs font-extrabold text-amber-400 font-mono">0</div>
+          </div>
+          <div class="bg-slate-800/90 border border-slate-700 rounded-xl px-2.5 py-1 text-center min-w-[88px]">
+            <div class="text-[10px] text-slate-400 font-semibold">TELERAD</div>
+            <div id="kpiTelerad" class="text-xs font-extrabold text-cyan-300 font-mono">0/1</div>
+          </div>
+        </div>
+
+        <!-- Derecha: Botones de Acción -->
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="swapToggleBtn" onclick="toggleSwapMode()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5">
+            <i class="fa-solid fa-right-left"></i>
+            <span>Modo Permuta</span>
+          </button>
+          <button onclick="resetLevel()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs font-semibold" title="Reiniciar Nivel">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+          <button onclick="openExportModal()" class="game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-xs font-semibold flex items-center gap-1" title="Exportar CSV">
+            <i class="fa-solid fa-file-csv"></i>
+            <span class="hidden md:inline">CSV</span>
+          </button>
+          <button onclick="toggleAudio()" id="hudAudioBtn" class="game-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700" title="Audio">
+            <i class="fa-solid fa-volume-high text-cyan-400"></i>
+          </button>
+          <button onclick="evaluateTurn()" class="game-btn px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-500/20 flex items-center gap-1.5">
+            <i class="fa-solid fa-award"></i>
+            <span>Evaluar Turno</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Banner de Modo Permuta -->
+    <div id="swapBanner" class="hidden bg-emerald-600/95 text-white px-4 py-2 text-center text-xs font-semibold flex flex-wrap items-center justify-center gap-3 shadow-md">
+      <span id="swapBannerText">
+        <i class="fa-solid fa-right-left mr-1.5"></i>
+        <strong>Modo Permuta activo:</strong> Selecciona Celda A y luego Celda B de la <u>misma especialidad</u> para intercambiar turnos.
+      </span>
+      <button onclick="toggleSwapMode(false)" class="px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-slate-950 text-[11px] font-bold">
+        Salir
+      </button>
+    </div>
+
+    <!-- Contenedor Principal: Grilla (Izquierda/Centro) + Panel Lateral Derecho (Tickets y Equipo) -->
+    <div class="flex-1 max-w-[1720px] w-full mx-auto flex flex-col lg:flex-row gap-3.5 p-3 sm:p-4 overflow-hidden">
+
+      <!-- ÁREA PRINCIPAL: Controles Sandbox (si aplica) + Navegador de Semanas + Grilla -->
+      <main class="flex-1 min-w-0 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col overflow-hidden">
+        <!-- Controles Sandbox en vivo -->
+        <div id="sandboxBar" class="hidden mb-3 p-3 rounded-xl bg-slate-800/80 border border-cyan-500/30 flex flex-wrap items-end gap-2.5">
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Fecha Inicio</label>
+            <input type="date" id="sbDateInput" onchange="applySandboxConfig()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Estructura</label>
+            <select id="sbStructureSelect" onchange="applySandboxConfig()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
+              <option value="area">Solo por Área (4)</option>
+              <option value="split">Área + Amb/Hosp (7)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold uppercase text-cyan-300 mb-1">Tamaño Staff</label>
+            <select id="sbStaffSelect" onchange="applySandboxConfig()" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
+              <option value="small">Staff Pequeño (9)</option>
+              <option value="large">Staff Grande (18)</option>
+            </select>
+          </div>
+          <div class="flex items-end gap-1.5 border-l border-slate-700 pl-2.5">
+            <div>
+              <label class="block text-[10px] font-bold uppercase text-amber-300 mb-1">Ausencia Manual</label>
+              <div class="flex gap-1.5">
+                <select id="sbProfSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"></select>
+                <select id="sbDaySelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"></select>
+                <button onclick="toggleSandboxAbsence()" class="game-btn px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Marcar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra superior de la Grilla: Pestañas de Semana + Filtro activo + Leyenda -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2" id="weekNavContainer"></div>
+
+          <div class="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400">
+            <span id="activeFilterChip" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold">
+              <i class="fa-solid fa-filter"></i> <span id="activeFilterName"></span>
+              <button onclick="clearProfHighlight()" class="hover:text-white ml-1"><i class="fa-solid fa-xmark"></i></button>
+            </span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Modificado</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Ausente</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> Choque</span>
+          </div>
+        </div>
+
+        <!-- Tabla de Turnos -->
+        <div class="overflow-x-auto flex-1">
+          <table class="w-full border-separate border-spacing-1.5 min-w-[760px]">
+            <thead id="gridHead"></thead>
+            <tbody id="gridBody"></tbody>
+          </table>
+        </div>
+      </main>
+
+      <!-- PANEL LATERAL DERECHO: Pestañas Tickets y Equipo -->
+      <aside class="w-full lg:w-88 xl:w-96 shrink-0 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 flex flex-col max-h-[460px] lg:max-h-[calc(100vh-110px)]">
+        <!-- Pestañas -->
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 mb-3 shrink-0">
+          <button id="tabTicketsBtn" onclick="switchRightTab('tickets')" class="py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-clipboard-list"></i> Tickets <span id="tabTicketsBadge" class="px-1.5 py-0.2 rounded-full bg-slate-950/40 text-[10px]">0/0</span>
+          </button>
+          <button id="tabTeamBtn" onclick="switchRightTab('team')" class="py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-user-doctor"></i> Equipo <span id="tabTeamBadge" class="px-1.5 py-0.2 rounded-full bg-slate-800 text-[10px]">9</span>
+          </button>
+        </div>
+
+        <!-- Contenido Pestaña Tickets -->
+        <div id="panelTickets" class="flex-1 overflow-y-auto space-y-2.5 pr-1"></div>
+
+        <!-- Contenido Pestaña Equipo -->
+        <div id="panelTeam" class="hidden flex-1 overflow-y-auto space-y-3 pr-1"></div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EDITOR DE TURNO ==================== -->
+  <div id="cellModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 shadow-2xl max-h-[90vh] flex flex-col">
+      <div class="flex items-start justify-between mb-3 shrink-0">
+        <div>
+          <span id="modalAreaBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold mb-1"></span>
+          <h3 id="modalDateTitle" class="text-lg font-bold text-white"></h3>
+          <p id="modalDefaultInfo" class="text-xs text-slate-400 mt-0.5"></p>
+        </div>
+        <button onclick="closeCellModal()" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Lista interactiva de radiólogos del área con estado en vivo -->
+      <div class="overflow-y-auto flex-1 space-y-2 pr-1 mb-3">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Radiólogos disponibles del área</div>
+        <div id="modalProfList" class="space-y-1.5"></div>
+
+        <!-- Opción rápida TELERAD -->
+        <div class="pt-2 border-t border-slate-800">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-1.5">Respaldo Externo</div>
+          <button onclick="assignFromModal('TELERAD')" class="game-btn w-full p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-left flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-cyan-300"><i class="fa-solid fa-satellite-dish mr-1.5"></i>TELERAD (Jornada Completa)</div>
+              <div id="modalTeleradHint" class="text-[11px] text-slate-400"></div>
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-cyan-600 text-white text-[11px] font-bold">Asignar</span>
+          </button>
+        </div>
+
+        <!-- Opción Turno Partido / Franja Horaria -->
+        <div class="pt-2 border-t border-slate-800">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1.5">Turno Partido / Franja Horaria (TELERAD + Radiólogo)</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select id="modalSplitType" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+              <option value="am_telerad">08:00–12:00 TELERAD / 13:00–19:00 [Prof]</option>
+              <option value="pm_telerad">08:00–14:00 [Prof] / desde 14:00 TELERAD</option>
+            </select>
+            <div class="flex gap-1.5">
+              <select id="modalSplitProf" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"></select>
+              <button onclick="assignSplitFromModal()" class="game-btn px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shrink-0">Aplicar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Modal -->
+      <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-800 shrink-0">
+        <button onclick="restoreDefaultFromModal()" class="game-btn px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 text-xs font-semibold">
+          <i class="fa-solid fa-rotate-left mr-1"></i> Restaurar rotativa base
+        </button>
+        <button onclick="closeCellModal()" class="game-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EVALUACIÓN FINAL ==================== -->
+  <div id="resultsModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-6 shadow-2xl text-center">
+      <div id="resMedalIcon" class="text-5xl mb-2"></div>
+      <h2 id="resTitle" class="text-2xl font-extrabold text-white">Evaluación de Turno</h2>
+      <p id="resMedalText" class="text-sm font-bold text-cyan-400 mt-0.5"></p>
+
+      <div class="my-4 bg-slate-800/80 border border-slate-700 rounded-2xl p-4">
+        <div class="text-xs text-slate-400 uppercase font-bold">Puntaje Final</div>
+        <div id="resScore" class="text-4xl font-extrabold text-amber-400 font-mono mt-1">100 / 100</div>
+      </div>
+
+      <div id="resBreakdown" class="text-left space-y-1.5 text-xs bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 mb-5"></div>
+
+      <div class="flex flex-wrap justify-center gap-2">
+        <button onclick="closeResultsAndExport()" class="game-btn px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-file-csv"></i> Exportar CSV
+        </button>
+        <button id="nextLevelBtn" onclick="goNextLevel()" class="game-btn px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5">
+          <span>Siguiente Nivel</span> <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        <button onclick="closeResultsModal()" class="game-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-600">
+          Seguir Editando
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EXPORTAR CSV ==================== -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-table text-emerald-400"></i> Excepciones para Google Sheets
+        </h3>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">
+        Formato exacto: <code class="text-cyan-300 bg-slate-800 px-1.5 py-0.5 rounded">Fecha,Área,Profesional,Actualizado</code> (solo celdas modificadas).
+      </p>
+      <textarea id="csvPreview" readonly rows="9" class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 font-mono text-xs text-emerald-300 focus:outline-none mb-4"></textarea>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button onclick="copyCsvToClipboard()" class="game-btn px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-copy"></i> Copiar CSV
+        </button>
+        <button onclick="downloadCsvFile()" class="game-btn px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> Descargar .CSV
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL GUÍA ==================== -->
+  <div id="helpModal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-book-medical text-cyan-400"></i> Reglas de Coordinación RM
+        </h3>
+        <button onclick="closeHelpModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300">
+        <li><strong class="text-emerald-400">Matriz 2×2:</strong> Domina primero 4 áreas (Niveles 1 y 2) y luego la separación clínica Ambulatorio / Hospitalizado / Urgencia (Niveles 3 y 4).</li>
+        <li><strong class="text-rose-400">Ausencias:</strong> Ningún radiólogo con licencia, vacaciones o congreso puede quedar asignado ese día.</li>
+        <li><strong class="text-orange-400">Choques (Doble Turno):</strong> Un radiólogo no puede cubrir Ambulatorio y Hospitalizado el mismo día. Excepción: compartir exactamente el mismo bloque horario partido entre Neuro Hospitalizado y Neuro Urgencia cuenta como guardia integrada.</li>
+        <li><strong class="text-amber-400">Fatiga:</strong> Evita asignar más de 4 días consecutivos al mismo radiólogo.</li>
+        <li><strong class="text-cyan-400">Modo Permuta:</strong> Actívalo en la barra superior y haz clic en dos celdas de la misma especialidad para intercambiarlas al instante.</li>
+      </ul>
+      <div class="mt-5 text-right">
+        <button onclick="closeHelpModal()" class="game-btn px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">Entendido</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOASTS -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <script>
+    /******************************************************************
+     * 1. EQUIPO 100% FICTICIO Y ESTRUCTURAS DE ÁREAS
+     ******************************************************************/
+    const STAFF_POOLS = {
+      small: {
+        'Neuro': ['D. Morales', 'S. Valenzuela'],
+        'Cuerpo': ['A. Fuentes', 'M. Rojas', 'J. Tapia'],
+        'Pediatría': ['V. Salazar', 'I. Carrasco'],
+        'Músculo-esquelético': ['T. Araya', 'N. Bravo']
+      },
+      large: {
+        'Neuro': ['D. Morales', 'S. Valenzuela', 'K. Figueroa', 'O. Sandoval'],
+        'Cuerpo': ['A. Fuentes', 'M. Rojas', 'J. Tapia', 'E. Paredes', 'C. Soto', 'R. Navarro'],
+        'Pediatría': ['V. Salazar', 'I. Carrasco', 'B. Muñoz', 'L. Pizarro'],
+        'Músculo-esquelético': ['T. Araya', 'N. Bravo', 'P. Contreras', 'H. Espinoza']
+      }
+    };
+
+    const AREAS_SIMPLE = [
+      { name: 'Neuro', specialty: 'Neuro', tag: 'ÁREA', icon: 'fa-brain', cardClass: 'bg-blue-100 text-blue-950', iconClass: 'text-blue-700', tagClass: 'bg-blue-600 text-white' },
+      { name: 'Cuerpo', specialty: 'Cuerpo', tag: 'ÁREA', icon: 'fa-lungs', cardClass: 'bg-green-100 text-green-950', iconClass: 'text-green-700', tagClass: 'bg-green-600 text-white' },
+      { name: 'Pediatría', specialty: 'Pediatría', tag: 'ÁREA', icon: 'fa-baby', cardClass: 'bg-pink-100 text-pink-950', iconClass: 'text-pink-700', tagClass: 'bg-pink-600 text-white' },
+      { name: 'Músculo-esquelético', specialty: 'Músculo-esquelético', tag: 'ÁREA', icon: 'fa-bone', cardClass: 'bg-orange-100 text-orange-950', iconClass: 'text-orange-700', tagClass: 'bg-orange-600 text-white' }
+    ];
+
+    const AREAS_SPLIT = [
+      { name: 'Neuro Ambulatorio', specialty: 'Neuro', tag: 'AMB', icon: 'fa-brain', cardClass: 'bg-blue-100 text-blue-950', iconClass: 'text-blue-700', tagClass: 'bg-blue-600 text-white' },
+      { name: 'Neuro Hospitalizado', specialty: 'Neuro', tag: 'HOSP', icon: 'fa-hospital-user', cardClass: 'bg-sky-100 text-sky-950', iconClass: 'text-sky-700', tagClass: 'bg-sky-600 text-white' },
+      { name: 'Neuro Urgencia', specialty: 'Neuro', tag: 'URG', icon: 'fa-truck-medical', cardClass: 'bg-red-100 text-red-950', iconClass: 'text-red-700', tagClass: 'bg-red-600 text-white' },
+      { name: 'Cuerpo Ambulatorio', specialty: 'Cuerpo', tag: 'AMB', icon: 'fa-lungs', cardClass: 'bg-green-100 text-green-950', iconClass: 'text-green-700', tagClass: 'bg-green-600 text-white' },
+      { name: 'Cuerpo Hospitalizado', specialty: 'Cuerpo', tag: 'HOSP', icon: 'fa-procedures', cardClass: 'bg-emerald-100 text-emerald-950', iconClass: 'text-emerald-700', tagClass: 'bg-emerald-600 text-white' },
+      { name: 'Pediatría', specialty: 'Pediatría', tag: 'ÁREA', icon: 'fa-baby', cardClass: 'bg-pink-100 text-pink-950', iconClass: 'text-pink-700', tagClass: 'bg-pink-600 text-white' },
+      { name: 'Músculo-esquelético', specialty: 'Músculo-esquelético', tag: 'ÁREA', icon: 'fa-bone', cardClass: 'bg-orange-100 text-orange-950', iconClass: 'text-orange-700', tagClass: 'bg-orange-600 text-white' }
+    ];
+
+    const DAY_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const MONTH_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+    /******************************************************************
+     * 2. UTILIDADES DE FECHA UTC Y ROTATIVAS DETERMINÍSTICAS
+     ******************************************************************/
+    const MS_DAY = 86400000;
+    const mod = (n, d) => ((n % d) + d) % d;
+
+    function parseUTC(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function fmtUTC(dt) {
+      return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+    }
+
+    function fmtHeaderDate(str) {
+      const dt = parseUTC(str);
+      return `${DAY_SHORT[dt.getUTCDay()]} ${String(dt.getUTCDate()).padStart(2, '0')} ${MONTH_SHORT[dt.getUTCMonth()]}`;
+    }
+
+    function buildDays(startStr, count) {
+      const s = parseUTC(startStr);
+      const out = [];
+      for (let i = 0; i < count; i++) {
+        const d = new Date(s);
+        d.setUTCDate(s.getUTCDate() + i);
+        out.push(fmtUTC(d));
+      }
+      return out;
+    }
+
+    function getWeekIndexFromRef(dt) {
+      const dow = dt.getUTCDay();
+      const fri = new Date(dt);
+      if (dow === 6) fri.setUTCDate(fri.getUTCDate() - 1);
+      if (dow === 0) fri.setUTCDate(fri.getUTCDate() - 2);
+      const refFri = new Date(Date.UTC(2026, 4, 8)); // 2026-05-08
+      return Math.floor((fri - refFri) / MS_DAY / 7);
+    }
+
+    function calculateDefaultAssignment(dateStr, areaName, structure, staffSize) {
+      const dt = parseUTC(dateStr);
+      const dow = dt.getUTCDay();
+      const refBase = new Date(Date.UTC(2026, 4, 4)); // 2026-05-04 (Lunes)
+      const diffDays = Math.floor((dt - refBase) / MS_DAY);
+      const weekNum = Math.floor(diffDays / 7);
+      const pool = STAFF_POOLS[staffSize];
+
+      // --- ESTRUCTURA SIMPLE (4 ÁREAS) ---
+      if (structure === 'area') {
+        if (areaName === 'Pediatría') {
+          if (staffSize === 'small') {
+            return (dow === 1 || dow === 3 || dow === 5) ? 'V. Salazar' : 'I. Carrasco';
+          }
+          return pool['Pediatría'][mod(diffDays, 4)];
+        }
+        if (areaName === 'Músculo-esquelético') {
+          if (staffSize === 'small') {
+            return (dow === 1 || dow === 4) ? 'T. Araya' : 'N. Bravo';
+          }
+          return pool['Músculo-esquelético'][mod(diffDays, 4)];
+        }
+        if (areaName === 'Cuerpo') {
+          return pool['Cuerpo'][mod(diffDays, pool['Cuerpo'].length)];
+        }
+        if (areaName === 'Neuro') {
+          if (staffSize === 'small') {
+            if (dow === 1 || dow === 2) return 'S. Valenzuela';
+            if (dow === 3 || dow === 4) return 'D. Morales';
+            const wk = getWeekIndexFromRef(dt);
+            return ['D. Morales', 'S. Valenzuela'][mod(wk, 2)];
+          }
+          // Staff grande Neuro (4): L-Ma S.Valenzuela/K.Figueroa, Mi-J D.Morales/O.Sandoval, V-S-D rotando (Sem 1 -> K. Figueroa)
+          if (dow === 1 || dow === 2) return mod(weekNum, 2) === 0 ? 'S. Valenzuela' : 'K. Figueroa';
+          if (dow === 3 || dow === 4) return mod(weekNum, 2) === 0 ? 'D. Morales' : 'O. Sandoval';
+          return ['K. Figueroa', 'O. Sandoval', 'D. Morales', 'S. Valenzuela'][mod(weekNum, 4)];
+        }
+      }
+
+      // --- ESTRUCTURA SEPARADA (7 FLUJOS: AMB / HOSP / URG) ---
+      if (areaName === 'Pediatría') {
+        if (staffSize === 'small') return (dow === 1 || dow === 3 || dow === 5) ? 'V. Salazar' : 'I. Carrasco';
+        return pool['Pediatría'][mod(diffDays, 4)];
+      }
+      if (areaName === 'Músculo-esquelético') {
+        if (staffSize === 'small') return (dow === 1 || dow === 4) ? 'T. Araya' : 'N. Bravo';
+        return pool['Músculo-esquelético'][mod(diffDays, 4)];
+      }
+      if (areaName === 'Cuerpo Ambulatorio') {
+        return pool['Cuerpo'][mod(diffDays, pool['Cuerpo'].length)];
+      }
+      if (areaName === 'Cuerpo Hospitalizado') {
+        const offset = staffSize === 'small' ? 1 : 3;
+        return pool['Cuerpo'][mod(diffDays + offset, pool['Cuerpo'].length)];
+      }
+
+      // NEURO SPLIT (0 choques iniciales)
+      if (staffSize === 'small') {
+        if (areaName === 'Neuro Ambulatorio') {
+          if (dow === 1 || dow === 2) return 'S. Valenzuela';
+          if (dow === 3 || dow === 4) return 'D. Morales';
+          const wk = getWeekIndexFromRef(dt);
+          return ['D. Morales', 'S. Valenzuela'][mod(wk, 2)];
+        }
+        if (areaName === 'Neuro Hospitalizado') {
+          if (dow === 1 || dow === 6 || dow === 0) return 'TELERAD';
+          if (dow === 2) return 'D. Morales';
+          if (dow === 3) return '08:00–12:00 TELERAD / 13:00–19:00 S. Valenzuela';
+          if (dow === 4) return 'S. Valenzuela';
+          if (dow === 5) return '08:00–14:00 S. Valenzuela / desde 14:00 TELERAD';
+        }
+        if (areaName === 'Neuro Urgencia') {
+          if (dow === 3) return '08:00–12:00 TELERAD / 13:00–19:00 S. Valenzuela';
+          if (dow === 5) return '08:00–14:00 S. Valenzuela / desde 14:00 TELERAD';
+          return 'TELERAD';
+        }
+      } else {
+        // Staff Grande (4 Neuro: D. Morales, S. Valenzuela, K. Figueroa, O. Sandoval) -> 0 choques iniciales
+        if (areaName === 'Neuro Ambulatorio') {
+          if (dow === 1 || dow === 2) return mod(weekNum, 2) === 0 ? 'S. Valenzuela' : 'K. Figueroa';
+          if (dow === 3 || dow === 4) return mod(weekNum, 2) === 0 ? 'D. Morales' : 'O. Sandoval';
+          return ['K. Figueroa', 'D. Morales'][mod(weekNum, 2)];
+        }
+        if (areaName === 'Neuro Hospitalizado') {
+          if (dow === 1) return 'O. Sandoval';
+          if (dow === 2) return mod(weekNum, 2) === 0 ? 'D. Morales' : 'S. Valenzuela';
+          if (dow === 3) return '08:00–12:00 TELERAD / 13:00–19:00 K. Figueroa';
+          if (dow === 4) return mod(weekNum, 2) === 0 ? 'O. Sandoval' : 'D. Morales';
+          if (dow === 5) return '08:00–14:00 S. Valenzuela / desde 14:00 TELERAD';
+          return 'TELERAD';
+        }
+        if (areaName === 'Neuro Urgencia') {
+          if (dow === 3) return '08:00–12:00 TELERAD / 13:00–19:00 K. Figueroa';
+          if (dow === 5) return '08:00–14:00 S. Valenzuela / desde 14:00 TELERAD';
+          return 'TELERAD';
+        }
+      }
+      return 'TELERAD';
+    }
+
+    /******************************************************************
+     * 3. DEFINICIÓN DE LOS 4 NIVELES DE DIFICULTAD
+     ******************************************************************/
+    const LEVELS = {
+      1: {
+        id: 1,
+        name: 'Nivel 1: Solo por Área (Staff Pequeño)',
+        structure: 'area',
+        staffSize: 'small',
+        weeksCount: 1,
+        startDate: '2026-05-04',
+        maxTeleradExtra: 1,
+        absences: [
+          { prof: 'V. Salazar', dates: ['2026-05-06', '2026-05-08'], reason: 'Licencia médica' },
+          { prof: 'T. Araya', dates: ['2026-05-07'], reason: 'Día administrativo' }
+        ],
+        tickets: [
+          {
+            id: 'l1-1', title: 'Licencia médica en Pediatría',
+            desc: 'V. Salazar con licencia el Mié 06 y Vie 08. Cubrir sin dejar vacantes.',
+            weekIdx: 0,
+            check: (ctx) => !ctx.isProfAssignedOn('V. Salazar', 'Pediatría', '2026-05-06') && !ctx.isProfAssignedOn('V. Salazar', 'Pediatría', '2026-05-08')
+          },
+          {
+            id: 'l1-2', title: 'Permuta fin de semana en Neuro',
+            desc: 'D. Morales pide liberar Sáb 09 y Dom 10. Debe quedar otro radiólogo activo de Neuro.',
+            weekIdx: 0,
+            check: (ctx) => {
+              const sat = ctx.getAssigned('2026-05-09', 'Neuro');
+              const sun = ctx.getAssigned('2026-05-10', 'Neuro');
+              return !sat.includes('D. Morales') && !sun.includes('D. Morales') && sat !== 'TELERAD' && sun !== 'TELERAD';
+            }
+          },
+          {
+            id: 'l1-3', title: 'Día administrativo MSK + Control Fatiga',
+            desc: 'T. Araya ausente el Jue 07 en MSK. Cubrir evitando que algún radiólogo supere 4 días consecutivos.',
+            weekIdx: 0,
+            check: (ctx) => !ctx.isProfAssignedOn('T. Araya', 'Músculo-esquelético', '2026-05-07') && ctx.fatigueCount === 0
+          }
+        ]
+      },
+      2: {
+        id: 2,
+        name: 'Nivel 2: Solo por Área (Staff Grande)',
+        structure: 'area',
+        staffSize: 'large',
+        weeksCount: 2,
+        startDate: '2026-05-04',
+        maxTeleradExtra: 2,
+        absences: [
+          { prof: 'A. Fuentes', dates: ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08'], reason: 'Vacaciones' },
+          { prof: 'V. Salazar', dates: ['2026-05-12', '2026-05-13', '2026-05-14'], reason: 'Congreso Pediatría' },
+          { prof: 'I. Carrasco', dates: ['2026-05-12', '2026-05-13', '2026-05-14'], reason: 'Congreso Pediatría' },
+          { prof: 'P. Contreras', dates: ['2026-05-06', '2026-05-07', '2026-05-08'], reason: 'Licencia médica' }
+        ],
+        tickets: [
+          {
+            id: 'l2-1', title: 'Vacaciones A. Fuentes (Cuerpo)',
+            desc: 'Ausente Lun 04 a Vie 08 (Sem 1). Redistribuir en el staff grande de Cuerpo.',
+            weekIdx: 0,
+            check: (ctx) => ['2026-05-04','2026-05-05','2026-05-06','2026-05-07','2026-05-08'].every(d => !ctx.isProfAssignedOn('A. Fuentes', 'Cuerpo', d))
+          },
+          {
+            id: 'l2-2', title: 'Congreso Nacional de Pediatría',
+            desc: 'V. Salazar e I. Carrasco ausentes Mar 12 a Jue 14 (Sem 2). Cubrir con B. Muñoz y L. Pizarro.',
+            weekIdx: 1,
+            check: (ctx) => ['2026-05-12','2026-05-13','2026-05-14'].every(d => !ctx.isProfAssignedOn('V. Salazar', 'Pediatría', d) && !ctx.isProfAssignedOn('I. Carrasco', 'Pediatría', d))
+          },
+          {
+            id: 'l2-3', title: 'Licencia P. Contreras (MSK)',
+            desc: 'Ausente Mié 06 a Vie 08 (Sem 1) en Músculo-esquelético.',
+            weekIdx: 0,
+            check: (ctx) => ['2026-05-06','2026-05-07','2026-05-08'].every(d => !ctx.isProfAssignedOn('P. Contreras', 'Músculo-esquelético', d))
+          },
+          {
+            id: 'l2-4', title: 'Permuta fin de semana Neuro',
+            desc: 'K. Figueroa solicita liberar Sáb 09 y Dom 10 (Sem 1) en Neuro.',
+            weekIdx: 0,
+            check: (ctx) => !ctx.isProfAssignedOn('K. Figueroa', 'Neuro', '2026-05-09') && !ctx.isProfAssignedOn('K. Figueroa', 'Neuro', '2026-05-10')
+          },
+          {
+            id: 'l2-5', title: 'Equidad de carga Staff Grande',
+            desc: 'Ningún radiólogo >4 días consecutivos ni >5 turnos totales en las 2 semanas, y TELERAD ≤ 2.',
+            weekIdx: 0,
+            check: (ctx) => ctx.fatigueCount === 0 && ctx.maxShiftsAnyProf <= 5 && ctx.teleradExtra <= 2
+          }
+        ]
+      },
+      3: {
+        id: 3,
+        name: 'Nivel 3: Área + Amb/Hosp (Staff Pequeño)',
+        structure: 'split',
+        staffSize: 'small',
+        weeksCount: 1,
+        startDate: '2026-05-04',
+        maxTeleradExtra: 3,
+        absences: [
+          { prof: 'D. Morales', dates: ['2026-05-05', '2026-05-06', '2026-05-07'], reason: 'Licencia médica' },
+          { prof: 'A. Fuentes', dates: ['2026-05-06', '2026-05-07'], reason: 'Permiso médico' }
+        ],
+        tickets: [
+          {
+            id: 'l3-1', title: 'Licencia D. Morales (Neuro Amb/Hosp)',
+            desc: 'Ausente Mar 05 a Jue 07. Impacta Neuro Hosp (Mar) y Neuro Amb (Mié-Jue). Evitar choques con S. Valenzuela.',
+            weekIdx: 0,
+            check: (ctx) => ['2026-05-05','2026-05-06','2026-05-07'].every(d =>
+              !ctx.isProfAssignedOn('D. Morales', 'Neuro Ambulatorio', d) &&
+              !ctx.isProfAssignedOn('D. Morales', 'Neuro Hospitalizado', d) &&
+              !ctx.isProfAssignedOn('D. Morales', 'Neuro Urgencia', d)
+            )
+          },
+          {
+            id: 'l3-2', title: 'Ausencia A. Fuentes (Cuerpo Amb/Hosp)',
+            desc: 'Ausente Mié 06 y Jue 07. Coordinar Cuerpo Amb y Hosp entre M. Rojas y J. Tapia sin choques.',
+            weekIdx: 0,
+            check: (ctx) => ['2026-05-06','2026-05-07'].every(d =>
+              !ctx.isProfAssignedOn('A. Fuentes', 'Cuerpo Ambulatorio', d) &&
+              !ctx.isProfAssignedOn('A. Fuentes', 'Cuerpo Hospitalizado', d)
+            )
+          },
+          {
+            id: 'l3-3', title: 'Permuta Pediatría (V. Salazar)',
+            desc: 'V. Salazar pide liberar su turno del Vie 08 en Pediatría.',
+            weekIdx: 0,
+            check: (ctx) => !ctx.isProfAssignedOn('V. Salazar', 'Pediatría', '2026-05-08')
+          },
+          {
+            id: 'l3-4', title: 'Fin de semana limpio Neuro Amb',
+            desc: 'Cobertura V-S-D (08 al 10) en Neuro Ambulatorio sin chocar con Hospitalizado/Urgencia.',
+            weekIdx: 0,
+            check: (ctx) => ['2026-05-08','2026-05-09','2026-05-10'].every(d => !ctx.clashKeys.has(`${d}|Neuro Ambulatorio`))
+          },
+          {
+            id: 'l3-5', title: 'Cero Choques y Presupuesto TELERAD',
+            desc: '0 dobles turnos simultáneos (Amb vs Hosp) en toda la semana y usos extra TELERAD ≤ 3.',
+            weekIdx: 0,
+            check: (ctx) => ctx.clashCount === 0 && ctx.teleradExtra <= 3
+          }
+        ]
+      },
+      4: {
+        id: 4,
+        name: 'Nivel 4: Área + Amb/Hosp (Staff Grande)',
+        structure: 'split',
+        staffSize: 'large',
+        weeksCount: 2,
+        startDate: '2026-05-04',
+        maxTeleradExtra: 4,
+        absences: [
+          { prof: 'D. Morales', dates: ['2026-05-07','2026-05-08','2026-05-09','2026-05-10','2026-05-11','2026-05-12','2026-05-13'], reason: 'Vacaciones' },
+          { prof: 'M. Rojas', dates: ['2026-05-04','2026-05-05','2026-05-06','2026-05-07','2026-05-08'], reason: 'Vacaciones' },
+          { prof: 'E. Paredes', dates: ['2026-05-06','2026-05-07','2026-05-08'], reason: 'Permiso especial' },
+          { prof: 'T. Araya', dates: ['2026-05-12','2026-05-13','2026-05-14'], reason: 'Congreso MSK' },
+          { prof: 'N. Bravo', dates: ['2026-05-12','2026-05-13','2026-05-14'], reason: 'Congreso MSK' },
+          { prof: 'V. Salazar', dates: ['2026-05-11','2026-05-12','2026-05-13','2026-05-14'], reason: 'Licencia médica' }
+        ],
+        tickets: [
+          {
+            id: 'l4-1', title: 'Vacaciones D. Morales (7 días)',
+            desc: 'Ausente Jue 07 (Sem 1) a Mié 13 (Sem 2). Cubrir todos sus turnos en Neuro Amb/Hosp.',
+            weekIdx: 0,
+            check: (ctx) => ['2026-05-07','2026-05-08','2026-05-09','2026-05-10','2026-05-11','2026-05-12','2026-05-13'].every(d =>
+              !ctx.isProfAssignedOn('D. Morales', 'Neuro Ambulatorio', d) &&
+              !ctx.isProfAssignedOn('D. Morales', 'Neuro Hospitalizado', d) &&
+              !ctx.isProfAssignedOn('D. Morales', 'Neuro Urgencia', d)
+            )
+          },
+          {
+            id: 'l4-2', title: 'Doble baja en Cuerpo (Sem 1)',
+            desc: 'M. Rojas (L-V) y E. Paredes (Mi-V) ausentes en Sem 1. Coordinar Cuerpo Amb y Hosp sin choques.',
+            weekIdx: 0,
+            check: (ctx) =>
+              ['2026-05-04','2026-05-05','2026-05-06','2026-05-07','2026-05-08'].every(d => !ctx.isProfAssignedOn('M. Rojas', 'Cuerpo Ambulatorio', d) && !ctx.isProfAssignedOn('M. Rojas', 'Cuerpo Hospitalizado', d)) &&
+              ['2026-05-06','2026-05-07','2026-05-08'].every(d => !ctx.isProfAssignedOn('E. Paredes', 'Cuerpo Ambulatorio', d) && !ctx.isProfAssignedOn('E. Paredes', 'Cuerpo Hospitalizado', d))
+          },
+          {
+            id: 'l4-3', title: 'Congreso MSK (Sem 2)',
+            desc: 'T. Araya y N. Bravo ausentes Mar 12 a Jue 14 (Sem 2). Cubrir con P. Contreras y H. Espinoza.',
+            weekIdx: 1,
+            check: (ctx) => ['2026-05-12','2026-05-13','2026-05-14'].every(d => !ctx.isProfAssignedOn('T. Araya', 'Músculo-esquelético', d) && !ctx.isProfAssignedOn('N. Bravo', 'Músculo-esquelético', d))
+          },
+          {
+            id: 'l4-4', title: 'Licencia V. Salazar (Pediatría Sem 2)',
+            desc: 'Ausente Lun 11 a Jue 14 (Sem 2) en Pediatría.',
+            weekIdx: 1,
+            check: (ctx) => ['2026-05-11','2026-05-12','2026-05-13','2026-05-14'].every(d => !ctx.isProfAssignedOn('V. Salazar', 'Pediatría', d))
+          },
+          {
+            id: 'l4-5', title: 'Permuta C. Soto (Cuerpo Hosp Sem 2)',
+            desc: 'C. Soto solicita liberar Sáb 16 y Dom 17 (Sem 2) en Cuerpo Hospitalizado.',
+            weekIdx: 1,
+            check: (ctx) => !ctx.isProfAssignedOn('C. Soto', 'Cuerpo Hospitalizado', '2026-05-16') && !ctx.isProfAssignedOn('C. Soto', 'Cuerpo Hospitalizado', '2026-05-17')
+          },
+          {
+            id: 'l4-6', title: 'Operación Impecable (2 Semanas)',
+            desc: '0 ausentes asignados, 0 choques Amb/Hosp, 0 fatiga (>4 días seguidos) y TELERAD ≤ 4.',
+            weekIdx: 0,
+            check: (ctx) => ctx.absentCount === 0 && ctx.clashCount === 0 && ctx.fatigueCount === 0 && ctx.teleradExtra <= 4
+          }
+        ]
+      }
+    };
+
+    /******************************************************************
+     * 4. AUDIO SUTIL (WEB AUDIO API)
+     ******************************************************************/
+    let audioOn = true;
+    let audioCtx = null;
+
+    function playSound(type) {
+      if (!audioOn) return;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const t = audioCtx.currentTime;
+
+        const playTone = (freq, start, dur, wave = 'sine', vol = 0.06) => {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          o.type = wave;
+          o.frequency.setValueAtTime(freq, start);
+          g.gain.setValueAtTime(vol, start);
+          g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          o.connect(g);
+          g.connect(audioCtx.destination);
+          o.start(start);
+          o.stop(start + dur + 0.01);
+        };
+
+        if (type === 'click') playTone(560, t, 0.06, 'sine', 0.05);
+        else if (type === 'swap') { playTone(440, t, 0.07, 'triangle', 0.06); playTone(660, t + 0.06, 0.09, 'triangle', 0.06); }
+        else if (type === 'resolve') { playTone(523, t, 0.09, 'triangle', 0.07); playTone(659, t + 0.07, 0.09, 'triangle', 0.07); playTone(784, t + 0.14, 0.14, 'triangle', 0.07); }
+        else if (type === 'alert') playTone(190, t, 0.14, 'sawtooth', 0.05);
+        else if (type === 'win') [523, 659, 784, 1046].forEach((f, i) => playTone(f, t + i * 0.08, 0.22, 'triangle', 0.08));
+      } catch (e) {}
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      const html = audioOn
+        ? '<i class="fa-solid fa-volume-high text-cyan-400"></i>'
+        : '<i class="fa-solid fa-volume-xmark text-slate-500"></i>';
+      document.getElementById('startAudioBtn').innerHTML = html;
+      document.getElementById('hudAudioBtn').innerHTML = html;
+      if (audioOn) playSound('click');
+    }
+
+    /******************************************************************
+     * 5. ESTADO GLOBAL DEL JUEGO
+     ******************************************************************/
+    const state = {
+      mode: 1,               // 1 | 2 | 3 | 4 | 'sandbox'
+      structure: 'area',     // 'area' | 'split'
+      staffSize: 'small',    // 'small' | 'large'
+      startDate: '2026-05-04',
+      weeksCount: 1,
+      activeWeekIdx: 0,
+      allDates: [],          // 7 o 14 días
+      maxTeleradExtra: 1,
+      overrides: {},         // `${date}|${area}` -> string
+      absences: {},          // `${prof}|${date}` -> reason string
+      tickets: [],
+      prevTicketStatus: {},
+      swapMode: false,
+      swapFirst: null,       // { date, area, specialty }
+      modalCell: null,       // { date, area }
+      highlightProf: null,
+      rightTab: 'tickets'    // 'tickets' | 'team'
+    };
+
+    function getActiveAreas() {
+      return state.structure === 'split' ? AREAS_SPLIT : AREAS_SIMPLE;
+    }
+
+    function getActivePool() {
+      return STAFF_POOLS[state.staffSize];
+    }
+
+    function getAllActiveProfs() {
+      return Object.values(getActivePool()).flat();
+    }
+
+    function getAssigned(date, area) {
+      const k = `${date}|${area}`;
+      if (state.overrides[k]) return state.overrides[k];
+      return calculateDefaultAssignment(date, area, state.structure, state.staffSize);
+    }
+
+    function isProfAssignedOn(prof, area, date) {
+      return getAssigned(date, area).includes(prof);
+    }
+
+    /******************************************************************
+     * 6. INICIALIZACIÓN DE NIVELES Y SANDBOX
+     ******************************************************************/
+    function handleMissionSelect(val) {
+      startMode(val === 'sandbox' ? 'sandbox' : Number(val));
+    }
+
+    function startMode(mode) {
+      playSound('click');
+      state.mode = mode;
+      state.overrides = {};
+      state.absences = {};
+      state.prevTicketStatus = {};
+      state.activeWeekIdx = 0;
+      state.swapMode = false;
+      state.swapFirst = null;
+      state.highlightProf = null;
+
+      document.getElementById('missionSelector').value = String(mode);
+      document.getElementById('startScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('hidden');
+      document.getElementById('gameScreen').classList.add('flex');
+      document.getElementById('swapBanner').classList.add('hidden');
+
+      if (mode === 'sandbox') {
+        state.structure = document.getElementById('sbStructureSelect').value || 'area';
+        state.staffSize = document.getElementById('sbStaffSelect').value || 'small';
+        state.startDate = document.getElementById('sbDateInput').value || '2026-05-04';
+        document.getElementById('sbDateInput').value = state.startDate;
+        state.weeksCount = 1;
+        state.allDates = buildDays(state.startDate, 7);
+        state.maxTeleradExtra = 99;
+        state.tickets = [];
+        document.getElementById('sandboxBar').classList.remove('hidden');
+        populateSandboxSelectors();
+      } else {
+        const cfg = LEVELS[mode];
+        state.structure = cfg.structure;
+        state.staffSize = cfg.staffSize;
+        state.startDate = cfg.startDate;
+        state.weeksCount = cfg.weeksCount;
+        state.allDates = buildDays(cfg.startDate, cfg.weeksCount * 7);
+        state.maxTeleradExtra = cfg.maxTeleradExtra;
+        state.tickets = cfg.tickets.map(t => ({ ...t }));
+        cfg.absences.forEach(a => {
+          a.dates.forEach(d => {
+            state.absences[`${a.prof}|${d}`] = a.reason;
+          });
+        });
+        document.getElementById('sandboxBar').classList.add('hidden');
+      }
+
+      updateSwapButtonUI();
+      renderAll();
+    }
+
+    function resetLevel() {
+      playSound('click');
+      startMode(state.mode);
+      showToast('Nivel reiniciado a rotativa base', 'info');
+    }
+
+    function returnToMenu() {
+      playSound('click');
+      state.swapMode = false;
+      document.getElementById('gameScreen').classList.add('hidden');
+      document.getElementById('gameScreen').classList.remove('flex');
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+
+    function populateSandboxSelectors() {
+      const profSel = document.getElementById('sbProfSelect');
+      profSel.innerHTML = getAllActiveProfs().map(p => `<option value="${p}">${p}</option>`).join('');
+      const daySel = document.getElementById('sbDaySelect');
+      daySel.innerHTML = state.allDates.map(d => `<option value="${d}">${fmtHeaderDate(d)}</option>`).join('');
+    }
+
+    function applySandboxConfig() {
+      state.startDate = document.getElementById('sbDateInput').value || '2026-05-04';
+      state.structure = document.getElementById('sbStructureSelect').value;
+      state.staffSize = document.getElementById('sbStaffSelect').value;
+      state.allDates = buildDays(state.startDate, 7);
+      state.overrides = {};
+      state.absences = {};
+      state.highlightProf = null;
+      populateSandboxSelectors();
+      playSound('click');
+      renderAll();
+    }
+
+    function toggleSandboxAbsence() {
+      const prof = document.getElementById('sbProfSelect').value;
+      const date = document.getElementById('sbDaySelect').value;
+      const key = `${prof}|${date}`;
+      if (state.absences[key]) {
+        delete state.absences[key];
+        showToast(`Ausencia removida: ${prof} (${fmtHeaderDate(date)})`, 'info');
+      } else {
+        state.absences[key] = 'Ausencia manual';
+        showToast(`Ausencia marcada: ${prof} (${fmtHeaderDate(date)})`, 'warn');
+      }
+      playSound('click');
+      renderAll();
+    }
+
+    /******************************************************************
+     * 7. MOTOR DE EVALUACIÓN EN VIVO (AUSENCIAS, CHOQUES, FATIGA, TELERAD)
+     ******************************************************************/
+    function analyzeSchedule() {
+      const areas = getActiveAreas();
+      const allProfs = getAllActiveProfs();
+
+      const absentKeys = new Set(); // `${date}|${area}`
+      const clashKeys = new Set();  // `${date}|${area}`
+      const profTotalShifts = {};
+      const profDaysActive = {};    // prof -> Set(date)
+      const profMaxStreak = {};
+      const fatiguedProfs = new Set();
+      const weekAlerts = Array(state.weeksCount).fill(0);
+
+      allProfs.forEach(p => {
+        profTotalShifts[p] = 0;
+        profDaysActive[p] = new Set();
+        profMaxStreak[p] = 0;
+      });
+
+      // 1) Recorrer todos los días y áreas
+      state.allDates.forEach((date, dayIdx) => {
+        const wkIdx = Math.floor(dayIdx / 7);
+        const dayMap = {}; // prof -> array of { area, text }
+
+        areas.forEach(a => {
+          const text = getAssigned(date, a.name);
+          const cellKey = `${date}|${a.name}`;
+
+          allProfs.forEach(p => {
+            if (text.includes(p)) {
+              profTotalShifts[p]++;
+              profDaysActive[p].add(date);
+
+              if (state.absences[`${p}|${date}`]) {
+                absentKeys.add(cellKey);
+                weekAlerts[wkIdx]++;
+              }
+
+              if (!dayMap[p]) dayMap[p] = [];
+              dayMap[p].push({ area: a.name, text });
+            }
+          });
+        });
+
+        // Detectar Choques (Dobles Turnos el mismo día)
+        Object.entries(dayMap).forEach(([p, entries]) => {
+          if (entries.length > 1) {
+            // Excepción clínica: Neuro Hospitalizado y Neuro Urgencia con exactamente el mismo bloque horario partido
+            const isIntegratedGuard =
+              entries.length === 2 &&
+              entries.some(e => e.area === 'Neuro Hospitalizado') &&
+              entries.some(e => e.area === 'Neuro Urgencia') &&
+              entries[0].text === entries[1].text &&
+              entries[0].text.includes('/');
+
+            if (!isIntegratedGuard) {
+              entries.forEach(e => clashKeys.add(`${date}|${e.area}`));
+              weekAlerts[wkIdx]++;
+            }
+          }
+        });
+      });
+
+      // 2) Calcular rachas de días consecutivos (>4 = Fatiga)
+      let maxShiftsAnyProf = 0;
+      allProfs.forEach(p => {
+        if (profTotalShifts[p] > maxShiftsAnyProf) maxShiftsAnyProf = profTotalShifts[p];
+        let streak = 0;
+        let maxS = 0;
+        state.allDates.forEach(d => {
+          if (profDaysActive[p].has(d)) {
+            streak++;
+            if (streak > maxS) maxS = streak;
+          } else {
+            streak = 0;
+          }
+        });
+        profMaxStreak[p] = maxS;
+        if (maxS > 4) fatiguedProfs.add(p);
+      });
+
+      // 3) Calcular usos EXTRA de TELERAD sobre la rotativa base
+      let teleradExtra = 0;
+      Object.entries(state.overrides).forEach(([key, assigned]) => {
+        const [date, area] = key.split('|');
+        const base = calculateDefaultAssignment(date, area, state.structure, state.staffSize);
+        if (assigned.includes('TELERAD') && !base.includes('TELERAD')) {
+          teleradExtra++;
+        } else if (assigned === 'TELERAD' && base.includes('/')) {
+          teleradExtra++;
+        }
+      });
+
+      const ctx = {
+        getAssigned,
+        isProfAssignedOn,
+        absentKeys,
+        absentCount: absentKeys.size,
+        clashKeys,
+        clashCount: clashKeys.size,
+        fatiguedProfs,
+        fatigueCount: fatiguedProfs.size,
+        teleradExtra,
+        profTotalShifts,
+        profMaxStreak,
+        maxShiftsAnyProf,
+        weekAlerts
+      };
+
+      // 4) Evaluar Tickets en vivo
+      let resolvedTickets = 0;
+      state.tickets.forEach(t => {
+        const ok = t.check(ctx);
+        if (ok) {
+          resolvedTickets++;
+          if (state.prevTicketStatus[t.id] === false) {
+            playSound('resolve');
+            showToast(`¡Ticket completado! ${t.title}`, 'success');
+          }
+        }
+        state.prevTicketStatus[t.id] = ok;
+      });
+      ctx.resolvedTickets = resolvedTickets;
+
+      return ctx;
+    }
+
+    /******************************************************************
+     * 8. RENDERIZADO DE UI
+     ******************************************************************/
+    function renderAll() {
+      const ctx = analyzeSchedule();
+      renderHUD(ctx);
+      renderWeekNav(ctx);
+      renderGrid(ctx);
+      renderRightPanel(ctx);
+    }
+
+    function renderHUD(ctx) {
+      const structLabel = state.structure === 'split' ? '7 Flujos (Amb/Hosp/Urg)' : '4 Áreas Unificadas';
+      const staffLabel = state.staffSize === 'large' ? 'Staff Grande (18)' : 'Staff Pequeño (9)';
+      document.getElementById('hudStructureBadge').textContent = `${structLabel} • ${staffLabel}`;
+
+      const tEl = document.getElementById('kpiTickets');
+      tEl.textContent = state.mode === 'sandbox' ? `${Object.keys(state.overrides).length} exc.` : `${ctx.resolvedTickets}/${state.tickets.length}`;
+      tEl.className = `text-xs font-extrabold font-mono ${ctx.resolvedTickets === state.tickets.length ? 'text-emerald-400' : 'text-amber-300'}`;
+
+      const aEl = document.getElementById('kpiAbsent');
+      aEl.textContent = ctx.absentCount;
+      aEl.className = `text-xs font-extrabold font-mono ${ctx.absentCount === 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const cEl = document.getElementById('kpiClashes');
+      cEl.textContent = ctx.clashCount;
+      cEl.className = `text-xs font-extrabold font-mono ${ctx.clashCount === 0 ? 'text-emerald-400' : 'text-orange-400'}`;
+
+      const fEl = document.getElementById('kpiFatigue');
+      fEl.textContent = ctx.fatigueCount;
+      fEl.className = `text-xs font-extrabold font-mono ${ctx.fatigueCount === 0 ? 'text-emerald-400' : 'text-amber-400'}`;
+
+      const telEl = document.getElementById('kpiTelerad');
+      const maxStr = state.mode === 'sandbox' ? '∞' : state.maxTeleradExtra;
+      telEl.textContent = `${ctx.teleradExtra}/${maxStr}`;
+      telEl.className = `text-xs font-extrabold font-mono ${ctx.teleradExtra > state.maxTeleradExtra ? 'text-rose-400' : 'text-cyan-300'}`;
+    }
+
+    function renderWeekNav(ctx) {
+      const container = document.getElementById('weekNavContainer');
+      if (state.weeksCount === 1) {
+        container.innerHTML = `
+          <span class="px-3 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-cyan-300">
+            <i class="fa-regular fa-calendar mr-1.5"></i>${fmtHeaderDate(state.allDates[0])} → ${fmtHeaderDate(state.allDates[6])}
+          </span>
+        `;
+        return;
+      }
+
+      container.innerHTML = [0, 1].map(idx => {
+        const isActive = state.activeWeekIdx === idx;
+        const start = state.allDates[idx * 7];
+        const end = state.allDates[idx * 7 + 6];
+        const alerts = ctx.weekAlerts[idx];
+        return `
+          <button onclick="selectWeek(${idx})" class="game-btn px-3 py-1.5 rounded-xl text-xs font-bold border flex items-center gap-2 ${isActive ? 'bg-cyan-600 text-white border-cyan-400 shadow' : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">
+            <span>Semana ${idx + 1}</span>
+            <span class="hidden sm:inline text-[10px] opacity-80 font-mono">(${start.slice(5)}..${end.slice(5)})</span>
+            ${alerts > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white">${alerts}</span>` : `<span class="text-emerald-300"><i class="fa-solid fa-check"></i></span>`}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectWeek(idx) {
+      playSound('click');
+      state.activeWeekIdx = idx;
+      state.swapFirst = null;
+      renderAll();
+    }
+
+    function renderGrid(ctx) {
+      const areas = getActiveAreas();
+      const visibleDates = state.allDates.slice(state.activeWeekIdx * 7, state.activeWeekIdx * 7 + 7);
+      const thead = document.getElementById('gridHead');
+      const tbody = document.getElementById('gridBody');
+
+      thead.innerHTML = `
+        <tr>
+          <th class="p-2 text-left text-[11px] font-bold uppercase tracking-wider text-slate-400 w-44">Flujo / Área RM</th>
+          ${visibleDates.map(d => {
+            const dow = parseUTC(d).getUTCDay();
+            const isWknd = dow === 0 || dow === 6;
+            return `
+              <th class="p-2 rounded-xl text-center ${isWknd ? 'bg-cyan-950/60 text-cyan-300 border border-cyan-500/30' : 'bg-slate-800/60 text-slate-200'}">
+                <div class="text-xs font-extrabold">${fmtHeaderDate(d)}</div>
+              </th>
+            `;
+          }).join('')}
+        </tr>
+      `;
+
+      tbody.innerHTML = areas.map(a => {
+        const cells = visibleDates.map(date => {
+          const key = `${date}|${a.name}`;
+          const assigned = getAssigned(date, a.name);
+          const isMod = Boolean(state.overrides[key]);
+          const isAbs = ctx.absentKeys.has(key);
+          const isClash = ctx.clashKeys.has(key);
+          const isHl = state.highlightProf && assigned.includes(state.highlightProf);
+
+          const isSwapFirst = state.swapMode && state.swapFirst && state.swapFirst.date === date && state.swapFirst.area === a.name;
+          const isSwapTarget = state.swapMode && state.swapFirst && state.swapFirst.specialty === a.specialty && !(state.swapFirst.date === date && state.swapFirst.area === a.name);
+
+          let ring = 'border-transparent hover:brightness-95';
+          if (isSwapFirst) ring = 'ring-2 ring-cyan-400 scale-[0.97]';
+          else if (isSwapTarget) ring = 'ring-2 ring-emerald-400 cell-swap-target';
+          else if (isAbs) ring = 'ring-2 ring-rose-500 cell-absent';
+          else if (isClash) ring = 'ring-2 ring-orange-500';
+          else if (isHl) ring = 'ring-2 ring-cyan-400 shadow-lg shadow-cyan-500/30';
+          else if (isMod) ring = 'ring-2 ring-amber-400';
+
+          let statusBadge = '';
+          if (isAbs) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white"><i class="fa-solid fa-user-xmark mr-0.5"></i>AUSENTE</span>';
+          else if (isClash) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-orange-600 text-white"><i class="fa-solid fa-bolt mr-0.5"></i>CHOQUE</span>';
+          else if (isMod) statusBadge = '<span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-amber-400 text-slate-950"><i class="fa-solid fa-pen mr-0.5"></i>EXC</span>';
+
+          return `
+            <td class="align-top">
+              <button onclick="handleCellClick('${date}', '${a.name}')"
+                class="w-full min-h-[68px] p-2 rounded-xl text-left flex flex-col justify-between transition-all cursor-pointer ${a.cardClass} ${ring}">
+                <div class="flex items-center justify-between gap-1 w-full">
+                  <i class="fa-solid ${a.icon} text-[11px] ${a.iconClass} opacity-80"></i>
+                  ${statusBadge}
+                </div>
+                <div class="text-[11px] sm:text-xs font-bold leading-tight mt-1 break-words">${assigned}</div>
+              </button>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr>
+            <td class="p-2 rounded-xl bg-slate-800/75 border border-slate-700/70 align-middle">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${a.cardClass}">
+                  <i class="fa-solid ${a.icon} text-xs ${a.iconClass}"></i>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-100 leading-tight truncate">${a.name}</div>
+                  ${state.structure === 'split' ? `<span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9px] font-extrabold ${a.tagClass}">${a.tag}</span>` : ''}
+                </div>
+              </div>
+            </td>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function switchRightTab(tab) {
+      state.rightTab = tab;
+      const tBtn = document.getElementById('tabTicketsBtn');
+      const eBtn = document.getElementById('tabTeamBtn');
+      if (tab === 'tickets') {
+        tBtn.className = 'py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white flex items-center justify-center gap-1.5';
+        eBtn.className = 'py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
+        document.getElementById('panelTickets').classList.remove('hidden');
+        document.getElementById('panelTeam').classList.add('hidden');
+      } else {
+        eBtn.className = 'py-1.5 rounded-lg text-xs font-bold transition-all bg-cyan-600 text-white flex items-center justify-center gap-1.5';
+        tBtn.className = 'py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:text-white flex items-center justify-center gap-1.5';
+        document.getElementById('panelTeam').classList.remove('hidden');
+        document.getElementById('panelTickets').classList.add('hidden');
+      }
+    }
+
+    function renderRightPanel(ctx) {
+      const allProfs = getAllActiveProfs();
+      document.getElementById('tabTeamBadge').textContent = allProfs.length;
+      document.getElementById('tabTicketsBadge').textContent = state.mode === 'sandbox' ? 'Libre' : `${ctx.resolvedTickets}/${state.tickets.length}`;
+
+      // 1) Panel Tickets
+      const tContainer = document.getElementById('panelTickets');
+      if (state.mode === 'sandbox') {
+        tContainer.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-800/70 border border-cyan-500/30 text-xs text-slate-300 space-y-2">
+            <div class="font-bold text-cyan-300"><i class="fa-solid fa-sliders mr-1.5"></i>Modo Simulador Libre</div>
+            <p>Usa la barra superior para cambiar fecha, estructura (4 áreas vs 7 flujos) y tamaño de staff (9 vs 18).</p>
+            <p>Marca ausencias manuales y prueba permutas libremente.</p>
+          </div>
+        `;
+      } else {
+        tContainer.innerHTML = state.tickets.map(t => {
+          const ok = state.prevTicketStatus[t.id];
+          return `
+            <div class="p-3 rounded-xl border transition-all ${ok ? 'bg-emerald-950/30 border-emerald-500/40' : 'bg-slate-800/80 border-slate-700'}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-bold ${ok ? 'text-emerald-300' : 'text-white'}">${t.title}</div>
+                <span class="shrink-0 text-sm ${ok ? 'text-emerald-400' : 'text-slate-500'}">
+                  <i class="fa-solid ${ok ? 'fa-circle-check' : 'fa-circle'}"></i>
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-300 mt-1 leading-snug">${t.desc}</p>
+              ${state.weeksCount > 1 && state.activeWeekIdx !== t.weekIdx ? `
+                <button onclick="selectWeek(${t.weekIdx})" class="mt-2 text-[10px] font-bold text-cyan-300 hover:text-cyan-200 underline">
+                  <i class="fa-solid fa-arrow-right mr-1"></i>Ver Semana ${t.weekIdx + 1}
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 2) Panel Equipo agrupado por especialidad
+      const eContainer = document.getElementById('panelTeam');
+      const pool = getActivePool();
+      eContainer.innerHTML = Object.entries(pool).map(([spec, profs]) => {
+        const items = profs.map(p => {
+          const total = ctx.profTotalShifts[p] || 0;
+          const streak = ctx.profMaxStreak[p] || 0;
+          const isFat = streak > 4;
+          const isSel = state.highlightProf === p;
+          const absDays = state.allDates.filter(d => state.absences[`${p}|${d}`]).map(d => d.slice(8));
+          return `
+            <button onclick="toggleProfHighlight('${p}')" class="w-full text-left p-2 rounded-xl border transition-all ${isSel ? 'bg-cyan-950/60 border-cyan-400' : (isFat ? 'bg-rose-950/30 border-rose-500/50' : 'bg-slate-800/70 border-slate-700/70 hover:border-slate-500')}">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-white">${p}</span>
+                <span class="font-mono text-[11px] text-cyan-300 font-bold">${total} turnos</span>
+              </div>
+              <div class="flex items-center justify-between text-[10px] mt-0.5">
+                <span class="${isFat ? 'text-rose-400 font-bold' : 'text-slate-400'}">Racha máx: ${streak}d ${isFat ? '(Fatiga)' : ''}</span>
+                ${absDays.length > 0 ? `<span class="text-amber-300"><i class="fa-solid fa-plane-departure mr-0.5"></i>Días ${absDays.join(',')}</span>` : ''}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 px-1">${spec} (${profs.length})</div>
+            <div class="space-y-1.5">${items}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Chip de filtro activo
+      const chip = document.getElementById('activeFilterChip');
+      if (state.highlightProf) {
+        chip.classList.remove('hidden');
+        chip.classList.add('flex');
+        document.getElementById('activeFilterName').textContent = state.highlightProf;
+      } else {
+        chip.classList.add('hidden');
+        chip.classList.remove('flex');
+      }
+    }
+
+    function toggleProfHighlight(prof) {
+      playSound('click');
+      state.highlightProf = state.highlightProf === prof ? null : prof;
+      renderAll();
+    }
+
+    function clearProfHighlight() {
+      state.highlightProf = null;
+      renderAll();
+    }
+
+    /******************************************************************
+     * 9. MODO PERMUTA Y MODAL DE EDICIÓN
+     ******************************************************************/
+    function updateSwapButtonUI() {
+      const btn = document.getElementById('swapToggleBtn');
+      const banner = document.getElementById('swapBanner');
+      if (state.swapMode) {
+        btn.className = 'game-btn px-2.5 py-2 rounded-xl bg-emerald-600 text-white border border-emerald-400 text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-500/30';
+        banner.classList.remove('hidden');
+      } else {
+        btn.className = 'game-btn px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5';
+        banner.classList.add('hidden');
+      }
+    }
+
+    function toggleSwapMode(force) {
+      state.swapMode = typeof force === 'boolean' ? force : !state.swapMode;
+      state.swapFirst = null;
+      updateSwapButtonUI();
+      if (state.swapMode) {
+        document.getElementById('swapBannerText').innerHTML = '<i class="fa-solid fa-right-left mr-1.5"></i><strong>Modo Permuta activo:</strong> Selecciona Celda A y luego Celda B de la <u>misma especialidad</u>.';
+      }
+      playSound('click');
+      renderAll();
+    }
+
+    function handleCellClick(date, areaName) {
+      const areaObj = getActiveAreas().find(a => a.name === areaName);
+
+      if (state.swapMode) {
+        if (!state.swapFirst) {
+          state.swapFirst = { date, area: areaName, specialty: areaObj.specialty };
+          const p = getAssigned(date, areaName);
+          document.getElementById('swapBannerText').innerHTML = `<i class="fa-solid fa-right-left mr-1.5"></i>Origen: <strong>${fmtHeaderDate(date)} (${p})</strong> en <u>${areaName}</u>. Elige otra celda de <u>${areaObj.specialty}</u>.`;
+          playSound('click');
+          renderAll();
+          return;
+        }
+        if (state.swapFirst.date === date && state.swapFirst.area === areaName) {
+          state.swapFirst = null;
+          renderAll();
+          return;
+        }
+        if (state.swapFirst.specialty !== areaObj.specialty) {
+          playSound('alert');
+          showToast(`Permuta bloqueada: ${state.swapFirst.specialty} y ${areaObj.specialty} son especialidades incompatibles.`, 'error');
+          state.swapFirst = null;
+          renderAll();
+          return;
+        }
+        // Ejecutar permuta
+        const a = state.swapFirst;
+        const pA = getAssigned(a.date, a.area);
+        const pB = getAssigned(date, areaName);
+        setCellValue(a.date, a.area, pB);
+        setCellValue(date, areaName, pA);
+        state.swapFirst = null;
+        playSound('swap');
+        showToast(`Permuta aplicada: ${pA} ↔ ${pB}`, 'success');
+        renderAll();
+        return;
+      }
+
+      playSound('click');
+      openCellModal(date, areaName);
+    }
+
+    function setCellValue(date, area, val) {
+      const def = calculateDefaultAssignment(date, area, state.structure, state.staffSize);
+      const key = `${date}|${area}`;
+      if (val === def) delete state.overrides[key];
+      else state.overrides[key] = val;
+    }
+
+    function openCellModal(date, areaName) {
+      state.modalCell = { date, area: areaName };
+      const ctx = analyzeSchedule();
+      const areaObj = getActiveAreas().find(a => a.name === areaName);
+      const def = calculateDefaultAssignment(date, areaName, state.structure, state.staffSize);
+      const current = getAssigned(date, areaName);
+      const profs = getActivePool()[areaObj.specialty];
+
+      const badge = document.getElementById('modalAreaBadge');
+      badge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold mb-1 ${areaObj.cardClass}`;
+      badge.innerHTML = `<i class="fa-solid ${areaObj.icon} ${areaObj.iconClass}"></i> ${areaName}`;
+
+      document.getElementById('modalDateTitle').textContent = fmtHeaderDate(date);
+      document.getElementById('modalDefaultInfo').textContent = `Rotativa base: ${def}`;
+
+      // Construir lista de radiólogos con estado en tiempo real para este día
+      const areas = getActiveAreas();
+      document.getElementById('modalProfList').innerHTML = profs.map(p => {
+        const absReason = state.absences[`${p}|${date}`];
+        const busyAreas = areas.filter(ar => ar.name !== areaName && getAssigned(date, ar.name).includes(p)).map(ar => ar.name);
+        const total = ctx.profTotalShifts[p] || 0;
+        const streak = ctx.profMaxStreak[p] || 0;
+        const isCurrent = current === p;
+
+        let statusHtml = '<span class="text-emerald-400 font-semibold"><i class="fa-solid fa-circle-check mr-1"></i>Disponible</span>';
+        if (absReason) statusHtml = `<span class="text-rose-400 font-bold"><i class="fa-solid fa-user-xmark mr-1"></i>Ausente (${absReason})</span>`;
+        else if (busyAreas.length > 0) statusHtml = `<span class="text-orange-400 font-bold"><i class="fa-solid fa-bolt mr-1"></i>Ocupado en ${busyAreas.join(', ')}</span>`;
+
+        return `
+          <button onclick="assignFromModal('${p}')" class="game-btn w-full p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 ${isCurrent ? 'bg-cyan-950/60 border-cyan-400' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700'}">
+            <div>
+              <div class="text-xs font-bold text-white">${p} ${isCurrent ? '<span class="text-[10px] text-cyan-300">(Actual)</span>' : ''}</div>
+              <div class="text-[11px] mt-0.5">${statusHtml}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Carga: ${total} turnos • Racha máx: ${streak}d</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-cyan-600 text-white text-[11px] font-bold shrink-0">Elegir</span>
+          </button>
+        `;
+      }).join('');
+
+      // Hint TELERAD
+      const consumesExtra = !def.includes('TELERAD') || def.includes('/');
+      document.getElementById('modalTeleradHint').textContent = consumesExtra
+        ? `Consume 1 uso extra de presupuesto TELERAD (Actual: ${ctx.teleradExtra}/${state.mode === 'sandbox' ? '∞' : state.maxTeleradExtra}).`
+        : 'Incluido en la rotativa base (no consume presupuesto extra).';
+
+      // Selector de turno partido
+      document.getElementById('modalSplitProf').innerHTML = profs.map(p => `<option value="${p}">${p}</option>`).join('');
+
+      document.getElementById('cellModal').classList.remove('hidden');
+    }
+
+    function closeCellModal() {
+      document.getElementById('cellModal').classList.add('hidden');
+      state.modalCell = null;
+    }
+
+    function assignFromModal(val) {
+      if (!state.modalCell) return;
+      const { date, area } = state.modalCell;
+      setCellValue(date, area, val);
+      playSound('click');
+      closeCellModal();
+      renderAll();
+    }
+
+    function assignSplitFromModal() {
+      if (!state.modalCell) return;
+      const { date, area } = state.modalCell;
+      const type = document.getElementById('modalSplitType').value;
+      const prof = document.getElementById('modalSplitProf').value;
+      const text = type === 'am_telerad'
+        ? `08:00–12:00 TELERAD / 13:00–19:00 ${prof}`
+        : `08:00–14:00 ${prof} / desde 14:00 TELERAD`;
+      setCellValue(date, area, text);
+      playSound('click');
+      closeCellModal();
+      renderAll();
+    }
+
+    function restoreDefaultFromModal() {
+      if (!state.modalCell) return;
+      const { date, area } = state.modalCell;
+      delete state.overrides[`${date}|${area}`];
+      playSound('click');
+      closeCellModal();
+      renderAll();
+      showToast('Celda restaurada a rotativa base', 'info');
+    }
+
+    /******************************************************************
+     * 10. EVALUACIÓN FINAL (PUNTAJE / 100 + MEDALLAS) Y CSV
+     ******************************************************************/
+    function evaluateTurn() {
+      const ctx = analyzeSchedule();
+      let score = 100;
+      const items = [];
+
+      if (state.mode !== 'sandbox') {
+        const missingT = state.tickets.length - ctx.resolvedTickets;
+        if (missingT > 0) {
+          score -= missingT * 20;
+          items.push(`<div class="text-rose-400"><i class="fa-solid fa-xmark mr-1.5"></i>Tickets pendientes: ${missingT} (-${missingT * 20} pts)</div>`);
+        } else {
+          items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>Todos los tickets resueltos (${ctx.resolvedTickets}/${state.tickets.length})</div>`);
+        }
+      }
+
+      if (ctx.absentCount > 0) {
+        score -= ctx.absentCount * 15;
+        items.push(`<div class="text-rose-400"><i class="fa-solid fa-xmark mr-1.5"></i>Ausentes aún asignados: ${ctx.absentCount} (-${ctx.absentCount * 15} pts)</div>`);
+      } else {
+        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>0 ausentes asignados</div>`);
+      }
+
+      if (ctx.clashCount > 0) {
+        score -= ctx.clashCount * 15;
+        items.push(`<div class="text-orange-400"><i class="fa-solid fa-xmark mr-1.5"></i>Choques / Dobles turnos: ${ctx.clashCount} (-${ctx.clashCount * 15} pts)</div>`);
+      } else {
+        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>0 choques simultáneos</div>`);
+      }
+
+      if (ctx.fatigueCount > 0) {
+        score -= ctx.fatigueCount * 10;
+        items.push(`<div class="text-amber-400"><i class="fa-solid fa-xmark mr-1.5"></i>Alertas de fatiga (>4 días seguidos): ${ctx.fatigueCount} (-${ctx.fatigueCount * 10} pts)</div>`);
+      } else {
+        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>Sin fatiga crítica en el equipo</div>`);
+      }
+
+      if (ctx.teleradExtra > state.maxTeleradExtra) {
+        const over = ctx.teleradExtra - state.maxTeleradExtra;
+        score -= over * 10;
+        items.push(`<div class="text-rose-400"><i class="fa-solid fa-xmark mr-1.5"></i>Exceso de presupuesto TELERAD: +${over} (-${over * 10} pts)</div>`);
+      } else {
+        items.push(`<div class="text-emerald-400"><i class="fa-solid fa-check mr-1.5"></i>Presupuesto TELERAD respetado (${ctx.teleradExtra}/${state.mode === 'sandbox' ? '∞' : state.maxTeleradExtra})</div>`);
+      }
+
+      score = Math.max(0, Math.min(100, score));
+
+      let icon = '<i class="fa-solid fa-rotate-right text-rose-400"></i>';
+      let label = 'Reintentar • Ajusta los conflictos pendientes';
+      if (score >= 90) { icon = '<i class="fa-solid fa-trophy text-amber-400"></i>'; label = 'Medalla de Oro • Coordinación Sobresaliente'; playSound('win'); }
+      else if (score >= 75) { icon = '<i class="fa-solid fa-medal text-slate-300"></i>'; label = 'Medalla de Plata • Buen Trabajo'; playSound('resolve'); }
+      else if (score >= 60) { icon = '<i class="fa-solid fa-medal text-amber-600"></i>'; label = 'Medalla de Bronce • Aprobado'; playSound('resolve'); }
+      else { playSound('alert'); }
+
+      document.getElementById('resMedalIcon').innerHTML = icon;
+      document.getElementById('resMedalText').textContent = label;
+      document.getElementById('resScore').textContent = `${score} / 100`;
+      document.getElementById('resBreakdown').innerHTML = items.join('');
+
+      const nextBtn = document.getElementById('nextLevelBtn');
+      if (typeof state.mode === 'number' && state.mode < 4) nextBtn.classList.remove('hidden');
+      else nextBtn.classList.add('hidden');
+
+      document.getElementById('resultsModal').classList.remove('hidden');
+    }
+
+    function closeResultsModal() { document.getElementById('resultsModal').classList.add('hidden'); }
+    function closeResultsAndExport() { closeResultsModal(); openExportModal(); }
+    function goNextLevel() {
+      closeResultsModal();
+      if (typeof state.mode === 'number' && state.mode < 4) startMode(state.mode + 1);
+    }
+
+    function generateCSV() {
+      const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const rows = ['Fecha,Área,Profesional,Actualizado'];
+      Object.keys(state.overrides).sort().forEach(k => {
+        const [date, area] = k.split('|');
+        rows.push(`${date},${area},"${state.overrides[k]}",${now}`);
+      });
+      return rows.join('\n');
+    }
+
+    function openExportModal() {
+      playSound('click');
+      document.getElementById('csvPreview').value = generateCSV();
+      document.getElementById('exportModal').classList.remove('hidden');
+    }
+
+    function closeExportModal() { document.getElementById('exportModal').classList.add('hidden'); }
+
+    function copyCsvToClipboard() {
+      const ta = document.getElementById('csvPreview');
+      ta.select();
+      ta.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        playSound('resolve');
+        showToast('CSV copiado al portapapeles', 'success');
+      } catch (e) {
+        showToast('Copia manualmente el texto del recuadro', 'warn');
+      }
+    }
+
+    function downloadCsvFile() {
+      const blob = new Blob([generateCSV()], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Excepciones_RM_Nivel${state.mode}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      playSound('resolve');
+      showToast('Archivo CSV descargado', 'success');
+    }
+
+    function openHelpModal() { playSound('click'); document.getElementById('helpModal').classList.remove('hidden'); }
+    function closeHelpModal() { document.getElementById('helpModal').classList.add('hidden'); }
+
+    function showToast(msg, type = 'info') {
+      const c = document.getElementById('toastContainer');
+      const styles = {
+        success: 'bg-emerald-600 border-emerald-400 text-white',
+        warn: 'bg-amber-600 border-amber-400 text-white',
+        error: 'bg-rose-600 border-rose-400 text-white',
+        info: 'bg-slate-800 border-cyan-500/50 text-slate-100'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

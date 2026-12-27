@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Rad-Pool Clinical Room",
+      "description": "Shared multiplayer billiard and clinical radiograph discussion room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "finished"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["guided", "exam"]
+        },
+        "caseOrder": {
+          "type": "array",
+          "description": "Shuffled indices into CLINICAL_CASES (1 to 10 items)"
+        },
+        "caseStep": {
+          "type": "integer"
+        },
+        "currentCaseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bonusPockets": {
+          "type": "array",
+          "description": "Active bonus pocket indices (1 to 2 items)"
+        },
+        "playerUids": {
+          "type": "array",
+          "description": "Bounded turn-order list of seated player UIDs (1 to 6 players)"
+        },
+        "turnIndex": {
+          "type": "integer"
+        },
+        "currentTurnUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "balls": {
+          "type": "array",
+          "description": "Current table ball snapshots (1 to 12 balls)"
+        },
+        "ruledOutBalls": {
+          "type": "array",
+          "description": "Wrong diagnostic ball numbers already pocketed and ruled out in the current case (0 to 10 items)"
+        },
+        "playerTargets": {
+          "type": "array",
+          "description": "Latest played hypothesis ball per seated player on the current case (0 to 6 items)"
+        },
+        "lastShot": {
+          "type": "object",
+          "description": "Deterministic shot trigger parameters for 60fps local replay"
+        },
+        "lastOutcome": {
+          "type": "object",
+          "description": "Latest shared clinical evaluation modal state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "hostUid",
+        "hostName",
+        "isPublic",
+        "status",
+        "mode",
+        "caseOrder",
+        "caseStep",
+        "currentCaseId",
+        "bonusPockets",
+        "playerUids",
+        "turnIndex",
+        "currentTurnUid",
+        "balls",
+        "ruledOutBalls",
+        "playerTargets",
+        "lastShot",
+        "lastOutcome",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "Seated Room Player",
+      "description": "Public score and display profile for a player seated in a Rad-Pool room (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "color": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "score": {
+          "type": "integer"
+        },
+        "casesSolved": {
+          "type": "integer"
+        },
+        "optimalKvpHits": {
+          "type": "integer"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "color",
+        "score",
+        "casesSolved",
+        "optimalKvpHits",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMessage": {
+      "title": "Clinical Discussion Message",
+      "description": "Chat or clinical system event message inside a multiplayer Rad-Pool room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "authorColor": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["chat", "system"]
+        },
+        "caseCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "authorUid",
+        "authorName",
+        "authorColor",
+        "kind",
+        "caseCode",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Active and completed multiplayer Rad-Pool clinical discussion rooms."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Players seated at a room table with their live score and case statistics."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Real-time clinical case discussion chat messages scoped to room members."
+    }
+  }
+}
