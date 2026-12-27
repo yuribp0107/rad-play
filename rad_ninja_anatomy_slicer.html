@@ -3,658 +3,2433 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rad-Ninja: Anatomical Slicer | Corte & Precisión en Imagenología</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Rad-Ninja Anatomía | Corte de Precisión y Signos Radiológicos</title>
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;700;800;900&display=swap');
+        :root {
+            --rn-bg: #020612;
+            --rn-panel: rgba(8, 15, 32, 0.92);
+            --rn-border: rgba(56, 189, 248, 0.28);
+            --rn-cyan: #38bdf8;
+            --rn-emerald: #34d399;
+            --rn-amber: #fbbf24;
+            --rn-rose: #fb7185;
+            --rn-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --rn-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--rn-bg);
+            color: #f1f5f9;
+            font-family: var(--rn-font);
+            user-select: none;
+            -webkit-user-select: none;
+        }
 
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            user-select: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .rn-stage {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 0;
+            width: 100%;
             overflow: hidden;
-            background-color: #030712;
+            background: var(--rn-bg);
             cursor: crosshair;
         }
 
-        .arcade-font {
-            font-family: 'Press Start 2P', monospace;
+        .rn-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
         }
 
-        .mono-console {
-            font-family: 'Share Tech Mono', monospace;
-        }
-
-        /* Scanlines */
-        .scanlines {
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
-            background-size: 100% 3px;
+        .rn-scanlines {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
             pointer-events: none;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+            background-size: 100% 3px;
         }
 
-        /* Screen shake */
-        @keyframes shake {
-            0%, 100% { transform: translate(0, 0); }
-            20%, 60% { transform: translate(-8px, 6px); }
-            40%, 80% { transform: translate(8px, -6px); }
+        /* HUD superior dentro del escenario (debajo de rp-topbar) */
+        .rn-hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            pointer-events: none;
+            background: linear-gradient(180deg, rgba(2, 6, 18, 0.92) 0%, rgba(2, 6, 18, 0.52) 72%, transparent 100%);
         }
+
+        .rn-hud-metrics {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+
+        .rn-stat {
+            display: flex;
+            flex-direction: column;
+            min-width: 60px;
+            padding: 5px 9px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(51, 65, 85, 0.85);
+        }
+
+        .rn-stat-label {
+            font-family: var(--rn-mono);
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #94a3b8;
+        }
+
+        .rn-stat-val {
+            font-family: var(--rn-mono);
+            font-size: 15px;
+            font-weight: 800;
+            color: #f8fafc;
+            line-height: 1.2;
+        }
+
+        .rn-stat-val.is-cyan { color: var(--rn-cyan); }
+        .rn-stat-val.is-amber { color: var(--rn-amber); }
+        .rn-stat-val.is-emerald { color: var(--rn-emerald); }
+
+        /* Tarjeta central de misión activa */
+        .rn-mission-bar {
+            flex: 1 1 auto;
+            max-width: 540px;
+            min-width: 0;
+            padding: 7px 12px;
+            border-radius: 12px;
+            background: rgba(8, 21, 42, 0.9);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            box-shadow: 0 6px 24px rgba(2, 6, 18, 0.7);
+            text-align: center;
+        }
+
+        .rn-mission-top {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rn-mission-chip {
+            font-family: var(--rn-mono);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            padding: 1px 7px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.16);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+
+        .rn-mission-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.01em;
+        }
+
+        .rn-mission-sub {
+            margin-top: 2px;
+            font-size: 11px;
+            color: #cbd5e1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .rn-mission-cut {
+            color: var(--rn-emerald);
+            font-weight: 700;
+        }
+
+        .rn-mission-avoid {
+            color: var(--rn-rose);
+            font-weight: 600;
+        }
+
+        .rn-dots {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            margin-left: 2px;
+        }
+
+        .rn-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            border: 1px solid rgba(52, 211, 153, 0.65);
+            background: transparent;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .rn-dot.is-filled {
+            background: var(--rn-emerald);
+            transform: scale(1.15);
+            box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+        }
+
+        /* Vidas y controles */
+        .rn-hud-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            pointer-events: auto;
+        }
+
+        .rn-lives {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 8px;
+            border-radius: 10px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(51, 65, 85, 0.85);
+        }
+
+        .rn-life-slot {
+            width: 18px;
+            height: 18px;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 800;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: var(--rn-emerald);
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+
+        .rn-life-slot.is-lost {
+            background: rgba(244, 63, 94, 0.22);
+            border-color: rgba(251, 113, 133, 0.75);
+            color: var(--rn-rose);
+            transform: scale(1.08);
+        }
+
+        .rn-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            border: 1px solid rgba(51, 65, 85, 0.9);
+            background: rgba(15, 23, 42, 0.9);
+            color: #e2e8f0;
+            font-size: 14px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .rn-icon-btn:hover {
+            border-color: var(--rn-cyan);
+            background: rgba(30, 41, 59, 0.95);
+        }
+
+        /* Banner de transición de misión y combo */
+        .rn-mission-toast {
+            position: absolute;
+            top: 94px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 22;
+            max-width: min(560px, calc(100% - 28px));
+            padding: 10px 18px;
+            border-radius: 14px;
+            background: rgba(6, 20, 40, 0.94);
+            border: 1px solid rgba(56, 189, 248, 0.65);
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+            text-align: center;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .rn-mission-toast.is-hidden {
+            opacity: 0;
+            transform: translateX(-50%) translateY(-10px);
+        }
+
+        .rn-combo-banner {
+            position: absolute;
+            top: 158px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 23;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(120, 53, 15, 0.92);
+            border: 1px solid rgba(251, 191, 36, 0.85);
+            color: #fef3c7;
+            font-family: var(--rn-mono);
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            pointer-events: none;
+            box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+        }
+
+        /* Perla clínica inferior en vivo */
+        .rn-pearl-toast {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 22;
+            width: min(720px, calc(100% - 24px));
+            padding: 9px 14px;
+            border-radius: 12px;
+            background: rgba(7, 16, 33, 0.92);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            color: #e2e8f0;
+            font-size: 12px;
+            line-height: 1.4;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: none;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+            transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .rn-pearl-toast.is-ok {
+            border-color: rgba(52, 211, 153, 0.65);
+            background: rgba(6, 32, 26, 0.92);
+        }
+
+        .rn-pearl-toast.is-err {
+            border-color: rgba(251, 113, 133, 0.72);
+            background: rgba(45, 10, 20, 0.94);
+        }
+
+        .rn-pearl-tag {
+            flex-shrink: 0;
+            font-family: var(--rn-mono);
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.16);
+            color: #7dd3fc;
+        }
+
+        .rn-pearl-toast.is-ok .rn-pearl-tag {
+            background: rgba(52, 211, 153, 0.2);
+            color: #6ee7b7;
+        }
+
+        .rn-pearl-toast.is-err .rn-pearl-tag {
+            background: rgba(251, 113, 133, 0.24);
+            color: #fecdd3;
+        }
+
+        /* Pantalla de inicio */
+        .rn-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(2, 6, 18, 0.88);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            cursor: default;
+            overflow-y: auto;
+        }
+
+        .rn-card {
+            width: 100%;
+            max-width: 560px;
+            max-height: 100%;
+            overflow-y: auto;
+            border-radius: 20px;
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.96) 0%, rgba(5, 10, 24, 0.98) 100%);
+            border: 1px solid rgba(52, 211, 153, 0.5);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            text-align: center;
+        }
+
+        .rn-card.is-danger {
+            border-color: rgba(251, 113, 133, 0.65);
+            max-width: 500px;
+        }
+
+        .rn-kicker {
+            font-family: var(--rn-mono);
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--rn-emerald);
+        }
+
+        .rn-title {
+            margin: 4px 0 0;
+            font-size: 28px;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            color: #ffffff;
+        }
+
+        .rn-subtitle {
+            margin: 4px 0 0;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        .rn-info-box {
+            text-align: left;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(2, 6, 23, 0.8);
+            border: 1px solid rgba(30, 41, 59, 0.95);
+            font-size: 12.5px;
+            line-height: 1.5;
+            color: #cbd5e1;
+        }
+
+        .rn-track-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            text-align: left;
+        }
+
+        .rn-track-btn {
+            padding: 9px 11px;
+            border-radius: 11px;
+            border: 1px solid rgba(51, 65, 85, 0.95);
+            background: rgba(15, 23, 42, 0.78);
+            color: #e2e8f0;
+            cursor: pointer;
+            text-align: left;
+            transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .rn-track-btn:hover {
+            border-color: var(--rn-cyan);
+        }
+
+        .rn-track-btn.is-active {
+            border-color: var(--rn-emerald);
+            background: rgba(16, 185, 129, 0.14);
+            box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+        }
+
+        .rn-track-name {
+            display: block;
+            font-size: 12px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .rn-track-meta {
+            display: block;
+            margin-top: 2px;
+            font-family: var(--rn-mono);
+            font-size: 10px;
+            color: #94a3b8;
+        }
+
+        .rn-mini-legend {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            text-align: left;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: rgba(2, 6, 23, 0.72);
+            border: 1px solid rgba(30, 41, 59, 0.9);
+            font-family: var(--rn-mono);
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+
+        .rn-primary-btn {
+            width: 100%;
+            padding: 12px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(110, 231, 183, 0.5);
+            background: linear-gradient(90deg, #10b981 0%, #14b8a6 100%);
+            color: #022c22;
+            font-size: 14px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
+            transition: transform 0.12s ease, filter 0.15s ease;
+        }
+
+        .rn-primary-btn:hover {
+            filter: brightness(1.08);
+        }
+
+        .rn-primary-btn:active {
+            transform: translateY(1px);
+        }
+
+        .rn-secondary-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 12px;
+            color: #94a3b8;
+            font-size: 12px;
+            text-decoration: none;
+        }
+
+        .rn-secondary-link:hover {
+            color: #f8fafc;
+        }
+
+        .rn-fallback-list {
+            text-align: left;
+            max-height: 160px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .rn-fallback-item {
+            padding: 7px 10px;
+            border-radius: 8px;
+            background: rgba(244, 63, 94, 0.08);
+            border: 1px solid rgba(251, 113, 133, 0.3);
+            font-size: 11.5px;
+            color: #e2e8f0;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @keyframes rn-shake {
+            0%, 100% { transform: translate(0, 0); }
+            20%, 60% { transform: translate(-8px, 5px); }
+            40%, 80% { transform: translate(8px, -5px); }
+        }
+
         .shake-screen {
-            animation: shake 0.3s ease-out;
+            animation: rn-shake 0.3s ease-out;
+        }
+
+        @keyframes rn-flash-err {
+            0% { box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0.55); }
+            40% { box-shadow: inset 0 0 90px 18px rgba(244, 63, 94, 0.4); }
+            100% { box-shadow: inset 0 0 0 0 rgba(244, 63, 94, 0); }
+        }
+
+        .flash-err {
+            animation: rn-flash-err 0.38s ease-out;
+        }
+
+        @media (max-width: 720px) {
+            .rn-hud {
+                flex-wrap: wrap;
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            .rn-mission-bar {
+                order: 3;
+                max-width: 100%;
+                width: 100%;
+                padding: 6px 10px;
+            }
+            .rn-mission-title {
+                font-size: 12px;
+            }
+            .rn-mission-sub {
+                font-size: 10.5px;
+            }
+            .rn-stat {
+                min-width: 52px;
+                padding: 4px 7px;
+            }
+            .rn-stat-val {
+                font-size: 13px;
+            }
+            .rn-mission-toast {
+                top: 118px;
+                padding: 8px 12px;
+            }
+            .rn-pearl-toast {
+                font-size: 11px;
+                padding: 8px 10px;
+                bottom: 10px;
+            }
+            .rn-track-grid,
+            .rn-mini-legend {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
-<body id="game-body" class="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black text-slate-100">
+<body id="game-body">
+    <main id="game-stage" class="rn-stage">
+        <div class="rn-scanlines"></div>
 
-    <!-- OVERLAYS SCANLINES -->
-    <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
-
-    <!-- HUD SUPERIOR -->
-    <header class="absolute top-0 left-0 right-0 z-30 px-5 py-3 flex items-center justify-between gap-3 pointer-events-auto bg-gradient-to-b from-slate-950/90 via-slate-950/40 to-transparent">
-        
-        <!-- Puntuación y Récord -->
-        <div class="flex items-center gap-4">
-            <div class="flex flex-col">
-                <span class="arcade-font text-[9px] text-cyan-400">PUNTOS</span>
-                <span id="hud-score" class="arcade-font text-lg sm:text-2xl text-white drop-shadow-[0_2px_8px_rgba(6,182,212,0.6)]">000</span>
+        <!-- HUD SUPERIOR DE JUEGO -->
+        <div class="rn-hud" aria-live="polite">
+            <div class="rn-hud-metrics">
+                <div class="rn-stat">
+                    <span class="rn-stat-label">Puntos</span>
+                    <span id="hud-score" class="rn-stat-val is-cyan">000</span>
+                </div>
+                <div class="rn-stat">
+                    <span class="rn-stat-label">Récord</span>
+                    <span id="hud-high-score" class="rn-stat-val is-amber">000</span>
+                </div>
+                <div class="rn-stat hidden sm:flex">
+                    <span class="rn-stat-label">Precisión</span>
+                    <span id="hud-accuracy" class="rn-stat-val is-emerald">100%</span>
+                </div>
             </div>
-            <div class="hidden sm:flex flex-col">
-                <span class="arcade-font text-[8px] text-slate-500">MÁXIMO</span>
-                <span id="hud-high-score" class="arcade-font text-xs text-amber-400">000</span>
+
+            <div id="hud-mission-bar" class="rn-mission-bar">
+                <div class="rn-mission-top">
+                    <span id="hud-mission-badge" class="rn-mission-chip">MISIÓN 1/14</span>
+                    <span id="hud-mission-title" class="rn-mission-title">Hueso cortical e hiperdensidad (TC)</span>
+                    <span id="hud-mission-dots" class="rn-dots" aria-label="Progreso de misión"></span>
+                </div>
+                <div class="rn-mission-sub">
+                    <span id="hud-mission-cut" class="rn-mission-cut">CORTA: &gt; +200 UH</span>
+                    <span aria-hidden="true">•</span>
+                    <span id="hud-mission-avoid" class="rn-mission-avoid">EVITA: Aire, grasa, quistes</span>
+                </div>
+            </div>
+
+            <div class="rn-hud-right">
+                <div id="hud-lives-container" class="rn-lives" aria-label="Vidas restantes">
+                    <span id="life-1" class="rn-life-slot">✓</span>
+                    <span id="life-2" class="rn-life-slot">✓</span>
+                    <span id="life-3" class="rn-life-slot">✓</span>
+                </div>
+                <button type="button" onclick="toggleAudio()" id="btn-sound" class="rn-icon-btn no-slice" title="Silenciar o activar audio" aria-label="Control de audio">
+                    🔊
+                </button>
             </div>
         </div>
 
-        <!-- Combo Banner Flotante Central -->
-        <div id="hud-combo-banner" class="hidden flex flex-col items-center animate-bounce pointer-events-none">
-            <span id="hud-combo-title" class="arcade-font text-sm sm:text-base text-amber-300 drop-shadow-[0_2px_10px_rgba(245,158,11,0.9)]">¡COMBO x3!</span>
-            <span class="text-[9px] mono-console text-cyan-300 font-bold">+30 PUNTOS EXTRA</span>
+        <!-- BANNER TRANSICIÓN DE MISIÓN -->
+        <div id="mission-toast" class="rn-mission-toast is-hidden" aria-live="assertive">
+            <div id="mission-toast-kicker" class="rn-kicker">Nueva misión</div>
+            <div id="mission-toast-title" class="text-sm font-black text-white mt-0.5"></div>
+            <div id="mission-toast-desc" class="text-xs text-slate-300 mt-1"></div>
         </div>
 
-        <!-- Vidas (Fallos) y Controles -->
-        <div class="flex items-center gap-4">
-            <!-- Vidas (Cruces de fallo) -->
-            <div id="hud-lives-container" class="flex items-center gap-1.5 text-lg">
-                <span id="life-1" class="text-rose-500">❌</span>
-                <span id="life-2" class="text-rose-500">❌</span>
-                <span id="life-3" class="text-rose-500">❌</span>
-            </div>
-
-            <!-- Botones -->
-            <button onclick="toggleAudio()" id="btn-sound" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
-                🔊
-            </button>
-            <a href="index.html" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
-                🚪
-            </a>
+        <!-- COMBO FLOTANTE -->
+        <div id="hud-combo-banner" class="rn-combo-banner hidden">
+            <span id="hud-combo-title">¡COMBO x3!</span>
         </div>
-    </header>
 
-    <!-- LIENZO DE CORTE INTERACTIVO (CANVAS 2D) -->
-    <canvas id="ninja-canvas" class="w-full h-full block bg-[#030612]"></canvas>
+        <!-- LIENZO DE CORTE 2D -->
+        <canvas id="ninja-canvas" class="rn-canvas"></canvas>
 
-    <!-- PANTALLA DE INICIO (MENU PRINCIPAL) -->
-    <div id="start-screen" class="absolute inset-0 z-40 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
-        <div class="max-w-md w-full flex flex-col items-center gap-4 bg-slate-900/90 border-2 border-emerald-500/70 p-6 rounded-3xl shadow-2xl">
-            <span class="text-5xl">🗡️</span>
-            <div>
-                <span class="arcade-font text-[10px] text-emerald-400">CORTE ANATÓMICO PRECISO</span>
-                <h1 class="text-2xl sm:text-3xl font-black text-white mt-1">RAD-NINJA</h1>
-                <p class="text-xs text-slate-400 mt-1">Bisturí Láser & Cortes Transversales</p>
-            </div>
-
-            <p class="text-xs text-slate-300 leading-relaxed text-left bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
-                Arrastra el ratón o desliza el dedo para cortar patologías en el aire (litiasis, tumores, quistes y fracturas). 
-                <br><br>
-                ⚠️ <b>¡CUIDADO CON LAS BOMBAS!</b> No cortes marcapasos incompatibles ni prótesis ferromagnéticas o perderás la partida al instante.
-            </p>
-
-            <div class="text-[11px] text-slate-400 mono-console bg-slate-950/70 p-3 rounded-xl border border-slate-800 w-full text-left grid grid-cols-2 gap-2">
-                <div>🪨 <b>Litiasis:</b> Se parte en cristales</div>
-                <div>🫀 <b>Quistes:</b> Salpican líquido seroso</div>
-                <div>💣 <b>Marcapasos:</b> ¡PELIGRO RM!</div>
-                <div>⚡ <b>Combo:</b> Corta 3+ en 1 trazo</div>
-            </div>
-
-            <button onclick="startGame()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
-                ¡Empuñar Bisturí Láser! ➔
-            </button>
+        <!-- PERLA CLÍNICA EN VIVO -->
+        <div id="pearl-toast" class="rn-pearl-toast hidden" role="status">
+            <span id="pearl-tag" class="rn-pearl-tag">PERLA</span>
+            <span id="pearl-text">Desliza el bisturí láser solo sobre las estructuras que cumplan la misión activa.</span>
         </div>
-    </div>
 
-    <!-- MODAL DE GAME OVER -->
-    <div id="gameover-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
-        <div class="max-w-xs w-full bg-slate-900 border-2 border-rose-600 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
-            <span class="text-5xl" id="gameover-icon">💥</span>
-            <div>
-                <h2 class="arcade-font text-xl text-rose-500 uppercase" id="gameover-title">FIN DEL PROCEDIMIENTO</h2>
-                <p class="text-xs text-slate-400 mt-1" id="gameover-desc">Has alcanzado el límite de 3 fallos.</p>
+        <!-- PANTALLA DE INICIO -->
+        <div id="start-screen" class="rn-overlay no-slice">
+            <div class="rn-card">
+                <div>
+                    <div class="rn-kicker">Corte Anatómico • Signos • Seguridad RM</div>
+                    <h1 class="rn-title">RAD-NINJA ANATOMÍA</h1>
+                    <p class="rn-subtitle">Clasifica estructuras y signos radiológicos con el bisturí láser</p>
+                </div>
+
+                <div class="rn-info-box">
+                    Arrastra el ratón o desliza el dedo para <strong>cortar únicamente</strong> los hallazgos que cumplan la <strong>misión activa</strong> (densidades TC, señales RM, signos RX/TC, ecografía y seguridad Zona IV).
+                    <br><br>
+                    <strong>Cuidado:</strong> los discos son sobrios (no te fíes del color). Cortar un distractor o dejar escapar un objetivo cuesta 1 vida. Cortar un <strong>marcapasos ferromagnético (BOMBA RM)</strong> termina la guardia al instante.
+                </div>
+
+                <div class="text-left">
+                    <div class="rn-stat-label mb-1.5">Selecciona recorrido clínico</div>
+                    <div id="track-selector" class="rn-track-grid">
+                        <button type="button" class="rn-track-btn is-active" data-track="all" onclick="selectTrack('all')">
+                            <span class="rn-track-name">Guardia Completa</span>
+                            <span class="rn-track-meta">14 misiones • 2 aciertos c/u</span>
+                        </button>
+                        <button type="button" class="rn-track-btn" data-track="densities" onclick="selectTrack('densities')">
+                            <span class="rn-track-name">Densidades y RM</span>
+                            <span class="rn-track-meta">4 misiones • UH, T2, grasa, aorta</span>
+                        </button>
+                        <button type="button" class="rn-track-btn" data-track="signs" onclick="selectTrack('signs')">
+                            <span class="rn-track-name">Signos y Vía Aérea</span>
+                            <span class="rn-track-meta">6 misiones • Silueta, atolón, ECO</span>
+                        </button>
+                        <button type="button" class="rn-track-btn" data-track="urgencies" onclick="selectTrack('urgencies')">
+                            <span class="rn-track-name">Urgencias y Zona IV</span>
+                            <span class="rn-track-meta">4 misiones • Aire, sangre, Rigler, RM</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rn-mini-legend">
+                    <div>🎯 <strong>2 aciertos</strong> avanzan misión</div>
+                    <div>⚡ <strong>Combo 2+:</strong> +bono en un trazo</div>
+                    <div>💣 <strong>Bomba RM:</strong> ¡NUNCA cortar!</div>
+                    <div>📋 <strong>Al final:</strong> Revisión y perlas</div>
+                </div>
+
+                <button type="button" onclick="startGame()" class="rn-primary-btn">
+                    Empuñar Bisturí Láser →
+                </button>
+                <a href="./index.html" class="rn-secondary-link">← Volver al Hub Rad-Play</a>
             </div>
-
-            <div class="w-full bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs mono-console flex flex-col gap-1.5 text-left">
-                <div class="flex justify-between text-slate-400">Puntuación Final: <span id="final-score" class="font-bold text-white">1,450</span></div>
-                <div class="flex justify-between text-slate-400">Récord Histórico: <span id="final-best" class="font-bold text-amber-400">2,100</span></div>
-            </div>
-
-            <button onclick="restartGame()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-xs uppercase tracking-wider transition shadow-lg">
-                Intentar Nuevamente 🔄
-            </button>
-            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
-                Volver al Hub Rad-Play
-            </a>
         </div>
-    </div>
 
-    <!-- MOTOR DEL JUEGO RAD-NINJA (ES6) -->
+        <!-- MODAL FALLBACK (SOLO SI RADPLAY.SHELL NO ESTÁ DISPONIBLE) -->
+        <div id="gameover-modal" class="rn-overlay hidden no-slice">
+            <div class="rn-card is-danger">
+                <div>
+                    <div id="gameover-icon" class="text-4xl">📋</div>
+                    <h2 id="gameover-title" class="rn-title text-xl mt-2">FIN DEL PROCEDIMIENTO</h2>
+                    <p id="gameover-desc" class="rn-subtitle mt-1"></p>
+                </div>
+
+                <div class="rn-mini-legend">
+                    <div>Puntos: <strong id="final-score" class="text-cyan-300">0</strong></div>
+                    <div>Récord: <strong id="final-best" class="text-amber-300">0</strong></div>
+                    <div>Aciertos: <strong id="final-hits" class="text-emerald-300">0/0</strong></div>
+                    <div>Precisión: <strong id="final-acc" class="text-white">0%</strong></div>
+                </div>
+
+                <div id="fallback-missed-wrap" class="hidden">
+                    <div class="rn-stat-label text-left mb-1">Revisión de errores</div>
+                    <div id="fallback-missed-list" class="rn-fallback-list"></div>
+                </div>
+
+                <div id="fallback-pearl" class="rn-info-box"></div>
+
+                <button type="button" onclick="restartGame()" class="rn-primary-btn">
+                    Reintentar Guardia
+                </button>
+                <a href="./index.html" class="rn-secondary-link">← Volver al Hub Rad-Play</a>
+            </div>
+        </div>
+    </main>
+
+    <!-- Librerías offline y radplay-kit (clásicos, sin ES modules) -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+
+    <!-- Motor Rad-Ninja Anatomía -->
     <script>
-        // ==========================================
-        // SISTEMA DE AUDIO PROCEDIMENTAL
-        // ==========================================
-        let audioCtx = null;
-        let isAudioMuted = false;
+        (function () {
+            'use strict';
 
-        function initAudio() {
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) audioCtx = new AudioContext();
-            }
-        }
+            var GAME_ID = 'rad_ninja_anatomy_slicer';
+            var HIGH_SCORE_KEY = 'rad_ninja_highscore';
+            var HITS_PER_MISSION = 2;
+            var MAX_MISSES = 3;
 
-        function playTone(freq, type = 'sine', duration = 0.1, vol = 0.1) {
-            if (isAudioMuted) return;
-            initAudio();
-            if (!audioCtx) return;
-            try {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + duration);
-            } catch (e) {}
-        }
-
-        function sfxSwipe() {
-            playTone(400 + Math.random() * 200, 'triangle', 0.06, 0.06);
-        }
-
-        function sfxSlice() {
-            playTone(880 + Math.random() * 300, 'sawtooth', 0.08, 0.15);
-            setTimeout(() => playTone(300, 'sine', 0.1, 0.1), 30);
-        }
-
-        function sfxCombo() {
-            playTone(523, 'triangle', 0.1, 0.2);
-            setTimeout(() => playTone(659, 'triangle', 0.1, 0.2), 70);
-            setTimeout(() => playTone(1046, 'triangle', 0.25, 0.25), 140);
-        }
-
-        function sfxBomb() {
-            playTone(80, 'square', 0.4, 0.4);
-            setTimeout(() => playTone(50, 'sawtooth', 0.5, 0.3), 100);
-        }
-
-        function toggleAudio() {
-            isAudioMuted = !isAudioMuted;
-            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
-        }
-
-        // ==========================================
-        // CONFIGURACIÓN DE OBJETOS ANATÓMICOS Y BOMBAS
-        // ==========================================
-        const TARGET_TYPES = [
-            { id: 'stone', name: 'Litiasis Renal', icon: '🪨', color: '#cbd5e1', radius: 34, points: 10, isBomb: false },
-            { id: 'tumor', name: 'Nódulo Hepático', icon: '🧫', color: '#f43f5e', radius: 38, points: 15, isBomb: false },
-            { id: 'cyst', name: 'Quiste Simple', icon: '🫧', color: '#38bdf8', radius: 36, points: 10, isBomb: false },
-            { id: 'bone', name: 'Fractura Ósea', icon: '🦴', color: '#f8fafc', radius: 32, points: 20, isBomb: false },
-            { id: 'gallstone', name: 'Cálculo Biliar', icon: '💎', color: '#eab308', radius: 30, points: 15, isBomb: false },
-            { id: 'pacemaker', name: 'Marcapasos No-RM', icon: '💣', color: '#ef4444', radius: 36, points: 0, isBomb: true }
-        ];
-
-        // ==========================================
-        // MOTOR DE CORTE (CANVAS 2D)
-        // ==========================================
-        const canvas = document.getElementById('ninja-canvas');
-        const ctx = canvas.getContext('2d');
-
-        function resizeCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resizeCanvas);
-        resizeCanvas();
-
-        let gameState = 'menu'; // menu, playing, gameover
-        let score = 0;
-        let highScore = parseInt(localStorage.getItem('rad_ninja_highscore') || '0', 10);
-        let misses = 0; // 3 fallos = game over
-        const gravity = 0.32;
-
-        let activeTargets = [];
-        let halfPieces = [];
-        let sliceParticles = [];
-        let bladeTrail = []; // Rastro de la espada láser
-
-        let isPointerDown = false;
-        let lastPointerX = 0;
-        let lastPointerY = 0;
-        let currentStrokeSliced = 0; // Para combos en un solo trazo
-
-        // ==========================================
-        // CONTROLADORES DE SWIPE / ARRASTRE DEL RATÓN O DEDO
-        // ==========================================
-        function addTrailPoint(x, y) {
-            bladeTrail.push({ x, y, life: 1.0 });
-            if (bladeTrail.length > 25) bladeTrail.shift();
-        }
-
-        window.addEventListener('mousedown', (e) => {
-            isPointerDown = true;
-            lastPointerX = e.clientX;
-            lastPointerY = e.clientY;
-            currentStrokeSliced = 0;
-            addTrailPoint(e.clientX, e.clientY);
-            sfxSwipe();
-        });
-
-        window.addEventListener('mousemove', (e) => {
-            if (isPointerDown) {
-                addTrailPoint(e.clientX, e.clientY);
-                checkBladeCollisions(lastPointerX, lastPointerY, e.clientX, e.clientY);
-                lastPointerX = e.clientX;
-                lastPointerY = e.clientY;
-            }
-        });
-
-        window.addEventListener('mouseup', () => {
-            if (isPointerDown && currentStrokeSliced >= 3) {
-                triggerComboBonus(currentStrokeSliced);
-            }
-            isPointerDown = false;
-            currentStrokeSliced = 0;
-        });
-
-        // Soporte táctil móvil
-        window.addEventListener('touchstart', (e) => {
-            if (e.touches.length > 0) {
-                const t = e.touches[0];
-                isPointerDown = true;
-                lastPointerX = t.clientX;
-                lastPointerY = t.clientY;
-                currentStrokeSliced = 0;
-                addTrailPoint(t.clientX, t.clientY);
-                sfxSwipe();
-            }
-        }, { passive: true });
-
-        window.addEventListener('touchmove', (e) => {
-            if (isPointerDown && e.touches.length > 0) {
-                const t = e.touches[0];
-                addTrailPoint(t.clientX, t.clientY);
-                checkBladeCollisions(lastPointerX, lastPointerY, t.clientX, t.clientY);
-                lastPointerX = t.clientX;
-                lastPointerY = t.clientY;
-            }
-        }, { passive: true });
-
-        window.addEventListener('touchend', () => {
-            if (isPointerDown && currentStrokeSliced >= 3) {
-                triggerComboBonus(currentStrokeSliced);
-            }
-            isPointerDown = false;
-            currentStrokeSliced = 0;
-        });
-
-        // ==========================================
-        // DETECCIÓN DE CORTE DE OBJETIVOS
-        // ==========================================
-        function checkBladeCollisions(x1, y1, x2, y2) {
-            if (gameState !== 'playing') return;
-
-            for (let i = activeTargets.length - 1; i >= 0; i--) {
-                const t = activeTargets[i];
-                if (t.sliced) continue;
-
-                // Distancia del punto medio del trazo al centro del objetivo
-                const midX = (x1 + x2) / 2;
-                const midY = (y1 + y2) / 2;
-                const dist = Math.hypot(midX - t.x, midY - t.y);
-
-                if (dist < t.type.radius + 15) {
-                    sliceTarget(t, i);
+            // Montar barra superior compartida Rad-Play
+            function mountShell() {
+                try {
+                    window.RadPlay?.shell?.mount({
+                        gameId: GAME_ID,
+                        title: 'Rad-Ninja Anatomía',
+                        modality: 'Anatomía • Signos',
+                        showElo: false
+                    });
+                } catch (_err) {
+                    // Continuar sin shell si falla el entorno.
                 }
             }
-        }
 
-        function sliceTarget(t, index) {
-            t.sliced = true;
+            // ==========================================
+            // AUDIO INTEGRADO CON RADPLAY.AUDIO (ZZFX)
+            // ==========================================
+            var fallbackAudioCtx = null;
+            var localMuted = false;
 
-            if (t.type.isBomb) {
-                // ¡CORTE DE BOMBA! Fin de la partida
-                sfxBomb();
-                shakeScreen();
-                triggerGameOver('¡EXPLOSIÓN POR FERROMAGNETISMO!', 'Has cortado un dispositivo incompatible con el campo magnético.');
-                return;
+            function isMuted() {
+                try {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.isMuted === 'function') {
+                        return Boolean(window.RadPlay.audio.isMuted());
+                    }
+                } catch (_err) {}
+                return localMuted;
             }
 
-            sfxSlice();
-            score += t.type.points;
-            currentStrokeSliced++;
-            updateHUD();
+            function playSfx(preset) {
+                try {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                        window.RadPlay.audio.play(preset);
+                        return;
+                    }
+                } catch (_err) {}
 
-            // Partir en dos mitades con velocidades opuestas
-            halfPieces.push({
-                x: t.x - 12, y: t.y,
-                vx: t.vx - 3.5, vy: t.vy - 2,
-                angle: t.angle, vRot: -0.15,
-                type: t.type, side: 'left'
-            });
-            halfPieces.push({
-                x: t.x + 12, y: t.y,
-                vx: t.vx + 3.5, vy: t.vy - 2,
-                angle: t.angle, vRot: 0.15,
-                type: t.type, side: 'right'
-            });
+                if (isMuted()) return;
+                try {
+                    var Ctor = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctor) return;
+                    if (!fallbackAudioCtx) fallbackAudioCtx = new Ctor();
+                    var osc = fallbackAudioCtx.createOscillator();
+                    var gain = fallbackAudioCtx.createGain();
+                    var freq = preset === 'correct' ? 760 : preset === 'wrong' ? 180 : preset === 'alarm' ? 110 : preset === 'win' ? 880 : 480;
+                    osc.type = preset === 'wrong' || preset === 'alarm' ? 'sawtooth' : 'triangle';
+                    osc.frequency.setValueAtTime(freq, fallbackAudioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.08, fallbackAudioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, fallbackAudioCtx.currentTime + 0.14);
+                    osc.connect(gain);
+                    gain.connect(fallbackAudioCtx.destination);
+                    osc.start();
+                    osc.stop(fallbackAudioCtx.currentTime + 0.15);
+                } catch (_e2) {}
+            }
 
-            // Salpicadura de partículas
-            createJuiceSplatter(t.x, t.y, t.type.color);
-            activeTargets.splice(index, 1);
-        }
+            function syncSoundButton() {
+                var btn = document.getElementById('btn-sound');
+                if (!btn) return;
+                var muted = isMuted();
+                btn.textContent = muted ? '🔇' : '🔊';
+                btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+            }
 
-        function triggerComboBonus(count) {
-            const bonus = count * 15;
-            score += bonus;
-            sfxCombo();
-            updateHUD();
+            window.toggleAudio = function () {
+                try {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.toggleMute === 'function') {
+                        window.RadPlay.audio.toggleMute();
+                    } else {
+                        localMuted = !localMuted;
+                    }
+                } catch (_err) {
+                    localMuted = !localMuted;
+                }
+                syncSoundButton();
+                if (!isMuted()) playSfx('click');
+            };
 
-            const banner = document.getElementById('hud-combo-banner');
-            document.getElementById('hud-combo-title').innerText = `¡COMBO x${count}!`;
-            banner.classList.remove('hidden');
-            setTimeout(() => banner.classList.add('hidden'), 1200);
-        }
+            window.addEventListener('radplay:profile-updated', syncSoundButton);
 
-        function createJuiceSplatter(x, y, color) {
-            for (let i = 0; i < 14; i++) {
-                const angle = Math.random() * Math.PI * 2;
-                const speed = Math.random() * 6 + 2;
-                sliceParticles.push({
-                    x, y,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    radius: Math.random() * 4 + 2,
-                    color,
-                    alpha: 1.0
+            // ==========================================
+            // BANCO DE 14 MISIONES RADIOLÓGICAS
+            // ==========================================
+            var BOMB_ITEM = {
+                id: 'rm_bomb_pacemaker',
+                label: 'Marcapasos No-RM',
+                modality: 'PELIGRO RM',
+                thumb: 'mri_danger',
+                isBomb: true,
+                points: 0,
+                avoidReason: 'Implante ferromagnético incompatible con RM Zona IV',
+                tip: 'Todo marcapasos no condicional o metal ferromagnético genera riesgo de torque, calentamiento o efecto proyectil en 1.5T/3T.'
+            };
+
+            var MISSIONS = [
+                {
+                    id: 'bone_hyperdense',
+                    track: 'densities',
+                    shortTitle: 'Hiperdensidad TC',
+                    title: 'Estructuras hiperdensas (> +200 UH)',
+                    cutRule: 'Hueso, calcio, litiasis o contraste',
+                    avoidRule: 'Aire, grasa, parénquima o agua',
+                    pearl: 'En TC, estructuras con alto número atómico (hueso cortical, calcio, yodo) atenúan más rayos X y se ven blancas (> +200 UH).',
+                    targets: [
+                        { id: 'cortical', label: 'Hueso cortical', sub: '+1000 UH', modality: 'TC', thumb: 'bone', points: 20, tip: 'El hueso cortical oscila entre +700 y +3000 UH.' },
+                        { id: 'calc_vasc', label: 'Placa calcificada', sub: '+450 UH', modality: 'TC', thumb: 'calc', points: 20, tip: 'El calcio mural aórtico/coronario supera +130 UH (escala Agatston).' },
+                        { id: 'renal_stone', label: 'Litiasis renal', sub: '+800 UH', modality: 'TC', thumb: 'calc', points: 20, tip: 'Casi toda litiasis urinaria (salvo indinavir/ácido úrico puro) es hiperdensa.' },
+                        { id: 'iodine', label: 'Contraste yodado', sub: '+350 UH', modality: 'TC', thumb: 'vessel', points: 20, tip: 'El yodo eleva drásticamente la atenuación intravascular por efecto fotoeléctrico.' }
+                    ],
+                    distractors: [
+                        { id: 'lung_paren', label: 'Parénquima pulmonar', sub: '-750 UH', modality: 'TC', thumb: 'air', avoidReason: 'Hipodenso por alto contenido aéreo', tip: 'El pulmón aireado mide entre -700 y -900 UH.' },
+                        { id: 'fat_subq', label: 'Grasa subcutánea', sub: '-90 UH', modality: 'TC', thumb: 'fat', avoidReason: 'Hipodensa (-120 a -40 UH)', tip: 'La grasa siempre se sitúa bajo 0 UH en TC sin contraste.' },
+                        { id: 'trachea_air', label: 'Aire traqueal', sub: '-1000 UH', modality: 'TC', thumb: 'air', avoidReason: 'Referencia negra (-1000 UH)', tip: 'El aire puro define el extremo inferior de la escala Hounsfield (-1000 UH).' },
+                        { id: 'simple_cyst_ct', label: 'Quiste simple', sub: '+10 UH', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Densidad agua (0 a +20 UH)', tip: 'Los quistes simples son homogéneos, de pared fina y sin realce (+0 a +20 UH).' }
+                    ]
+                },
+                {
+                    id: 'csf_t2',
+                    track: 'densities',
+                    shortTitle: 'LCR y líquido en T2',
+                    title: 'Hiperintenso en RM T2 (líquido brillante)',
+                    cutRule: 'LCR en T2, edema, quiste en T2',
+                    avoidRule: 'T1, FLAIR, hueso cortical o aire',
+                    pearl: 'El agua libre tiene T2 largo y brilla (hiperintensa) en RM T2. En T1 y FLAIR el LCR se suprime y aparece oscuro.',
+                    targets: [
+                        { id: 'lcr_t2', label: 'LCR en T2', sub: 'Hiperintenso', modality: 'RM T2', thumb: 'csf_t2', points: 25, tip: 'En T2 los ventrículos y cisternas basales brillan francamente.' },
+                        { id: 'edema_t2', label: 'Edema vasogénico', sub: 'Brilla en T2', modality: 'RM T2', thumb: 'csf_t2', points: 25, tip: 'El aumento de agua intersticial produce hiperintensidad en T2/FLAIR.' },
+                        { id: 'cyst_t2', label: 'Quiste hepático', sub: 'Faro en T2', modality: 'RM T2', thumb: 'us_enhance', points: 25, tip: 'Un quiste simple mantiene señal hiperintensa homogénea hasta en T2 de TE largo.' },
+                        { id: 'disc_t2', label: 'Núcleo pulposo sano', sub: 'Hidratado T2', modality: 'RM T2', thumb: 'csf_t2', points: 25, tip: 'El disco intervertebral normal es brillante en T2; al deshidratarse se oscurece.' }
+                    ],
+                    distractors: [
+                        { id: 'lcr_t1', label: 'LCR en T1', sub: 'Hipointenso', modality: 'RM T1', thumb: 'csf_t1', avoidReason: 'Oscuro (hipointenso) en T1', tip: 'En T1 el LCR es negro, la sustancia gris es gris y la blanca es más clara.' },
+                        { id: 'lcr_flair', label: 'LCR en FLAIR', sub: 'Suprimido', modality: 'FLAIR', thumb: 'flair', avoidReason: 'Suprimido (oscuro) en FLAIR', tip: 'FLAIR anula la señal del LCR libre para resaltar lesiones periventriculares.' },
+                        { id: 'cortex_mri', label: 'Hueso cortical', sub: 'Vacío señal', modality: 'RM', thumb: 'bone', avoidReason: 'Sin protones móviles (negro)', tip: 'El hueso cortical carece de protones libres y se ve negro en T1 y T2.' },
+                        { id: 'sinus_air_mri', label: 'Aire en senos', sub: 'Negro en RM', modality: 'RM', thumb: 'air', avoidReason: 'Vacío de señal por baja densidad', tip: 'El aire no genera señal apreciable en secuencias convencionales de RM.' }
+                    ]
+                },
+                {
+                    id: 'air_ptx',
+                    track: 'urgencies',
+                    shortTitle: 'Aire ectópico / Urg.',
+                    title: 'Aire ectópico patológico (Urgencias)',
+                    cutRule: 'Neumotórax, enfisema subcut., aire libre',
+                    avoidRule: 'Derrame, consolidación, edema',
+                    pearl: 'En el neumotórax se distingue la línea pleural visceral fina con ausencia de trama vascular hacia la periferia.',
+                    targets: [
+                        { id: 'ptx', label: 'Neumotórax', sub: 'Línea pleural', modality: 'RX', thumb: 'air', points: 25, tip: 'Si es a tensión, desplaza el mediastino contralateral y requiere descompresión inmediata.' },
+                        { id: 'subq_emp', label: 'Enfisema subcutáneo', sub: 'Aire en pared', modality: 'TC', thumb: 'air', points: 25, tip: 'Bandas negras estriadas en planos musculares/subcutáneos torácicos.' },
+                        { id: 'pneumoperi', label: 'Neumoperitoneo', sub: 'Bajo diafragma', modality: 'RX', thumb: 'crescent', points: 25, tip: 'Gas semilunar subdiafragmático en RX de tórax en bipedestación = perforación hueca.' },
+                        { id: 'pneumomediast', label: 'Neumomediastino', sub: 'Diafrag. continuo', modality: 'RX', thumb: 'air', points: 25, tip: 'El aire diseca pericardio y grandes vasos (signo del diafragma continuo).' }
+                    ],
+                    distractors: [
+                        { id: 'pleural_eff', label: 'Derrame pleural', sub: 'Menisco Damoiseau', modality: 'RX', thumb: 'levels', avoidReason: 'Ocupación líquida, no aire', tip: 'El derrame borra el seno costofrénico con curva cóncava ascendente.' },
+                        { id: 'atelect_lam', label: 'Atelectasia laminar', sub: 'Banda opaca', modality: 'RX', thumb: 'silhouette', avoidReason: 'Colapso lineal parenquimatoso', tip: 'Bandita radiopaca horizontal por subventilación basal; no es urgencia aérea.' },
+                        { id: 'consol_lob', label: 'Consolidación lobar', sub: 'Opacidad densa', modality: 'RX', thumb: 'bronchogram', avoidReason: 'Exudado alveolar, no neumotórax', tip: 'Llena alvéolos con pus o líquido conservando bronquios permeables.' },
+                        { id: 'kerley_b', label: 'Líneas B de Kerley', sub: 'Septos gruesos', modality: 'RX', thumb: 'silhouette', avoidReason: 'Edema intersticial septal', tip: 'Líneas horizontales cortas subpleurales por ingurgitación linfática/intersticial.' }
+                    ]
+                },
+                {
+                    id: 'aorta_vessels',
+                    track: 'densities',
+                    shortTitle: 'Grandes vasos',
+                    title: 'Grandes vasos arteriales en AngioTC',
+                    cutRule: 'Aorta, arco, tronco pulmonar, carótida',
+                    avoidRule: 'Tráquea, esófago, nervios, ducto',
+                    pearl: 'En fase arterial de AngioTC, la aorta y sus ramas muestran realce brillante (> 250 UH) y luz circular bien definida.',
+                    targets: [
+                        { id: 'aorta_asc', label: 'Aorta ascendente', sub: 'Realce >250 UH', modality: 'ANGIO', thumb: 'vessel', points: 20, tip: 'Se sitúa anteromedial derecha respecto al tronco pulmonar; descartar disección Stanford A.' },
+                        { id: 'aortic_arch', label: 'Arco aórtico', sub: 'Cayado T4', modality: 'ANGIO', thumb: 'vessel', points: 20, tip: 'Origina tronco braquiocefálico, carótida común izquierda y subclavia izquierda.' },
+                        { id: 'pulm_trunk', label: 'Tronco pulmonar', sub: 'Bifurca arterias', modality: 'ANGIO', thumb: 'vessel', points: 20, tip: 'En TEP buscamos defectos de repleción hipodensos en esta rama y lobares.' },
+                        { id: 'ica', label: 'Carótida interna', sub: 'Eje cervical', modality: 'ANGIO', thumb: 'vessel', points: 20, tip: 'Sin ramas extracraneales; clave en protocolo de código ACV.' }
+                    ],
+                    distractors: [
+                        { id: 'trachea_lum', label: 'Tráquea', sub: 'Luz aérea', modality: 'TC', thumb: 'airway', avoidReason: 'Vía aérea, no vaso sanguíneo', tip: 'Luz redonda/en herradura siempre hipodensa (-1000 UH) con anillos cartilaginosos.' },
+                        { id: 'esophagus', label: 'Esófago colapsado', sub: 'Posterior tráquea', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Tubo digestivo sin realce arterial', tip: 'Suele contener pequeñas burbujas aéreas posteriores a la membrana traqueal.' },
+                        { id: 'phrenic_n', label: 'Nervio frénico', sub: 'Pericardio lat.', modality: 'TC', thumb: 'flair', avoidReason: 'Estructura nerviosa, no vaso', tip: 'No se opacifica con contraste y no suele visualizarse sin resolución especial.' },
+                        { id: 'thoracic_duct', label: 'Conducto torácico', sub: 'Vía linfática', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Vasos linfáticos no arteriales', tip: 'Conduce linfa hacia el ángulo yugulosubclavio izquierdo.' }
+                    ]
+                },
+                {
+                    id: 'silhouette_sign',
+                    track: 'signs',
+                    shortTitle: 'Signo silueta',
+                    title: 'Signo de la silueta (RX Tórax)',
+                    cutRule: 'Estructuras anteriores/adyacentes que borran borde',
+                    avoidRule: 'Lesión posterior o borde nítido',
+                    pearl: 'El signo de la silueta (Felson) ocurre cuando dos opacidades de igual densidad se tocan y borran el margen que las separaba.',
+                    targets: [
+                        { id: 'rml_sil', label: 'Lóbulo medio (LMD)', sub: 'Borra borde der.', modality: 'RX', thumb: 'silhouette', points: 25, tip: 'Una consolidación del LMD es anterior y borra la aurícula derecha.' },
+                        { id: 'lingula_sil', label: 'Língula', sub: 'Borra borde izq.', modality: 'RX', thumb: 'silhouette', points: 25, tip: 'La língula está en contacto con el ventrículo izquierdo y borra su contorno.' },
+                        { id: 'll_diaph', label: 'Lóbulo inferior', sub: 'Borra diafragma', modality: 'RX', thumb: 'silhouette', points: 25, tip: 'Las lesiones basales inferiores borran el contorno del hemidiafragma ipsilateral.' },
+                        { id: 'lul_arch', label: 'Lóbulo sup. izq.', sub: 'Borra cayado', modality: 'RX', thumb: 'silhouette', points: 25, tip: 'Borra el botón aórtico cuando la opacidad contacta su pared lateral.' }
+                    ],
+                    distractors: [
+                        { id: 'retrocardiac_sharp', label: 'Nódulo retrocardíaco', sub: 'Borde nítido', modality: 'RX', thumb: 'calc', avoidReason: 'Sin contacto: mantiene borde', tip: 'Si ves la silueta cardíaca nítida a través del nódulo, este es posterior (LII).' },
+                        { id: 'cerv_rib', label: 'Costilla cervical', sub: 'Variante ósea', modality: 'RX', thumb: 'bone', avoidReason: 'Hallazgo óseo normal/variante', tip: 'No oblitera interfases mediastínicas ni diafragmáticas.' },
+                        { id: 'clavicle_ok', label: 'Clavícula normal', sub: 'Simetría AP', modality: 'RX', thumb: 'bone', avoidReason: 'Referencia de rotación RX', tip: 'Las cabezas claviculares equidistantes a las espinosas confirman buena técnica.' },
+                        { id: 'spine_sharp', label: 'Borde vertebral neto', sub: 'Sin borramiento', modality: 'RX', thumb: 'bone', avoidReason: 'Borde conservado = no silueta', tip: 'La pérdida de nitidez vertebral sugeriría masa posterior o colapso LII.' }
+                    ]
+                },
+                {
+                    id: 'air_bronchogram',
+                    track: 'signs',
+                    shortTitle: 'Broncograma aéreo',
+                    title: 'Causas de broncograma aéreo',
+                    cutRule: 'Ocupación alveolar con bronquio permeable',
+                    avoidRule: 'Espacio pleural o vía obstruida',
+                    pearl: 'El broncograma aéreo confirma localización parenquimatosa alveolar: líquido, pus, sangre o tumor rodean bronquios con aire.',
+                    targets: [
+                        { id: 'pna_lobar', label: 'Neumonía lobar', sub: 'Exudado alveolar', modality: 'TC', thumb: 'bronchogram', points: 25, tip: 'El exudado purulento llena los alvéolos respetando la luz bronquial aérea.' },
+                        { id: 'pulm_edema', label: 'Edema alveolar', sub: 'Trasudado', modality: 'TC', thumb: 'bronchogram', points: 25, tip: 'Clásicamente central en «alas de mariposa» con broncograma bilateral.' },
+                        { id: 'alveolar_hem', label: 'Hemorragia alveolar', sub: 'Sangre alveolar', modality: 'TC', thumb: 'bronchogram', points: 25, tip: 'Causa vidrio esmerilado y consolidación con bronquios permeables.' },
+                        { id: 'adeno_inv', label: 'Adenocarcinoma inv.', sub: 'Células en alvéolo', modality: 'TC', thumb: 'bronchogram', points: 25, tip: 'El crecimiento lepídico/invasivo puede simular neumonía persistente con broncograma.' }
+                    ],
+                    distractors: [
+                        { id: 'massive_eff', label: 'Derrame masivo', sub: 'Espacio pleural', modality: 'RX', thumb: 'levels', avoidReason: 'Lesión extrapulmonar sin broncograma', tip: 'Desplaza mediastino contralateral y no contiene bronquios aireados internos.' },
+                        { id: 'ptx_full', label: 'Neumotórax total', sub: 'Sin parénquima', modality: 'RX', thumb: 'air', avoidReason: 'Aire pleural, no alveolar', tip: 'Colapsa el pulmón hacia el hilio.' },
+                        { id: 'obstr_atel', label: 'Atelectasia obstruc.', sub: 'Bronquio tapado', modality: 'TC', thumb: 'silhouette', avoidReason: 'Sin aire distal en bronquio', tip: 'La obstrucción por tumor/moco impide la entrada de aire: no da broncograma.' },
+                        { id: 'hydatid_intact', label: 'Quiste hidatídico', sub: 'Líquido encaps.', modality: 'TC', thumb: 'us_enhance', avoidReason: 'Cavidad líquida homogénea', tip: 'Desplaza al parénquima en lugar de rodear bronquios permeables.' }
+                    ]
+                },
+                {
+                    id: 'reverse_halo',
+                    track: 'signs',
+                    shortTitle: 'Halo invertido',
+                    title: 'Signo del halo invertido (atolón)',
+                    cutRule: 'Vidrio esmerilado central + anillo consolidado',
+                    avoidRule: 'Enfisema, bulla o granuloma calc.',
+                    pearl: 'El halo invertido (anillo denso rodeando vidrio esmerilado central) sugiere neumonía organizada (COP) o mucormicosis en inmunodeprimidos.',
+                    targets: [
+                        { id: 'cop', label: 'Neumonía organizada', sub: 'Clásica COP', modality: 'TC', thumb: 'halo_inv', points: 30, tip: 'Causa clásica en pacientes inmunocompetentes (también asociada a fármacos/COVID).' },
+                        { id: 'mucor', label: 'Mucormicosis', sub: 'Inmunodeprimido', modality: 'TC', thumb: 'halo_inv', points: 30, tip: 'En neutropénicos febriles, sospecha angiopatía fúngica (mucor > aspergillus).' },
+                        { id: 'pulm_infarct', label: 'Infarto pulmonar', sub: 'Reticulación int.', modality: 'TC', thumb: 'halo_inv', points: 30, tip: 'Infarto periférico tras TEP con áreas centrales de vidrio esmerilado/necrosis.' },
+                        { id: 'sarcoid_atoll', label: 'Sarcoidosis (atolón)', sub: 'Granulomas anillo', modality: 'TC', thumb: 'halo_inv', points: 30, tip: 'Los nódulos granulomatosos periféricos pueden dibujar un halo invertido.' }
+                    ],
+                    distractors: [
+                        { id: 'centrilob_emp', label: 'Enfisema centrilob.', sub: 'Destrucción pared', modality: 'TC', thumb: 'air', avoidReason: 'Áreas lúcidas sin anillo consolid.', tip: 'Microespacios negros sin pared visible en lóbulos superiores.' },
+                        { id: 'bronchiect_c', label: 'Bronquiectasia quíst.', sub: 'Pared fina', modality: 'TC', thumb: 'airway', avoidReason: 'Dilatación bronquial, no atolón', tip: 'Relación bronco-arterial > 1.0 y signo del anillo de sello.' },
+                        { id: 'granuloma_calc', label: 'Granuloma calcific.', sub: 'Nódulo benigno', modality: 'TC', thumb: 'calc', avoidReason: 'Calcificación central sólida', tip: 'Sólido y muy hiperdenso; sugiere secuela benigna.' },
+                        { id: 'bulla_sub', label: 'Bulla subpleural', sub: 'Espacio aéreo >1cm', modality: 'TC', thumb: 'air', avoidReason: 'Pared imperceptible (<1 mm)', tip: 'Sin centro en vidrio esmerilado ni anillo de consolidación.' }
+                    ]
+                },
+                {
+                    id: 'air_crescent',
+                    track: 'signs',
+                    shortTitle: 'Semiluna aérea',
+                    title: 'Signo de la semiluna aérea (TC)',
+                    cutRule: 'Aire en media luna dentro de cavidad',
+                    avoidRule: 'Cisuritis, hamartoma o granuloma',
+                    pearl: 'La semiluna aérea muestra una banda de aire periférico sobre una masa móvil o secuestro necrótico intracavitario.',
+                    targets: [
+                        { id: 'aspergilloma', label: 'Aspergiloma', sub: 'Bola fúngica móvil', modality: 'TC', thumb: 'crescent', points: 30, tip: 'Al cambiar a decúbito prono, la bola fúngica (micetoma) se desplaza (signo de Monod).' },
+                        { id: 'ipa_recov', label: 'Aspergilosis (recup.)', sub: 'Secuestro aéreo', modality: 'TC', thumb: 'crescent', points: 30, tip: 'En invasiva indica recuperación de neutrófilos y retracción del parénquima necrótico.' },
+                        { id: 'hydatid_rupt', label: 'Hidatídico roto', sub: 'Signo camalote', modality: 'TC', thumb: 'crescent', points: 30, tip: 'Entrada de aire entre periquiste y endoquiste antes de desprender membranas.' },
+                        { id: 'intracav_clot', label: 'Coágulo intracavit.', sub: 'Masa móvil', modality: 'TC', thumb: 'crescent', points: 30, tip: 'Puede simular aspergiloma tras hemoptisis en cavidad tuberculosa.' }
+                    ],
+                    distractors: [
+                        { id: 'fissure_eff', label: 'Derrame cisural', sub: 'Tumor fantasma', modality: 'RX', thumb: 'levels', avoidReason: 'Líquido fusiforme en cisura', tip: 'Desaparece al tratar la insuficiencia cardíaca.' },
+                        { id: 'pneumatocele', label: 'Pneumatocele simple', sub: 'Sin masa interna', modality: 'TC', thumb: 'air', avoidReason: 'Cavidad vacía de pared fina', tip: 'Carece de bola sólida intracavitaria que dibuje la semiluna.' },
+                        { id: 'hamartoma_fat', label: 'Hamartoma', sub: 'Grasa + palomitas', modality: 'TC', thumb: 'fat', avoidReason: 'Nódulo benigno con grasa/calcio', tip: 'Calcificación en palomitas de maíz y grasa focal, sin aire.' },
+                        { id: 'calc_gran2', label: 'Granuloma sólido', sub: 'Calcificación dif.', modality: 'TC', thumb: 'calc', avoidReason: 'Sólido calcificado sin cavidad', tip: 'Patrón benigno estable en el tiempo.' }
+                    ]
+                },
+                {
+                    id: 'fat_density',
+                    track: 'densities',
+                    shortTitle: 'Densidad grasa TC',
+                    title: 'Lesiones con grasa macroscópica (-120 a -40 UH)',
+                    cutRule: 'Lipoma, angiomiolipoma, mielolipoma, hamartoma',
+                    avoidRule: 'Quiste, sangre aguda, hueso o metal',
+                    pearl: 'Detectar grasa macroscópica (-40 a -120 UH) en masas renales, suprarrenales o pulmonares suele orientar firmemente a benignidad.',
+                    targets: [
+                        { id: 'lipoma', label: 'Lipoma subcutáneo', sub: '-90 UH homog.', modality: 'TC', thumb: 'fat', points: 20, tip: 'Masa encapsulada de densidad idéntica a la grasa subcutánea sin realce.' },
+                        { id: 'aml', label: 'Angiomiolipoma', sub: 'Grasa renal', modality: 'TC', thumb: 'fat', points: 20, tip: 'Grasa macroscópica en masa renal; recordar riesgo de sangrado si > 4 cm.' },
+                        { id: 'myelolipoma', label: 'Mielolipoma', sub: 'Grasa suprarrenal', modality: 'TC', thumb: 'fat', points: 20, tip: 'Tumor suprarrenal benigno rico en tejido adiposo y mieloide.' },
+                        { id: 'hamartoma_p', label: 'Hamartoma pulmonar', sub: 'Foco graso', modality: 'TC', thumb: 'fat', points: 20, tip: 'Combinación de grasa (-40/-120 UH) y calcificación condroide benigna.' }
+                    ],
+                    distractors: [
+                        { id: 'cyst_10', label: 'Quiste renal simple', sub: '+10 UH', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Densidad agua, no grasa', tip: 'Entre 0 y +20 UH; la grasa es claramente negativa.' },
+                        { id: 'heme_65', label: 'Hematoma agudo', sub: '+65 UH', modality: 'TC', thumb: 'hemorrhage_epi', avoidReason: 'Hiperdenso (+50 a +80 UH)', tip: 'La globina de la sangre coagulada eleva la atenuación.' },
+                        { id: 'trab_bone', label: 'Hueso esponjoso', sub: '+300 UH', modality: 'TC', thumb: 'bone', avoidReason: 'Altamente hiperdenso', tip: 'Muy por encima del rango negativo adiposo.' },
+                        { id: 'surg_clip', label: 'Clip metálico', sub: '+3000 UH', modality: 'TC', thumb: 'calc', avoidReason: 'Artefacto destello metálico', tip: 'Genera endurecimiento del haz y estrías hipodensas/hiperdensas.' }
+                    ]
+                },
+                {
+                    id: 'acute_bleed',
+                    track: 'urgencies',
+                    shortTitle: 'Hemorragia NeuroTC',
+                    title: 'Sangre aguda hiperdensa (NeuroTC)',
+                    cutRule: 'Epidural, subdural, HSA, contusión aguda',
+                    avoidRule: 'Infarto crónico, LCR, quiste, edema',
+                    pearl: 'Sangre aguda = +50 a +80 UH. Epidural: lente biconvexa que no cruza suturas. Subdural: semiluna que cruza suturas pero no hoz.',
+                    targets: [
+                        { id: 'epidural', label: 'Hematoma epidural', sub: 'Biconvexo/lente', modality: 'TC', thumb: 'hemorrhage_epi', points: 30, tip: 'Frecuente lesión de arteria meníngea media; limitado por suturas craneales.' },
+                        { id: 'subdural', label: 'Hematoma subdural', sub: 'Semiluna cóncava', modality: 'TC', thumb: 'hemorrhage_sub', points: 30, tip: 'Rotura de venas puente; cruza suturas pero respeta la hoz/tentorio.' },
+                        { id: 'sah', label: 'Hemorragia subarac.', sub: 'Cisternas blancas', modality: 'TC', thumb: 'hemorrhage_sah', points: 30, tip: 'Ocupa surcos y estrella pentágonal basal; urgencia para AngioTC.' },
+                        { id: 'contusion_h', label: 'Contusión hemorr.', sub: 'Foco frontal/temp.', modality: 'TC', thumb: 'hemorrhage_epi', points: 30, tip: 'Hiperdensidad cortical por golpe-contragolpe con edema perilesional.' }
+                    ],
+                    distractors: [
+                        { id: 'old_stroke', label: 'Infarto crónico', sub: 'Hipodenso (0 UH)', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Encefalomalacia oscura', tip: 'Lesión antigua con pérdida de volumen y tracción ventricular ipsilateral.' },
+                        { id: 'lcr_vent', label: 'LCR ventricular', sub: '+8 UH', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Líquido fisiológico hipodenso', tip: 'Referencia normal oscura dentro de los ventrículos en TC.' },
+                        { id: 'arach_cyst', label: 'Quiste aracnoideo', sub: 'Igual a LCR', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Colección benigna hipodensa', tip: 'De bordes lisos y sin efecto agudo ni hiperdensidad.' },
+                        { id: 'early_edema', label: 'Edema citotóxico', sub: 'Borra surcos/gris', modality: 'TC', thumb: 'flair', avoidReason: 'Hipodensidad isquémica temprana', tip: 'Pérdida de diferenciación córtico-subcortical (no es sangre aguda).' }
+                    ]
+                },
+                {
+                    id: 'acute_abdomen',
+                    track: 'urgencies',
+                    shortTitle: 'Abdomen agudo',
+                    title: 'Signos críticos de abdomen agudo',
+                    cutRule: 'Rigler, niveles hidroaéreos, grano de café, gas portal',
+                    avoidRule: 'Fecaloma, gas gástrico normal, flebólito',
+                    pearl: 'El signo de Rigler (doble pared visible) confirma neumoperitoneo libre en decúbito supino; el grano de café sugiere vólvulo sigmoide.',
+                    targets: [
+                        { id: 'rigler', label: 'Signo de Rigler', sub: 'Doble pared gas', modality: 'RX', thumb: 'rigler', points: 30, tip: 'Gas intraluminal y extraluminal delinean ambas caras de la pared intestinal.' },
+                        { id: 'fluid_levels', label: 'Niveles hidroaéreos', sub: 'Obstrucción ID', modality: 'RX', thumb: 'levels', points: 30, tip: 'Niveles escalonados >2.5 cm en asas dilatadas orientan a obstrucción mecánica.' },
+                        { id: 'coffee_bean', label: 'Grano de café', sub: 'Vólvulo sigmoide', modality: 'RX', thumb: 'coffee', points: 30, tip: 'Asa sigmoidea distendida en U invertida que apunta hacia cuadrante superior derecho.' },
+                        { id: 'portal_gas', label: 'Gas venoso portal', sub: 'Periférico hígado', modality: 'TC', thumb: 'bronchogram', points: 30, tip: 'Alcanza <2 cm de la cápsula hepática (diferenciar de aerobilia central); alarma isquemia.' }
+                    ],
+                    distractors: [
+                        { id: 'fecaloma', label: 'Fecaloma rectal', sub: 'Miga de pan', modality: 'RX', thumb: 'fat', avoidReason: 'Impactación benigna en recto', tip: 'Patrón moteado habitual sin perforación ni isquemia aguda.' },
+                        { id: 'liver_shadow', label: 'Sombra hepática', sub: 'Anatomía normal', modality: 'RX', thumb: 'silhouette', avoidReason: 'Órgano sólido normal', tip: 'Densidad homogénea normal en hipocondrio derecho.' },
+                        { id: 'gastric_bubble', label: 'Cámara gástrica', sub: 'Gas fisiológico', modality: 'RX', thumb: 'air', avoidReason: 'Gas luminal esperado', tip: 'Burbuja normal bajo el hemidiafragma izquierdo (no es aire libre).' },
+                        { id: 'phlebolith', label: 'Flebólito pélvico', sub: 'Calc. venosa benigna', modality: 'RX', thumb: 'calc', avoidReason: 'Calcificación incidental', tip: 'Centro radiolúcido redondeado; no confundir con litiasis ureteral.' }
+                    ]
+                },
+                {
+                    id: 'us_artifacts',
+                    track: 'signs',
+                    shortTitle: 'Sombra vs refuerzo ECO',
+                    title: 'Artefactos de sombra acústica (Ecografía)',
+                    cutRule: 'Litiasis, calcio grueso y gas (sombra post.)',
+                    avoidRule: 'Quiste, vejiga, vesícula o ascitis (refuerzo)',
+                    pearl: 'Los cálculos y calcificaciones atenúan/reflejan casi todo el ultrasonido dejando sombra negra posterior; los líquidos dan refuerzo brillante.',
+                    targets: [
+                        { id: 'gb_stone_us', label: 'Cálculo biliar', sub: 'Sombra limpia', modality: 'ECO', thumb: 'us_shadow', points: 25, tip: 'Foco hiperecogénico móvil con sombra acústica posterior nítida.' },
+                        { id: 'kidney_stone_us', label: 'Nefrolitiasis ECO', sub: 'Sombra + twinkle', modality: 'ECO', thumb: 'us_shadow', points: 25, tip: 'En Doppler color produce artefacto de centelleo («twinkle»). ' },
+                        { id: 'coarse_calc_us', label: 'Calcificación gruesa', sub: 'Bloqueo acústico', modality: 'ECO', thumb: 'us_shadow', points: 25, tip: 'Impedancia muy alta: casi 0% de transmisión ultrasónica distal.' },
+                        { id: 'bowel_gas_us', label: 'Gas intestinal', sub: 'Sombra sucia', modality: 'ECO', thumb: 'us_shadow', points: 25, tip: 'Genera reverberación y sombra «sucia»/gris heterogénea.' }
+                    ],
+                    distractors: [
+                        { id: 'cyst_us', label: 'Quiste simple ECO', sub: 'Refuerzo post.', modality: 'ECO', thumb: 'us_enhance', avoidReason: 'Produce refuerzo brillante', tip: 'Anecoico, pared imperceptible y banda blanca posterior por baja atenuación.' },
+                        { id: 'bladder_us', label: 'Vejiga llena', sub: 'Ventana acústica', modality: 'ECO', thumb: 'us_enhance', avoidReason: 'Refuerzo acústico posterior', tip: 'Excelente ventana acústica para evaluar útero o próstata.' },
+                        { id: 'gb_normal', label: 'Vesícula normal', sub: 'Bilis anecoica', modality: 'ECO', thumb: 'us_enhance', avoidReason: 'Sin sombra: contenido líquido', tip: 'Pared fina (<3 mm) sin litiasis ni edema pericolecístico.' },
+                        { id: 'ascites_us', label: 'Ascitis libre', sub: 'Líquido anecoico', modality: 'ECO', thumb: 'us_enhance', avoidReason: 'Sin atenuación acústica', tip: 'Se acumula en zonas declives como el espacio de Morison.' }
+                    ]
+                },
+                {
+                    id: 'mri_safety',
+                    track: 'urgencies',
+                    shortTitle: 'Seguridad RM (Zona IV)',
+                    title: 'Seguridad RM: PERMITIDOS en Zona IV',
+                    cutRule: 'Titanio RM-condic., nylon, bioprótesis, silicona',
+                    avoidRule: 'NO cortar ferromagnéticos (BOMBA RM)',
+                    pearl: 'En Zona IV (sala del imán), nunca ingreses acero, esquirla ocular o marcapasos no condicionales: el campo magnético los convierte en proyectiles.',
+                    noRandomBomb: true,
+                    targets: [
+                        { id: 'ti_clip', label: 'Clip titanio condic.', sub: 'RM-condicional', modality: 'SEG RM', thumb: 'vessel', points: 30, tip: 'El titanio no es ferromagnético; verificar ficha técnica y Tesla permitido.' },
+                        { id: 'nylon_sut', label: 'Sutura de nylon', sub: 'No metálica', modality: 'SEG RM', thumb: 'flair', points: 30, tip: 'Polímero sin riesgo magnético ni calentamiento por radiofrecuencia.' },
+                        { id: 'bioprosth', label: 'Válvula bioprotésica', sub: 'Tejido/no ferro.', modality: 'SEG RM', thumb: 'csf_t2', points: 30, tip: 'La mayoría son RM-condicionales o seguras; confirmar siempre modelo exacto.' },
+                        { id: 'silicone_cath', label: 'Catéter de silicona', sub: 'Seguro en RM', modality: 'SEG RM', thumb: 'airway', points: 30, tip: 'Sin guía metálica interna, seguro para ingreso a sala 1.5T/3T.' }
+                    ],
+                    distractors: [
+                        { id: 'pm_non_rm', label: 'Marcapasos no-RM', sub: '¡PELIGRO!', modality: 'ZONA IV', thumb: 'mri_danger', isBomb: true, avoidReason: 'Contraindicación absoluta / fallo letal', tip: 'Puede desprogramarse, calentarse o desplazar electrodos en el imán.' },
+                        { id: 'steel_o2', label: 'Cilindro O₂ de acero', sub: 'Proyectil', modality: 'ZONA IV', thumb: 'mri_danger', isBomb: true, avoidReason: 'Efecto proyectil catastrófico', tip: 'Un tanque de acero es acelerado violentamente hacia el túnel del resonador.' },
+                        { id: 'eye_metal', label: 'Esquirla metálica ojo', sub: 'Ceguera aguda', modality: 'ZONA IV', thumb: 'mri_danger', isBomb: true, avoidReason: 'Torque ocular / lesión retiniana', tip: 'Siempre solicitar RX de órbitas si hay antecedente de soldadura o metal.' },
+                        { id: 'ferro_clip', label: 'Clip ferromagnético', sub: 'Desplazamiento', modality: 'ZONA IV', thumb: 'mri_danger', isBomb: true, avoidReason: 'Riesgo de hemorragia fatal', tip: 'Clips antiguos de aneurisma pueden rotar y desgarrar la pared arterial.' }
+                    ]
+                },
+                {
+                    id: 'airway_anatomy',
+                    track: 'signs',
+                    shortTitle: 'Vía aérea transversal',
+                    title: 'Vía aérea central (Anatomía TC)',
+                    cutRule: 'Tráquea, carina y bronquios principales',
+                    avoidRule: 'Ácigos, cava superior, esófago, ganglio',
+                    pearl: 'La carina se bifurca a nivel T4-T5. El bronquio principal derecho es más corto, ancho y vertical: sitio clásico de aspiración.',
+                    targets: [
+                        { id: 'trachea_tc', label: 'Tráquea torácica', sub: 'Lumen central', modality: 'TC', thumb: 'airway', points: 20, tip: 'Diámetro coronal habitual 18–25 mm; pared posterior membranosa.' },
+                        { id: 'carina', label: 'Carina (T4-T5)', sub: 'Bifurcación', modality: 'TC', thumb: 'airway', points: 20, tip: 'Referencia anatómica clave para medir posición de tubo endotraqueal.' },
+                        { id: 'rmb', label: 'Bronquio princ. der.', sub: 'Corto/vertical', modality: 'TC', thumb: 'airway', points: 20, tip: 'Mayor riesgo de cuerpo extraño y de intubación selectiva accidental.' },
+                        { id: 'lmb', label: 'Bronquio princ. izq.', sub: 'Más largo/horiz.', modality: 'TC', thumb: 'airway', points: 20, tip: 'Pasa por debajo del cayado aórtico en la ventana aortopulmonar.' }
+                    ],
+                    distractors: [
+                        { id: 'azygos', label: 'Vena ácigos', sub: 'Arco mediastínico', modality: 'TC', thumb: 'vessel', avoidReason: 'Estructura venosa, no vía aérea', tip: 'Desemboca en la cara posterior de la vena cava superior.' },
+                        { id: 'svc', label: 'Vena cava superior', sub: 'Lateral derecha', modality: 'TC', thumb: 'vessel', avoidReason: 'Vaso venoso mayor', tip: 'Confluyen troncos braquiocefálicos derechos e izquierdos.' },
+                        { id: 'esoph_tc', label: 'Esófago medio', sub: 'Retrotraqueal', modality: 'TC', thumb: 'csf_t1', avoidReason: 'Tubo digestivo posterior', tip: 'Colapsado o con pequeña burbuja aérea; pared < 3 mm.' },
+                        { id: 'subcarinal_ln', label: 'Ganglio subcarinal', sub: 'Estación 7 (<10mm)', modality: 'TC', thumb: 'flair', avoidReason: 'Estructura linfática mediastínica', tip: 'Se evalúa en eje corto; > 10 mm sugiere adenopatía (estación 7 IASLC).' }
+                    ]
+                }
+            ];
+
+            var TRACK_FILTERS = {
+                all: function () { return true; },
+                densities: function (m) { return m.track === 'densities'; },
+                signs: function (m) { return m.track === 'signs'; },
+                urgencies: function (m) { return m.track === 'urgencies'; }
+            };
+
+            // ==========================================
+            // ESTADO GLOBAL DEL JUEGO
+            // ==========================================
+            var stage = document.getElementById('game-stage');
+            var canvas = document.getElementById('ninja-canvas');
+            var ctx = canvas.getContext('2d');
+
+            var selectedTrack = 'all';
+            var missionQueue = MISSIONS.slice();
+            var missionIndex = 0;
+            var missionHits = 0;
+
+            var gameState = 'menu'; // menu | playing | gameover
+            var score = 0;
+            var highScore = 0;
+            try {
+                highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY) || '0', 10) || 0;
+            } catch (_err) {
+                highScore = 0;
+            }
+
+            var misses = 0;
+            var correctSlices = 0;
+            var totalAttempts = 0;
+            var missedItems = [];
+            var missedKeys = {};
+
+            var activeTargets = [];
+            var halfPieces = [];
+            var sliceParticles = [];
+            var floatingTexts = [];
+            var bladeTrail = [];
+
+            var isPointerDown = false;
+            var lastPointerX = 0;
+            var lastPointerY = 0;
+            var currentStrokeSliced = 0;
+
+            var spawnTimer = 0;
+            var missionIntroTimer = 0;
+            var lastTime = 0;
+            var rafStarted = false;
+            var canvasW = 800;
+            var canvasH = 600;
+            var baseRadius = 42;
+            var pearlTimerId = null;
+            var toastTimerId = null;
+            var comboTimerId = null;
+
+            function resizeCanvas() {
+                var rect = stage.getBoundingClientRect();
+                canvasW = Math.max(320, Math.round(rect.width || window.innerWidth));
+                canvasH = Math.max(360, Math.round(rect.height || window.innerHeight - 44));
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(canvasW * dpr);
+                canvas.height = Math.round(canvasH * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                baseRadius = canvasW < 520 ? 34 : 42;
+            }
+
+            window.addEventListener('resize', resizeCanvas);
+
+            function getCurrentMission() {
+                return missionQueue[missionIndex] || missionQueue[missionQueue.length - 1];
+            }
+
+            function recordMissedItem(mission, item, reason) {
+                var dedupeKey = mission.id + ':' + item.id + ':' + reason;
+                if (missedKeys[dedupeKey]) return;
+                missedKeys[dedupeKey] = true;
+
+                var yourAns = reason === 'bomb'
+                    ? 'Cortaste un peligro ferromagnético'
+                    : (reason === 'wrong_slice' ? 'Cortado por error (distractor)' : 'Omitido (cayó sin cortar)');
+
+                var correctAns = reason === 'missed_target'
+                    ? 'Debías cortar (' + mission.cutRule + ')'
+                    : 'Evitar — ' + (item.avoidReason || mission.avoidRule);
+
+                missedItems.push({
+                    title: mission.shortTitle + ': ' + item.label,
+                    yourAnswer: yourAns,
+                    correctAnswer: correctAns,
+                    note: item.tip || mission.pearl
                 });
             }
-        }
 
-        function shakeScreen() {
-            const b = document.getElementById('game-body');
-            b.classList.add('shake-screen');
-            setTimeout(() => b.classList.remove('shake-screen'), 300);
-        }
+            // ==========================================
+            // UI / HUD / PERLAS CLÍNICAS
+            // ==========================================
+            function updateHUD() {
+                document.getElementById('hud-score').textContent = String(score).padStart(3, '0');
+                document.getElementById('hud-high-score').textContent = String(highScore).padStart(3, '0');
+                var acc = totalAttempts > 0 ? Math.round((correctSlices / totalAttempts) * 100) : 100;
+                document.getElementById('hud-accuracy').textContent = acc + '%';
 
-        // ==========================================
-        // SPAWN Y FÍSICA PARABÓLICA
-        // ==========================================
-        let spawnTimer = 0;
+                var m = getCurrentMission();
+                if (!m) return;
+                document.getElementById('hud-mission-badge').textContent =
+                    'MISIÓN ' + (missionIndex + 1) + '/' + missionQueue.length;
+                document.getElementById('hud-mission-title').textContent = m.title;
+                document.getElementById('hud-mission-cut').textContent = 'CORTA: ' + m.cutRule;
+                document.getElementById('hud-mission-avoid').textContent = 'EVITA: ' + m.avoidRule;
 
-        function updateGame(dt) {
-            // Lanzamiento periódico de patologías
-            spawnTimer += dt;
-            const spawnInterval = Math.max(0.65, 1.4 - (score / 3500));
-            if (spawnTimer >= spawnInterval) {
-                spawnTimer = 0;
-                launchRandomWave();
-            }
-
-            // Actualizar Objetivos voladores
-            for (let i = activeTargets.length - 1; i >= 0; i--) {
-                const t = activeTargets[i];
-                t.x += t.vx;
-                t.y += t.vy;
-                t.vy += gravity;
-                t.angle += t.vRot;
-
-                // Si cae por debajo de la pantalla sin ser cortado
-                if (t.y > canvas.height + 80) {
-                    if (!t.type.isBomb && !t.sliced) {
-                        missTarget();
-                    }
-                    activeTargets.splice(i, 1);
+                var dotsEl = document.getElementById('hud-mission-dots');
+                dotsEl.innerHTML = '';
+                for (var i = 0; i < HITS_PER_MISSION; i += 1) {
+                    var dot = document.createElement('span');
+                    dot.className = i < missionHits ? 'rn-dot is-filled' : 'rn-dot';
+                    dotsEl.appendChild(dot);
                 }
             }
 
-            // Actualizar Mitades cortadas
-            for (let i = halfPieces.length - 1; i >= 0; i--) {
-                const h = halfPieces[i];
-                h.x += h.vx;
-                h.y += h.vy;
-                h.vy += gravity;
-                h.angle += h.vRot;
-                if (h.y > canvas.height + 80) halfPieces.splice(i, 1);
+            function updateLivesDisplay() {
+                for (var i = 1; i <= MAX_MISSES; i += 1) {
+                    var el = document.getElementById('life-' + i);
+                    if (!el) continue;
+                    if (i <= misses) {
+                        el.className = 'rn-life-slot is-lost';
+                        el.textContent = '✕';
+                    } else {
+                        el.className = 'rn-life-slot';
+                        el.textContent = '✓';
+                    }
+                }
             }
 
-            // Actualizar Partículas
-            for (let i = sliceParticles.length - 1; i >= 0; i--) {
-                const p = sliceParticles[i];
-                p.x += p.vx;
-                p.y += p.vy;
-                p.alpha -= dt * 2.2;
-                if (p.alpha <= 0) sliceParticles.splice(i, 1);
+            function showPearl(kind, tagText, bodyText, durationMs) {
+                var box = document.getElementById('pearl-toast');
+                var tag = document.getElementById('pearl-tag');
+                var txt = document.getElementById('pearl-text');
+                box.className = 'rn-pearl-toast' + (kind === 'ok' ? ' is-ok' : kind === 'err' ? ' is-err' : '');
+                tag.textContent = tagText;
+                txt.textContent = bodyText;
+                box.classList.remove('hidden');
+
+                if (pearlTimerId) clearTimeout(pearlTimerId);
+                pearlTimerId = setTimeout(function () {
+                    box.classList.add('hidden');
+                }, durationMs || 4200);
             }
 
-            // Actualizar Rastro de la hoja láser
-            for (let i = bladeTrail.length - 1; i >= 0; i--) {
-                bladeTrail[i].life -= dt * 4.5;
-                if (bladeTrail[i].life <= 0) bladeTrail.splice(i, 1);
+            function showMissionToast(kicker, title, desc, ms) {
+                var el = document.getElementById('mission-toast');
+                document.getElementById('mission-toast-kicker').textContent = kicker;
+                document.getElementById('mission-toast-title').textContent = title;
+                document.getElementById('mission-toast-desc').textContent = desc;
+                el.classList.remove('is-hidden');
+                if (toastTimerId) clearTimeout(toastTimerId);
+                toastTimerId = setTimeout(function () {
+                    el.classList.add('is-hidden');
+                }, ms || 2200);
             }
-        }
 
-        function launchRandomWave() {
-            const count = Math.random() < 0.35 ? 2 : 1;
-            for (let i = 0; i < count; i++) {
-                const isBomb = Math.random() < 0.22 && score > 80;
-                const type = isBomb 
-                    ? TARGET_TYPES.find(t => t.isBomb)
-                    : TARGET_TYPES.filter(t => !t.isBomb)[Math.floor(Math.random() * (TARGET_TYPES.length - 1))];
+            function shakeScreen(isError) {
+                var body = document.getElementById('game-body');
+                body.classList.remove('shake-screen');
+                void body.offsetWidth;
+                body.classList.add('shake-screen');
+                if (isError) {
+                    stage.classList.remove('flash-err');
+                    void stage.offsetWidth;
+                    stage.classList.add('flash-err');
+                }
+                setTimeout(function () {
+                    body.classList.remove('shake-screen');
+                }, 320);
+            }
 
-                const spawnX = Math.random() * (canvas.width * 0.7) + (canvas.width * 0.15);
-                const spawnY = canvas.height + 40;
+            function triggerComboBonus(count) {
+                var bonus = count * 15;
+                score += bonus;
+                playSfx('bet');
+                updateHUD();
 
-                // Velocidad parabólica hacia el centro
-                const targetPeakX = canvas.width / 2 + (Math.random() - 0.5) * 300;
-                const vx = (targetPeakX - spawnX) * 0.016;
-                const vy = -(Math.random() * 3.5 + 13.5);
+                var banner = document.getElementById('hud-combo-banner');
+                document.getElementById('hud-combo-title').textContent = '¡COMBO ×' + count + '! +' + bonus + ' PTS';
+                banner.classList.remove('hidden');
+                if (comboTimerId) clearTimeout(comboTimerId);
+                comboTimerId = setTimeout(function () {
+                    banner.classList.add('hidden');
+                }, 1300);
+            }
 
-                activeTargets.push({
-                    type,
+            window.selectTrack = function (trackKey) {
+                if (!TRACK_FILTERS[trackKey]) return;
+                selectedTrack = trackKey;
+                var btns = document.querySelectorAll('#track-selector .rn-track-btn');
+                for (var i = 0; i < btns.length; i += 1) {
+                    var active = btns[i].getAttribute('data-track') === trackKey;
+                    btns[i].classList.toggle('is-active', active);
+                }
+                playSfx('click');
+            };
+
+            // ==========================================
+            // DIBUJO DE MINI-ESQUEMAS RADIOLÓGICOS
+            // ==========================================
+            function drawRadiologyThumb(c, kind, r) {
+                c.save();
+                // Fondo tipo visor DICOM
+                c.fillStyle = '#070c17';
+                c.beginPath();
+                c.arc(0, 0, r - 3, 0, Math.PI * 2);
+                c.fill();
+                c.clip();
+
+                if (kind === 'bone') {
+                    // Anillo cortical blanco brillante con médula oscura
+                    c.strokeStyle = '#f8fafc';
+                    c.lineWidth = r * 0.28;
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.45, 0, Math.PI * 2);
+                    c.stroke();
+                    c.fillStyle = '#1e293b';
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.31, 0, Math.PI * 2);
+                    c.fill();
+                } else if (kind === 'calc') {
+                    // Focos hiperdensos + brillo puntual
+                    c.fillStyle = '#334155';
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = '#f8fafc';
+                    c.beginPath();
+                    c.arc(-r * 0.16, -r * 0.1, r * 0.2, 0, Math.PI * 2);
+                    c.arc(r * 0.2, r * 0.14, r * 0.15, 0, Math.PI * 2);
+                    c.arc(r * 0.1, -r * 0.24, r * 0.09, 0, Math.PI * 2);
+                    c.fill();
+                } else if (kind === 'fat') {
+                    // Masa hipodensa homogénea con cápsula fina
+                    c.fillStyle = '#475569';
+                    c.beginPath();
+                    c.ellipse(0, 0, r * 0.62, r * 0.48, -0.25, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = '#0f172a';
+                    c.beginPath();
+                    c.ellipse(0, 0, r * 0.54, r * 0.4, -0.25, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#64748b';
+                    c.lineWidth = 1.5;
+                    c.stroke();
+                } else if (kind === 'air') {
+                    // Cámara negra + línea pleural visceral fina
+                    c.fillStyle = '#000000';
+                    c.fillRect(-r, -r, r * 2, r * 2);
+                    c.fillStyle = '#334155';
+                    c.beginPath();
+                    c.ellipse(-r * 0.34, r * 0.08, r * 0.44, r * 0.56, 0.18, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#e2e8f0';
+                    c.lineWidth = 2;
+                    c.beginPath();
+                    c.arc(r * 0.32, 0, r * 0.55, Math.PI * 0.62, Math.PI * 1.38);
+                    c.stroke();
+                } else if (kind === 'csf_t2' || kind === 'csf_t1' || kind === 'flair') {
+                    // Corte axial cerebral con ventrículos en mariposa
+                    c.fillStyle = kind === 'csf_t2' ? '#334155' : (kind === 'flair' ? '#475569' : '#64748b');
+                    c.beginPath();
+                    c.ellipse(0, 0, r * 0.62, r * 0.72, 0, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = kind === 'flair' ? '#cbd5e1' : '#94a3b8';
+                    c.lineWidth = 1.5;
+                    c.stroke();
+                    c.fillStyle = kind === 'csf_t2' ? '#f8fafc' : '#020617';
+                    c.beginPath();
+                    c.ellipse(-r * 0.15, -r * 0.02, r * 0.13, r * 0.32, -0.25, 0, Math.PI * 2);
+                    c.ellipse(r * 0.15, -r * 0.02, r * 0.13, r * 0.32, 0.25, 0, Math.PI * 2);
+                    c.fill();
+                } else if (kind === 'vessel') {
+                    // Luz arterial con realce brillante
+                    c.fillStyle = '#1e293b';
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.75, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = '#e2e8f0';
+                    c.beginPath();
+                    c.arc(-r * 0.12, -r * 0.08, r * 0.32, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = '#94a3b8';
+                    c.beginPath();
+                    c.arc(r * 0.32, r * 0.22, r * 0.16, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#ffffff';
+                    c.lineWidth = 2;
+                    c.beginPath();
+                    c.arc(-r * 0.12, -r * 0.08, r * 0.34, 0, Math.PI * 2);
+                    c.stroke();
+                } else if (kind === 'silhouette') {
+                    // Silueta cardíaca borrada por opacidad contigua
+                    c.fillStyle = '#94a3b8';
+                    c.beginPath();
+                    c.ellipse(-r * 0.15, r * 0.05, r * 0.42, r * 0.5, -0.15, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = 'rgba(226, 232, 240, 0.85)';
+                    c.beginPath();
+                    c.arc(r * 0.22, r * 0.14, r * 0.38, 0, Math.PI * 2);
+                    c.fill();
+                } else if (kind === 'bronchogram') {
+                    // Consolidación blanca + bronquio ramificado negro
+                    c.fillStyle = '#cbd5e1';
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.58, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#020617';
+                    c.lineWidth = 3;
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.moveTo(-r * 0.05, r * 0.38);
+                    c.lineTo(0, -r * 0.05);
+                    c.lineTo(-r * 0.28, -r * 0.34);
+                    c.moveTo(0, -r * 0.05);
+                    c.lineTo(r * 0.28, -r * 0.28);
+                    c.moveTo(r * 0.12, r * 0.14);
+                    c.lineTo(r * 0.34, r * 0.08);
+                    c.stroke();
+                } else if (kind === 'halo_inv') {
+                    // Atolón: anillo blanco + vidrio esmerilado gris central
+                    c.strokeStyle = '#e2e8f0';
+                    c.lineWidth = r * 0.22;
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+                    c.stroke();
+                    c.fillStyle = 'rgba(148, 163, 184, 0.58)';
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.33, 0, Math.PI * 2);
+                    c.fill();
+                } else if (kind === 'crescent') {
+                    // Cavidad con bola gris inferior + media luna negra superior
+                    c.fillStyle = '#475569';
+                    c.beginPath();
+                    c.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+                    c.fill();
+                    c.fillStyle = '#020617';
+                    c.beginPath();
+                    c.arc(0, -r * 0.05, r * 0.42, Math.PI * 0.95, Math.PI * 2.05);
+                    c.fill();
+                    c.fillStyle = '#94a3b8';
+                    c.beginPath();
+                    c.arc(0, r * 0.14, r * 0.34, 0, Math.PI * 2);
+                    c.fill();
+                } else if (kind === 'hemorrhage_epi' || kind === 'hemorrhage_sub' || kind === 'hemorrhage_sah') {
+                    // Cráneo + sangre aguda blanca
+                    c.fillStyle = '#334155';
+                    c.beginPath();
+                    c.ellipse(0, 0, r * 0.64, r * 0.72, 0, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#cbd5e1';
+                    c.lineWidth = 2.5;
+                    c.stroke();
+                    c.fillStyle = '#ffffff';
+                    if (kind === 'hemorrhage_epi') {
+                        c.beginPath();
+                        c.ellipse(r * 0.36, 0, r * 0.2, r * 0.42, 0, 0, Math.PI * 2);
+                        c.fill();
+                    } else if (kind === 'hemorrhage_sub') {
+                        c.strokeStyle = '#ffffff';
+                        c.lineWidth = r * 0.18;
+                        c.lineCap = 'round';
+                        c.beginPath();
+                        c.arc(0, 0, r * 0.52, -Math.PI * 0.45, Math.PI * 0.42);
+                        c.stroke();
+                    } else {
+                        c.beginPath();
+                        for (var p = 0; p < 5; p += 1) {
+                            var ang = (p * Math.PI * 2) / 5 - Math.PI / 2;
+                            var px = Math.cos(ang) * r * 0.42;
+                            var py = Math.sin(ang) * r * 0.42;
+                            if (p === 0) c.moveTo(px, py);
+                            else c.lineTo(px, py);
+                            var inAng = ang + Math.PI / 5;
+                            c.lineTo(Math.cos(inAng) * r * 0.14, Math.sin(inAng) * r * 0.14);
+                        }
+                        c.closePath();
+                        c.fill();
+                    }
+                } else if (kind === 'rigler') {
+                    // Asa intestinal con doble pared brillante delineada
+                    c.fillStyle = '#0f172a';
+                    c.beginPath();
+                    c.roundRect(-r * 0.58, -r * 0.32, r * 1.16, r * 0.64, r * 0.22);
+                    c.fill();
+                    c.strokeStyle = '#f8fafc';
+                    c.lineWidth = 3;
+                    c.stroke();
+                    c.strokeStyle = '#38bdf8';
+                    c.lineWidth = 1.2;
+                    c.beginPath();
+                    c.roundRect(-r * 0.44, -r * 0.19, r * 0.88, r * 0.38, r * 0.14);
+                    c.stroke();
+                } else if (kind === 'levels') {
+                    // Niveles hidroaéreos escalonados
+                    c.strokeStyle = '#94a3b8';
+                    c.lineWidth = 2;
+                    c.beginPath();
+                    c.roundRect(-r * 0.54, -r * 0.42, r * 0.48, r * 0.72, 6);
+                    c.roundRect(r * 0.04, -r * 0.26, r * 0.5, r * 0.66, 6);
+                    c.stroke();
+                    c.fillStyle = '#cbd5e1';
+                    c.fillRect(-r * 0.52, -r * 0.05, r * 0.44, r * 0.33);
+                    c.fillRect(r * 0.06, r * 0.06, r * 0.46, r * 0.32);
+                } else if (kind === 'coffee') {
+                    // Signo del grano de café
+                    c.fillStyle = '#1e293b';
+                    c.beginPath();
+                    c.ellipse(0, 0, r * 0.54, r * 0.66, 0.38, 0, Math.PI * 2);
+                    c.fill();
+                    c.strokeStyle = '#e2e8f0';
+                    c.lineWidth = 2.5;
+                    c.stroke();
+                    c.beginPath();
+                    c.moveTo(-r * 0.22, -r * 0.56);
+                    c.lineTo(r * 0.22, r * 0.56);
+                    c.stroke();
+                } else if (kind === 'us_shadow' || kind === 'us_enhance') {
+                    // Sombra negra o refuerzo brillante bajo estructura
+                    if (kind === 'us_shadow') {
+                        c.fillStyle = '#000000';
+                        c.beginPath();
+                        c.moveTo(-r * 0.28, -r * 0.14);
+                        c.lineTo(r * 0.28, -r * 0.14);
+                        c.lineTo(r * 0.42, r * 0.75);
+                        c.lineTo(-r * 0.42, r * 0.75);
+                        c.closePath();
+                        c.fill();
+                        c.strokeStyle = '#f8fafc';
+                        c.lineWidth = 4;
+                        c.beginPath();
+                        c.arc(0, r * 0.08, r * 0.32, Math.PI * 1.15, Math.PI * 1.85);
+                        c.stroke();
+                    } else {
+                        c.fillStyle = 'rgba(248, 250, 252, 0.72)';
+                        c.beginPath();
+                        c.moveTo(-r * 0.28, r * 0.04);
+                        c.lineTo(r * 0.28, r * 0.04);
+                        c.lineTo(r * 0.42, r * 0.75);
+                        c.lineTo(-r * 0.42, r * 0.75);
+                        c.closePath();
+                        c.fill();
+                        c.fillStyle = '#020617';
+                        c.strokeStyle = '#cbd5e1';
+                        c.lineWidth = 2;
+                        c.beginPath();
+                        c.arc(0, -r * 0.12, r * 0.31, 0, Math.PI * 2);
+                        c.fill();
+                        c.stroke();
+                    }
+                } else if (kind === 'airway') {
+                    // Bifurcación carinal negra
+                    c.fillStyle = '#334155';
+                    c.fillRect(-r, -r, r * 2, r * 2);
+                    c.strokeStyle = '#020617';
+                    c.lineWidth = r * 0.26;
+                    c.lineCap = 'round';
+                    c.beginPath();
+                    c.moveTo(0, -r * 0.56);
+                    c.lineTo(0, -r * 0.02);
+                    c.lineTo(-r * 0.38, r * 0.46);
+                    c.moveTo(0, -r * 0.02);
+                    c.lineTo(r * 0.42, r * 0.46);
+                    c.stroke();
+                    c.strokeStyle = '#cbd5e1';
+                    c.lineWidth = 1.4;
+                    c.beginPath();
+                    c.moveTo(-r * 0.13, -r * 0.52);
+                    c.lineTo(-r * 0.13, -r * 0.06);
+                    c.moveTo(r * 0.13, -r * 0.52);
+                    c.lineTo(r * 0.13, -r * 0.06);
+                    c.stroke();
+                } else if (kind === 'mri_danger') {
+                    // Símbolo de imán/peligro ferromagnético
+                    c.fillStyle = '#2a0812';
+                    c.fillRect(-r, -r, r * 2, r * 2);
+                    c.strokeStyle = '#fb7185';
+                    c.lineWidth = r * 0.18;
+                    c.lineCap = 'butt';
+                    c.beginPath();
+                    c.arc(0, r * 0.02, r * 0.34, 0, Math.PI, false);
+                    c.moveTo(-r * 0.34, r * 0.02);
+                    c.lineTo(-r * 0.34, -r * 0.34);
+                    c.moveTo(r * 0.34, r * 0.02);
+                    c.lineTo(r * 0.34, -r * 0.34);
+                    c.stroke();
+                    c.fillStyle = '#f8fafc';
+                    c.fillRect(-r * 0.44, -r * 0.44, r * 0.2, r * 0.14);
+                    c.fillRect(r * 0.24, -r * 0.44, r * 0.2, r * 0.14);
+                }
+
+                c.restore();
+            }
+
+            // ==========================================
+            // CONTROLES DE SWIPE / PUNTERO
+            // ==========================================
+            function getCanvasCoords(clientX, clientY) {
+                var rect = canvas.getBoundingClientRect();
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            }
+
+            function addTrailPoint(x, y) {
+                bladeTrail.push({ x: x, y: y, life: 1.0 });
+                if (bladeTrail.length > 26) bladeTrail.shift();
+            }
+
+            function distPointToSegment(px, py, x1, y1, x2, y2) {
+                var dx = x2 - x1;
+                var dy = y2 - y1;
+                var lenSq = dx * dx + dy * dy;
+                if (lenSq < 0.001) return Math.hypot(px - x1, py - y1);
+                var t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+                return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+            }
+
+            function isUiEventTarget(target) {
+                return target && typeof target.closest === 'function' && Boolean(target.closest('button, a, .no-slice'));
+            }
+
+            function onPointerStart(clientX, clientY, targetEl) {
+                if (gameState !== 'playing' || isUiEventTarget(targetEl)) return;
+                var pt = getCanvasCoords(clientX, clientY);
+                isPointerDown = true;
+                lastPointerX = pt.x;
+                lastPointerY = pt.y;
+                currentStrokeSliced = 0;
+                addTrailPoint(pt.x, pt.y);
+                playSfx('tick');
+            }
+
+            function onPointerMove(clientX, clientY) {
+                if (!isPointerDown || gameState !== 'playing') return;
+                var pt = getCanvasCoords(clientX, clientY);
+                addTrailPoint(pt.x, pt.y);
+                checkBladeCollisions(lastPointerX, lastPointerY, pt.x, pt.y);
+                lastPointerX = pt.x;
+                lastPointerY = pt.y;
+            }
+
+            function onPointerEnd() {
+                if (isPointerDown && currentStrokeSliced >= 2) {
+                    triggerComboBonus(currentStrokeSliced);
+                }
+                isPointerDown = false;
+                currentStrokeSliced = 0;
+            }
+
+            stage.addEventListener('mousedown', function (e) {
+                if (e.button !== 0) return;
+                onPointerStart(e.clientX, e.clientY, e.target);
+            });
+            window.addEventListener('mousemove', function (e) {
+                onPointerMove(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', onPointerEnd);
+
+            stage.addEventListener('touchstart', function (e) {
+                if (e.touches.length > 0) {
+                    var t = e.touches[0];
+                    onPointerStart(t.clientX, t.clientY, e.target);
+                }
+            }, { passive: true });
+            stage.addEventListener('touchmove', function (e) {
+                if (e.touches.length > 0) {
+                    var t = e.touches[0];
+                    onPointerMove(t.clientX, t.clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', onPointerEnd);
+            window.addEventListener('touchcancel', onPointerEnd);
+
+            // ==========================================
+            // COLISIONES Y LÓGICA CLÍNICA DE CORTE
+            // ==========================================
+            function checkBladeCollisions(x1, y1, x2, y2) {
+                var sliceAngle = Math.atan2(y2 - y1, x2 - x1);
+                for (var i = activeTargets.length - 1; i >= 0; i -= 1) {
+                    var t = activeTargets[i];
+                    if (t.sliced) continue;
+                    var dist = distPointToSegment(t.x, t.y, x1, y1, x2, y2);
+                    if (dist <= t.radius + 14) {
+                        sliceTarget(t, i, sliceAngle);
+                    }
+                }
+            }
+
+            function spawnSplitHalves(t, sliceAngle) {
+                var nx = -Math.sin(sliceAngle);
+                var ny = Math.cos(sliceAngle);
+                halfPieces.push({
+                    x: t.x + nx * 6,
+                    y: t.y + ny * 6,
+                    vx: t.vx + nx * 3.2 - 1.2,
+                    vy: t.vy + ny * 2.1 - 2.4,
+                    angle: sliceAngle,
+                    vRot: -0.1,
+                    radius: t.radius,
+                    item: t.item,
+                    side: 'left',
+                    alpha: 1
+                });
+                halfPieces.push({
+                    x: t.x - nx * 6,
+                    y: t.y - ny * 6,
+                    vx: t.vx - nx * 3.2 + 1.2,
+                    vy: t.vy - ny * 2.1 - 2.4,
+                    angle: sliceAngle,
+                    vRot: 0.1,
+                    radius: t.radius,
+                    item: t.item,
+                    side: 'right',
+                    alpha: 1
+                });
+            }
+
+            function spawnParticles(x, y, color, count) {
+                for (var i = 0; i < count; i += 1) {
+                    var ang = Math.random() * Math.PI * 2;
+                    var spd = Math.random() * 5.2 + 1.8;
+                    sliceParticles.push({
+                        x: x,
+                        y: y,
+                        vx: Math.cos(ang) * spd,
+                        vy: Math.sin(ang) * spd,
+                        radius: Math.random() * 3.6 + 1.6,
+                        color: color,
+                        alpha: 1.0
+                    });
+                }
+            }
+
+            function spawnFloatingText(x, y, text, color) {
+                floatingTexts.push({
+                    x: Math.max(85, Math.min(canvasW - 85, x)),
+                    y: Math.max(100, Math.min(canvasH - 90, y)),
+                    text: text,
+                    color: color,
+                    vy: -1.6,
+                    life: 1.15
+                });
+            }
+
+            function sliceTarget(t, index, sliceAngle) {
+                t.sliced = true;
+                activeTargets.splice(index, 1);
+
+                var mission = getCurrentMission();
+                totalAttempts += 1;
+
+                // 1) Bomba ferromagnética RM
+                if (t.isBomb || t.item.isBomb) {
+                    playSfx('alarm');
+                    shakeScreen(true);
+                    spawnParticles(t.x, t.y, '#fb7185', 26);
+                    recordMissedItem(mission, t.item, 'bomb');
+                    triggerGameOver(
+                        false,
+                        '¡ALERTA FERROMAGNÉTICA EN RM!',
+                        'Cortaste «' + t.item.label + '». ' + (t.item.tip || mission.pearl)
+                    );
+                    return;
+                }
+
+                // 2) Distractor cortado por error
+                if (!t.isTarget) {
+                    misses += 1;
+                    playSfx('wrong');
+                    shakeScreen(true);
+                    spawnSplitHalves(t, sliceAngle);
+                    spawnParticles(t.x, t.y, '#fb7185', 14);
+                    spawnFloatingText(t.x, t.y - 16, '✕ DISTRACTOR', '#fda4af');
+                    recordMissedItem(mission, t.item, 'wrong_slice');
+                    showPearl('err', 'ERROR', t.item.label + ': ' + (t.item.avoidReason || mission.avoidRule) + '. ' + (t.item.tip || ''), 4800);
+                    updateHUD();
+                    updateLivesDisplay();
+                    if (misses >= MAX_MISSES) {
+                        triggerGameOver(
+                            false,
+                            'GUARDIA INTERRUMPIDA',
+                            'Acumulaste 3 errores clínicos. Revisa las perlas abajo para reforzar los signos.'
+                        );
+                    }
+                    return;
+                }
+
+                // 3) Acierto correcto
+                correctSlices += 1;
+                missionHits += 1;
+                currentStrokeSliced += 1;
+                score += (t.item.points || 20);
+                playSfx('correct');
+                spawnSplitHalves(t, sliceAngle);
+                spawnParticles(t.x, t.y, '#34d399', 16);
+                spawnFloatingText(t.x, t.y - 18, '+' + (t.item.points || 20) + ' ' + (t.item.sub || 'OK'), '#6ee7b7');
+                showPearl('ok', 'ACIERTO', t.item.label + ': ' + (t.item.tip || mission.pearl), 3600);
+
+                if (missionHits >= HITS_PER_MISSION) {
+                    advanceMission();
+                } else {
+                    updateHUD();
+                }
+            }
+
+            function advanceMission() {
+                if (missionIndex + 1 >= missionQueue.length) {
+                    score += 100;
+                    updateHUD();
+                    playSfx('win');
+                    triggerGameOver(
+                        true,
+                        '¡GUARDIA COMPLETADA!',
+                        'Dominaste las ' + missionQueue.length + ' misiones de anatomía, densidades, signos y seguridad RM.'
+                    );
+                    return;
+                }
+
+                missionIndex += 1;
+                missionHits = 0;
+                score += 30; // Bono por transición de misión
+                playSfx('bet');
+
+                // Disolver objetivos viejos sin penalizar
+                for (var i = 0; i < activeTargets.length; i += 1) {
+                    spawnParticles(activeTargets[i].x, activeTargets[i].y, '#38bdf8', 6);
+                }
+                activeTargets = [];
+                spawnTimer = 0;
+                missionIntroTimer = 1.65;
+
+                var nextM = getCurrentMission();
+                updateHUD();
+                showMissionToast(
+                    'MISIÓN ' + (missionIndex + 1) + '/' + missionQueue.length + ' · +30 BONO',
+                    nextM.title,
+                    'Corta: ' + nextM.cutRule + '  |  Evita: ' + nextM.avoidRule,
+                    2200
+                );
+                showPearl('info', 'PERLA', nextM.pearl, 5200);
+            }
+
+            // ==========================================
+            // SPAWN Y FÍSICA PARABÓLICA
+            // ==========================================
+            function pickFrom(arr) {
+                return arr[Math.floor(Math.random() * arr.length)];
+            }
+
+            function createFlyingItem(item, isTarget, isBomb, slotIndex, totalSlots) {
+                var usableW = Math.max(200, canvasW * 0.72);
+                var startX = (canvasW - usableW) / 2;
+                var segW = usableW / totalSlots;
+                var spawnX = startX + segW * slotIndex + Math.random() * segW * 0.75 + segW * 0.12;
+                var spawnY = canvasH + baseRadius + 24;
+
+                // Altura parabólica adaptada a la pantalla (deja tiempo para leer etiqueta)
+                var gravity = 0.22;
+                var targetApexY = Math.max(155, Math.min(canvasH * 0.34, 240));
+                var travelY = Math.max(220, spawnY - targetApexY);
+                var vy = -Math.sqrt(2 * gravity * travelY) * (0.94 + Math.random() * 0.12);
+                var peakX = canvasW * 0.5 + (Math.random() - 0.5) * Math.min(280, canvasW * 0.42);
+                var estFlightFrames = Math.abs((2 * vy) / gravity);
+                var vx = (peakX - spawnX) / Math.max(70, estFlightFrames);
+
+                return {
+                    item: item,
+                    isTarget: isTarget,
+                    isBomb: isBomb,
                     x: spawnX,
                     y: spawnY,
-                    vx,
-                    vy,
-                    angle: 0,
-                    vRot: (Math.random() - 0.5) * 0.1,
-                    sliced: false
-                });
+                    vx: vx,
+                    vy: vy,
+                    gravity: gravity,
+                    radius: baseRadius,
+                    tilt: (Math.random() - 0.5) * 0.14,
+                    vTilt: (Math.random() - 0.5) * 0.008,
+                    sliced: false,
+                    pulseOffset: Math.random() * Math.PI * 2
+                };
             }
-        }
 
-        function missTarget() {
-            misses++;
-            updateLivesDisplay();
-            playTone(140, 'sawtooth', 0.2, 0.2);
+            function launchWave() {
+                var m = getCurrentMission();
+                if (!m) return;
 
-            if (misses >= 3) {
-                triggerGameOver('PROCEDIMIENTO INCOMPLETO', 'Se han dejado escapar 3 patologías sin diagnóstico.');
-            }
-        }
+                var hasCorrectInAir = activeTargets.some(function (t) { return t.isTarget; });
+                var maxActive = canvasW < 560 ? 2 : 3;
+                if (activeTargets.length >= maxActive) return;
 
-        function updateLivesDisplay() {
-            for (let i = 1; i <= 3; i++) {
-                const el = document.getElementById(`life-${i}`);
-                if (i <= misses) {
-                    el.className = 'text-rose-500 scale-125 transition animate-pulse';
-                    el.innerText = '❌';
+                var waveCount = (!hasCorrectInAir && Math.random() < 0.72) ? 2 : 1;
+                if (activeTargets.length + waveCount > maxActive) waveCount = 1;
+
+                var candidates = [];
+                if (!hasCorrectInAir) {
+                    candidates.push({ item: pickFrom(m.targets), isTarget: true, isBomb: false });
+                    if (waveCount === 2) {
+                        var useBomb = !m.noRandomBomb && missionIndex >= 2 && Math.random() < 0.22;
+                        if (useBomb) {
+                            candidates.push({ item: BOMB_ITEM, isTarget: false, isBomb: true });
+                        } else {
+                            var distItem = pickFrom(m.distractors);
+                            candidates.push({ item: distItem, isTarget: false, isBomb: Boolean(distItem.isBomb) });
+                        }
+                    }
                 } else {
-                    el.className = 'text-slate-700';
-                    el.innerText = '⭕';
+                    var roll = Math.random();
+                    if (!m.noRandomBomb && missionIndex >= 2 && roll < 0.18) {
+                        candidates.push({ item: BOMB_ITEM, isTarget: false, isBomb: true });
+                    } else if (roll < 0.62) {
+                        var dItem = pickFrom(m.distractors);
+                        candidates.push({ item: dItem, isTarget: false, isBomb: Boolean(dItem.isBomb) });
+                    } else {
+                        candidates.push({ item: pickFrom(m.targets), isTarget: true, isBomb: false });
+                    }
+                }
+
+                for (var i = 0; i < candidates.length; i += 1) {
+                    var c = candidates[i];
+                    activeTargets.push(createFlyingItem(c.item, c.isTarget, c.isBomb, i, candidates.length));
                 }
             }
-        }
 
-        // ==========================================
-        // RENDERIZADO VISUAL (CANVAS 2D)
-        // ==========================================
-        function renderScene() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            function updateGame(dt) {
+                var frameScale = dt * 60;
 
-            // Fondo sutil con halo cyan médico
-            const bg = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, 80, canvas.width / 2, canvas.height / 2, canvas.width * 0.8);
-            bg.addColorStop(0, '#091024');
-            bg.addColorStop(1, '#02050e');
-            ctx.fillStyle = bg;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Dibujar Partículas de Salpicadura
-            sliceParticles.forEach(p => {
-                ctx.fillStyle = p.color;
-                ctx.globalAlpha = Math.max(0, p.alpha);
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-                ctx.fill();
-            });
-            ctx.globalAlpha = 1.0;
-
-            // Dibujar Mitades Cortadas
-            halfPieces.forEach(h => {
-                ctx.save();
-                ctx.translate(h.x, h.y);
-                ctx.rotate(h.angle);
-                ctx.font = `${h.type.radius * 1.1}px sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(h.type.icon, 0, 0);
-                ctx.restore();
-            });
-
-            // Dibujar Objetos Voladores Activos
-            activeTargets.forEach(t => {
-                ctx.save();
-                ctx.translate(t.x, t.y);
-                ctx.rotate(t.angle);
-
-                // Aura luminosa
-                ctx.shadowColor = t.type.color;
-                ctx.shadowBlur = t.type.isBomb ? 20 : 12;
-
-                ctx.font = `${t.type.radius * 1.3}px sans-serif`;
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(t.type.icon, 0, 0);
-
-                ctx.shadowBlur = 0;
-                ctx.restore();
-            });
-
-            // Dibujar Estela del Bisturí Láser
-            if (bladeTrail.length > 1) {
-                ctx.strokeStyle = '#38bdf8';
-                ctx.shadowColor = '#0284c7';
-                ctx.shadowBlur = 12;
-                ctx.lineCap = 'round';
-                ctx.lineJoin = 'round';
-
-                for (let i = 1; i < bladeTrail.length; i++) {
-                    const p1 = bladeTrail[i - 1];
-                    const p2 = bladeTrail[i];
-                    ctx.lineWidth = p2.life * 8;
-                    ctx.beginPath();
-                    ctx.moveTo(p1.x, p1.y);
-                    ctx.lineTo(p2.x, p2.y);
-                    ctx.stroke();
+                if (missionIntroTimer > 0) {
+                    missionIntroTimer -= dt;
+                } else {
+                    spawnTimer += dt;
+                    var interval = Math.max(1.15, 1.85 - missionIndex * 0.04);
+                    if (spawnTimer >= interval) {
+                        spawnTimer = 0;
+                        launchWave();
+                    }
                 }
 
-                // Centro blanco brillante
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2.5;
+                // Actualizar objetivos voladores
+                var mission = getCurrentMission();
+                for (var i = activeTargets.length - 1; i >= 0; i -= 1) {
+                    var t = activeTargets[i];
+                    t.x += t.vx * frameScale;
+                    t.y += t.vy * frameScale;
+                    t.vy += t.gravity * frameScale;
+                    t.tilt += t.vTilt * frameScale;
+
+                    if (t.vy > 0 && t.y > canvasH + t.radius + 54) {
+                        activeTargets.splice(i, 1);
+                        if (t.isTarget && !t.sliced) {
+                            misses += 1;
+                            totalAttempts += 1;
+                            playSfx('wrong');
+                            recordMissedItem(mission, t.item, 'missed_target');
+                            showPearl('err', 'OMITIDO', 'Se escapó «' + t.item.label + '» (' + mission.shortTitle + '). ' + (t.item.tip || ''), 4200);
+                            updateHUD();
+                            updateLivesDisplay();
+                            if (misses >= MAX_MISSES) {
+                                triggerGameOver(
+                                    false,
+                                    'PROCEDIMIENTO INCOMPLETO',
+                                    'Se escaparon o fallaron 3 objetivos clínicos. Revisa los hallazgos para tu próxima guardia.'
+                                );
+                                return;
+                            }
+                        }
+                    }
+                }
+
+                // Actualizar mitades cortadas
+                for (var j = halfPieces.length - 1; j >= 0; j -= 1) {
+                    var h = halfPieces[j];
+                    h.x += h.vx * frameScale;
+                    h.y += h.vy * frameScale;
+                    h.vy += 0.28 * frameScale;
+                    h.angle += h.vRot * frameScale;
+                    h.alpha -= dt * 1.1;
+                    if (h.y > canvasH + 90 || h.alpha <= 0) {
+                        halfPieces.splice(j, 1);
+                    }
+                }
+
+                // Actualizar partículas
+                for (var k = sliceParticles.length - 1; k >= 0; k -= 1) {
+                    var p = sliceParticles[k];
+                    p.x += p.vx * frameScale;
+                    p.y += p.vy * frameScale;
+                    p.vy += 0.08 * frameScale;
+                    p.alpha -= dt * 2.1;
+                    if (p.alpha <= 0) sliceParticles.splice(k, 1);
+                }
+
+                // Actualizar textos flotantes
+                for (var f = floatingTexts.length - 1; f >= 0; f -= 1) {
+                    var ft = floatingTexts[f];
+                    ft.y += ft.vy * frameScale;
+                    ft.life -= dt * 1.25;
+                    if (ft.life <= 0) floatingTexts.splice(f, 1);
+                }
+
+                // Actualizar estela del bisturí láser
+                for (var b = bladeTrail.length - 1; b >= 0; b -= 1) {
+                    bladeTrail[b].life -= dt * 4.4;
+                    if (bladeTrail[b].life <= 0) bladeTrail.splice(b, 1);
+                }
+            }
+
+            // ==========================================
+            // RENDERIZADO CANVAS 2D
+            // ==========================================
+            function drawGridBackground() {
+                var bg = ctx.createRadialGradient(canvasW * 0.5, canvasH * 0.48, 60, canvasW * 0.5, canvasH * 0.5, Math.max(canvasW, canvasH) * 0.78);
+                bg.addColorStop(0, '#09152b');
+                bg.addColorStop(1, '#020612');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, canvasW, canvasH);
+
+                // Retícula PACS sutil
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.05)';
+                ctx.lineWidth = 1;
+                var step = 48;
                 ctx.beginPath();
-                for (let i = 1; i < bladeTrail.length; i++) {
-                    if (i === 1) ctx.moveTo(bladeTrail[i - 1].x, bladeTrail[i - 1].y);
-                    else ctx.lineTo(bladeTrail[i].x, bladeTrail[i].y);
+                for (var x = step; x < canvasW; x += step) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, canvasH);
+                }
+                for (var y = step; y < canvasH; y += step) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(canvasW, y);
                 }
                 ctx.stroke();
+            }
+
+            function drawFlyingTarget(t, nowSec) {
+                var isRandomBomb = t.isBomb && !getCurrentMission().noRandomBomb;
+                ctx.save();
+                ctx.translate(t.x, t.y);
+
+                // Sombra / aura sutil: neutra para ítems clínicos (no regalar respuesta por color)
+                if (isRandomBomb) {
+                    var pulse = 0.65 + 0.35 * Math.sin(nowSec * 10 + t.pulseOffset);
+                    ctx.shadowColor = 'rgba(244, 63, 94, ' + pulse + ')';
+                    ctx.shadowBlur = 24;
+                    ctx.strokeStyle = '#fb7185';
+                    ctx.lineWidth = 3.2;
+                } else {
+                    ctx.shadowColor = 'rgba(56, 189, 248, 0.25)';
+                    ctx.shadowBlur = 12;
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 2.4;
+                }
+
+                // Marco circular del disco DICOM
+                ctx.fillStyle = isRandomBomb ? '#3b0714' : '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
                 ctx.shadowBlur = 0;
+
+                // Mini-imagen radiológica con leve inclinación orgánica
+                ctx.save();
+                ctx.rotate(t.tilt);
+                drawRadiologyThumb(ctx, t.item.thumb, t.radius);
+                ctx.restore();
+
+                // Chip superior de modalidad (derecho, siempre legible)
+                var mod = t.item.modality || 'TC';
+                ctx.font = '700 9px "JetBrains Mono", ui-monospace, monospace';
+                var modW = Math.max(36, ctx.measureText(mod).width + 12);
+                ctx.fillStyle = isRandomBomb ? '#9f1239' : '#0b2540';
+                ctx.strokeStyle = isRandomBomb ? '#fb7185' : 'rgba(56, 189, 248, 0.6)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.roundRect(-modW / 2, -t.radius - 11, modW, 16, 8);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = isRandomBomb ? '#ffe4e6' : '#7dd3fc';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(mod, 0, -t.radius - 3);
+
+                // Etiqueta inferior siempre horizontal y nítida
+                var label = t.item.label;
+                ctx.font = '700 ' + (canvasW < 520 ? '11px' : '12px') + ' Inter, system-ui, sans-serif';
+                var lblW = ctx.measureText(label).width + 16;
+                ctx.fillStyle = isRandomBomb ? 'rgba(69, 10, 26, 0.94)' : 'rgba(2, 6, 23, 0.92)';
+                ctx.strokeStyle = isRandomBomb ? 'rgba(251, 113, 133, 0.78)' : 'rgba(148, 163, 184, 0.5)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.roundRect(-lblW / 2, t.radius + 4, lblW, 21, 7);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = isRandomBomb ? '#fecdd3' : '#f8fafc';
+                ctx.fillText(label, 0, t.radius + 15);
+
+                if (isRandomBomb) {
+                    ctx.font = '800 9px "JetBrains Mono", ui-monospace, monospace';
+                    ctx.fillStyle = '#fda4af';
+                    ctx.fillText('¡NO CORTAR!', 0, t.radius + 33);
+                }
+
+                ctx.restore();
             }
-        }
 
-        // ==========================================
-        // BUCLE DE JUEGO (60 FPS)
-        // ==========================================
-        let lastTime = 0;
+            function renderScene(nowSec) {
+                drawGridBackground();
 
-        function gameLoop(timestamp) {
-            if (!lastTime) lastTime = timestamp;
-            const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
-            lastTime = timestamp;
+                // Mitades cortadas
+                for (var j = 0; j < halfPieces.length; j += 1) {
+                    var h = halfPieces[j];
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, h.alpha);
+                    ctx.translate(h.x, h.y);
+                    ctx.rotate(h.angle);
+                    ctx.beginPath();
+                    if (h.side === 'left') {
+                        ctx.rect(-h.radius - 6, -h.radius - 6, h.radius * 2 + 12, h.radius + 6);
+                    } else {
+                        ctx.rect(-h.radius - 6, 0, h.radius * 2 + 12, h.radius + 6);
+                    }
+                    ctx.clip();
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, h.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    drawRadiologyThumb(ctx, h.item.thumb, h.radius);
+                    ctx.restore();
+                }
 
-            if (gameState === 'playing') {
-                updateGame(dt);
+                // Partículas
+                for (var k = 0; k < sliceParticles.length; k += 1) {
+                    var p = sliceParticles[k];
+                    ctx.fillStyle = p.color;
+                    ctx.globalAlpha = Math.max(0, p.alpha);
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1;
+
+                // Objetivos activos
+                for (var i = 0; i < activeTargets.length; i += 1) {
+                    drawFlyingTarget(activeTargets[i], nowSec);
+                }
+
+                // Textos flotantes
+                for (var f = 0; f < floatingTexts.length; f += 1) {
+                    var ft = floatingTexts[f];
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, Math.min(1, ft.life));
+                    ctx.font = '800 13px "JetBrains Mono", ui-monospace, monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = '#020617';
+                    ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+
+                // Estela del bisturí láser
+                if (bladeTrail.length > 1) {
+                    ctx.save();
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.shadowColor = '#0284c7';
+                    ctx.shadowBlur = 14;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    for (var b = 1; b < bladeTrail.length; b += 1) {
+                        var p1 = bladeTrail[b - 1];
+                        var p2 = bladeTrail[b];
+                        ctx.lineWidth = Math.max(1, p2.life * 8);
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x, p1.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    for (var b2 = 1; b2 < bladeTrail.length; b2 += 1) {
+                        if (b2 === 1) ctx.moveTo(bladeTrail[b2 - 1].x, bladeTrail[b2 - 1].y);
+                        else ctx.lineTo(bladeTrail[b2].x, bladeTrail[b2].y);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                }
             }
 
-            renderScene();
-            requestAnimationFrame(gameLoop);
-        }
+            // ==========================================
+            // BUCLE PRINCIPAL (60 FPS)
+            // ==========================================
+            function gameLoop(timestamp) {
+                if (!lastTime) lastTime = timestamp;
+                var dt = Math.min((timestamp - lastTime) / 1000, 0.08);
+                lastTime = timestamp;
 
-        // ==========================================
-        // GESTIÓN DE PUNTUACIONES Y ESTADOS
-        // ==========================================
-        function updateHUD() {
-            document.getElementById('hud-score').innerText = String(score).padStart(3, '0');
-            document.getElementById('hud-high-score').innerText = String(highScore).padStart(3, '0');
-        }
-
-        function triggerGameOver(title, desc) {
-            gameState = 'gameover';
-            if (score > highScore) {
-                highScore = score;
-                localStorage.setItem('rad_ninja_highscore', highScore);
+                if (gameState === 'playing') {
+                    updateGame(dt);
+                }
+                renderScene(timestamp / 1000);
+                requestAnimationFrame(gameLoop);
             }
 
-            document.getElementById('gameover-title').innerText = title;
-            document.getElementById('gameover-desc').innerText = desc;
-            document.getElementById('final-score').innerText = score;
-            document.getElementById('final-best').innerText = highScore;
-            document.getElementById('gameover-modal').classList.remove('hidden');
-        }
+            // ==========================================
+            // FIN DE PARTIDA, PROGRESO Y REVISIÓN
+            // ==========================================
+            function triggerGameOver(won, title, desc) {
+                if (gameState === 'gameover') return;
+                gameState = 'gameover';
+                isPointerDown = false;
 
-        function startGame() {
-            initAudio();
-            document.getElementById('start-screen').classList.add('hidden');
-            score = 0;
-            misses = 0;
-            activeTargets = [];
-            halfPieces = [];
-            sliceParticles = [];
-            bladeTrail = [];
-            updateHUD();
-            updateLivesDisplay();
-            gameState = 'playing';
-            requestAnimationFrame(gameLoop);
-        }
+                if (!won) playSfx('lose');
 
-        function restartGame() {
-            document.getElementById('gameover-modal').classList.add('hidden');
-            startGame();
-        }
+                if (score > highScore) {
+                    highScore = score;
+                    try {
+                        localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+                    } catch (_err) {}
+                }
 
-        // Inicio
-        window.addEventListener('DOMContentLoaded', () => {
-            updateHUD();
-            updateLivesDisplay();
-        });
+                var accuracy01 = totalAttempts > 0 ? correctSlices / totalAttempts : 0;
+                var accuracyPct = Math.round(accuracy01 * 100);
+                var currentPearl = getCurrentMission().pearl;
+
+                try {
+                    window.RadPlay?.progress?.recordSession(GAME_ID, {
+                        score: score,
+                        total: totalAttempts,
+                        accuracy: accuracy01,
+                        won: Boolean(won)
+                    });
+                } catch (_err) {}
+
+                updateHUD();
+
+                var summaryPearl = desc + ' — Perla clave: ' + currentPearl + ' (Puntos: ' + score + ' · Récord: ' + highScore + ')';
+                var modalShown = false;
+
+                try {
+                    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                        var handle = window.RadPlay.shell.showReviewModal({
+                            title: title,
+                            score: correctSlices,
+                            total: totalAttempts,
+                            accuracy: accuracy01,
+                            missedItems: missedItems,
+                            pearl: summaryPearl,
+                            onReplay: function () {
+                                window.restartGame();
+                            }
+                        });
+                        modalShown = Boolean(handle);
+                    }
+                } catch (_err) {
+                    modalShown = false;
+                }
+
+                if (!modalShown) {
+                    // Fallback local si no se cargó RadPlay.shell
+                    document.getElementById('gameover-icon').textContent = won ? '🏆' : '📋';
+                    document.getElementById('gameover-title').textContent = title;
+                    document.getElementById('gameover-desc').textContent = desc;
+                    document.getElementById('final-score').textContent = String(score);
+                    document.getElementById('final-best').textContent = String(highScore);
+                    document.getElementById('final-hits').textContent = correctSlices + '/' + totalAttempts;
+                    document.getElementById('final-acc').textContent = accuracyPct + '%';
+                    document.getElementById('fallback-pearl').textContent = 'Perla clave: ' + currentPearl;
+
+                    var wrap = document.getElementById('fallback-missed-wrap');
+                    var list = document.getElementById('fallback-missed-list');
+                    list.innerHTML = '';
+                    if (missedItems.length > 0) {
+                        wrap.classList.remove('hidden');
+                        for (var i = 0; i < missedItems.length; i += 1) {
+                            var it = missedItems[i];
+                            var row = document.createElement('div');
+                            row.className = 'rn-fallback-item';
+                            row.textContent = it.title + ' — ' + it.yourAnswer + ' · ' + it.correctAnswer;
+                            list.appendChild(row);
+                        }
+                    } else {
+                        wrap.classList.add('hidden');
+                    }
+                    document.getElementById('gameover-modal').classList.remove('hidden');
+                }
+            }
+
+            window.startGame = function () {
+                var filterFn = TRACK_FILTERS[selectedTrack] || TRACK_FILTERS.all;
+                missionQueue = MISSIONS.filter(filterFn);
+                if (missionQueue.length === 0) missionQueue = MISSIONS.slice();
+
+                missionIndex = 0;
+                missionHits = 0;
+                score = 0;
+                misses = 0;
+                correctSlices = 0;
+                totalAttempts = 0;
+                missedItems = [];
+                missedKeys = {};
+
+                activeTargets = [];
+                halfPieces = [];
+                sliceParticles = [];
+                floatingTexts = [];
+                bladeTrail = [];
+                spawnTimer = 0;
+                missionIntroTimer = 1.1;
+
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('gameover-modal').classList.add('hidden');
+
+                resizeCanvas();
+                updateHUD();
+                updateLivesDisplay();
+                playSfx('click');
+
+                var first = getCurrentMission();
+                showMissionToast(
+                    'MISIÓN 1/' + missionQueue.length,
+                    first.title,
+                    'Corta: ' + first.cutRule + '  |  Evita: ' + first.avoidRule,
+                    2200
+                );
+                showPearl('info', 'PERLA', first.pearl, 5200);
+
+                gameState = 'playing';
+                if (!rafStarted) {
+                    rafStarted = true;
+                    lastTime = 0;
+                    requestAnimationFrame(gameLoop);
+                }
+            };
+
+            window.restartGame = function () {
+                document.getElementById('gameover-modal').classList.add('hidden');
+                window.startGame();
+            };
+
+            window.addEventListener('DOMContentLoaded', function () {
+                mountShell();
+                syncSoundButton();
+                resizeCanvas();
+                updateHUD();
+                updateLivesDisplay();
+                if (!rafStarted) {
+                    rafStarted = true;
+                    requestAnimationFrame(gameLoop);
+                }
+            });
+        })();
     </script>
 </body>
 </html>

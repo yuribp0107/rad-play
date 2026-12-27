@@ -3,1060 +3,2131 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Arcade Mini Games</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>Arcade de Guardia — Micro-Drills de Radiología | Rad-Play</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Crect x='13' y='6' width='6' height='20' rx='2' fill='%2338bdf8'/%3E%3Crect x='6' y='13' width='20' height='6' rx='2' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
-    /* Custom scrollbars and micro-animations */
-    .game-tab {
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    :root {
+      --background: #030712;
+      --card: #0f172a;
+      --sidebar: #091020;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #030712;
+      --secondary: #162238;
+      --secondary-foreground: #e2e8f0;
+      --accent: #0284c7;
+      --accent-foreground: #f8fafc;
     }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(14, 165, 233, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08), transparent 38%),
+        var(--background);
+      color: var(--foreground);
+      font-family: var(--rp-font-sans, Inter, system-ui, -apple-system, sans-serif);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    .arcade-wrap {
+      max-width: 680px;
+      margin: 14px auto 24px;
+      padding: 0 12px;
+    }
+
+    .arcade-card {
+      background: var(--card);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 42px rgba(2, 6, 23, 0.65);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .arcade-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(22, 34, 56, 0.92), rgba(15, 23, 42, 0.95));
+    }
+
+    .arcade-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .arcade-subtitle {
+      font-size: 11px;
+      color: var(--muted-foreground);
+      margin: 2px 0 0;
+    }
+
+    .arcade-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--foreground);
+    }
+
+    .arcade-badge {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--primary);
+    }
+
+    .arcade-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .hud-chip {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: var(--secondary);
+      border: 1px solid var(--border-strong);
+      color: var(--foreground);
+      white-space: nowrap;
+    }
+
+    .btn-ghost {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--secondary);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--primary);
+      background: #1e2f4d;
+    }
+
+    .btn-primary {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.65);
+      background: #0ea5e9;
+      color: #030712;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+
+    .btn-primary:hover { background: #38bdf8; }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-amber {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      background: #f59e0b;
+      color: #030712;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-amber:hover { background: #fbbf24; }
+
+    .btn-emerald {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.65);
+      background: #10b981;
+      color: #030712;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-emerald:hover { background: #34d399; }
+
+    .arcade-nav {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--sidebar);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .game-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted-foreground);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
     .game-tab:hover {
+      border-color: var(--primary);
+      color: var(--foreground);
       transform: translateY(-1px);
     }
-    .game-tab:active {
-      transform: translateY(1px);
+
+    .game-tab.is-active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--primary);
+      color: #e0f2fe;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
     }
-    .card-flip-inner {
-      transition: transform 0.4s;
-      transform-style: preserve-3d;
+
+    .arcade-main {
+      padding: 14px;
+      min-height: 410px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
     }
-    .card-flipped .card-flip-inner {
-      transform: rotateY(180deg);
+
+    .drill-bar {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 10px;
+      color: var(--muted-foreground);
     }
-    .backface-hidden {
-      backface-visibility: hidden;
+
+    .drill-bar strong {
+      color: var(--foreground);
+      font-family: var(--rp-font-mono, monospace);
     }
-    .rotate-y-180 {
-      transform: rotateY(180deg);
+
+    .drill-intro {
+      width: 100%;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: #cbd5e1;
+      background: rgba(22, 34, 56, 0.7);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      border-radius: 8px;
+      padding: 7px 10px;
+      margin-bottom: 10px;
     }
+
+    .pearl-toast {
+      width: 100%;
+      margin-top: 10px;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      line-height: 1.4;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(14, 165, 233, 0.09);
+      color: #e2e8f0;
+      min-height: 36px;
+    }
+
+    .pearl-toast.is-ok {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.12);
+      color: #d1fae5;
+    }
+
+    .pearl-toast.is-err {
+      border-color: rgba(251, 113, 133, 0.45);
+      background: rgba(244, 63, 94, 0.12);
+      color: #ffe4e6;
+    }
+
+    /* Snake / Vascular Catheter */
+    .canvas-stage {
+      position: relative;
+      width: 100%;
+      max-width: 392px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid var(--border-strong);
+      background: #060d1f;
+      box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+    }
+
+    #snakeCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .stage-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      background: rgba(3, 7, 18, 0.88);
+      color: var(--foreground);
+      gap: 8px;
+    }
+
+    .stage-overlay h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .stage-overlay p {
+      margin: 0;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.4;
+      max-width: 310px;
+    }
+
+    .quiz-option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: var(--secondary);
+      color: var(--foreground);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .quiz-option-btn:hover {
+      border-color: var(--primary);
+      background: #1d3050;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      gap: 5px;
+      margin-top: 10px;
+    }
+
+    .dpad-btn {
+      height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--secondary);
+      color: var(--foreground);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .dpad-btn:active {
+      background: var(--primary);
+      color: #030712;
+    }
+
+    /* Mole / Artifact Triage */
+    .mole-stage {
+      position: relative;
+      width: 100%;
+      max-width: 396px;
+    }
+
+    .mole-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: #070e1d;
+    }
+
+    .mole-hole {
+      position: relative;
+      min-height: 92px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: #0f1b31;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px;
+      text-align: center;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .mole-hole:active { transform: scale(0.96); }
+
+    .mole-hole.is-hazard {
+      border-color: rgba(251, 191, 36, 0.7);
+      background: rgba(245, 158, 11, 0.12);
+    }
+
+    .mole-hole.is-critical {
+      border-color: rgba(251, 113, 133, 0.85);
+      background: rgba(244, 63, 94, 0.16);
+    }
+
+    .mole-hole.is-normal {
+      border-color: rgba(52, 211, 153, 0.6);
+      background: rgba(16, 185, 129, 0.11);
+    }
+
+    .mole-slot-idle {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+      color: #475569;
+    }
+
+    .mole-item-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      animation: popIn 0.2s ease-out forwards;
+    }
+
+    .mole-emoji { font-size: 24px; line-height: 1; }
+
+    .mole-label {
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--foreground);
+    }
+
+    .mole-tag {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .tag-hazard { background: rgba(251, 191, 36, 0.2); color: #fde68a; }
+    .tag-critical { background: rgba(244, 63, 94, 0.25); color: #fecdd3; }
+    .tag-normal { background: rgba(16, 185, 129, 0.2); color: #a7f3d0; }
+
     @keyframes popIn {
-      0% { transform: scale(0.6); opacity: 0; }
-      70% { transform: scale(1.1); }
+      0% { transform: scale(0.7); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
-    .animate-pop {
-      animation: popIn 0.25s ease-out forwards;
-    }
+
     @keyframes floatUp {
       0% { opacity: 1; transform: translateY(0); }
       100% { opacity: 0; transform: translateY(-28px); }
     }
+
     .float-score {
-      animation: floatUp 0.6s ease-out forwards;
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 12px;
+      font-weight: 800;
+      animation: floatUp 0.65s ease-out forwards;
       pointer-events: none;
+    }
+
+    /* Reaction / Bolus Tracking */
+    .bolus-panel {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 14px;
+      border: 2px solid var(--border-strong);
+      background: #071022;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background-color 0.12s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bolus-panel.is-waiting {
+      border-color: rgba(251, 191, 36, 0.75);
+      background: rgba(120, 53, 15, 0.2);
+    }
+
+    .bolus-panel.is-ready {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.25);
+      box-shadow: 0 0 28px rgba(16, 185, 129, 0.35);
+    }
+
+    .bolus-panel.is-early {
+      border-color: #fb7185;
+      background: rgba(244, 63, 94, 0.18);
+    }
+
+    #bolusCanvas {
+      width: 100%;
+      height: 118px;
+      display: block;
+      border-radius: 8px;
+      background: #030712;
+      border: 1px solid var(--border);
+    }
+
+    /* Memory */
+    .memory-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+      max-width: 420px;
+    }
+
+    .mem-card {
+      position: relative;
+      height: 78px;
+      cursor: pointer;
+      perspective: 700px;
+    }
+
+    .card-flip-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transition: transform 0.35s;
+      transform-style: preserve-3d;
+    }
+
+    .card-flipped .card-flip-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px;
+    }
+
+    .card-back {
+      background: var(--secondary);
+      color: var(--primary);
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .card-front {
+      transform: rotateY(180deg);
+      background: rgba(14, 165, 233, 0.16);
+      border-color: var(--primary);
+      color: var(--foreground);
+      gap: 2px;
+    }
+
+    .card-front-icon { font-size: 20px; line-height: 1; }
+    .card-front-label { font-size: 9.5px; font-weight: 800; line-height: 1.1; }
+
+    /* Tic Tac Toe */
+    .ttt-board {
+      display: grid;
+      grid-template-columns: repeat(3, 86px);
+      gap: 8px;
+      padding: 10px;
+      border-radius: 14px;
+      background: #070e1d;
+      border: 1px solid var(--border-strong);
+    }
+
+    .ttt-cell {
+      height: 82px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #0f1b31;
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--foreground);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .ttt-cell:hover { border-color: var(--primary); background: #162642; }
+
+    .arcade-footer {
+      padding: 8px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--sidebar);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted-foreground);
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 520px) {
+      .arcade-nav { gap: 4px; padding: 6px; }
+      .game-tab { font-size: 10px; padding: 6px 2px; }
+      .ttt-board { grid-template-columns: repeat(3, 76px); }
+      .ttt-cell { height: 72px; }
+      .mole-hole { min-height: 84px; }
     }
   </style>
 </head>
-<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
-  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-xl overflow-hidden flex flex-col">
-    
-    <!-- Top Header -->
-    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-black text-base shadow-sm">
-          🕹️
+<body>
+  <div class="arcade-wrap">
+    <div class="arcade-card">
+      <header class="arcade-header">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <div class="arcade-logo" aria-hidden="true">🩻</div>
+          <div style="min-width:0;">
+            <h1 class="arcade-title">
+              Arcade de Guardia
+              <span class="arcade-badge">Micro-Drills</span>
+            </h1>
+            <p class="arcade-subtitle">5 ejercicios rápidos de radiología de urgencias</p>
+          </div>
         </div>
-        <div>
-          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
-            Arcade Hub
-            <span class="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-[var(--accent)] text-[var(--accent-foreground)] opacity-90">Mini Games</span>
-          </h1>
-          <p class="text-[11px] text-[var(--muted-foreground)]">5 juegos clásicos en 1</p>
+        <div class="arcade-controls-row">
+          <button id="soundToggle" class="btn-ghost" type="button" title="Activar o silenciar sonido">
+            <span id="soundIcon">🔊</span>
+          </button>
+          <div class="hud-chip" title="Puntos acumulados en Arcade de Guardia">
+            ⭐ <span id="totalPoints">0</span> pts
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div class="flex items-center gap-2">
-        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar sonido">
-          <span id="soundIcon">🔊</span>
+      <nav class="arcade-nav" aria-label="Selector de micro-drill">
+        <button class="game-tab is-active" type="button" data-game="snake">
+          <span>🩺</span>
+          <span>Catéter</span>
         </button>
-        <div class="text-[11px] font-mono px-2 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-[var(--secondary-foreground)]">
-          ⭐ <span id="totalPoints">0</span> pts
-        </div>
-      </div>
-    </header>
+        <button class="game-tab" type="button" data-game="mole">
+          <span>⚠️</span>
+          <span>Artefactos</span>
+        </button>
+        <button class="game-tab" type="button" data-game="reaction">
+          <span>📈</span>
+          <span>Bolo UH</span>
+        </button>
+        <button class="game-tab" type="button" data-game="memory">
+          <span>🧠</span>
+          <span>Signos</span>
+        </button>
+        <button class="game-tab" type="button" data-game="tictactoe">
+          <span>❌</span>
+          <span>Guardia</span>
+        </button>
+      </nav>
 
-    <!-- Game Navigation Tabs -->
-    <nav class="flex items-center justify-between gap-1 p-2 bg-[var(--sidebar)] border-b border-[var(--border)] overflow-x-auto text-xs">
-      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-transparent active-tab bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm" data-game="snake">
-        <span class="text-sm">🐍</span>
-        <span>Snake</span>
-      </button>
-      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="memory">
-        <span class="text-sm">🧠</span>
-        <span>Memoria</span>
-      </button>
-      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="reaction">
-        <span class="text-sm">⚡</span>
-        <span>Reflejos</span>
-      </button>
-      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="mole">
-        <span class="text-sm">🐹</span>
-        <span>Topos</span>
-      </button>
-      <button class="game-tab flex-1 min-w-[68px] py-1.5 px-2 rounded-lg flex flex-col items-center gap-0.5 font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]" data-game="tictactoe">
-        <span class="text-sm">❌</span>
-        <span>3 en Raya</span>
-      </button>
-    </nav>
-
-    <!-- Main Game Content Area (Fixed Height for Compact UI) -->
-    <main class="relative p-3 min-h-[360px] flex flex-col justify-center items-center">
-      
-      <!-- ==================== 1. JUEGO: SNAKE ==================== -->
-      <section id="view-snake" class="game-view w-full flex flex-col items-center">
-        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
-          <div class="font-medium text-[var(--muted-foreground)]">Puntuación: <span id="snakeScore" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
-          <div class="font-medium text-[var(--muted-foreground)]">Récord: <span id="snakeBest" class="font-bold text-[var(--primary)] font-mono">0</span></div>
-          <button id="snakeRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
-        </div>
-
-        <div class="relative rounded-xl overflow-hidden border-2 border-[var(--border)] bg-black/5 dark:bg-black/40 shadow-inner">
-          <canvas id="snakeCanvas" width="280" height="220" class="block"></canvas>
-          
-          <div id="snakeOverlay" class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white backdrop-blur-[2px] transition-opacity">
-            <span class="text-3xl mb-1">🐍</span>
-            <h3 class="font-bold text-base mb-1" id="snakeOverlayTitle">Snake Clásico</h3>
-            <p class="text-xs text-zinc-300 mb-3" id="snakeOverlaySubtitle">Usa flechas o botones táctiles</p>
-            <button id="snakeStartBtn" class="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-lg transform active:scale-95 transition">
-              ¡JUGAR AHORA!
-            </button>
-          </div>
-        </div>
-
-        <!-- D-Pad Controls for Touch/Mouse -->
-        <div class="grid grid-cols-3 gap-1 mt-2.5 w-36">
-          <div></div>
-          <button id="btnUp" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">▲</button>
-          <div></div>
-          <button id="btnLeft" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">◀</button>
-          <button id="btnDown" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">▼</button>
-          <button id="btnRight" class="p-2 rounded-lg bg-[var(--secondary)] border border-[var(--border)] active:bg-[var(--primary)] active:text-[var(--primary-foreground)] text-xs font-bold text-center">▶</button>
-        </div>
-      </section>
-
-      <!-- ==================== 2. JUEGO: MEMORIA ==================== -->
-      <section id="view-memory" class="game-view w-full hidden flex-col items-center">
-        <div class="w-full flex justify-between items-center text-xs mb-2.5 px-1">
-          <div class="text-[var(--muted-foreground)]">Movimientos: <span id="memoryMoves" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
-          <div class="text-[var(--muted-foreground)]">Parejas: <span id="memoryMatches" class="font-bold text-[var(--primary)] font-mono">0 / 6</span></div>
-          <button id="memoryRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
-        </div>
-
-        <div id="memoryGrid" class="grid grid-cols-4 gap-2 w-full max-w-[320px] aspect-[4/3] p-1">
-          <!-- 12 cards will be generated by JS -->
-        </div>
-
-        <div id="memoryWinMsg" class="hidden mt-3 text-center text-xs p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 font-medium animate-pop">
-          🎉 ¡Excelente memoria! Has encontrado todas las parejas.
-        </div>
-      </section>
-
-      <!-- ==================== 3. JUEGO: TEST DE REFLEJOS ==================== -->
-      <section id="view-reaction" class="game-view w-full hidden flex-col items-center">
-        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
-          <span class="text-[var(--muted-foreground)]">Mejor tiempo: <strong id="bestReaction" class="text-[var(--primary)] font-mono">-- ms</strong></span>
-          <span class="text-[11px] text-[var(--muted-foreground)]">Pon a prueba tu velocidad</span>
-        </div>
-
-        <div id="reactionTarget" class="w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-[var(--border)] bg-blue-500/15 hover:bg-blue-500/25">
-          <span id="reactionIcon" class="text-4xl mb-2">⚡</span>
-          <h3 id="reactionTitle" class="font-bold text-lg leading-tight mb-1 text-[var(--foreground)]">Haz clic para empezar</h3>
-          <p id="reactionSubtitle" class="text-xs text-[var(--muted-foreground)] max-w-xs">Cuando el recuadro se ponga en color VERDE, haz clic lo más rápido posible.</p>
-        </div>
-
-        <div id="reactionRank" class="mt-3 text-xs font-semibold text-[var(--muted-foreground)] h-5 text-center"></div>
-      </section>
-
-      <!-- ==================== 4. JUEGO: TOPOS (WHACK-A-MOLE) ==================== -->
-      <section id="view-mole" class="game-view w-full hidden flex-col items-center">
-        <div class="w-full flex justify-between items-center text-xs mb-2 px-1">
-          <div class="text-[var(--muted-foreground)]">Tiempo: <span id="moleTimer" class="font-bold text-[var(--foreground)] font-mono">20s</span></div>
-          <div class="text-[var(--muted-foreground)]">Puntos: <span id="moleScore" class="font-bold text-[var(--primary)] font-mono">0</span></div>
-          <div class="text-[var(--muted-foreground)]">Récord: <span id="moleBest" class="font-mono font-bold">0</span></div>
-        </div>
-
-        <div class="relative w-full max-w-[300px]">
-          <div id="moleGrid" class="grid grid-cols-3 gap-2.5 p-2 bg-[var(--sidebar)] rounded-2xl border border-[var(--border)] shadow-inner">
-            <!-- 9 holes -->
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="0">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="1">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="2">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="3">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="4">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="5">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="6">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="7">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
-            </div>
-            <div class="mole-hole relative aspect-square rounded-xl bg-[var(--card)] border border-[var(--border)] flex items-center justify-center overflow-hidden cursor-pointer active:scale-95 transition" data-index="8">
-              <span class="hole-dirt absolute bottom-1 text-xs opacity-40">🕳️</span>
-              <span class="mole-item hidden text-3xl select-none transform transition">🐹</span>
+      <main class="arcade-main">
+        <!-- 1. SERPIENTE DEL CATÉTER VASCULAR -->
+        <section id="view-snake" class="game-view" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+          <div class="drill-bar">
+            <span>Marcadores: <strong id="snakeScore">0</strong></span>
+            <span>Nivel: <strong id="snakeLevel">1</strong></span>
+            <span>Récord: <strong id="snakeBest">0</strong></span>
+            <div style="display:flex;gap:6px;">
+              <button id="snakeReviewBtn" class="btn-ghost" type="button">Revisión</button>
+              <button id="snakeRestartBtn" class="btn-ghost" type="button">Reiniciar</button>
             </div>
           </div>
 
-          <!-- Mole Start / Game Over Overlay -->
-          <div id="moleOverlay" class="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white rounded-2xl backdrop-blur-[2px]">
-            <span class="text-3xl mb-1">🎯</span>
-            <h3 id="moleOverlayTitle" class="font-bold text-base mb-1">Atrapa al Topo</h3>
-            <p id="moleOverlaySubtitle" class="text-xs text-zinc-300 mb-3">Atrapa topos (+10) y evita bombas (💣)</p>
-            <button id="moleStartBtn" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-black font-bold text-xs shadow-lg active:scale-95 transition">
-              ¡EMPEZAR RONDA!
-            </button>
+          <div class="drill-intro">
+            <strong>Serpiente del Catéter Vascular:</strong> navega el lecho arterial recogiendo marcadores de contraste (<span style="color:#38bdf8;">+1</span>) y bolos yodados dorados (<span style="color:#fbbf24;">+3</span>). Cada 4 puntos salta un <strong>reto clínico rápido</strong>.
           </div>
-        </div>
-      </section>
 
-      <!-- ==================== 5. JUEGO: 3 EN RAYA (TIC-TAC-TOE) ==================== -->
-      <section id="view-tictactoe" class="game-view w-full hidden flex-col items-center">
-        <div class="w-full flex justify-between items-center text-xs mb-2.5 px-1 max-w-[280px]">
-          <div class="text-[var(--muted-foreground)]">Tú: <strong class="text-indigo-400 font-bold">X</strong> | IA: <strong class="text-rose-400 font-bold">O</strong></div>
-          <button id="tttResetBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
-        </div>
+          <div class="canvas-stage">
+            <canvas id="snakeCanvas" width="336" height="252"></canvas>
 
-        <div id="tttBoard" class="grid grid-cols-3 gap-2 w-full max-w-[280px] aspect-square p-2 bg-[var(--sidebar)] rounded-2xl border border-[var(--border)] shadow-inner">
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="0"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="1"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="2"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="3"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="4"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="5"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="6"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="7"></button>
-          <button class="ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95" data-idx="8"></button>
-        </div>
+            <div id="snakeOverlay" class="stage-overlay">
+              <span style="font-size:30px;">🩺</span>
+              <h3 id="snakeOverlayTitle">Serpiente del Catéter Vascular</h3>
+              <p id="snakeOverlaySubtitle">Usa flechas / WASD o controles táctiles. Responde los retos vasculares al subir de nivel.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+                <button id="snakeStartBtn" class="btn-emerald" type="button">INICIAR CATÉTER</button>
+                <button id="snakeOverlayReviewBtn" class="btn-ghost hidden" type="button">VER REVISIÓN</button>
+              </div>
+            </div>
 
-        <div id="tttStatus" class="mt-3 text-xs font-semibold text-[var(--foreground)] h-5 text-center">
-          Tu turno (X)
-        </div>
-      </section>
+            <div id="snakeQuizOverlay" class="stage-overlay hidden">
+              <span class="arcade-badge" id="snakeQuizTag">Reto vascular · Nivel 2</span>
+              <h3 id="snakeQuizQuestion" style="font-size:13.5px;line-height:1.35;">Pregunta clínica</h3>
+              <div id="snakeQuizOptions" style="width:100%;max-width:340px;display:flex;flex-direction:column;gap:6px;margin-top:4px;"></div>
+            </div>
+          </div>
 
-    </main>
+          <div class="dpad" aria-label="Controles de dirección">
+            <div></div>
+            <button id="btnUp" class="dpad-btn" type="button">▲</button>
+            <div></div>
+            <button id="btnLeft" class="dpad-btn" type="button">◀</button>
+            <button id="btnDown" class="dpad-btn" type="button">▼</button>
+            <button id="btnRight" class="dpad-btn" type="button">▶</button>
+          </div>
 
-    <!-- Footer Stats Bar -->
-    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
-      <span>Antigravity Mini-Arcade</span>
-      <span class="flex items-center gap-1">Hecho con ⚡ & Generative UI</span>
-    </footer>
+          <div id="snakePearl" class="pearl-toast">
+            Perla vascular: la punción femoral común ideal se realiza bajo el ligamento inguinal, frente al tercio medio/medial de la cabeza femoral.
+          </div>
+        </section>
 
+        <!-- 2. TRIAGE DE ARTEFACTOS -->
+        <section id="view-mole" class="game-view hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+          <div class="drill-bar">
+            <span>Tiempo: <strong id="moleTimer">25s</strong></span>
+            <span>Puntos: <strong id="moleScore">0</strong></span>
+            <span>Aciertos: <strong id="moleHits">0</strong></span>
+            <span>Récord: <strong id="moleBest">0</strong></span>
+            <button id="moleReviewBtn" class="btn-ghost" type="button">Revisión</button>
+          </div>
+
+          <div class="drill-intro">
+            <strong>Triage de Artefactos:</strong> golpea solo <span style="color:#fde68a;">artefactos reales (+10)</span> y <span style="color:#fda4af;">riesgos metálicos RM (+25)</span>. <strong>No toques</strong> placas válidas ni hallazgos normales (<span style="color:#6ee7b7;">verde</span>, penaliza -15).
+          </div>
+
+          <div class="mole-stage">
+            <div id="moleGrid" class="mole-grid">
+              <div class="mole-hole" data-index="0"><span class="mole-slot-idle">PACS-1</span></div>
+              <div class="mole-hole" data-index="1"><span class="mole-slot-idle">PACS-2</span></div>
+              <div class="mole-hole" data-index="2"><span class="mole-slot-idle">PACS-3</span></div>
+              <div class="mole-hole" data-index="3"><span class="mole-slot-idle">PACS-4</span></div>
+              <div class="mole-hole" data-index="4"><span class="mole-slot-idle">PACS-5</span></div>
+              <div class="mole-hole" data-index="5"><span class="mole-slot-idle">PACS-6</span></div>
+              <div class="mole-hole" data-index="6"><span class="mole-slot-idle">PACS-7</span></div>
+              <div class="mole-hole" data-index="7"><span class="mole-slot-idle">PACS-8</span></div>
+              <div class="mole-hole" data-index="8"><span class="mole-slot-idle">PACS-9</span></div>
+            </div>
+
+            <div id="moleOverlay" class="stage-overlay" style="border-radius:14px;">
+              <span style="font-size:30px;">⚠️</span>
+              <h3 id="moleOverlayTitle">Triage de Artefactos</h3>
+              <p id="moleOverlaySubtitle">Detecta peligros ferromagnéticos y artefactos técnicos sin descartar estudios normales válidos.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+                <button id="moleStartBtn" class="btn-amber" type="button">INICIAR TRIAGE</button>
+                <button id="moleOverlayReviewBtn" class="btn-ghost hidden" type="button">VER REVISIÓN</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="molePearl" class="pearl-toast">
+            Seguridad RM: el efecto proyectil puede atraer cilindros de oxígeno y tijeras hacia el imán incluso sin secuencia activa.
+          </div>
+        </section>
+
+        <!-- 3. PULSO DOPPLER / BOLO DE CONTRASTE -->
+        <section id="view-reaction" class="game-view hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+          <div class="drill-bar">
+            <span>Protocolo: <strong id="bolusProtocolName">Angio-TC TEP</strong></span>
+            <span>Umbral: <strong id="bolusThresholdLabel">≥180 UH</strong></span>
+            <span>Mejor: <strong id="bestReaction">-- ms</strong></span>
+            <button id="bolusReviewBtn" class="btn-ghost" type="button">Revisión</button>
+          </div>
+
+          <div class="drill-intro">
+            <strong>Pulso Doppler / Bolo de Contraste:</strong> observa la curva de atenuación (UH) en tiempo real. Pulsa clic o <strong>Espacio</strong> justo cuando la curva alcance el <span style="color:#34d399;">umbral óptimo</span> de la fase solicitada (serie de 3 disparos).
+          </div>
+
+          <div id="reactionTarget" class="bolus-panel" role="button" tabindex="0" aria-label="Disparador de bolo de contraste">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span class="arcade-badge" id="bolusSeriesLabel">Disparo 1 / 3</span>
+              <span style="font-family:var(--rp-font-mono,monospace);font-size:12px;font-weight:800;color:#38bdf8;" id="bolusLiveHU">0 UH</span>
+            </div>
+            <canvas id="bolusCanvas" width="400" height="118"></canvas>
+            <div style="text-align:center;padding:4px 0;">
+              <div id="reactionIcon" style="font-size:26px;line-height:1.1;">📈</div>
+              <h3 id="reactionTitle" style="margin:4px 0 2px;font-size:16px;font-weight:800;">Haz clic para iniciar bolus tracking</h3>
+              <p id="reactionSubtitle" style="margin:0;font-size:11.5px;color:#cbd5e1;">Dispara cuando el marcador cambie a VERDE y supere el umbral de UH.</p>
+            </div>
+          </div>
+
+          <div id="reactionRank" style="margin-top:8px;font-size:12px;font-weight:700;color:#94a3b8;min-height:18px;text-align:center;"></div>
+          <div id="bolusPearl" class="pearl-toast">
+            En Angio-TC de TEP el ROI se ubica en el tronco de la arteria pulmonar para evitar exceso de contraste en vena cava superior y endurecimiento del haz.
+          </div>
+        </section>
+
+        <!-- 4. MEMORIA DE SIGNOS -->
+        <section id="view-memory" class="game-view hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+          <div class="drill-bar">
+            <span>Movimientos: <strong id="memoryMoves">0</strong></span>
+            <span>Parejas: <strong id="memoryMatches">0 / 6</strong></span>
+            <button id="memoryRestartBtn" class="btn-ghost" type="button">Reiniciar</button>
+          </div>
+          <div class="drill-intro">
+            <strong>Memoria de Signos y Modalidades:</strong> empareja cada concepto esencial de guardia para desbloquear su perla diagnóstica.
+          </div>
+          <div id="memoryGrid" class="memory-grid"></div>
+          <div id="memoryWinMsg" class="pearl-toast is-ok hidden">
+            🎉 Turno limpio: dominaste las 6 parejas esenciales de radiología básica.
+          </div>
+          <div id="memoryPearl" class="pearl-toast">
+            Empareja dos tarjetas para consultar la perla clínica asociada.
+          </div>
+        </section>
+
+        <!-- 5. GUARDIA 3 EN RAYA -->
+        <section id="view-tictactoe" class="game-view hidden" style="width:100%;display:flex;flex-direction:column;align-items:center;">
+          <div class="drill-bar" style="max-width:300px;">
+            <span>Residente: <strong style="color:#38bdf8;">X</strong></span>
+            <span>Artefacto IA: <strong style="color:#fb7185;">O</strong></span>
+            <button id="tttResetBtn" class="btn-ghost" type="button">Reiniciar</button>
+          </div>
+          <div class="drill-intro" style="max-width:340px;">
+            <strong>Protocolo 3 en Raya:</strong> pausa táctica rápida entre estudios. Bloquea al Artefacto IA antes de que cierre la línea.
+          </div>
+          <div id="tttBoard" class="ttt-board">
+            <button class="ttt-cell" type="button" data-idx="0"></button>
+            <button class="ttt-cell" type="button" data-idx="1"></button>
+            <button class="ttt-cell" type="button" data-idx="2"></button>
+            <button class="ttt-cell" type="button" data-idx="3"></button>
+            <button class="ttt-cell" type="button" data-idx="4"></button>
+            <button class="ttt-cell" type="button" data-idx="5"></button>
+            <button class="ttt-cell" type="button" data-idx="6"></button>
+            <button class="ttt-cell" type="button" data-idx="7"></button>
+            <button class="ttt-cell" type="button" data-idx="8"></button>
+          </div>
+          <div id="tttStatus" style="margin-top:10px;font-size:12.5px;font-weight:700;color:#e2e8f0;min-height:20px;text-align:center;">
+            Tu turno (X) — Residente
+          </div>
+          <div id="tttPearl" class="pearl-toast">
+            Regla de guardia: el hallazgo crítico (neumotórax a tensión, hemorragia intracraneal, aire libre) se comunica de inmediato al equipo tratante.
+          </div>
+        </section>
+      </main>
+
+      <footer class="arcade-footer">
+        <span>Rad-Play · Arcade de Guardia</span>
+        <a href="./index.html" style="color:#38bdf8;text-decoration:none;font-weight:700;">← Volver al Hub</a>
+      </footer>
+    </div>
   </div>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script>
-    // Fallback de tema si se abre directamente en el navegador externo (fuera del iframe de Antigravity)
-    (function checkThemeFallback() {
-      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
-      if (!cardVar) {
-        const root = document.documentElement;
-        root.style.setProperty('--background', '#0f172a');
-        root.style.setProperty('--card', '#1e293b');
-        root.style.setProperty('--sidebar', '#111827');
-        root.style.setProperty('--border', '#334155');
-        root.style.setProperty('--foreground', '#f8fafc');
-        root.style.setProperty('--muted-foreground', '#94a3b8');
-        root.style.setProperty('--primary', '#6366f1');
-        root.style.setProperty('--primary-foreground', '#ffffff');
-        root.style.setProperty('--secondary', '#334155');
-        root.style.setProperty('--secondary-foreground', '#f1f5f9');
-        root.style.setProperty('--accent', '#475569');
-        root.style.setProperty('--accent-foreground', '#ffffff');
-        document.body.classList.add('bg-slate-950');
-      }
-    })();
+    (function () {
+      'use strict';
 
-    // ==========================================
-    // AUDIO SYNTHESIZER (Web Audio API)
-    // ==========================================
-    let audioCtx = null;
-    let soundEnabled = true;
+      var GAME_ID = 'mini_games_arcade';
+      var RP = window.RadPlay || {};
 
-    function initAudio() {
-      if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (AudioContext) audioCtx = new AudioContext();
+      // Safe localStorage helpers preserving legacy arcade_* keys
+      function lsGet(key, fallback) {
+        try {
+          var v = window.localStorage.getItem(key);
+          return v !== null ? v : fallback;
+        } catch (_err) {
+          return fallback;
+        }
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
+      function lsSet(key, val) {
+        try {
+          window.localStorage.setItem(key, String(val));
+        } catch (_err) {}
       }
-    }
 
-    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
-      if (!soundEnabled) return;
-      initAudio();
-      if (!audioCtx) return;
-      try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {
-        // Audio fallback ignore
-      }
-    }
-
-    const sound = {
-      click: () => playTone(540, 'triangle', 0.04, 0.1),
-      eat: () => {
-        playTone(660, 'sine', 0.06, 0.2);
-        setTimeout(() => playTone(880, 'sine', 0.08, 0.2), 60);
-      },
-      match: () => {
-        playTone(523.25, 'triangle', 0.08, 0.15);
-        setTimeout(() => playTone(659.25, 'triangle', 0.08, 0.15), 80);
-        setTimeout(() => playTone(783.99, 'triangle', 0.14, 0.2), 160);
-      },
-      hit: () => playTone(320, 'square', 0.06, 0.15),
-      bomb: () => playTone(120, 'sawtooth', 0.2, 0.25),
-      win: () => {
-        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-          setTimeout(() => playTone(f, 'sine', 0.15, 0.2), idx * 90);
+      // Mount unified Rad-Play shell topbar
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        RadPlay.shell.mount({
+          gameId: GAME_ID,
+          title: 'Arcade de Guardia',
+          modality: 'RX · TC · RM · US',
+          showElo: false
         });
-      },
-      gameOver: () => {
-        playTone(280, 'sawtooth', 0.1, 0.2);
-        setTimeout(() => playTone(190, 'sawtooth', 0.25, 0.25), 100);
       }
-    };
 
-    // Toggle Sound Button
-    const soundToggle = document.getElementById('soundToggle');
-    const soundIcon = document.getElementById('soundIcon');
-    soundToggle.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
-      if (soundEnabled) sound.click();
-    });
+      function playSfx(preset) {
+        if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+          RadPlay.audio.play(preset);
+        }
+      }
 
-    // Global Meta Score
-    let totalScore = parseInt(localStorage.getItem('arcade_total_pts') || '0', 10);
-    const totalPtsEl = document.getElementById('totalPoints');
-    function addGlobalPoints(pts) {
-      totalScore = Math.max(0, totalScore + pts);
+      function recordArcadeSession(score, total, accuracy, xpEarned) {
+        if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+          RadPlay.progress.recordSession(GAME_ID, {
+            score: Math.max(0, Math.round(score)),
+            total: Math.max(1, Math.round(total)),
+            accuracy: accuracy,
+            xpEarned: xpEarned
+          });
+        }
+      }
+
+      function openReview(opts) {
+        if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+          RadPlay.shell.showReviewModal({
+            title: opts.title || 'Revisión de guardia',
+            score: opts.score,
+            total: opts.total,
+            accuracy: opts.accuracy,
+            missedItems: opts.missedItems || [],
+            pearl: opts.pearl || 'En radiología de urgencias, la seguridad del paciente y la comunicación oportuna preceden al informe extenso.',
+            challengePayload: {
+              gameId: GAME_ID,
+              mode: opts.mode || 'arcade',
+              score: opts.score,
+              total: opts.total
+            },
+            onReplay: opts.onReplay
+          });
+        }
+      }
+
+      // Sync in-page sound button with RadPlay.audio
+      var soundToggle = document.getElementById('soundToggle');
+      var soundIcon = document.getElementById('soundIcon');
+      function syncSoundIcon() {
+        var muted = window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.isMuted === 'function'
+          ? RadPlay.audio.isMuted()
+          : false;
+        soundIcon.textContent = muted ? '🔇' : '🔊';
+      }
+      soundToggle.addEventListener('click', function () {
+        if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.toggleMute === 'function') {
+          var muted = RadPlay.audio.toggleMute();
+          syncSoundIcon();
+          if (window.RadPlay.shell && typeof window.RadPlay.shell.refresh === 'function') RadPlay.shell.refresh();
+          if (!muted) playSfx('click');
+        }
+      });
+      window.addEventListener('radplay:profile-updated', syncSoundIcon);
+      syncSoundIcon();
+
+      // Global arcade points (legacy key preserved)
+      var totalScore = parseInt(lsGet('arcade_total_pts', '0'), 10) || 0;
+      var totalPtsEl = document.getElementById('totalPoints');
+      function addGlobalPoints(pts) {
+        totalScore = Math.max(0, totalScore + Math.round(pts));
+        totalPtsEl.textContent = totalScore;
+        lsSet('arcade_total_pts', totalScore);
+      }
       totalPtsEl.textContent = totalScore;
-      localStorage.setItem('arcade_total_pts', totalScore);
-    }
-    totalPtsEl.textContent = totalScore;
 
-    // ==========================================
-    // TAB NAVIGATION
-    // ==========================================
-    const tabs = document.querySelectorAll('.game-tab');
-    const views = {
-      snake: document.getElementById('view-snake'),
-      memory: document.getElementById('view-memory'),
-      reaction: document.getElementById('view-reaction'),
-      mole: document.getElementById('view-mole'),
-      tictactoe: document.getElementById('view-tictactoe')
-    };
+      // ==========================================
+      // TAB NAVIGATION
+      // ==========================================
+      var tabs = document.querySelectorAll('.game-tab');
+      var views = {
+        snake: document.getElementById('view-snake'),
+        mole: document.getElementById('view-mole'),
+        reaction: document.getElementById('view-reaction'),
+        memory: document.getElementById('view-memory'),
+        tictactoe: document.getElementById('view-tictactoe')
+      };
+      var activeGame = 'snake';
 
-    let activeGame = 'snake';
+      tabs.forEach(function (tab) {
+        tab.addEventListener('click', function () {
+          var target = tab.getAttribute('data-game');
+          if (!target || target === activeGame) return;
+          playSfx('click');
 
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        sound.click();
-        const target = tab.dataset.game;
-        if (target === activeGame) return;
+          if (activeGame === 'snake' && snakeRunning) pauseSnake();
+          if (activeGame === 'mole' && moleTimerId) stopMoleGame(false);
+          if (activeGame === 'reaction') cancelBolusLoop();
 
-        // Switch active tab styling
-        tabs.forEach(t => {
-          t.classList.remove('bg-[var(--primary)]', 'text-[var(--primary-foreground)]', 'shadow-sm');
-          t.classList.add('bg-[var(--card)]', 'text-[var(--muted-foreground)]', 'border-[var(--border)]');
+          tabs.forEach(function (t) { t.classList.remove('is-active'); });
+          tab.classList.add('is-active');
+
+          Object.keys(views).forEach(function (key) {
+            views[key].classList.toggle('hidden', key !== target);
+          });
+
+          activeGame = target;
+          if (target === 'memory' && memoryCards.length === 0) initMemoryGame();
+          if (target === 'reaction') drawBolusIdleCurve();
         });
-        tab.classList.remove('bg-[var(--card)]', 'text-[var(--muted-foreground)]');
-        tab.classList.add('bg-[var(--primary)]', 'text-[var(--primary-foreground)]', 'shadow-sm');
+      });
 
-        // Switch views
-        Object.keys(views).forEach(key => {
-          if (key === target) {
-            views[key].classList.remove('hidden');
-            views[key].classList.add('flex');
-          } else {
-            views[key].classList.add('hidden');
-            views[key].classList.remove('flex');
+      // ==========================================
+      // DRILL 1: SERPIENTE DEL CATÉTER VASCULAR (8 retos clínicos)
+      // ==========================================
+      var VASCULAR_CHALLENGES = [
+        {
+          tag: 'Acceso Vascular',
+          q: '¿Dónde debe realizarse la punción femoral común ideal?',
+          options: [
+            'Bajo el ligamento inguinal, sobre el tercio medial de la cabeza femoral',
+            'Sobre el ligamento inguinal para mayor estabilidad en el pliegue'
+          ],
+          correct: 0,
+          pearl: 'Puncionar sobre el ligamento inguinal aumenta el riesgo de sangrado retroperitoneal oculto.'
+        },
+        {
+          tag: 'Técnica de Seldinger',
+          q: '¿Cuál es la secuencia correcta en la técnica de Seldinger?',
+          options: [
+            'Aguja → guía → retirar aguja → dilatador/catéter',
+            'Dilatador → aguja → retirar guía → introducir catéter'
+          ],
+          correct: 0,
+          pearl: 'La guía asegura acceso intraluminal continuo antes de dilatar e introducir el catéter.'
+        },
+        {
+          tag: 'Angio-TC TEP',
+          q: '¿Dónde se posiciona el ROI del bolus tracking para descartar TEP?',
+          options: [
+            'Tronco de la arteria pulmonar (umbral ~150–180 UH)',
+            'Aorta abdominal infrarrenal (umbral ~80 UH)'
+          ],
+          correct: 0,
+          pearl: 'Medir en el tronco pulmonar optimiza la opacificación arterial antes de llenar el territorio sistémico.'
+        },
+        {
+          tag: 'Anticoagulación',
+          q: '¿Para qué se administra heparina o lavados heparinizados en angiografía?',
+          options: [
+            'Prevenir trombosis dentro del catéter y embolia distal',
+            'Aumentar las Unidades Hounsfield del yodo intravascular'
+          ],
+          correct: 0,
+          pearl: 'Los microcatéteres largos favorecen estasis; los lavados y anticoagulación reducen embolia iatrogénica.'
+        },
+        {
+          tag: 'Estenosis Renal',
+          q: 'El signo del «collar de perlas» en arteria renal media/distal orienta a:',
+          options: [
+            'Displasia fibromuscular (típico en mujeres jóvenes)',
+            'Ateromatosis ostial clásica exclusivamente'
+          ],
+          correct: 0,
+          pearl: 'La aterosclerosis suele afectar el ostium proximal; la displasia fibromuscular compromete segmentos medios/distales.'
+        },
+        {
+          tag: 'Aorta Urgente',
+          q: '¿Qué define una disección aórtica tipo A de Stanford en Angio-TC?',
+          options: [
+            'Compromiso de la aorta ascendente (requiere manejo quirúrgico urgente)',
+            'Compromiso exclusivo distal a la arteria subclavia izquierda'
+          ],
+          correct: 0,
+          pearl: 'Toda disección con afectación de aorta ascendente es tipo A y conlleva riesgo de taponamiento o IAM.'
+        },
+        {
+          tag: 'Extravasación',
+          q: 'Ante extravasación de contraste yodado en pliegue antecubital, primero:',
+          options: [
+            'Detener la inyección, evaluar perfusión distal y elevar la extremidad',
+            'Continuar el bolo para no perder la fase arterial'
+          ],
+          correct: 0,
+          pearl: 'Vigila signos de síndrome compartimental y documenta el volumen aproximado extravasado.'
+        },
+        {
+          tag: 'Vía Central',
+          q: '¿Cuál es la ubicación óptima de la punta de un CVC en RX de tórax?',
+          options: [
+            'Unión cavoatrial (cerca de 2 cuerpos vertebrales bajo la carina)',
+            'Interior del ventrículo derecho pasando la válvula tricúspide'
+          ],
+          correct: 0,
+          pearl: 'Una punta en aurícula/ventrículo derecho puede desencadenar arritmias o perforación miocárdica.'
+        }
+      ];
+
+      var canvas = document.getElementById('snakeCanvas');
+      var ctx = canvas.getContext('2d');
+      var snakeScoreEl = document.getElementById('snakeScore');
+      var snakeLevelEl = document.getElementById('snakeLevel');
+      var snakeBestEl = document.getElementById('snakeBest');
+      var snakeOverlay = document.getElementById('snakeOverlay');
+      var snakeOverlayTitle = document.getElementById('snakeOverlayTitle');
+      var snakeOverlaySubtitle = document.getElementById('snakeOverlaySubtitle');
+      var snakeStartBtn = document.getElementById('snakeStartBtn');
+      var snakeOverlayReviewBtn = document.getElementById('snakeOverlayReviewBtn');
+      var snakeRestartBtn = document.getElementById('snakeRestartBtn');
+      var snakeReviewBtn = document.getElementById('snakeReviewBtn');
+      var snakeQuizOverlay = document.getElementById('snakeQuizOverlay');
+      var snakeQuizTag = document.getElementById('snakeQuizTag');
+      var snakeQuizQuestion = document.getElementById('snakeQuizQuestion');
+      var snakeQuizOptions = document.getElementById('snakeQuizOptions');
+      var snakePearlEl = document.getElementById('snakePearl');
+
+      var GRID_SIZE = 14;
+      var COLS = Math.floor(canvas.width / GRID_SIZE); // 24
+      var ROWS = Math.floor(canvas.height / GRID_SIZE); // 18
+
+      var snake = [];
+      var food = { x: 8, y: 8, isGolden: false };
+      var dir = { x: 1, y: 0 };
+      var nextDir = { x: 1, y: 0 };
+      var snakeScore = 0;
+      var snakeLevel = 1;
+      var nextQuizThreshold = 4;
+      var snakeBest = parseInt(lsGet('arcade_snake_best', '0'), 10) || 0;
+      var snakeRunning = false;
+      var snakeQuizOpen = false;
+      var snakeLoop = null;
+      var snakeQuizPoolIdx = 0;
+      var snakeQuizCorrect = 0;
+      var snakeQuizTotal = 0;
+      var snakeMissed = [];
+      var lastSnakePearl = VASCULAR_CHALLENGES[0].pearl;
+
+      snakeBestEl.textContent = snakeBest;
+
+      function setToast(el, text, kind) {
+        el.textContent = text;
+        el.className = 'pearl-toast' + (kind === 'ok' ? ' is-ok' : (kind === 'err' ? ' is-err' : ''));
+      }
+
+      function resetSnake() {
+        snake = [
+          { x: 6, y: 9 },
+          { x: 5, y: 9 },
+          { x: 4, y: 9 }
+        ];
+        dir = { x: 1, y: 0 };
+        nextDir = { x: 1, y: 0 };
+        snakeScore = 0;
+        snakeLevel = 1;
+        nextQuizThreshold = 4;
+        snakeQuizCorrect = 0;
+        snakeQuizTotal = 0;
+        snakeMissed = [];
+        snakeQuizOpen = false;
+        snakeQuizOverlay.classList.add('hidden');
+        snakeScoreEl.textContent = '0';
+        snakeLevelEl.textContent = '1';
+        spawnFood();
+        drawSnake();
+      }
+
+      function spawnFood() {
+        var valid = false;
+        while (!valid) {
+          food.x = Math.floor(Math.random() * COLS);
+          food.y = Math.floor(Math.random() * ROWS);
+          valid = !snake.some(function (seg) { return seg.x === food.x && seg.y === food.y; });
+        }
+        food.isGolden = Math.random() < 0.22;
+      }
+
+      function startSnakeLoop() {
+        clearInterval(snakeLoop);
+        var speed = Math.max(82, 130 - (snakeLevel - 1) * 7);
+        snakeLoop = setInterval(updateSnake, speed);
+      }
+
+      function startSnake() {
+        resetSnake();
+        snakeOverlay.classList.add('hidden');
+        snakeOverlayReviewBtn.classList.add('hidden');
+        snakeRunning = true;
+        playSfx('click');
+        startSnakeLoop();
+      }
+
+      function pauseSnake() {
+        snakeRunning = false;
+        clearInterval(snakeLoop);
+        if (!snakeQuizOpen) {
+          snakeOverlayTitle.textContent = 'Pausa en procedimiento';
+          snakeOverlaySubtitle.textContent = 'Pulsa continuar para retomar el avance del microcatéter.';
+          snakeStartBtn.textContent = 'CONTINUAR';
+          snakeOverlay.classList.remove('hidden');
+        }
+      }
+
+      function triggerSnakeQuiz() {
+        snakeRunning = false;
+        snakeQuizOpen = true;
+        clearInterval(snakeLoop);
+        playSfx('bet');
+
+        var item = VASCULAR_CHALLENGES[snakeQuizPoolIdx % VASCULAR_CHALLENGES.length];
+        snakeQuizPoolIdx++;
+        snakeLevel++;
+        snakeLevelEl.textContent = String(snakeLevel);
+        nextQuizThreshold += 4;
+
+        snakeQuizTag.textContent = 'Reto ' + item.tag + ' · Nivel ' + snakeLevel;
+        snakeQuizQuestion.textContent = item.q;
+        snakeQuizOptions.innerHTML = '';
+
+        var order = Math.random() < 0.5 ? [0, 1] : [1, 0];
+        order.forEach(function (optIdx) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quiz-option-btn';
+          btn.textContent = item.options[optIdx];
+          btn.addEventListener('click', function () {
+            snakeQuizTotal++;
+            var ok = optIdx === item.correct;
+            lastSnakePearl = item.pearl;
+            if (ok) {
+              snakeQuizCorrect++;
+              snakeScore += 2;
+              snakeScoreEl.textContent = String(snakeScore);
+              playSfx('correct');
+              setToast(snakePearlEl, 'Correcto (+2): ' + item.pearl, 'ok');
+            } else {
+              playSfx('wrong');
+              snakeMissed.push({
+                title: item.tag + ': ' + item.q,
+                yourAnswer: item.options[optIdx],
+                correctAnswer: item.options[item.correct],
+                note: item.pearl
+              });
+              setToast(snakePearlEl, 'Revisar: ' + item.pearl, 'err');
+            }
+            snakeQuizOverlay.classList.add('hidden');
+            snakeQuizOpen = false;
+            snakeRunning = true;
+            startSnakeLoop();
+          });
+          snakeQuizOptions.appendChild(btn);
+        });
+
+        snakeQuizOverlay.classList.remove('hidden');
+      }
+
+      function showSnakeReview() {
+        var totalEval = Math.max(1, snakeQuizTotal);
+        var acc = snakeQuizTotal > 0 ? Math.round((snakeQuizCorrect / totalEval) * 100) : (snakeScore > 0 ? 100 : 0);
+        openReview({
+          title: 'Revisión · Catéter Vascular',
+          mode: 'cateter_vascular',
+          score: snakeScore,
+          total: Math.max(snakeScore, 10),
+          accuracy: acc,
+          missedItems: snakeMissed,
+          pearl: lastSnakePearl,
+          onReplay: startSnake
+        });
+      }
+
+      function gameOverSnake() {
+        snakeRunning = false;
+        snakeQuizOpen = false;
+        clearInterval(snakeLoop);
+        playSfx('lose');
+
+        if (snakeScore > snakeBest) {
+          snakeBest = snakeScore;
+          lsSet('arcade_snake_best', snakeBest);
+          snakeBestEl.textContent = String(snakeBest);
+        }
+        addGlobalPoints(snakeScore * 3 + snakeQuizCorrect * 10);
+
+        var acc = snakeQuizTotal > 0 ? snakeQuizCorrect / snakeQuizTotal : 1;
+        recordArcadeSession(snakeScore, Math.max(snakeScore, 8), acc, Math.min(80, 15 + snakeScore * 3 + snakeQuizCorrect * 10));
+
+        snakeOverlayTitle.textContent = 'Pared vascular alcanzada';
+        snakeOverlaySubtitle.textContent = 'Marcadores: ' + snakeScore + ' · Retos: ' + snakeQuizCorrect + '/' + snakeQuizTotal;
+        snakeStartBtn.textContent = 'REINTENTAR';
+        snakeOverlayReviewBtn.classList.remove('hidden');
+        snakeOverlay.classList.remove('hidden');
+      }
+
+      function updateSnake() {
+        dir = nextDir;
+        var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+        if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+          gameOverSnake();
+          return;
+        }
+        if (snake.some(function (seg) { return seg.x === head.x && seg.y === head.y; })) {
+          gameOverSnake();
+          return;
+        }
+
+        snake.unshift(head);
+
+        if (head.x === food.x && head.y === food.y) {
+          var pts = food.isGolden ? 3 : 1;
+          snakeScore += pts;
+          snakeScoreEl.textContent = String(snakeScore);
+          playSfx('correct');
+          spawnFood();
+          drawSnake();
+          if (snakeScore >= nextQuizThreshold) {
+            triggerSnakeQuiz();
+            return;
+          }
+        } else {
+          snake.pop();
+          drawSnake();
+        }
+      }
+
+      function drawSnake() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Vessel background subtle grid + wall glow
+        ctx.fillStyle = '#081226';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.25)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.1)';
+        for (var x = 0; x < COLS; x++) {
+          for (var y = 0; y < ROWS; y++) {
+            ctx.fillRect(x * GRID_SIZE + 6, y * GRID_SIZE + 6, 2, 2);
+          }
+        }
+
+        // Contrast marker / iodine bolus
+        var fx = food.x * GRID_SIZE + GRID_SIZE / 2;
+        var fy = food.y * GRID_SIZE + GRID_SIZE / 2;
+        ctx.fillStyle = food.isGolden ? '#fbbf24' : '#38bdf8';
+        ctx.shadowColor = food.isGolden ? '#fbbf24' : '#38bdf8';
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(fx, fy, GRID_SIZE / 2 - 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#030712';
+        ctx.font = 'bold 7px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(food.isGolden ? 'I+' : 'C', fx, fy + 0.5);
+
+        // Catheter body
+        snake.forEach(function (seg, i) {
+          ctx.fillStyle = i === 0 ? '#e0f2fe' : (i % 2 === 0 ? '#0ea5e9' : '#14b8a6');
+          ctx.beginPath();
+          ctx.roundRect(seg.x * GRID_SIZE + 1, seg.y * GRID_SIZE + 1, GRID_SIZE - 2, GRID_SIZE - 2, 4);
+          ctx.fill();
+          if (i === 0) {
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.arc(seg.x * GRID_SIZE + GRID_SIZE / 2, seg.y * GRID_SIZE + GRID_SIZE / 2, 2.2, 0, Math.PI * 2);
+            ctx.fill();
           }
         });
-
-        // Pause / Clean up previous game loops if needed
-        if (activeGame === 'snake' && snakeRunning) pauseSnake();
-        if (activeGame === 'mole' && moleTimerId) stopMoleGame();
-
-        activeGame = target;
-
-        // Auto initialize on open
-        if (target === 'memory' && memoryCards.length === 0) initMemoryGame();
-      });
-    });
-
-    // ==========================================
-    // GAME 1: SNAKE
-    // ==========================================
-    const canvas = document.getElementById('snakeCanvas');
-    const ctx = canvas.getContext('2d');
-    const snakeScoreEl = document.getElementById('snakeScore');
-    const snakeBestEl = document.getElementById('snakeBest');
-    const snakeOverlay = document.getElementById('snakeOverlay');
-    const snakeOverlayTitle = document.getElementById('snakeOverlayTitle');
-    const snakeOverlaySubtitle = document.getElementById('snakeOverlaySubtitle');
-    const snakeStartBtn = document.getElementById('snakeStartBtn');
-    const snakeRestartBtn = document.getElementById('snakeRestartBtn');
-
-    const GRID_SIZE = 14;
-    const COLS = Math.floor(canvas.width / GRID_SIZE); // 20
-    const ROWS = Math.floor(canvas.height / GRID_SIZE); // 15
-
-    let snake = [];
-    let food = { x: 5, y: 5, isGolden: false };
-    let dir = { x: 1, y: 0 };
-    let nextDir = { x: 1, y: 0 };
-    let snakeScore = 0;
-    let snakeBest = parseInt(localStorage.getItem('arcade_snake_best') || '0', 10);
-    let snakeRunning = false;
-    let snakeLoop = null;
-
-    snakeBestEl.textContent = snakeBest;
-
-    function resetSnake() {
-      snake = [
-        { x: 6, y: 7 },
-        { x: 5, y: 7 },
-        { x: 4, y: 7 }
-      ];
-      dir = { x: 1, y: 0 };
-      nextDir = { x: 1, y: 0 };
-      snakeScore = 0;
-      snakeScoreEl.textContent = '0';
-      spawnFood();
-      drawSnake();
-    }
-
-    function spawnFood() {
-      let valid = false;
-      while (!valid) {
-        food.x = Math.floor(Math.random() * COLS);
-        food.y = Math.floor(Math.random() * ROWS);
-        valid = !snake.some(segment => segment.x === food.x && segment.y === food.y);
-      }
-      food.isGolden = Math.random() < 0.2; // 20% chance golden
-    }
-
-    function startSnake() {
-      initAudio();
-      resetSnake();
-      snakeOverlay.classList.add('hidden');
-      snakeRunning = true;
-      clearInterval(snakeLoop);
-      snakeLoop = setInterval(updateSnake, 120);
-    }
-
-    function pauseSnake() {
-      snakeRunning = false;
-      clearInterval(snakeLoop);
-      snakeOverlayTitle.textContent = "Pausa";
-      snakeOverlaySubtitle.textContent = "Partida en pausa";
-      snakeStartBtn.textContent = "CONTINUAR";
-      snakeOverlay.classList.remove('hidden');
-    }
-
-    function gameOverSnake() {
-      snakeRunning = false;
-      clearInterval(snakeLoop);
-      sound.gameOver();
-      if (snakeScore > snakeBest) {
-        snakeBest = snakeScore;
-        localStorage.setItem('arcade_snake_best', snakeBest);
-        snakeBestEl.textContent = snakeBest;
-      }
-      addGlobalPoints(snakeScore * 2);
-      snakeOverlayTitle.textContent = "¡Fin de Partida!";
-      snakeOverlaySubtitle.textContent = `Puntos obtenidos: ${snakeScore}`;
-      snakeStartBtn.textContent = "JUGAR DE NUEVO";
-      snakeOverlay.classList.remove('hidden');
-    }
-
-    function updateSnake() {
-      dir = nextDir;
-      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
-
-      // Wall collision
-      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
-        gameOverSnake();
-        return;
       }
 
-      // Self collision
-      if (snake.some(seg => seg.x === head.x && seg.y === head.y)) {
-        gameOverSnake();
-        return;
-      }
-
-      snake.unshift(head);
-
-      // Eat Food
-      if (head.x === food.x && head.y === food.y) {
-        const points = food.isGolden ? 3 : 1;
-        snakeScore += points;
-        snakeScoreEl.textContent = snakeScore;
-        sound.eat();
-        spawnFood();
-      } else {
-        snake.pop();
-      }
-
-      drawSnake();
-    }
-
-    function drawSnake() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Subtle grid dots
-      ctx.fillStyle = 'rgba(150, 150, 150, 0.08)';
-      for (let x = 0; x < COLS; x++) {
-        for (let y = 0; y < ROWS; y++) {
-          ctx.fillRect(x * GRID_SIZE + GRID_SIZE / 2 - 0.5, y * GRID_SIZE + GRID_SIZE / 2 - 0.5, 1, 1);
-        }
-      }
-
-      // Draw Food
-      if (food.isGolden) {
-        ctx.fillStyle = '#eab308';
-        ctx.shadowColor = '#eab308';
-        ctx.shadowBlur = 8;
-      } else {
-        ctx.fillStyle = '#ef4444';
-        ctx.shadowColor = '#ef4444';
-        ctx.shadowBlur = 6;
-      }
-      ctx.beginPath();
-      ctx.arc(food.x * GRID_SIZE + GRID_SIZE / 2, food.y * GRID_SIZE + GRID_SIZE / 2, GRID_SIZE / 2 - 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      // Draw Snake
-      snake.forEach((seg, i) => {
-        if (i === 0) {
-          ctx.fillStyle = '#10b981'; // Head emerald
+      snakeStartBtn.addEventListener('click', function () {
+        if (!snakeRunning && snakeOverlayTitle.textContent === 'Pausa en procedimiento') {
+          snakeOverlay.classList.add('hidden');
+          snakeRunning = true;
+          startSnakeLoop();
         } else {
-          ctx.fillStyle = i % 2 === 0 ? '#059669' : '#34d399';
+          startSnake();
         }
-        ctx.beginPath();
-        ctx.roundRect(seg.x * GRID_SIZE + 1, seg.y * GRID_SIZE + 1, GRID_SIZE - 2, GRID_SIZE - 2, 3);
-        ctx.fill();
       });
-    }
+      snakeRestartBtn.addEventListener('click', startSnake);
+      snakeReviewBtn.addEventListener('click', showSnakeReview);
+      snakeOverlayReviewBtn.addEventListener('click', showSnakeReview);
 
-    snakeStartBtn.addEventListener('click', startSnake);
-    snakeRestartBtn.addEventListener('click', startSnake);
-
-    // Controls
-    function setSnakeDir(dx, dy) {
-      if (!snakeRunning) return;
-      if (dx !== 0 && dir.x === 0) nextDir = { x: dx, y: 0 };
-      if (dy !== 0 && dir.y === 0) nextDir = { x: 0, y: dy };
-    }
-
-    window.addEventListener('keydown', (e) => {
-      if (activeGame !== 'snake') return;
-      if (['ArrowUp', 'KeyW'].includes(e.code)) { setSnakeDir(0, -1); e.preventDefault(); }
-      if (['ArrowDown', 'KeyS'].includes(e.code)) { setSnakeDir(0, 1); e.preventDefault(); }
-      if (['ArrowLeft', 'KeyA'].includes(e.code)) { setSnakeDir(-1, 0); e.preventDefault(); }
-      if (['ArrowRight', 'KeyD'].includes(e.code)) { setSnakeDir(1, 0); e.preventDefault(); }
-    });
-
-    document.getElementById('btnUp').addEventListener('click', () => setSnakeDir(0, -1));
-    document.getElementById('btnDown').addEventListener('click', () => setSnakeDir(0, 1));
-    document.getElementById('btnLeft').addEventListener('click', () => setSnakeDir(-1, 0));
-    document.getElementById('btnRight').addEventListener('click', () => setSnakeDir(1, 0));
-
-    resetSnake();
-
-    // ==========================================
-    // GAME 2: MEMORIA
-    // ==========================================
-    const memoryGrid = document.getElementById('memoryGrid');
-    const memoryMovesEl = document.getElementById('memoryMoves');
-    const memoryMatchesEl = document.getElementById('memoryMatches');
-    const memoryRestartBtn = document.getElementById('memoryRestartBtn');
-    const memoryWinMsg = document.getElementById('memoryWinMsg');
-
-    const EMOJIS = ['🚀', '💎', '🍕', '👾', '⚡', '🎸'];
-    let memoryCards = [];
-    let flippedCards = [];
-    let memoryMoves = 0;
-    let memoryMatches = 0;
-    let lockBoard = false;
-
-    function initMemoryGame() {
-      memoryGrid.innerHTML = '';
-      memoryMoves = 0;
-      memoryMatches = 0;
-      memoryMovesEl.textContent = '0';
-      memoryMatchesEl.textContent = '0 / 6';
-      memoryWinMsg.classList.add('hidden');
-      flippedCards = [];
-      lockBoard = false;
-
-      const deck = [...EMOJIS, ...EMOJIS].sort(() => Math.random() - 0.5);
-      memoryCards = deck.map((emoji, index) => {
-        const card = document.createElement('div');
-        card.className = 'card relative cursor-pointer select-none rounded-xl';
-        card.dataset.emoji = emoji;
-        card.dataset.index = index;
-
-        card.innerHTML = `
-          <div class="card-flip-inner w-full h-full relative rounded-xl shadow-sm border border-[var(--border)]">
-            <div class="backface-hidden absolute inset-0 bg-[var(--secondary)] text-[var(--muted-foreground)] flex items-center justify-center font-bold text-lg rounded-xl hover:bg-[var(--accent)] transition">
-              ?
-            </div>
-            <div class="backface-hidden rotate-y-180 absolute inset-0 bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center text-2xl rounded-xl shadow-inner">
-              ${emoji}
-            </div>
-          </div>
-        `;
-
-        card.addEventListener('click', () => flipCard(card));
-        memoryGrid.appendChild(card);
-        return card;
-      });
-    }
-
-    function flipCard(card) {
-      if (lockBoard) return;
-      if (card.classList.contains('card-flipped')) return;
-      initAudio();
-      sound.click();
-
-      card.classList.add('card-flipped');
-      flippedCards.push(card);
-
-      if (flippedCards.length === 2) {
-        memoryMoves++;
-        memoryMovesEl.textContent = memoryMoves;
-        checkMemoryMatch();
+      function setSnakeDir(dx, dy) {
+        if (!snakeRunning) return;
+        if (dx !== 0 && dir.x === 0) nextDir = { x: dx, y: 0 };
+        if (dy !== 0 && dir.y === 0) nextDir = { x: 0, y: dy };
       }
-    }
 
-    function checkMemoryMatch() {
-      lockBoard = true;
-      const [card1, card2] = flippedCards;
-      const isMatch = card1.dataset.emoji === card2.dataset.emoji;
+      document.getElementById('btnUp').addEventListener('click', function () { setSnakeDir(0, -1); });
+      document.getElementById('btnDown').addEventListener('click', function () { setSnakeDir(0, 1); });
+      document.getElementById('btnLeft').addEventListener('click', function () { setSnakeDir(-1, 0); });
+      document.getElementById('btnRight').addEventListener('click', function () { setSnakeDir(1, 0); });
 
-      if (isMatch) {
-        sound.match();
-        card1.classList.add('pointer-events-none');
-        card2.classList.add('pointer-events-none');
-        memoryMatches++;
-        memoryMatchesEl.textContent = `${memoryMatches} / 6`;
+      resetSnake();
+
+      // ==========================================
+      // DRILL 2: TRIAGE DE ARTEFACTOS (12 conceptos: 7 riesgos/artefactos + 5 normales)
+      // ==========================================
+      var ARTIFACT_ITEMS = [
+        { emoji: '⚡', label: 'Marcapasos no cond.', tag: 'RM PELIGRO', kind: 'critical', pts: 25, note: 'Un marcapasos no condicional en RM Zona IV puede fallar o calentarse: contraindicación mayor.' },
+        { emoji: '🧯', label: 'Tanque O₂ acero', tag: 'PROYECTIL', kind: 'critical', pts: 25, note: 'Los cilindros ferromagnéticos causan efecto proyectil letal cerca del túnel de RM.' },
+        { emoji: '🧲', label: 'Clip ferro. craneal', tag: 'RM PELIGRO', kind: 'critical', pts: 25, note: 'Los clips de aneurisma ferromagnéticos antiguos pueden desplazarse dentro del campo magnético.' },
+        { emoji: '🔩', label: 'Beam hardening', tag: 'ARTEFACTO', kind: 'hazard', pts: 10, note: 'El metal atenúa fotones de baja energía en TC causando estrías oscuras y brillantes (endurecimiento del haz).' },
+        { emoji: '〰️', label: 'Movimiento (blur)', tag: 'ARTEFACTO', kind: 'hazard', pts: 10, note: 'La borrosidad cinética degrada el detalle cortical y pleural; exige inmovilizar o repetir.' },
+        { emoji: '♊', label: 'Doble exposición', tag: 'ARTEFACTO', kind: 'hazard', pts: 10, note: 'Superposición de dos placas en el mismo receptor; obliga a repetir para evitar falsos hallazgos.' },
+        { emoji: '💍', label: 'Joyas metálicas', tag: 'ARTEFACTO', kind: 'hazard', pts: 10, note: 'Aros, collares y prótesis removibles proyectan radiopacidades falsas en RX cervical/torácica.' },
+        { emoji: '🌀', label: 'Aliasing wrap', tag: 'ARTEFACTO', kind: 'hazard', pts: 10, note: 'FOV demasiado pequeño en RM pliega anatomía externa sobre el borde opuesto.' },
+        { emoji: '🫁', label: 'RX PA inspirada', tag: 'NORMAL', kind: 'normal', pts: -15, note: 'Una placa PA con ≥9 arcos costales posteriores bien inspirada es válida: ¡no descartarla!' },
+        { emoji: '❤️', label: 'Botón aórtico OK', tag: 'NORMAL', kind: 'normal', pts: -15, note: 'Silueta cardiomediastínica conservada sin ensanchamiento patológico.' },
+        { emoji: '🏷️', label: 'Marcador L/R OK', tag: 'NORMAL', kind: 'normal', pts: -15, note: 'La marca de lateralidad física evita confundir dextrocardia o situs inversus.' },
+        { emoji: '🫧', label: 'Gas colónico OK', tag: 'NORMAL', kind: 'normal', pts: -15, note: 'Gas fisiológico intraluminal en colon con haustras; no confundir con neumoperitoneo.' },
+        { emoji: '✅', label: 'RM 1.5T cribada', tag: 'SEGURA', kind: 'normal', pts: -15, note: 'Paciente con checklist Zona II completo y sin implantes incompatibles.' }
+      ];
+
+      var moleHoles = document.querySelectorAll('.mole-hole');
+      var moleTimerEl = document.getElementById('moleTimer');
+      var moleScoreEl = document.getElementById('moleScore');
+      var moleHitsEl = document.getElementById('moleHits');
+      var moleBestEl = document.getElementById('moleBest');
+      var moleOverlay = document.getElementById('moleOverlay');
+      var moleOverlayTitle = document.getElementById('moleOverlayTitle');
+      var moleOverlaySubtitle = document.getElementById('moleOverlaySubtitle');
+      var moleStartBtn = document.getElementById('moleStartBtn');
+      var moleOverlayReviewBtn = document.getElementById('moleOverlayReviewBtn');
+      var moleReviewBtn = document.getElementById('moleReviewBtn');
+      var molePearlEl = document.getElementById('molePearl');
+
+      var moleScore = 0;
+      var moleHits = 0;
+      var moleErrors = 0;
+      var moleTimeLeft = 25;
+      var moleTimerId = null;
+      var moleSpawnId = null;
+      var moleMissed = [];
+      var moleBest = parseInt(lsGet('arcade_mole_best', '0'), 10) || 0;
+      var moleActiveData = new Array(9).fill(null);
+
+      moleBestEl.textContent = String(moleBest);
+
+      function clearHole(hole, idx) {
+        moleActiveData[idx] = null;
+        hole.className = 'mole-hole';
+        hole.innerHTML = '<span class="mole-slot-idle">PACS-' + (idx + 1) + '</span>';
+      }
+
+      function startMoleGame() {
+        moleScore = 0;
+        moleHits = 0;
+        moleErrors = 0;
+        moleTimeLeft = 25;
+        moleMissed = [];
+        moleScoreEl.textContent = '0';
+        moleHitsEl.textContent = '0';
+        moleTimerEl.textContent = '25s';
+        moleOverlay.classList.add('hidden');
+        moleOverlayReviewBtn.classList.add('hidden');
+        moleHoles.forEach(clearHole);
+        playSfx('click');
+
+        clearInterval(moleTimerId);
+        clearInterval(moleSpawnId);
+
+        moleTimerId = setInterval(function () {
+          moleTimeLeft--;
+          moleTimerEl.textContent = moleTimeLeft + 's';
+          if (moleTimeLeft <= 5 && moleTimeLeft > 0) playSfx('tick');
+          if (moleTimeLeft <= 0) {
+            stopMoleGame(true);
+          }
+        }, 1000);
+
+        spawnMole();
+        moleSpawnId = setInterval(spawnMole, 720);
+      }
+
+      function stopMoleGame(completed) {
+        clearInterval(moleTimerId);
+        clearInterval(moleSpawnId);
+        moleTimerId = null;
+        moleSpawnId = null;
+
+        moleHoles.forEach(clearHole);
+
+        if (completed) {
+          if (moleScore > moleBest) {
+            moleBest = moleScore;
+            lsSet('arcade_mole_best', moleBest);
+            moleBestEl.textContent = String(moleBest);
+          }
+          addGlobalPoints(moleScore);
+          var totalActions = Math.max(1, moleHits + moleErrors);
+          var acc = moleHits / totalActions;
+          recordArcadeSession(moleScore, Math.max(moleScore, 100), acc, Math.min(85, 20 + Math.round(moleScore / 4)));
+          playSfx('win');
+        }
+
+        moleOverlayTitle.textContent = completed ? 'Guardia de triage completada' : 'Ronda pausada';
+        moleOverlaySubtitle.textContent = 'Puntos: ' + moleScore + ' · Aciertos: ' + moleHits + ' · Falsos positivos: ' + moleErrors;
+        moleStartBtn.textContent = 'NUEVO TRIAGE';
+        moleOverlayReviewBtn.classList.remove('hidden');
+        moleOverlay.classList.remove('hidden');
+      }
+
+      function spawnMole() {
+        var free = [];
+        moleActiveData.forEach(function (val, idx) {
+          if (!val) free.push(idx);
+        });
+        if (free.length === 0) return;
+
+        var idx = free[Math.floor(Math.random() * free.length)];
+        var item = ARTIFACT_ITEMS[Math.floor(Math.random() * ARTIFACT_ITEMS.length)];
+        var hole = moleHoles[idx];
+        var token = Date.now() + '-' + Math.random();
+        moleActiveData[idx] = { item: item, token: token };
+
+        var tagClass = item.kind === 'critical' ? 'tag-critical' : (item.kind === 'hazard' ? 'tag-hazard' : 'tag-normal');
+        hole.className = 'mole-hole is-' + item.kind;
+        hole.innerHTML =
+          '<div class="mole-item-box">' +
+          '<span class="mole-emoji">' + item.emoji + '</span>' +
+          '<span class="mole-label">' + item.label + '</span>' +
+          '<span class="mole-tag ' + tagClass + '">' + item.tag + '</span>' +
+          '</div>';
+
+        var stay = item.kind === 'critical' ? 1200 : 1450;
+        setTimeout(function () {
+          if (moleActiveData[idx] && moleActiveData[idx].token === token) {
+            clearHole(hole, idx);
+          }
+        }, stay);
+      }
+
+      function showFloatingScore(container, text, color) {
+        var el = document.createElement('span');
+        el.className = 'float-score';
+        el.style.color = color;
+        el.textContent = text;
+        container.appendChild(el);
+        setTimeout(function () { el.remove(); }, 650);
+      }
+
+      moleHoles.forEach(function (hole, idx) {
+        hole.addEventListener('click', function () {
+          var active = moleActiveData[idx];
+          if (!active || !moleTimerId) return;
+          var item = active.item;
+          clearHole(hole, idx);
+
+          if (item.kind === 'normal') {
+            moleErrors++;
+            moleScore = Math.max(0, moleScore - 15);
+            playSfx('wrong');
+            showFloatingScore(hole, '-15', '#fb7185');
+            setToast(molePearlEl, 'No tocar normal (' + item.label + '): ' + item.note, 'err');
+            moleMissed.push({
+              title: 'Descartaste hallazgo válido: ' + item.label,
+              yourAnswer: 'Marcado como error',
+              correctAnswer: 'Dejar pasar (Normal/Seguro)',
+              note: item.note
+            });
+          } else {
+            moleHits++;
+            moleScore += item.pts;
+            playSfx(item.kind === 'critical' ? 'alarm' : 'correct');
+            showFloatingScore(hole, '+' + item.pts, item.kind === 'critical' ? '#fda4af' : '#34d399');
+            setToast(molePearlEl, item.label + ' (+' + item.pts + '): ' + item.note, 'ok');
+          }
+          moleScoreEl.textContent = String(moleScore);
+          moleHitsEl.textContent = String(moleHits);
+        });
+      });
+
+      function showMoleReview() {
+        var total = Math.max(1, moleHits + moleErrors);
+        openReview({
+          title: 'Revisión · Triage de Artefactos',
+          mode: 'triage_artefactos',
+          score: moleScore,
+          total: Math.max(moleScore, 100),
+          accuracy: Math.round((moleHits / total) * 100),
+          missedItems: moleMissed,
+          pearl: 'Antes de repetir una RX o entrar a RM Zona IV, confirma si el hallazgo es un artefacto real/peligro ferromagnético o una variante normal.',
+          onReplay: startMoleGame
+        });
+      }
+
+      moleStartBtn.addEventListener('click', startMoleGame);
+      moleReviewBtn.addEventListener('click', showMoleReview);
+      moleOverlayReviewBtn.addEventListener('click', showMoleReview);
+
+      // ==========================================
+      // DRILL 3: PULSO DOPPLER / BOLO DE CONTRASTE (6 protocolos vasculares)
+      // ==========================================
+      var BOLUS_PROTOCOLS = [
+        {
+          name: 'Angio-TC TEP',
+          roi: 'Tronco pulmonar',
+          threshold: 180,
+          maxHU: 280,
+          delayLabel: '10–14 s',
+          pearl: 'ROI en el tronco de la arteria pulmonar (≥150–180 UH): evita opacificar en exceso la VCS y reduce endurecimiento del haz.'
+        },
+        {
+          name: 'Angio-TC Aorta Torácica',
+          roi: 'Aorta ascendente',
+          threshold: 200,
+          maxHU: 310,
+          delayLabel: '15–20 s',
+          pearl: 'Superar 200 UH en aorta ascendente permite delimitar flap intimal en síndrome aórtico agudo.'
+        },
+        {
+          name: 'Fase Arterial Hepática',
+          roi: 'Aorta abdominal / celíaco',
+          threshold: 150,
+          maxHU: 250,
+          delayLabel: '30–35 s',
+          pearl: 'La fase arterial tardía (~35 s) resalta hepatocarcinoma (hipervascular) y metástasis neuroendocrinas.'
+        },
+        {
+          name: 'Fase Portal Venosa',
+          roi: 'Vena porta / parénquima',
+          threshold: 110,
+          maxHU: 190,
+          delayLabel: '65–70 s',
+          pearl: 'A los 65–70 s el parénquima hepático alcanza máximo realce homogéneo, ideal para metástasis hipovasculares.'
+        },
+        {
+          name: 'Fase Nefrográfica',
+          roi: 'Corteza y médula renal',
+          threshold: 130,
+          maxHU: 220,
+          delayLabel: '90–100 s',
+          pearl: 'El realce corticomedular homogéneo (90–100 s) ofrece máxima sensibilidad para masas renales pequeñas.'
+        },
+        {
+          name: 'Angio-TC Cerebral',
+          roi: 'Carótida / Polígono Willis',
+          threshold: 150,
+          maxHU: 260,
+          delayLabel: '15–22 s',
+          pearl: 'En código ictus, la Angio-TC detecta oclusión de gran vaso candidata a trombectomía mecánica.'
+        }
+      ];
+
+      var reactionTarget = document.getElementById('reactionTarget');
+      var reactionIcon = document.getElementById('reactionIcon');
+      var reactionTitle = document.getElementById('reactionTitle');
+      var reactionSubtitle = document.getElementById('reactionSubtitle');
+      var reactionRank = document.getElementById('reactionRank');
+      var bestReactionEl = document.getElementById('bestReaction');
+      var bolusProtocolName = document.getElementById('bolusProtocolName');
+      var bolusThresholdLabel = document.getElementById('bolusThresholdLabel');
+      var bolusSeriesLabel = document.getElementById('bolusSeriesLabel');
+      var bolusLiveHU = document.getElementById('bolusLiveHU');
+      var bolusPearlEl = document.getElementById('bolusPearl');
+      var bolusReviewBtn = document.getElementById('bolusReviewBtn');
+      var bolusCanvas = document.getElementById('bolusCanvas');
+      var bolusCtx = bolusCanvas.getContext('2d');
+
+      var reactionState = 'idle'; // idle | waiting | ready | result
+      var bolusRaf = null;
+      var bolusStartAt = 0;
+      var bolusTriggerDelay = 2200;
+      var readyStartTime = 0;
+      var currentHU = 35;
+      var huHistory = [];
+      var bolusProtocolIdx = 0;
+      var bolusShotNum = 0;
+      var bolusTimes = [];
+      var bolusMissed = [];
+      var bestReaction = parseInt(lsGet('arcade_reaction_best', '9999'), 10);
+      if (bestReaction < 9000) bestReactionEl.textContent = bestReaction + ' ms';
+
+      function getCurrentProtocol() {
+        return BOLUS_PROTOCOLS[bolusProtocolIdx % BOLUS_PROTOCOLS.length];
+      }
+
+      function updateProtocolHeader() {
+        var proto = getCurrentProtocol();
+        bolusProtocolName.textContent = proto.name;
+        bolusThresholdLabel.textContent = '≥' + proto.threshold + ' UH';
+        bolusSeriesLabel.textContent = 'Disparo ' + (Math.min(bolusShotNum + 1, 3)) + ' / 3';
+      }
+
+      function cancelBolusLoop() {
+        if (bolusRaf) {
+          cancelAnimationFrame(bolusRaf);
+          bolusRaf = null;
+        }
+      }
+
+      function drawBolusCurve(proto, points, ready) {
+        var w = bolusCanvas.width;
+        var h = bolusCanvas.height;
+        bolusCtx.clearRect(0, 0, w, h);
+
+        bolusCtx.fillStyle = '#030712';
+        bolusCtx.fillRect(0, 0, w, h);
+
+        // Threshold horizontal dashed line
+        var threshY = h - (proto.threshold / proto.maxHU) * (h - 18) - 8;
+        bolusCtx.save();
+        bolusCtx.setLineDash([5, 4]);
+        bolusCtx.strokeStyle = ready ? '#34d399' : '#fbbf24';
+        bolusCtx.lineWidth = 1.5;
+        bolusCtx.beginPath();
+        bolusCtx.moveTo(0, threshY);
+        bolusCtx.lineTo(w, threshY);
+        bolusCtx.stroke();
+        bolusCtx.restore();
+
+        bolusCtx.fillStyle = ready ? '#6ee7b7' : '#fde68a';
+        bolusCtx.font = 'bold 10px monospace';
+        bolusCtx.fillText('UMBRAL ' + proto.threshold + ' UH (' + proto.roi + ')', 8, Math.max(12, threshY - 5));
+
+        if (!points || points.length < 2) return;
+
+        bolusCtx.strokeStyle = ready ? '#34d399' : '#38bdf8';
+        bolusCtx.lineWidth = 2.6;
+        bolusCtx.beginPath();
+        for (var i = 0; i < points.length; i++) {
+          var px = (i / Math.max(1, 140)) * (w - 16) + 8;
+          var py = h - Math.min(1, points[i] / proto.maxHU) * (h - 18) - 8;
+          if (i === 0) bolusCtx.moveTo(px, py);
+          else bolusCtx.lineTo(px, py);
+        }
+        bolusCtx.stroke();
+      }
+
+      function drawBolusIdleCurve() {
+        updateProtocolHeader();
+        drawBolusCurve(getCurrentProtocol(), [32, 34, 35, 36, 38], false);
+      }
+
+      function runBolusFrame() {
+        if (reactionState !== 'waiting' && reactionState !== 'ready') return;
+        var proto = getCurrentProtocol();
+        var elapsed = performance.now() - bolusStartAt;
+        var progress = Math.min(1.4, elapsed / bolusTriggerDelay);
+
+        if (elapsed < bolusTriggerDelay) {
+          // Baseline ~35 UH ramping smoothly toward ~92% of threshold
+          currentHU = Math.round(35 + (proto.threshold * 0.9 - 35) * Math.pow(progress, 1.8));
+          bolusLiveHU.textContent = currentHU + ' UH';
+          huHistory.push(currentHU);
+          if (huHistory.length > 140) huHistory.shift();
+          drawBolusCurve(proto, huHistory, false);
+        } else {
+          if (reactionState === 'waiting') {
+            reactionState = 'ready';
+            readyStartTime = performance.now();
+            reactionTarget.className = 'bolus-panel is-ready';
+            reactionIcon.textContent = '🟢';
+            reactionTitle.textContent = '¡DISPARAR ADQUISICIÓN!';
+            reactionSubtitle.textContent = proto.name + ' en pico óptimo (' + proto.delayLabel + '). ¡Clic o Espacio YA!';
+            playSfx('bet');
+          }
+          var post = (performance.now() - readyStartTime) / 1000;
+          currentHU = Math.round(Math.min(proto.maxHU, proto.threshold + 14 + post * 120));
+          bolusLiveHU.textContent = currentHU + ' UH';
+          huHistory.push(currentHU);
+          if (huHistory.length > 140) huHistory.shift();
+          drawBolusCurve(proto, huHistory, true);
+        }
+
+        bolusRaf = requestAnimationFrame(runBolusFrame);
+      }
+
+      function handleBolusAction() {
+        var proto = getCurrentProtocol();
+
+        if (reactionState === 'idle' || reactionState === 'result') {
+          if (bolusShotNum >= 3) {
+            bolusShotNum = 0;
+            bolusTimes = [];
+            bolusMissed = [];
+          }
+          updateProtocolHeader();
+          reactionState = 'waiting';
+          reactionRank.textContent = '';
+          huHistory = [32];
+          currentHU = 35;
+          bolusLiveHU.textContent = '35 UH';
+          bolusStartAt = performance.now();
+          bolusTriggerDelay = 1600 + Math.floor(Math.random() * 2100);
+          reactionTarget.className = 'bolus-panel is-waiting';
+          reactionIcon.textContent = '⏳';
+          reactionTitle.textContent = 'Monitorizando ROI: ' + proto.roi;
+          reactionSubtitle.textContent = 'Espera a superar ' + proto.threshold + ' UH (sin disparar antes de tiempo).';
+          setToast(bolusPearlEl, proto.name + ' (' + proto.delayLabel + '): ' + proto.pearl, '');
+          cancelBolusLoop();
+          bolusRaf = requestAnimationFrame(runBolusFrame);
+          return;
+        }
+
+        if (reactionState === 'waiting') {
+          cancelBolusLoop();
+          reactionState = 'result';
+          playSfx('wrong');
+          bolusShotNum++;
+          reactionTarget.className = 'bolus-panel is-early';
+          reactionIcon.textContent = '⚠️';
+          reactionTitle.textContent = 'Disparo prematuro (' + currentHU + ' UH)';
+          reactionSubtitle.textContent = 'No se alcanzó el umbral de ' + proto.threshold + ' UH: estudio subóptimo.';
+          reactionRank.textContent = '❌ Contraste insuficiente — clic para siguiente protocolo';
+          setToast(bolusPearlEl, 'Error de fase: ' + proto.pearl, 'err');
+          bolusMissed.push({
+            title: proto.name + ' (' + proto.roi + ')',
+            yourAnswer: 'Disparo precoz a ' + currentHU + ' UH',
+            correctAnswer: 'Esperar ≥' + proto.threshold + ' UH (' + proto.delayLabel + ')',
+            note: proto.pearl
+          });
+          bolusProtocolIdx++;
+          if (bolusShotNum >= 3) finishBolusSeries();
+          return;
+        }
+
+        if (reactionState === 'ready') {
+          cancelBolusLoop();
+          var elapsed = Math.round(performance.now() - readyStartTime);
+          reactionState = 'result';
+          playSfx('correct');
+          bolusShotNum++;
+          bolusTimes.push(elapsed);
+
+          if (elapsed < bestReaction) {
+            bestReaction = elapsed;
+            lsSet('arcade_reaction_best', bestReaction);
+            bestReactionEl.textContent = bestReaction + ' ms';
+          }
+          addGlobalPoints(Math.max(10, Math.round(220 - elapsed / 2)));
+
+          var rank = '🐢 Fase ligeramente tardía';
+          if (elapsed < 220) rank = '⚡ Timing de hemodinamista (<220 ms)';
+          else if (elapsed < 310) rank = '🎯 Pico arterial óptimo';
+          else if (elapsed < 420) rank = '👍 Adquisición diagnóstica aceptable';
+
+          reactionTarget.className = 'bolus-panel is-ready';
+          reactionIcon.textContent = '🏆';
+          reactionTitle.textContent = elapsed + ' ms · ' + currentHU + ' UH';
+          reactionSubtitle.textContent = proto.name + ' adquirido en ventana óptima.';
+          reactionRank.textContent = rank;
+          setToast(bolusPearlEl, 'Correcto (' + proto.name + '): ' + proto.pearl, 'ok');
+          bolusProtocolIdx++;
+          if (bolusShotNum >= 3) finishBolusSeries();
+        }
+      }
+
+      function finishBolusSeries() {
+        var hits = bolusTimes.length;
+        var avg = hits > 0 ? Math.round(bolusTimes.reduce(function (a, b) { return a + b; }, 0) / hits) : 0;
+        var acc = hits / 3;
+        recordArcadeSession(hits * 100, 300, acc, 20 + hits * 15);
+        bolusSeriesLabel.textContent = 'Serie 3/3 lista';
+        if (hits === 3) {
+          reactionRank.textContent += ' · Promedio serie: ' + avg + ' ms';
+        }
+      }
+
+      function showBolusReview() {
+        var hits = bolusTimes.length;
+        var attempts = Math.max(1, hits + bolusMissed.length);
+        openReview({
+          title: 'Revisión · Bolus Tracking (UH)',
+          mode: 'bolus_tracking',
+          score: hits,
+          total: attempts,
+          accuracy: Math.round((hits / attempts) * 100),
+          missedItems: bolusMissed,
+          pearl: 'Cada fase vascular tiene su ventana: TEP en tronco pulmonar (~12 s), arterial hepática (~35 s), portal (~70 s) y nefrográfica (~95 s).',
+          onReplay: function () {
+            bolusShotNum = 0;
+            bolusTimes = [];
+            bolusMissed = [];
+            reactionState = 'idle';
+            reactionTarget.className = 'bolus-panel';
+            drawBolusIdleCurve();
+            handleBolusAction();
+          }
+        });
+      }
+
+      reactionTarget.addEventListener('click', handleBolusAction);
+      bolusReviewBtn.addEventListener('click', showBolusReview);
+      drawBolusIdleCurve();
+
+      // ==========================================
+      // DRILL 4: MEMORIA DE SIGNOS (6 pares con perlas)
+      // ==========================================
+      var MEMORY_CONCEPTS = [
+        { id: 'rx', icon: '🫁', label: 'RX Tórax', pearl: 'Revisa ABCDE: vía aérea, campos pulmonares/pleura, silueta cardiaca, diafragma y esqueleto.' },
+        { id: 'tc', icon: '🧠', label: 'TC Cráneo', pearl: 'En sospecha de ictus agudo, siempre TC sin contraste primero para descartar hemorragia.' },
+        { id: 'rm', icon: '🧲', label: 'RM T2', pearl: 'En secuencias T2 el agua libre, LCR y edema se observan hiperintensos (brillantes).' },
+        { id: 'us', icon: '📡', label: 'Doppler', pearl: 'Regla BART: en escala habitual, rojo = flujo hacia el transductor, azul = se aleja.' },
+        { id: 'ww', icon: '🦴', label: 'Ventana Ósea', pearl: 'WW amplio (1500–2500) y WL alto (300–500) permiten evaluar cortical y trazos de fractura.' },
+        { id: 'al', icon: '☢️', label: 'ALARA', pearl: 'Minimiza dosis ocupacional combinando menor tiempo, mayor distancia y blindaje plomado.' }
+      ];
+
+      var memoryGrid = document.getElementById('memoryGrid');
+      var memoryMovesEl = document.getElementById('memoryMoves');
+      var memoryMatchesEl = document.getElementById('memoryMatches');
+      var memoryRestartBtn = document.getElementById('memoryRestartBtn');
+      var memoryWinMsg = document.getElementById('memoryWinMsg');
+      var memoryPearlEl = document.getElementById('memoryPearl');
+
+      var memoryCards = [];
+      var flippedCards = [];
+      var memoryMoves = 0;
+      var memoryMatches = 0;
+      var lockBoard = false;
+
+      function initMemoryGame() {
+        memoryGrid.innerHTML = '';
+        memoryMoves = 0;
+        memoryMatches = 0;
+        memoryMovesEl.textContent = '0';
+        memoryMatchesEl.textContent = '0 / 6';
+        memoryWinMsg.classList.add('hidden');
         flippedCards = [];
         lockBoard = false;
 
-        if (memoryMatches === 6) {
-          sound.win();
-          memoryWinMsg.classList.remove('hidden');
-          addGlobalPoints(30);
+        var deck = MEMORY_CONCEPTS.concat(MEMORY_CONCEPTS).sort(function () { return Math.random() - 0.5; });
+        memoryCards = deck.map(function (c, index) {
+          var card = document.createElement('div');
+          card.className = 'mem-card';
+          card.dataset.id = c.id;
+          card.dataset.index = String(index);
+          card.dataset.pearl = c.pearl;
+          card.dataset.label = c.label;
+          card.innerHTML =
+            '<div class="card-flip-inner">' +
+            '<div class="card-face card-back">RX</div>' +
+            '<div class="card-face card-front">' +
+            '<span class="card-front-icon">' + c.icon + '</span>' +
+            '<span class="card-front-label">' + c.label + '</span>' +
+            '</div>' +
+            '</div>';
+          card.addEventListener('click', function () { flipCard(card); });
+          memoryGrid.appendChild(card);
+          return card;
+        });
+      }
+
+      function flipCard(card) {
+        if (lockBoard || card.classList.contains('card-flipped')) return;
+        playSfx('click');
+        card.classList.add('card-flipped');
+        flippedCards.push(card);
+
+        if (flippedCards.length === 2) {
+          memoryMoves++;
+          memoryMovesEl.textContent = String(memoryMoves);
+          checkMemoryMatch();
         }
-      } else {
-        setTimeout(() => {
-          card1.classList.remove('card-flipped');
-          card2.classList.remove('card-flipped');
+      }
+
+      function checkMemoryMatch() {
+        lockBoard = true;
+        var c1 = flippedCards[0];
+        var c2 = flippedCards[1];
+        if (c1.dataset.id === c2.dataset.id) {
+          playSfx('correct');
+          c1.style.pointerEvents = 'none';
+          c2.style.pointerEvents = 'none';
+          memoryMatches++;
+          memoryMatchesEl.textContent = memoryMatches + ' / 6';
+          setToast(memoryPearlEl, c1.dataset.label + ': ' + c1.dataset.pearl, 'ok');
           flippedCards = [];
           lockBoard = false;
-        }, 850);
-      }
-    }
 
-    memoryRestartBtn.addEventListener('click', () => {
-      sound.click();
-      initMemoryGame();
-    });
-
-    // ==========================================
-    // GAME 3: TEST DE REFLEJOS
-    // ==========================================
-    const reactionTarget = document.getElementById('reactionTarget');
-    const reactionIcon = document.getElementById('reactionIcon');
-    const reactionTitle = document.getElementById('reactionTitle');
-    const reactionSubtitle = document.getElementById('reactionSubtitle');
-    const reactionRank = document.getElementById('reactionRank');
-    const bestReactionEl = document.getElementById('bestReaction');
-
-    let reactionState = 'idle'; // 'idle', 'waiting', 'ready', 'result'
-    let reactionTimer = null;
-    let startTime = 0;
-    let bestReaction = parseInt(localStorage.getItem('arcade_reaction_best') || '9999', 10);
-    if (bestReaction < 9000) bestReactionEl.textContent = `${bestReaction} ms`;
-
-    function resetReaction() {
-      reactionState = 'idle';
-      clearTimeout(reactionTimer);
-      reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-[var(--border)] bg-blue-500/15 hover:bg-blue-500/25";
-      reactionIcon.textContent = "⚡";
-      reactionTitle.textContent = "Haz clic para empezar";
-      reactionSubtitle.textContent = "Cuando el fondo se ponga en color VERDE, haz clic rápidamente.";
-    }
-
-    reactionTarget.addEventListener('click', () => {
-      initAudio();
-
-      if (reactionState === 'idle' || reactionState === 'result') {
-        // Start waiting
-        reactionState = 'waiting';
-        reactionRank.textContent = "";
-        reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-150 border-2 border-rose-500/50 bg-rose-500/30 text-rose-100";
-        reactionIcon.textContent = "⏳";
-        reactionTitle.textContent = "¡Espera al color VERDE!";
-        reactionSubtitle.textContent = "No te apresures antes de tiempo...";
-
-        const randomDelay = Math.floor(Math.random() * 2500) + 1500;
-        reactionTimer = setTimeout(() => {
-          reactionState = 'ready';
-          startTime = performance.now();
-          reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors duration-75 border-2 border-emerald-400 bg-emerald-500 text-white shadow-lg transform scale-[1.02]";
-          reactionIcon.textContent = "🟢";
-          reactionTitle.textContent = "¡¡CLIC YA!!";
-          reactionSubtitle.textContent = "¡Toca ahora!";
-          playTone(880, 'sine', 0.1, 0.25);
-        }, randomDelay);
-
-      } else if (reactionState === 'waiting') {
-        // Clicked too early
-        clearTimeout(reactionTimer);
-        reactionState = 'result';
-        sound.bomb();
-        reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors border-2 border-amber-500/50 bg-amber-500/20";
-        reactionIcon.textContent = "⚠️";
-        reactionTitle.textContent = "¡Demasiado pronto!";
-        reactionSubtitle.textContent = "Hiciste clic antes de tiempo. Toca para volver a probar.";
-        reactionRank.textContent = "❌ Penalización por impaciencia";
-
-      } else if (reactionState === 'ready') {
-        // Success
-        const elapsed = Math.round(performance.now() - startTime);
-        reactionState = 'result';
-        sound.match();
-
-        if (elapsed < bestReaction) {
-          bestReaction = elapsed;
-          localStorage.setItem('arcade_reaction_best', bestReaction);
-          bestReactionEl.textContent = `${bestReaction} ms`;
-        }
-        addGlobalPoints(Math.max(5, Math.floor(400 - elapsed / 2)));
-
-        let rank = "🐢 ¡Reflejos dormilones!";
-        if (elapsed < 210) rank = "⚡ ¡RÁPIDO COMO EL RAYO! (Nivel Dios)";
-        else if (elapsed < 260) rank = "🎯 ¡Excelente! Reflejos Pro Gamer";
-        else if (elapsed < 330) rank = "👍 ¡Buen tiempo! Muy ágil";
-
-        reactionTarget.className = "w-full max-w-[340px] h-56 rounded-2xl flex flex-col items-center justify-center text-center p-4 cursor-pointer select-none transition-colors border-2 border-emerald-500/50 bg-emerald-500/20";
-        reactionIcon.textContent = "🏆";
-        reactionTitle.textContent = `${elapsed} ms`;
-        reactionSubtitle.textContent = "¡Gran intento! Haz clic para probar de nuevo.";
-        reactionRank.textContent = rank;
-      }
-    });
-
-    // ==========================================
-    // GAME 4: TOPOS (WHACK-A-MOLE)
-    // ==========================================
-    const moleHoles = document.querySelectorAll('.mole-hole');
-    const moleTimerEl = document.getElementById('moleTimer');
-    const moleScoreEl = document.getElementById('moleScore');
-    const moleBestEl = document.getElementById('moleBest');
-    const moleOverlay = document.getElementById('moleOverlay');
-    const moleOverlayTitle = document.getElementById('moleOverlayTitle');
-    const moleOverlaySubtitle = document.getElementById('moleOverlaySubtitle');
-    const moleStartBtn = document.getElementById('moleStartBtn');
-
-    let moleScore = 0;
-    let moleTimeLeft = 20;
-    let moleTimerId = null;
-    let moleSpawnId = null;
-    let moleBest = parseInt(localStorage.getItem('arcade_mole_best') || '0', 10);
-    moleBestEl.textContent = moleBest;
-
-    function startMoleGame() {
-      initAudio();
-      moleScore = 0;
-      moleTimeLeft = 20;
-      moleScoreEl.textContent = '0';
-      moleTimerEl.textContent = `${moleTimeLeft}s`;
-      moleOverlay.classList.add('hidden');
-
-      clearInterval(moleTimerId);
-      clearInterval(moleSpawnId);
-
-      moleTimerId = setInterval(() => {
-        moleTimeLeft--;
-        moleTimerEl.textContent = `${moleTimeLeft}s`;
-        if (moleTimeLeft <= 0) {
-          stopMoleGame();
-        }
-      }, 1000);
-
-      moleSpawnId = setInterval(spawnMole, 650);
-    }
-
-    function stopMoleGame() {
-      clearInterval(moleTimerId);
-      clearInterval(moleSpawnId);
-      moleTimerId = null;
-
-      // Hide all moles
-      moleHoles.forEach(hole => {
-        const item = hole.querySelector('.mole-item');
-        item.classList.add('hidden');
-      });
-
-      if (moleScore > moleBest) {
-        moleBest = moleScore;
-        localStorage.setItem('arcade_mole_best', moleBest);
-        moleBestEl.textContent = moleBest;
-      }
-      addGlobalPoints(moleScore);
-
-      sound.win();
-      moleOverlayTitle.textContent = "¡Ronda Terminada!";
-      moleOverlaySubtitle.textContent = `Puntuación final: ${moleScore} puntos`;
-      moleStartBtn.textContent = "OTRA PARTIDA";
-      moleOverlay.classList.remove('hidden');
-    }
-
-    function spawnMole() {
-      // Pick random hole
-      const availableHoles = Array.from(moleHoles).filter(h => h.querySelector('.mole-item').classList.contains('hidden'));
-      if (availableHoles.length === 0) return;
-
-      const hole = availableHoles[Math.floor(Math.random() * availableHoles.length)];
-      const item = hole.querySelector('.mole-item');
-      
-      const isBomb = Math.random() < 0.22; // 22% chance of bomb
-      item.textContent = isBomb ? '💣' : (Math.random() < 0.15 ? '⭐' : '🐹');
-      item.dataset.type = isBomb ? 'bomb' : (item.textContent === '⭐' ? 'star' : 'mole');
-      
-      item.classList.remove('hidden');
-      item.classList.add('animate-pop');
-
-      const stayTime = Math.random() * 500 + 600;
-      setTimeout(() => {
-        if (!item.classList.contains('hidden')) {
-          item.classList.add('hidden');
-          item.classList.remove('animate-pop');
-        }
-      }, stayTime);
-    }
-
-    moleHoles.forEach(hole => {
-      hole.addEventListener('click', (e) => {
-        const item = hole.querySelector('.mole-item');
-        if (item.classList.contains('hidden')) return;
-
-        initAudio();
-        const type = item.dataset.type;
-        item.classList.add('hidden');
-        item.classList.remove('animate-pop');
-
-        if (type === 'bomb') {
-          sound.bomb();
-          moleScore = Math.max(0, moleScore - 15);
-          showFloatingScore(hole, '-15', 'text-rose-500');
-        } else if (type === 'star') {
-          sound.eat();
-          moleScore += 25;
-          showFloatingScore(hole, '+25 ⭐', 'text-amber-400');
+          if (memoryMatches === 6) {
+            playSfx('win');
+            memoryWinMsg.classList.remove('hidden');
+            addGlobalPoints(40);
+            var acc = Math.min(1, 6 / Math.max(6, memoryMoves));
+            recordArcadeSession(6, 6, acc, 30);
+          }
         } else {
-          sound.hit();
-          moleScore += 10;
-          showFloatingScore(hole, '+10', 'text-emerald-500');
+          playSfx('wrong');
+          setTimeout(function () {
+            c1.classList.remove('card-flipped');
+            c2.classList.remove('card-flipped');
+            flippedCards = [];
+            lockBoard = false;
+          }, 700);
         }
-        moleScoreEl.textContent = moleScore;
+      }
+
+      memoryRestartBtn.addEventListener('click', function () {
+        playSfx('click');
+        initMemoryGame();
       });
-    });
 
-    function showFloatingScore(container, text, colorClass) {
-      const el = document.createElement('span');
-      el.className = `float-score absolute font-black text-sm ${colorClass}`;
-      el.textContent = text;
-      container.appendChild(el);
-      setTimeout(() => el.remove(), 600);
-    }
+      // ==========================================
+      // DRILL 5: GUARDIA 3 EN RAYA
+      // ==========================================
+      var tttCells = document.querySelectorAll('.ttt-cell');
+      var tttStatus = document.getElementById('tttStatus');
+      var tttResetBtn = document.getElementById('tttResetBtn');
+      var tttBoard = new Array(9).fill(null);
+      var tttActive = true;
+      var HUMAN = 'X';
+      var AI = 'O';
+      var WIN_PATTERNS = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+      ];
 
-    moleStartBtn.addEventListener('click', startMoleGame);
+      function checkWin(board, player) {
+        return WIN_PATTERNS.some(function (combo) {
+          return combo.every(function (idx) { return board[idx] === player; });
+        });
+      }
 
-    // ==========================================
-    // GAME 5: TRES EN RAYA (TIC-TAC-TOE CON IA)
-    // ==========================================
-    const tttCells = document.querySelectorAll('.ttt-cell');
-    const tttStatus = document.getElementById('tttStatus');
-    const tttResetBtn = document.getElementById('tttResetBtn');
+      function checkTie(board) {
+        return board.every(function (cell) { return cell !== null; });
+      }
 
-    let tttBoard = Array(9).fill(null);
-    let tttActive = true;
-    const HUMAN = 'X';
-    const AI = 'O';
+      function resetTicTacToe() {
+        tttBoard = new Array(9).fill(null);
+        tttActive = true;
+        tttStatus.textContent = 'Tu turno (X) — Residente';
+        tttStatus.style.color = '#e2e8f0';
+        tttCells.forEach(function (cell) {
+          cell.textContent = '';
+          cell.style.color = '#f1f5f9';
+        });
+      }
 
-    const WIN_PATTERNS = [
-      [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
-      [0, 3, 6], [1, 4, 7], [2, 5, 8], // Cols
-      [0, 4, 8], [2, 4, 6]             // Diagonals
-    ];
-
-    function checkWin(board, player) {
-      return WIN_PATTERNS.some(combo => combo.every(idx => board[idx] === player));
-    }
-
-    function checkTie(board) {
-      return board.every(cell => cell !== null);
-    }
-
-    function resetTicTacToe() {
-      tttBoard = Array(9).fill(null);
-      tttActive = true;
-      tttStatus.textContent = "Tu turno (X)";
-      tttStatus.className = "mt-3 text-xs font-semibold text-[var(--foreground)] h-5 text-center";
-      tttCells.forEach(cell => {
-        cell.textContent = '';
-        cell.className = "ttt-cell h-full rounded-xl bg-[var(--card)] border border-[var(--border)] text-3xl font-black flex items-center justify-center hover:bg-[var(--accent)] transition active:scale-95";
-      });
-    }
-
-    tttCells.forEach(cell => {
-      cell.addEventListener('click', () => {
-        const idx = parseInt(cell.dataset.idx, 10);
-        if (!tttActive || tttBoard[idx] !== null) return;
-
-        initAudio();
-        sound.click();
-
-        // Human Turn
-        tttBoard[idx] = HUMAN;
-        cell.textContent = HUMAN;
-        cell.classList.add('text-indigo-400');
-
-        if (checkWin(tttBoard, HUMAN)) {
-          sound.win();
-          tttStatus.textContent = "🎉 ¡Ganaste la partida!";
-          tttStatus.className = "mt-3 text-xs font-bold text-emerald-500 h-5 text-center";
-          addGlobalPoints(20);
-          tttActive = false;
-          return;
+      function getAIMove() {
+        for (var i = 0; i < 9; i++) {
+          if (tttBoard[i] === null) {
+            tttBoard[i] = AI;
+            if (checkWin(tttBoard, AI)) { tttBoard[i] = null; return i; }
+            tttBoard[i] = null;
+          }
         }
-
-        if (checkTie(tttBoard)) {
-          tttStatus.textContent = "🤝 ¡Empate!";
-          tttStatus.className = "mt-3 text-xs font-medium text-amber-500 h-5 text-center";
-          tttActive = false;
-          return;
+        for (var j = 0; j < 9; j++) {
+          if (tttBoard[j] === null) {
+            tttBoard[j] = HUMAN;
+            if (checkWin(tttBoard, HUMAN)) { tttBoard[j] = null; return j; }
+            tttBoard[j] = null;
+          }
         }
+        if (tttBoard[4] === null) return 4;
+        var corners = [0, 2, 6, 8].filter(function (i) { return tttBoard[i] === null; });
+        if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
+        var edges = [1, 3, 5, 7].filter(function (i) { return tttBoard[i] === null; });
+        if (edges.length) return edges[Math.floor(Math.random() * edges.length)];
+        return null;
+      }
 
-        // AI Turn
-        tttActive = false;
-        tttStatus.textContent = "La IA está pensando...";
-        setTimeout(playAITurn, 320);
-      });
-    });
-
-    function playAITurn() {
-      if (!views.tictactoe || views.tictactoe.classList.contains('hidden')) return;
-
-      // Smart Minimax or Tactical AI
-      const bestMove = getAIMove();
-      if (bestMove !== null && tttBoard[bestMove] === null) {
-        tttBoard[bestMove] = AI;
-        const cell = tttCells[bestMove];
-        cell.textContent = AI;
-        cell.classList.add('text-rose-400');
-        playTone(380, 'sine', 0.05, 0.15);
+      function playAITurn() {
+        if (activeGame !== 'tictactoe') return;
+        var move = getAIMove();
+        if (move === null || tttBoard[move] !== null) return;
+        tttBoard[move] = AI;
+        tttCells[move].textContent = AI;
+        tttCells[move].style.color = '#fb7185';
+        playSfx('tick');
 
         if (checkWin(tttBoard, AI)) {
-          sound.gameOver();
-          tttStatus.textContent = "🤖 La IA gana. ¡Prueba otra vez!";
-          tttStatus.className = "mt-3 text-xs font-bold text-rose-500 h-5 text-center";
+          playSfx('lose');
+          tttStatus.textContent = 'El artefacto ganó la línea. ¡Reintenta!';
+          tttStatus.style.color = '#fb7185';
           tttActive = false;
           return;
         }
-
         if (checkTie(tttBoard)) {
-          tttStatus.textContent = "🤝 ¡Empate!";
-          tttStatus.className = "mt-3 text-xs font-medium text-amber-500 h-5 text-center";
+          tttStatus.textContent = 'Empate técnico — sin retraso diagnóstico.';
+          tttStatus.style.color = '#fbbf24';
           tttActive = false;
           return;
         }
-
         tttActive = true;
-        tttStatus.textContent = "Tu turno (X)";
-      }
-    }
-
-    // AI Heuristics: Win if possible -> Block human win -> Center -> Random
-    function getAIMove() {
-      // 1. Can AI win immediately?
-      for (let i = 0; i < 9; i++) {
-        if (tttBoard[i] === null) {
-          tttBoard[i] = AI;
-          if (checkWin(tttBoard, AI)) {
-            tttBoard[i] = null;
-            return i;
-          }
-          tttBoard[i] = null;
-        }
+        tttStatus.textContent = 'Tu turno (X) — Residente';
       }
 
-      // 2. Block Human Win
-      for (let i = 0; i < 9; i++) {
-        if (tttBoard[i] === null) {
-          tttBoard[i] = HUMAN;
+      tttCells.forEach(function (cell) {
+        cell.addEventListener('click', function () {
+          var idx = parseInt(cell.getAttribute('data-idx'), 10);
+          if (!tttActive || tttBoard[idx] !== null) return;
+          playSfx('click');
+          tttBoard[idx] = HUMAN;
+          cell.textContent = HUMAN;
+          cell.style.color = '#38bdf8';
+
           if (checkWin(tttBoard, HUMAN)) {
-            tttBoard[i] = null;
-            return i;
+            playSfx('win');
+            tttStatus.textContent = '¡Guardia asegurada! Sin artefactos.';
+            tttStatus.style.color = '#34d399';
+            addGlobalPoints(20);
+            recordArcadeSession(1, 1, 1, 15);
+            tttActive = false;
+            return;
           }
-          tttBoard[i] = null;
+          if (checkTie(tttBoard)) {
+            tttStatus.textContent = 'Empate técnico — estudio interpretable.';
+            tttStatus.style.color = '#fbbf24';
+            tttActive = false;
+            return;
+          }
+          tttActive = false;
+          tttStatus.textContent = 'Artefacto IA evaluando...';
+          setTimeout(playAITurn, 280);
+        });
+      });
+
+      tttResetBtn.addEventListener('click', function () {
+        playSfx('click');
+        resetTicTacToe();
+      });
+
+      // Unified keyboard controls
+      window.addEventListener('keydown', function (e) {
+        if (activeGame === 'snake') {
+          if (e.code === 'ArrowUp' || e.code === 'KeyW') { setSnakeDir(0, -1); e.preventDefault(); }
+          if (e.code === 'ArrowDown' || e.code === 'KeyS') { setSnakeDir(0, 1); e.preventDefault(); }
+          if (e.code === 'ArrowLeft' || e.code === 'KeyA') { setSnakeDir(-1, 0); e.preventDefault(); }
+          if (e.code === 'ArrowRight' || e.code === 'KeyD') { setSnakeDir(1, 0); e.preventDefault(); }
+        } else if (activeGame === 'reaction') {
+          if (e.code === 'Space' || e.code === 'Enter') {
+            e.preventDefault();
+            handleBolusAction();
+          }
         }
-      }
-
-      // 3. Take Center
-      if (tttBoard[4] === null) return 4;
-
-      // 4. Take Corners
-      const corners = [0, 2, 6, 8].filter(i => tttBoard[i] === null);
-      if (corners.length > 0) return corners[Math.floor(Math.random() * corners.length)];
-
-      // 5. Open Edges
-      const edges = [1, 3, 5, 7].filter(i => tttBoard[i] === null);
-      if (edges.length > 0) return edges[Math.floor(Math.random() * edges.length)];
-
-      return null;
-    }
-
-    tttResetBtn.addEventListener('click', () => {
-      sound.click();
-      resetTicTacToe();
-    });
-
+      });
+    })();
   </script>
 </body>
 </html>

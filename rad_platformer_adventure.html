@@ -3,16 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Turno a Tiempo — La Carrera Diaria al Hospital</title>
-    <meta name="description" content="Acompaña a un profesional de la salud en su odisea matinal: corre al autobús, alcanza el metro y llega al hospital antes de las 08:00.">
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Guardia Radiológica: Camino al Servicio — Turno a Tiempo</title>
+    <meta name="description" content="Acompaña a un residente de radiología en su carrera matinal: protege bajo ALARA, supera las Zonas RM y llega a Urgencias RX/TC antes de las 08:00.">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Crect x='13' y='6' width='6' height='20' rx='2' fill='%232dd4bf'/%3E%3Crect x='6' y='13' width='20' height='6' rx='2' fill='%232dd4bf'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap');
-
         :root {
-            --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-            --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
-            --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+            --font-display: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --font-body: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            --topbar-h: var(--rp-topbar-h, 44px);
         }
 
         html, body {
@@ -27,6 +28,66 @@
             font-family: var(--font-body);
             background-color: #0e1629;
             color: #f8fafc;
+        }
+
+        .rp-game-offset {
+            top: var(--topbar-h);
+        }
+
+        #platform-canvas {
+            position: fixed;
+            left: 0;
+            right: 0;
+            top: var(--topbar-h);
+            width: 100%;
+            height: calc(100% - var(--topbar-h));
+            display: block;
+        }
+
+        .cp-modal-card {
+            background: #0c172b;
+            border: 1.5px solid rgba(56, 189, 248, 0.55);
+            box-shadow: 0 24px 64px rgba(2, 6, 23, 0.8);
+            border-radius: 16px;
+            max-width: 480px;
+            width: 100%;
+            padding: 20px;
+        }
+
+        .cp-opt-btn {
+            width: 100%;
+            text-align: left;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: #162238;
+            color: #f1f5f9;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.35;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .cp-opt-btn:hover {
+            border-color: #38bdf8;
+            background: #1e3152;
+        }
+
+        .cp-key-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 5px;
+            background: rgba(56, 189, 248, 0.2);
+            color: #38bdf8;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 800;
+            margin-right: 8px;
+            flex-shrink: 0;
         }
 
         .font-display {
@@ -83,13 +144,13 @@
 <body id="game-body" data-state="title" data-stage="1" data-day="1" class="relative w-full h-full overflow-hidden">
 
     <!-- CANVAS DE JUEGO 2D FULL-VIEWPORT -->
-    <canvas id="platform-canvas" data-testid="game-canvas" class="block w-full h-full"></canvas>
+    <canvas id="platform-canvas" data-testid="game-canvas"></canvas>
 
     <!-- VIÑETA PERIFÉRICA DE EMERGENCIA (1 VIDA O POCO TIEMPO) -->
-    <div id="critical-vignette" class="critical-vignette fixed inset-0 pointer-events-none opacity-0 z-10" aria-hidden="true"></div>
+    <div id="critical-vignette" class="critical-vignette fixed inset-0 rp-game-offset pointer-events-none opacity-0 z-10" aria-hidden="true"></div>
 
     <!-- HUD EN JUEGO (OCULTO EN TÍTULO, SIN BACKDROP-BLUR, POINTER PASS-THROUGH) -->
-    <div id="game-hud" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-4">
+    <div id="game-hud" class="hidden fixed inset-0 rp-game-offset z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-4">
 
         <!-- FILA SUPERIOR: 3 CLÚSTERES DE PERÍMETRO COMPACTOS -->
         <div class="flex items-start justify-between gap-1.5 sm:gap-4 w-full">
@@ -122,12 +183,19 @@
                     <span class="text-[10px] font-semibold tracking-wider uppercase text-slate-400 leading-none">Puntos</span>
                     <span id="hud-score" class="font-mono-num text-sm sm:text-base font-bold text-white leading-tight">00000</span>
                 </div>
+
+                <div class="h-6 sm:h-7 w-px bg-slate-700/70" aria-hidden="true"></div>
+
+                <div class="flex flex-col" title="Checkpoints clínicos resueltos en este tramo">
+                    <span class="text-[9px] sm:text-[10px] font-semibold tracking-wider uppercase text-sky-400 leading-none">Clínicos</span>
+                    <span id="hud-checkpoints" class="font-mono-num text-sm sm:text-base font-bold text-sky-300 leading-tight">0/4</span>
+                </div>
             </div>
 
             <!-- CLÚSTER CENTRAL: MAPA DE RUTA DIARIA (CASA -> AUTOBÚS -> METRO -> HOSPITAL) -->
             <div class="hud-panel rounded-xl px-3.5 py-2 hidden md:flex flex-col items-center min-w-[300px] lg:min-w-[370px] pointer-events-auto">
                 <div class="w-full flex items-center justify-between text-[11px] font-semibold">
-                    <span id="hud-stage-label" class="text-teal-300 whitespace-nowrap">TRAMO 1/3 · Rumbo al Autobús</span>
+                    <span id="hud-stage-label" class="text-teal-300 whitespace-nowrap">TRAMO 1/3 · Rumbo al Autobús · ALARA</span>
                     <span id="hud-day-label" class="text-slate-300 whitespace-nowrap">Día 1 · Lunes</span>
                 </div>
                 <div class="w-full mt-1.5 relative flex items-center">
@@ -138,9 +206,9 @@
                 </div>
                 <div class="w-full flex items-center justify-between text-[10px] font-medium text-slate-400 mt-1">
                     <span>Casa</span>
-                    <span id="route-node-bus" class="text-amber-300 font-semibold">Autobús</span>
-                    <span id="route-node-metro">Metro</span>
-                    <span id="route-node-hospital">Hospital</span>
+                    <span id="route-node-bus" class="text-amber-300 font-semibold">Autobús · ALARA</span>
+                    <span id="route-node-metro">Metro · RM</span>
+                    <span id="route-node-hospital">Radiología</span>
                 </div>
             </div>
 
@@ -191,7 +259,7 @@
                 </button>
 
                 <a
-                    href="index.html"
+                    href="./index.html"
                     tabindex="-1"
                     aria-label="Volver al menú Rad-Play"
                     title="Salir al Hub"
@@ -208,7 +276,7 @@
 
         <!-- ETIQUETA COMPACTA DE TRAMO EN MÓVIL -->
         <div class="md:hidden self-center -mt-auto mb-auto pt-1">
-            <span id="hud-stage-mobile" class="hud-stroke text-xs font-bold text-white tracking-wide">TRAMO 1/3 · Rumbo al Autobús</span>
+            <span id="hud-stage-mobile" class="hud-stroke text-xs font-bold text-white tracking-wide">TRAMO 1/3 · Rumbo al Autobús · ALARA</span>
         </div>
 
         <!-- CONTROLES TÁCTILES EN ESQUINAS INFERIORES -->
@@ -263,10 +331,10 @@
     </div>
 
     <!-- PANTALLA DE TÍTULO (COMPOSICIÓN ASIMÉTRICA SOBRE EL CIELO DEL AMANECER VIVO) -->
-    <div id="start-screen" class="fixed inset-0 z-30 flex flex-col justify-between p-6 sm:p-10 lg:p-14 pointer-events-none">
-        <div class="max-w-xl w-full mt-2 sm:mt-6 pointer-events-auto">
-            <!-- EMBLEMA SVG PERSONALIZADO: TURNO A TIEMPO -->
-            <svg viewBox="0 0 540 124" class="w-full max-w-[490px] h-auto drop-shadow-[0_6px_18px_rgba(2,6,23,0.75)]" role="img" aria-label="Turno a Tiempo">
+    <div id="start-screen" class="fixed inset-0 rp-game-offset z-30 flex flex-col justify-between p-6 sm:p-10 lg:p-12 pointer-events-none">
+        <div class="w-full mt-2 sm:mt-4 pointer-events-auto" style="max-width: 680px;">
+            <!-- EMBLEMA SVG PERSONALIZADO: GUARDIA RADIOLÓGICA -->
+            <svg viewBox="0 0 680 128" class="w-full h-auto drop-shadow-[0_6px_18px_rgba(2,6,23,0.75)]" role="img" aria-label="Guardia Radiológica">
                 <!-- Línea de tránsito integrada: Bus -> Metro -> Hospital -->
                 <line x1="14" y1="18" x2="296" y2="18" stroke="#2dd4bf" stroke-width="3.5" stroke-linecap="round"/>
                 <circle cx="14" cy="18" r="6" fill="#f59e0b" stroke="#0f172a" stroke-width="2.5"/>
@@ -274,41 +342,41 @@
                 <circle cx="296" cy="18" r="6.5" fill="#f43f5e" stroke="#f8fafc" stroke-width="2.5"/>
                 <!-- Cruz médica integrada -->
                 <g transform="translate(314, 7)">
-                    <rect x="0" y="0" width="22" height="22" rx="5" fill="#f43f5e"/>
-                    <rect x="9" y="4" width="4" height="14" rx="1" fill="#ffffff"/>
-                    <rect x="4" y="9" width="14" height="4" rx="1" fill="#ffffff"/>
+                    <rect x="0" y="0" width="22" height="22" rx="5" fill="#38bdf8"/>
+                    <rect x="9" y="4" width="4" height="14" rx="1" fill="#030712"/>
+                    <rect x="4" y="9" width="14" height="4" rx="1" fill="#030712"/>
                 </g>
-                <text x="346" y="23" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" letter-spacing="1.5">06:45 → 08:00 AM</text>
-                <!-- Título principal con contorno nítido -->
-                <text x="6" y="84" fill="#ffffff" stroke="#0f172a" stroke-width="8" paint-order="stroke fill" font-family="Bricolage Grotesque, sans-serif" font-size="60" font-weight="800" letter-spacing="-1.5">TURNO A TIEMPO</text>
-                <text x="10" y="114" fill="#fde68a" stroke="#0f172a" stroke-width="4" paint-order="stroke fill" font-family="Plus Jakarta Sans, sans-serif" font-size="16" font-weight="700">La odisea diaria de llegar al hospital</text>
+                <text x="346" y="23" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="13" font-weight="700" letter-spacing="1.2">06:45 → 08:00 RX/TC/RM</text>
+                <!-- Título principal con contorno nítido y margen derecho amplio -->
+                <text x="10" y="80" fill="#ffffff" stroke="#0f172a" stroke-width="8" paint-order="stroke fill" font-family="system-ui, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.6">GUARDIA RADIOLÓGICA</text>
+                <text x="12" y="114" fill="#fde68a" stroke="#0f172a" stroke-width="4" paint-order="stroke fill" font-family="system-ui, sans-serif" font-size="16" font-weight="700">Camino al Servicio · 12 checkpoints clínicos</text>
             </svg>
 
             <p class="mt-3 text-sm sm:text-base text-slate-100 leading-relaxed max-w-lg hud-stroke font-medium">
-                Cada mañana comienza igual: corre por la avenida para alcanzar el autobús, cruza el metro en hora punta y llega al hospital antes de las 08:00.
+                Corre hacia tu turno resolviendo hitos clave de radiología: <strong>ALARA y contraste</strong> en el bus, <strong>Zonas RM y RX aguda</strong> en el metro y <strong>Código Ictus / TC urgente</strong> al llegar al servicio.
             </p>
 
             <!-- ITINERARIO LIMPIO SIN PÍLDORAS -->
             <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm font-semibold text-slate-200 hud-stroke">
-                <span class="text-amber-300">06:45 Autobús</span>
+                <span class="text-amber-300">06:45 Autobús · ALARA</span>
                 <span class="text-slate-400" aria-hidden="true">·</span>
-                <span class="text-emerald-300">07:20 Metro</span>
+                <span class="text-emerald-300">07:20 Metro · RM</span>
                 <span class="text-slate-400" aria-hidden="true">·</span>
-                <span class="text-rose-300">07:50 Hospital</span>
+                <span class="text-sky-300">07:50 Radiología · Ictus</span>
             </div>
 
             <!-- ACCIÓN PRINCIPAL -->
-            <div class="mt-6 flex flex-wrap items-center gap-3">
+            <div class="mt-5 flex flex-wrap items-center gap-3">
                 <button
                     id="btn-start-game"
                     type="button"
                     data-start="true"
                     class="px-7 py-3.5 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-extrabold text-base tracking-tight shadow-[0_10px_28px_rgba(20,184,166,0.38)] transition-transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer whitespace-nowrap"
                 >
-                    Comenzar Jornada
+                    Comenzar Guardia
                 </button>
                 <a
-                    href="index.html"
+                    href="./index.html"
                     class="px-4 py-3.5 rounded-xl bg-slate-900/85 hover:bg-slate-800/90 border border-slate-600/50 text-slate-200 font-semibold text-sm transition-colors whitespace-nowrap"
                 >
                     Volver al Hub
@@ -317,16 +385,39 @@
         </div>
 
         <!-- LÍNEA INFERIOR PLANA DE CONTROLES (UBICADA EN LA BANDA DE ASFALTO) -->
-        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-200/95 hud-stroke -mb-3 sm:-mb-6 lg:-mb-9">
-            <span>A / D o ◄ ► Correr · Espacio / W Saltar (Doble salto) · J / Z ¡Permiso! · P / Esc Pausa</span>
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-200/95 hud-stroke -mb-3 sm:-mb-6 lg:-mb-8">
+            <span>A / D o ◄ ► Correr · Espacio / W Saltar (Doble salto) · J / Z ¡Permiso! · 1/2 Checkpoint · P / Esc Pausa</span>
             <span id="title-best-score" class="font-mono-num text-amber-200"></span>
         </div>
     </div>
 
+    <!-- MODAL DE CHECKPOINT CLÍNICO RADIOLÓGICO -->
+    <div id="checkpoint-modal" class="hidden fixed inset-0 rp-game-offset z-40 bg-slate-950/78 flex items-center justify-center p-4">
+        <div class="cp-modal-card" role="dialog" aria-modal="true" aria-labelledby="cp-title">
+            <div class="flex items-center justify-between gap-2">
+                <span id="cp-category" class="rp-pill">ALARA</span>
+                <span class="font-mono-num text-[11px] font-bold text-emerald-300">+400 pts · +5s</span>
+            </div>
+            <h2 id="cp-title" class="font-display text-xl font-extrabold text-white mt-2">Checkpoint Clínico</h2>
+            <p id="cp-prompt" class="text-sm text-slate-200 mt-2 leading-relaxed"></p>
+            <div class="mt-4 flex flex-col gap-2.5">
+                <button id="cp-opt-0" type="button" class="cp-opt-btn flex items-start">
+                    <span class="cp-key-pill">1</span>
+                    <span id="cp-opt-0-text">Opción 1</span>
+                </button>
+                <button id="cp-opt-1" type="button" class="cp-opt-btn flex items-start">
+                    <span class="cp-key-pill">2</span>
+                    <span id="cp-opt-1-text">Opción 2</span>
+                </button>
+            </div>
+            <p class="mt-3 text-[11px] text-slate-400 text-center">El reloj se detiene mientras decides. Usa clic o teclas 1 / 2.</p>
+        </div>
+    </div>
+
     <!-- MODAL DE PAUSA -->
-    <div id="pause-modal" class="hidden fixed inset-0 z-40 bg-slate-950/72 flex items-center justify-center p-4">
+    <div id="pause-modal" class="hidden fixed inset-0 rp-game-offset z-40 bg-slate-950/72 flex items-center justify-center p-4">
         <div class="modal-card max-w-sm w-full rounded-2xl p-6 text-center">
-            <h2 class="font-display text-2xl font-extrabold text-white">Jornada en Pausa</h2>
+            <h2 class="font-display text-2xl font-extrabold text-white">Guardia en Pausa</h2>
             <p id="pause-subtitle" class="text-sm text-slate-300 mt-1">Tramo 1/3 · Rumbo al Autobús</p>
 
             <div class="mt-5 flex flex-col gap-2.5">
@@ -344,7 +435,7 @@
     </div>
 
     <!-- MODAL DE TRAMO SUPERADO / VICTORIA DE JORNADA -->
-    <div id="stage-clear-modal" class="hidden fixed inset-0 z-40 bg-slate-950/76 flex items-center justify-center p-4">
+    <div id="stage-clear-modal" class="hidden fixed inset-0 rp-game-offset z-40 bg-slate-950/76 flex items-center justify-center p-4">
         <div class="modal-card max-w-md w-full rounded-2xl p-6 text-center">
             <div id="clear-icon-wrap" class="w-14 h-14 mx-auto rounded-2xl bg-teal-500/15 border border-teal-400/40 flex items-center justify-center text-teal-300">
                 <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -378,9 +469,12 @@
 
             <div class="mt-5 flex flex-col gap-2.5">
                 <button id="btn-next-stage" type="button" data-start="true" class="w-full py-3 rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-display font-extrabold text-sm tracking-wide transition-colors cursor-pointer">
-                    Ir al Metro ➔
+                    Ir al Metro (RM) ➔
                 </button>
-                <a href="index.html" class="py-2 text-xs text-slate-400 hover:text-white transition-colors">
+                <button id="btn-clear-review" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold text-xs transition-colors cursor-pointer">
+                    Ver Revisión Clínica y Perla
+                </button>
+                <a href="./index.html" class="py-1.5 text-xs text-slate-400 hover:text-white transition-colors">
                     Volver al Hub Rad-Play
                 </a>
             </div>
@@ -388,7 +482,7 @@
     </div>
 
     <!-- MODAL DE DERROTA (LLEGASTE TARDE AL TURNO) -->
-    <div id="gameover-modal" class="hidden fixed inset-0 z-40 bg-slate-950/78 flex items-center justify-center p-4">
+    <div id="gameover-modal" class="hidden fixed inset-0 rp-game-offset z-40 bg-slate-950/78 flex items-center justify-center p-4">
         <div class="modal-card max-w-md w-full rounded-2xl p-6 text-center border-rose-500/40">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-500/15 border border-rose-400/40 flex items-center justify-center text-rose-300">
                 <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -396,10 +490,10 @@
                     <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
             </div>
-            <p id="gameover-kicker" class="mt-3 text-xs font-semibold uppercase tracking-wider text-rose-300">Retraso en la ruta</p>
-            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">¡Llegaste Tarde al Turno!</h2>
+            <p id="gameover-kicker" class="mt-3 text-xs font-semibold uppercase tracking-wider text-rose-300">Retraso en la guardia</p>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">¡Llegaste Tarde al Servicio!</h2>
             <p id="gameover-reason" class="text-sm text-slate-300 mt-2 leading-relaxed">
-                El transporte matinal te superó hoy. Respira hondo y vuelve a intentarlo.
+                Los peligros de seguridad y el tránsito matinal te retrasaron hoy. Revisa las perlas clínicas e inténtalo de nuevo.
             </p>
 
             <div class="mt-5 grid grid-cols-3 gap-2.5 text-left">
@@ -419,32 +513,65 @@
 
             <div class="mt-5 flex flex-col gap-2.5">
                 <button id="btn-retry-game" type="button" data-start="true" class="w-full py-3 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-display font-extrabold text-sm tracking-wide transition-colors cursor-pointer">
-                    Reintentar Jornada
+                    Reintentar Guardia
                 </button>
-                <button id="btn-gameover-title" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition-colors cursor-pointer">
+                <button id="btn-gameover-review" type="button" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold text-xs transition-colors cursor-pointer">
+                    Ver Revisión Clínica y Errores
+                </button>
+                <button id="btn-gameover-title" type="button" class="w-full py-2 rounded-xl bg-transparent hover:bg-slate-800/70 text-slate-300 font-medium text-xs transition-colors cursor-pointer">
                     Volver al Título
                 </button>
             </div>
         </div>
     </div>
 
-    <script type="module">
-        import {
-            STAGES,
-            COMMUTE_QUIPS,
-            PHYSICS,
-            getStageConfig,
-            getDayLabel,
-            getDayModifiers,
-            formatCommuteClock,
-            computeRouteProgress,
-            createInitialPlayer,
-            buildStageLayout,
-            stepPlayerPhysics,
-            updateEnemyPolicy,
-            triggerEnemyKO,
-            evaluateCommuteOutcome,
-        } from './src/commute_platformer_logic.js';
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script src="./src/commute_platformer_logic.js"></script>
+    <script>
+        (function () {
+            'use strict';
+            const GAME_ID = 'rad_platformer_adventure';
+            const RP = window.RadPlay || {};
+            const {
+                STAGES,
+                COMMUTE_QUIPS,
+                PHYSICS,
+                getStageConfig,
+                getDayLabel,
+                getDayModifiers,
+                formatCommuteClock,
+                computeRouteProgress,
+                createInitialPlayer,
+                buildStageLayout,
+                stepPlayerPhysics,
+                updateEnemyPolicy,
+                triggerEnemyKO,
+                evaluateCommuteOutcome,
+                evaluateCheckpointAnswer,
+            } = window.CommutePlatformerLogic;
+
+            if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+                RadPlay.shell.mount({
+                    gameId: GAME_ID,
+                    title: 'Guardia Radiológica',
+                    modality: 'ALARA · RM · TC',
+                    showElo: false,
+                });
+            }
+
+            function getTopbarHeight() {
+                const bar = document.querySelector('[data-rp-topbar="true"]');
+                return bar ? Math.round(bar.getBoundingClientRect().height) : 44;
+            }
+
+            function playKitAudio(preset) {
+                if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                    RadPlay.audio.play(preset);
+                }
+            }
 
         // ============================================================
         // PROCEDURAL WEB AUDIO (PITCH-VARIED SYNTH FEEDBACK)
@@ -530,7 +657,7 @@
         const canvas = document.getElementById('platform-canvas');
         const ctx = canvas.getContext('2d');
         let viewW = window.innerWidth;
-        let viewH = window.innerHeight;
+        let viewH = Math.max(360, window.innerHeight - getTopbarHeight());
 
         const MAX_PARTICLES = 120;
         const particlePool = Array.from({ length: MAX_PARTICLES }, () => ({
@@ -566,7 +693,7 @@
             }
         }
 
-        // Floating diegetic text cues ("+100", "¡Permiso!", "¡Se me va el bus!")
+        // Floating diegetic text cues ("+100", "¡Permiso!", "¡ALARA!")
         const floatTexts = [];
         function spawnFloatText(x, y, text, color = '#fef08a') {
             floatTexts.push({ x, y, text, color, life: 0.95, maxLife: 0.95 });
@@ -577,9 +704,12 @@
         // GAME STATE & SIMULATION VARS
         // ============================================================
         const BEST_SCORE_KEY = 'turno_a_tiempo_best_v1';
-        let bestScore = Number(localStorage.getItem(BEST_SCORE_KEY) || '0');
+        let bestScore = 0;
+        try {
+            bestScore = Number(window.localStorage.getItem(BEST_SCORE_KEY) || '0') || 0;
+        } catch (_) {}
 
-        let gameState = 'title'; // 'title' | 'playing' | 'paused' | 'clear' | 'gameover'
+        let gameState = 'title'; // 'title' | 'playing' | 'paused' | 'checkpoint' | 'clear' | 'gameover'
         let currentStageIdx = 1;
         let currentDay = 1;
         let score = 0;
@@ -599,6 +729,12 @@
         let pendingClearOutcome = null;
         let pendingDefeatTimer = 0;
         let pendingDefeatReason = '';
+        let activeCheckpoint = null;
+        let runMissedItems = [];
+        let runCheckpointsTotal = 0;
+        let runCheckpointsCorrect = 0;
+        let runLoggedHazardLabels = new Set();
+        let lastClinicalPearl = 'En radiología de urgencias, ALARA, el cribado de RM Zona II y el Código Ictus guían cada decisión crítica.';
         let lastHudSecond = -1;
         let lastHudPercent = -1;
         let lastHudLives = -1;
@@ -626,6 +762,7 @@
         const hudEl = document.getElementById('game-hud');
         const startScreenEl = document.getElementById('start-screen');
         const pauseModalEl = document.getElementById('pause-modal');
+        const checkpointModalEl = document.getElementById('checkpoint-modal');
         const clearModalEl = document.getElementById('stage-clear-modal');
         const gameoverModalEl = document.getElementById('gameover-modal');
         const criticalVignetteEl = document.getElementById('critical-vignette');
@@ -633,6 +770,7 @@
         const hudHeartsEl = document.getElementById('hud-hearts');
         const hudCoffeesEl = document.getElementById('hud-coffees');
         const hudScoreEl = document.getElementById('hud-score');
+        const hudCheckpointsEl = document.getElementById('hud-checkpoints');
         const hudStageLabelEl = document.getElementById('hud-stage-label');
         const hudStageMobileEl = document.getElementById('hud-stage-mobile');
         const hudDayLabelEl = document.getElementById('hud-day-label');
@@ -681,6 +819,10 @@
             if (force || coffees !== lastHudCoffees) {
                 lastHudCoffees = coffees;
                 hudCoffeesEl.textContent = String(coffees).padStart(2, '0');
+            }
+            if (hudCheckpointsEl && stageLayout && Array.isArray(stageLayout.checkpoints)) {
+                const resolvedCount = stageLayout.checkpoints.filter((c) => c.resolved).length;
+                hudCheckpointsEl.textContent = `${resolvedCount}/${stageLayout.checkpoints.length}`;
             }
 
             const stageKey = `${currentStageIdx}-${currentDay}`;
@@ -768,8 +910,94 @@
         function hideAllModals() {
             startScreenEl.classList.add('hidden');
             pauseModalEl.classList.add('hidden');
+            checkpointModalEl.classList.add('hidden');
             clearModalEl.classList.add('hidden');
             gameoverModalEl.classList.add('hidden');
+        }
+
+        function recordPlatformerSession(finalScore) {
+            if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+                const total = Math.max(1, runCheckpointsTotal);
+                const acc = runCheckpointsTotal > 0 ? runCheckpointsCorrect / total : (stageDamageTaken === 0 ? 1 : 0.7);
+                const xp = Math.min(120, 20 + runCheckpointsCorrect * 15 + Math.round(finalScore / 250));
+                RadPlay.progress.recordSession(GAME_ID, {
+                    score: Math.max(0, Math.round(finalScore)),
+                    total: Math.max(1000, Math.round(finalScore)),
+                    accuracy: acc,
+                    xpEarned: xp,
+                });
+            }
+        }
+
+        function openPlatformerReview(titleText, onReplayFn) {
+            if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                const total = Math.max(1, runCheckpointsTotal);
+                const acc = runCheckpointsTotal > 0
+                    ? Math.round((runCheckpointsCorrect / total) * 100)
+                    : Math.max(0, 100 - runMissedItems.length * 20);
+                RadPlay.shell.showReviewModal({
+                    title: titleText || 'Revisión · Guardia Radiológica',
+                    score: Math.round(score),
+                    total: Math.max(Math.round(score), 1500),
+                    accuracy: acc,
+                    missedItems: runMissedItems,
+                    pearl: lastClinicalPearl,
+                    challengePayload: {
+                        gameId: GAME_ID,
+                        stage: currentStageIdx,
+                        day: currentDay,
+                        score: Math.round(score),
+                        checkpoints: `${runCheckpointsCorrect}/${runCheckpointsTotal}`,
+                    },
+                    onReplay: onReplayFn || (() => startNewJourney(currentDay)),
+                });
+            }
+        }
+
+        function openCheckpointModal(cp) {
+            if (activeCheckpoint || !cp || cp.triggered) return;
+            cp.triggered = true;
+            activeCheckpoint = cp;
+            clearAllInputs();
+            playKitAudio('bet');
+
+            document.getElementById('cp-category').textContent = cp.category || cp.shortTag;
+            document.getElementById('cp-title').textContent = cp.title;
+            document.getElementById('cp-prompt').textContent = cp.prompt;
+            document.getElementById('cp-opt-0-text').textContent = cp.options[0] || '';
+            document.getElementById('cp-opt-1-text').textContent = cp.options[1] || '';
+
+            checkpointModalEl.classList.remove('hidden');
+            setBodyState('checkpoint');
+        }
+
+        function answerActiveCheckpoint(selectedIndex) {
+            if (!activeCheckpoint || gameState !== 'checkpoint') return;
+            const cp = activeCheckpoint;
+            const result = evaluateCheckpointAnswer(cp, selectedIndex);
+            cp.resolved = true;
+            cp.correct = result.correct;
+            activeCheckpoint = null;
+            runCheckpointsTotal++;
+            lastClinicalPearl = result.pearl || lastClinicalPearl;
+
+            checkpointModalEl.classList.add('hidden');
+            setBodyState('playing');
+
+            if (result.correct) {
+                runCheckpointsCorrect++;
+                score += result.pointsDelta;
+                remainingTime = Math.min(totalStageTime + 10, remainingTime + result.timeBonusSec);
+                playKitAudio('correct');
+                spawnParticles(cp.x, cp.y, '#34d399', 14, 190, 220);
+                spawnFloatText(cp.x, cp.y - 24, `+${result.pointsDelta} · +${result.timeBonusSec}s OK`, '#6ee7b7');
+            } else {
+                if (result.missedItem) runMissedItems.push(result.missedItem);
+                playKitAudio('wrong');
+                spawnParticles(cp.x, cp.y, '#fb7185', 14, 190, 240);
+                spawnFloatText(cp.x, cp.y - 24, `Revisar: ${cp.shortTag}`, '#fda4af');
+            }
+            updateHUD(true);
         }
 
         function startNewJourney(startDay = 1, fromUserGesture = true) {
@@ -779,13 +1007,19 @@
             }
             clearAllInputs();
             hideAllModals();
+            activeCheckpoint = null;
             score = 0;
             lives = 3;
             coffees = 0;
+            runMissedItems = [];
+            runCheckpointsTotal = 0;
+            runCheckpointsCorrect = 0;
+            runLoggedHazardLabels = new Set();
+            lastClinicalPearl = 'En radiología de urgencias, ALARA, el cribado de RM Zona II y el Código Ictus guían cada decisión crítica.';
             loadStage(1, startDay);
             hudEl.classList.remove('hidden');
             setBodyState('playing');
-            spawnFloatText(player.x + 16, player.y - 16, '¡A correr al autobús!', '#fde68a');
+            spawnFloatText(player.x + 16, player.y - 16, '¡A guardia antes de las 08:00!', '#fde68a');
             updateHUD(true);
         }
 
@@ -811,6 +1045,7 @@
         function returnToTitle() {
             clearAllInputs();
             hideAllModals();
+            activeCheckpoint = null;
             hudEl.classList.add('hidden');
             loadStage(1, 1);
             startScreenEl.classList.remove('hidden');
@@ -822,6 +1057,7 @@
             if (gameState !== 'playing') return;
             clearAllInputs();
             sfx.stageClear();
+            playKitAudio('win');
 
             const outcome = evaluateCommuteOutcome({
                 stageIndex: currentStageIdx,
@@ -835,6 +1071,7 @@
             pendingClearOutcome = outcome;
             score = outcome.totalScore;
             updateBestScore(score);
+            recordPlatformerSession(score);
 
             const cfg = outcome.stageConfig;
             document.getElementById('clear-kicker').textContent = outcome.isFinalStage
@@ -850,12 +1087,16 @@
 
             const nextBtn = document.getElementById('btn-next-stage');
             nextBtn.textContent = outcome.isFinalStage
-                ? `Siguiente Día (Día ${outcome.nextDayNumber}) ➔`
+                ? `Siguiente Guardia (Día ${outcome.nextDayNumber}) ➔`
                 : `${cfg.nextActionLabel} ➔`;
 
             clearModalEl.classList.remove('hidden');
             setBodyState(outcome.isFinalStage ? 'gameover' : 'clear');
             updateHUD(true);
+
+            if (outcome.isFinalStage) {
+                openPlatformerReview('Guardia Completada · Revisión Clínica', () => advanceFromClearModal());
+            }
         }
 
         function advanceFromClearModal() {
@@ -872,6 +1113,10 @@
             clearModalEl.classList.add('hidden');
             if (isNewDay) {
                 lives = 3;
+                runMissedItems = [];
+                runCheckpointsTotal = 0;
+                runCheckpointsCorrect = 0;
+                runLoggedHazardLabels = new Set();
             }
             loadStage(nextStage, nextDay);
             setBodyState('playing');
@@ -886,11 +1131,13 @@
             pendingDefeatTimer = 0.45; // brief dramatic beat before showing modal
             shakeTrauma = 0.9;
             sfx.gameover();
+            playKitAudio('lose');
         }
 
         function finalizeDefeat() {
             clearAllInputs();
             updateBestScore(score);
+            recordPlatformerSession(score);
             const cfg = getStageConfig(currentStageIdx);
             document.getElementById('gameover-kicker').textContent = `${getDayLabel(currentDay)} · ${cfg.code}`;
             document.getElementById('gameover-reason').textContent = pendingDefeatReason || cfg.missReason;
@@ -900,6 +1147,8 @@
             gameoverModalEl.classList.remove('hidden');
             setBodyState('gameover');
             criticalVignetteEl.style.opacity = '0';
+
+            openPlatformerReview('Guardia Interrumpida · Revisión Clínica', () => startNewJourney(currentDay));
         }
 
         // ============================================================
@@ -931,7 +1180,7 @@
             }
         }
 
-        function applyPlayerHit(reasonIfFatal, fellInPit = false) {
+        function applyPlayerHit(reasonIfFatal, fellInPit = false, hazardEnemy = null) {
             if (pendingDefeatTimer > 0 || gameState !== 'playing') return;
             if (!fellInPit && player.invincibleTimer > 0) return;
 
@@ -940,7 +1189,21 @@
             hitstopTimer = 0.055;
             shakeTrauma = 0.72;
             sfx.hurt();
+            playKitAudio('alarm');
             spawnParticles(player.x + player.width / 2, player.y + 20, '#fb7185', 16, 220, 420);
+
+            if (hazardEnemy && hazardEnemy.hazardPearl) {
+                lastClinicalPearl = hazardEnemy.hazardPearl;
+                if (!runLoggedHazardLabels.has(hazardEnemy.label)) {
+                    runLoggedHazardLabels.add(hazardEnemy.label);
+                    runMissedItems.push({
+                        title: `Incidente: ${hazardEnemy.label}`,
+                        yourAnswer: 'Contacto sin esquivar',
+                        correctAnswer: 'Saltar o usar ¡Permiso! (J/Z)',
+                        note: hazardEnemy.hazardPearl,
+                    });
+                }
+            }
 
             const quip = COMMUTE_QUIPS[Math.floor(Math.random() * COMMUTE_QUIPS.length)];
             spawnFloatText(player.x + 12, player.y - 20, quip, '#fda4af');
@@ -1071,9 +1334,21 @@
                         score += 300;
                         sfx.badge();
                         spawnParticles(item.x, item.y, '#2dd4bf', 12, 180, 200);
-                        spawnFloatText(item.x, item.y - 12, '+300 Pase Express', '#5eead4');
+                        spawnFloatText(item.x, item.y - 12, '+300 Pase ALARA', '#5eead4');
                     }
                     updateHUD();
+                }
+            }
+
+            // Radiology Clinical Checkpoints
+            if (Array.isArray(stageLayout.checkpoints)) {
+                for (const cp of stageLayout.checkpoints) {
+                    if (cp.triggered) continue;
+                    const distCp = Math.hypot(pxCenter - cp.x, pyCenter - cp.y);
+                    if (distCp < 34) {
+                        openCheckpointModal(cp);
+                        return;
+                    }
                 }
             }
 
@@ -1130,7 +1405,7 @@
                         spawnFloatText(e.x + e.width / 2, e.y - 12, '+200 ¡Esquivado!', '#fde68a');
                         updateHUD();
                     } else {
-                        applyPlayerHit(null, false);
+                        applyPlayerHit(null, false, e);
                     }
                 }
             }
@@ -1194,6 +1469,7 @@
             renderElevatedPlatforms(stageLayout);
             renderGoalLandmark(stageLayout.goal, currentStageIdx);
             renderPickups(stageLayout.pickups);
+            renderCheckpoints(stageLayout.checkpoints);
             renderEnemies(stageLayout.enemies);
             renderShouts();
             renderHealthcarePlayer(player);
@@ -1841,6 +2117,67 @@
             }
         }
 
+        function renderCheckpoints(checkpoints) {
+            if (!Array.isArray(checkpoints)) return;
+            for (const cp of checkpoints) {
+                if (cp.x < cameraX - 80 || cp.x > cameraX + viewW + 80) continue;
+                const bob = cp.resolved ? 0 : Math.sin(worldTime * 3.6 + (cp.phase || 0)) * 5;
+                const cx = cp.x;
+                const cy = cp.y + bob;
+                const pulse = 0.5 + 0.5 * Math.sin(worldTime * 5 + (cp.phase || 0));
+
+                ctx.save();
+                ctx.translate(cx, cy);
+
+                // Vertical guide post
+                ctx.fillStyle = cp.resolved ? (cp.correct ? 'rgba(52,211,153,0.45)' : 'rgba(251,113,133,0.45)') : 'rgba(56,189,248,0.4)';
+                ctx.fillRect(-2, 12, 4, 34 - bob);
+
+                // Outer glow halo if active
+                if (!cp.resolved) {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 22 + pulse * 4, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(56, 189, 248, ${0.14 + pulse * 0.14})`;
+                    ctx.fill();
+                }
+
+                // Clinical shield diamond
+                ctx.beginPath();
+                ctx.moveTo(0, -18);
+                ctx.lineTo(18, 0);
+                ctx.lineTo(0, 18);
+                ctx.lineTo(-18, 0);
+                ctx.closePath();
+                ctx.fillStyle = cp.resolved ? (cp.correct ? '#065f46' : '#881337') : '#0c4a6e';
+                ctx.strokeStyle = cp.resolved ? (cp.correct ? '#34d399' : '#fb7185') : '#38bdf8';
+                ctx.lineWidth = 2.4;
+                ctx.fill();
+                ctx.stroke();
+
+                // Center medical cross or status glyph
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = '800 12px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(cp.resolved ? (cp.correct ? '✓' : '!') : '+', 0, 0.5);
+
+                // Short tag plaque above beacon
+                ctx.font = '800 9px "JetBrains Mono", monospace';
+                const tagW = Math.max(46, cp.shortTag.length * 6.5 + 12);
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+                ctx.strokeStyle = cp.resolved ? (cp.correct ? '#34d399' : '#fb7185') : '#38bdf8';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.roundRect(-tagW / 2, -36, tagW, 14, 4);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = cp.resolved ? (cp.correct ? '#a7f3d0' : '#fecdd3') : '#e0f2fe';
+                ctx.fillText(cp.shortTag, 0, -29);
+
+                ctx.restore();
+            }
+        }
+
         function renderEnemies(enemies) {
             for (const e of enemies) {
                 if (!e.alive && e.koTimer <= 0) continue;
@@ -1991,6 +2328,19 @@
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     ctx.fillText('!', e.x + e.width / 2, e.y - 15.5);
+                } else if (e.alive && e.label) {
+                    ctx.font = '700 9px "JetBrains Mono", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const lw = Math.max(44, e.label.length * 5.6 + 10);
+                    const lx = e.x + e.width / 2;
+                    const ly = e.y - 11;
+                    ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+                    ctx.beginPath();
+                    ctx.roundRect(lx - lw / 2, ly - 6.5, lw, 13, 3);
+                    ctx.fill();
+                    ctx.fillStyle = '#fecdd3';
+                    ctx.fillText(e.label, lx, ly + 0.5);
                 }
             }
         }
@@ -2145,7 +2495,7 @@
         function handleResize() {
             const dpr = Math.min(window.devicePixelRatio || 1, 2);
             viewW = window.innerWidth;
-            viewH = window.innerHeight;
+            viewH = Math.max(360, window.innerHeight - getTopbarHeight());
             canvas.width = Math.floor(viewW * dpr);
             canvas.height = Math.floor(viewH * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2161,6 +2511,9 @@
                     stageLayout.platforms.forEach((pl) => { pl.y += dy; });
                     stageLayout.hazardsPits.forEach((pt) => { pt.y += dy; });
                     stageLayout.pickups.forEach((pk) => { pk.y += dy; });
+                    if (Array.isArray(stageLayout.checkpoints)) {
+                        stageLayout.checkpoints.forEach((cp) => { cp.y += dy; });
+                    }
                     stageLayout.enemies.forEach((en) => { en.y += dy; en.baseY += dy; });
                     player.y += dy;
                     player.lastSafeY += dy;
@@ -2190,14 +2543,45 @@
         // ============================================================
         // KEYBOARD, POINTER & UI EVENT WIRING
         // ============================================================
-        function toggleMute() {
-            isMuted = !isMuted;
+        function syncMuteIcons() {
             document.getElementById('icon-sound-on').classList.toggle('hidden', isMuted);
             document.getElementById('icon-sound-off').classList.toggle('hidden', !isMuted);
         }
 
+        function toggleMute() {
+            if (RP.audio && typeof RP.audio.toggleMute === 'function') {
+                isMuted = Boolean(RP.audio.toggleMute());
+                if (RP.shell && typeof RP.shell.refresh === 'function') RP.shell.refresh();
+            } else {
+                isMuted = !isMuted;
+            }
+            syncMuteIcons();
+        }
+
+        if (RP.audio && typeof RP.audio.isMuted === 'function') {
+            isMuted = Boolean(RP.audio.isMuted());
+        }
+        syncMuteIcons();
+        window.addEventListener('radplay:profile-updated', () => {
+            if (RP.audio && typeof RP.audio.isMuted === 'function') {
+                isMuted = Boolean(RP.audio.isMuted());
+                syncMuteIcons();
+            }
+        });
+
         window.addEventListener('keydown', (e) => {
             const code = e.code;
+
+            if (gameState === 'checkpoint') {
+                if (code === 'Digit1' || code === 'Numpad1') {
+                    e.preventDefault();
+                    answerActiveCheckpoint(0);
+                } else if (code === 'Digit2' || code === 'Numpad2') {
+                    e.preventDefault();
+                    answerActiveCheckpoint(1);
+                }
+                return;
+            }
 
             if (gameState === 'title') {
                 if (code === 'Enter' || code === 'Space') {
@@ -2292,14 +2676,24 @@
             e.currentTarget.blur();
             advanceFromClearModal();
         });
+        document.getElementById('btn-clear-review').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            openPlatformerReview('Revisión Clínica · Guardia Radiológica', () => advanceFromClearModal());
+        });
         document.getElementById('btn-retry-game').addEventListener('click', (e) => {
             e.currentTarget.blur();
             startNewJourney(currentDay);
+        });
+        document.getElementById('btn-gameover-review').addEventListener('click', (e) => {
+            e.currentTarget.blur();
+            openPlatformerReview('Revisión Clínica · Guardia Radiológica', () => startNewJourney(currentDay));
         });
         document.getElementById('btn-gameover-title').addEventListener('click', (e) => {
             e.currentTarget.blur();
             returnToTitle();
         });
+        document.getElementById('cp-opt-0').addEventListener('click', () => answerActiveCheckpoint(0));
+        document.getElementById('cp-opt-1').addEventListener('click', () => answerActiveCheckpoint(1));
 
         // Pointer-unified touch buttons
         function bindHoldButton(el, onDown, onUp) {
@@ -2365,6 +2759,7 @@
         }
 
         requestAnimationFrame(frame);
+        })();
     </script>
 </body>
 </html>

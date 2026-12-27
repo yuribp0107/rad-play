@@ -3,275 +3,637 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rad-Kart: Emergency Grand Prix | Carreras Arcade de Imagenología & Urgencias</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Rad-Kart Grand Prix | Carreras Arcade de Radiología &amp; Urgencias</title>
+    <!-- Assets offline locales (sin CDN externo) -->
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Inter:wght@400;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             user-select: none;
+            -webkit-user-select: none;
             overflow: hidden;
             background-color: #030712;
+            color: #f1f5f9;
+            margin: 0;
         }
 
         .arcade-font {
-            font-family: 'Press Start 2P', monospace;
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
-        /* Scanlines Arcade */
         .scanlines {
-            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.3) 50%);
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
             background-size: 100% 3px;
             pointer-events: none;
         }
 
-        /* HUD Glow */
         .glow-cyan {
-            box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
         }
+
         .glow-amber {
-            box-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+            box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+        }
+
+        .glow-emerald {
+            box-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+        }
+
+        #race-canvas {
+            touch-action: none;
+        }
+
+        .rp-topbar {
+            flex-shrink: 0;
+            width: 100%;
+        }
+
+        .pit-option-btn {
+            transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .pit-option-btn:hover:not(:disabled) {
+            transform: translateY(-1px);
+            border-color: #38bdf8;
+            background-color: rgba(30, 41, 59, 0.95);
+        }
+
+        .pit-option-btn:focus-visible {
+            outline: 2px solid #38bdf8;
+            outline-offset: 2px;
+        }
+
+        .pit-option-btn.is-correct {
+            border-color: #34d399 !important;
+            background-color: rgba(6, 78, 59, 0.72) !important;
+            color: #ecfdf5 !important;
+        }
+
+        .pit-option-btn.is-wrong {
+            border-color: #fb7185 !important;
+            background-color: rgba(136, 19, 55, 0.72) !important;
+            color: #fff1f2 !important;
+        }
+
+        .pit-option-btn.is-dimmed {
+            opacity: 0.5;
         }
     </style>
 </head>
-<body id="game-body" class="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black text-slate-100">
+<body id="game-body" class="h-full w-full flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
 
-    <!-- OVERLAYS SCANLINES RETRO -->
-    <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
+    <!-- ESCENARIO PRINCIPAL DE JUEGO (debajo de .rp-topbar) -->
+    <div id="game-stage" class="relative flex-1 w-full min-h-0 overflow-hidden bg-slate-950">
 
-    <!-- HUD SUPERIOR DE CARRERA -->
-    <header class="absolute top-0 left-0 right-0 z-30 px-4 py-2 flex items-center justify-between gap-3 pointer-events-auto bg-gradient-to-b from-slate-950/90 via-slate-950/50 to-transparent">
-        
-        <!-- Posición en Carrera & Vueltas -->
-        <div class="flex items-center gap-3">
-            <div class="bg-slate-900 border-2 border-amber-500 rounded-xl px-3 py-1 flex items-center gap-1 shadow-lg">
-                <span class="arcade-font text-base sm:text-lg text-amber-400" id="hud-position">1º</span>
-                <span class="text-[10px] mono-console text-slate-400 font-bold">/ 4</span>
+        <!-- OVERLAY SCANLINES RETRO -->
+        <div class="scanlines absolute inset-0 z-10 pointer-events-none"></div>
+
+        <!-- HUD SUPERIOR DE CARRERA -->
+        <header id="race-hud" class="absolute top-0 left-0 right-0 z-30 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none bg-gradient-to-b from-slate-950/90 via-slate-950/60 to-transparent">
+
+            <!-- Posición, Vueltas & Escudo Clínico -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <div class="bg-slate-900/95 border-2 border-amber-500 rounded-xl px-2.5 py-1 flex items-baseline gap-1 shadow-lg">
+                    <span class="arcade-font text-base sm:text-lg text-amber-400" id="hud-position">1º</span>
+                    <span class="text-[10px] mono-console text-slate-400 font-bold">/4</span>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-1 text-[11px] mono-console">
+                    <span class="text-slate-400 font-bold">VUELTA </span>
+                    <span id="hud-laps" class="text-cyan-400 font-black">1/3</span>
+                </div>
+                <div class="bg-slate-900/90 border border-emerald-500/40 rounded-xl px-2.5 py-1 text-[11px] mono-console hidden sm:flex items-center gap-1" title="Aciertos clínicos en Pit-Stops">
+                    <span class="text-emerald-300">🩺</span>
+                    <span id="hud-clinical-score" class="text-emerald-400 font-black">0/0</span>
+                </div>
+                <div class="bg-slate-900/90 border border-cyan-500/40 rounded-xl px-2.5 py-1 text-[11px] mono-console flex items-center gap-1" title="Escudos Pb (absorben error en Pit-Stop o gel)">
+                    <span>🛡️</span>
+                    <span id="hud-shields" class="text-cyan-300 font-black">0</span>
+                </div>
             </div>
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-1 text-xs mono-console">
-                <span class="text-slate-400 font-bold">VUELTA:</span>
-                <span id="hud-laps" class="text-cyan-400 font-black">1 / 3</span>
+
+            <!-- Cronómetro y Circuito -->
+            <div class="flex flex-col items-center">
+                <div id="hud-race-timer" class="arcade-font text-sm sm:text-base text-white tracking-wider">
+                    00:00.00
+                </div>
+                <div class="text-[9px] mono-console text-slate-400">
+                    CIRCUITO: <span id="hud-track-name" class="text-amber-400 font-bold">PABELLÓN DE URGENCIAS</span>
+                </div>
+            </div>
+
+            <!-- Ítem Activo, Velocímetro & Audio -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button type="button" onclick="useCurrentItem()" class="w-10 h-10 rounded-xl bg-slate-900 border-2 border-cyan-500/80 flex items-center justify-center text-lg shadow hover:border-amber-400 transition" id="hud-item-slot" title="Ítem obtenido (Presiona ESPACIO)" aria-label="Usar ítem actual">
+                    ❓
+                </button>
+                <div class="bg-slate-900/90 border border-slate-700 rounded-xl px-2.5 py-1 text-xs mono-console flex flex-col items-end min-w-[74px]">
+                    <span class="text-slate-400 text-[9px] font-bold">VEL.</span>
+                    <span id="hud-speed" class="text-emerald-400 font-black text-xs sm:text-sm">0 km/h</span>
+                </div>
+                <button type="button" onclick="toggleAudio()" id="btn-sound" class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-500 text-sm text-slate-200 flex items-center justify-center" aria-label="Activar o silenciar sonido">
+                    🔊
+                </button>
+            </div>
+        </header>
+
+        <!-- TOAST DE EVENTOS DE PISTA (BOOST / ESCUDO / PIT-STOP / ALERTA) -->
+        <div id="race-toast" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-1.5 rounded-full border border-cyan-400/60 bg-slate-950/90 text-cyan-200 text-xs mono-console font-bold shadow-xl whitespace-nowrap">
+        </div>
+
+        <!-- CUENTA REGRESIVA ARCADE (3... 2... 1... GO!) -->
+        <div id="countdown-banner" class="hidden absolute inset-0 z-30 pointer-events-none flex items-center justify-center">
+            <h2 id="countdown-text" class="arcade-font text-5xl sm:text-8xl text-amber-400 drop-shadow-[0_6px_20px_rgba(245,158,11,0.8)] animate-pulse">
+                3
+            </h2>
+        </div>
+
+        <!-- RADAR MINIMAPA -->
+        <div class="absolute bottom-3 right-3 z-20 pointer-events-none bg-slate-950/85 border-2 border-slate-800 rounded-2xl p-1.5 shadow-2xl">
+            <canvas id="minimap-canvas" width="132" height="122" class="block"></canvas>
+            <div class="text-[9px] mono-console text-center text-slate-400 mt-0.5">
+                <span class="text-cyan-400">●</span> Tú · <span class="text-amber-400">◆</span> Pit-Stop
             </div>
         </div>
 
-        <!-- Cronómetro y Mejor Vuelta -->
-        <div class="flex flex-col items-center">
-            <div id="hud-race-timer" class="arcade-font text-sm sm:text-base text-white tracking-wider">
-                00:00.00
+        <!-- LIENZO DE CARRERAS (CANVAS 2D) -->
+        <canvas id="race-canvas" class="w-full h-full block bg-[#0a0f1d] cursor-crosshair"></canvas>
+
+        <!-- CONTROLES TÁCTILES / EN PANTALLA -->
+        <div class="absolute bottom-3 left-3 z-30 flex items-end gap-2 pointer-events-none">
+            <div class="pointer-events-auto bg-slate-950/85 p-1.5 rounded-2xl border border-slate-800 flex gap-1.5">
+                <button type="button" onpointerdown="setVirtualKey('ArrowLeft', true)" onpointerup="setVirtualKey('ArrowLeft', false)" onpointerleave="setVirtualKey('ArrowLeft', false)" onpointercancel="setVirtualKey('ArrowLeft', false)" class="w-11 h-11 rounded-xl bg-slate-800 text-white font-bold text-base active:scale-95" aria-label="Girar izquierda">◀</button>
+                <button type="button" onpointerdown="setVirtualKey('ArrowRight', true)" onpointerup="setVirtualKey('ArrowRight', false)" onpointerleave="setVirtualKey('ArrowRight', false)" onpointercancel="setVirtualKey('ArrowRight', false)" class="w-11 h-11 rounded-xl bg-slate-800 text-white font-bold text-base active:scale-95" aria-label="Girar derecha">▶</button>
             </div>
-            <div class="text-[9px] mono-console text-slate-400">CIRCUITO: <span id="hud-track-name" class="text-amber-400 font-bold">PABELLÓN DE URGENCIAS</span></div>
+            <div class="pointer-events-auto bg-slate-950/85 p-1.5 rounded-2xl border border-slate-800 flex gap-1.5">
+                <button type="button" onpointerdown="setVirtualKey('ArrowDown', true)" onpointerup="setVirtualKey('ArrowDown', false)" onpointerleave="setVirtualKey('ArrowDown', false)" onpointercancel="setVirtualKey('ArrowDown', false)" class="px-2.5 h-11 rounded-xl bg-rose-900/80 text-rose-200 font-bold text-[11px] active:scale-95">FRENO</button>
+                <button type="button" onclick="useCurrentItem()" class="px-2.5 h-11 rounded-xl bg-amber-500 text-slate-950 font-black text-[11px] active:scale-95">ÍTEM</button>
+                <button type="button" onpointerdown="setVirtualKey('ArrowUp', true)" onpointerup="setVirtualKey('ArrowUp', false)" onpointerleave="setVirtualKey('ArrowUp', false)" onpointercancel="setVirtualKey('ArrowUp', false)" class="px-3.5 h-11 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px] active:scale-95">GAS</button>
+            </div>
         </div>
 
-        <!-- Ítem Activo & Velocímetro -->
-        <div class="flex items-center gap-3">
-            <!-- Ranura de Ítem (Power-Up) -->
-            <div class="w-10 h-10 rounded-xl bg-slate-900 border-2 border-cyan-500/80 flex items-center justify-center text-xl shadow" id="hud-item-slot" title="Ítem obtenido (Presiona ESPACIO)">
-                ❓
-            </div>
-            <!-- Velocímetro Digital -->
-            <div class="bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-1 text-xs mono-console flex flex-col items-end">
-                <span class="text-slate-400 text-[9px] font-bold">VELOCIDAD</span>
-                <span id="hud-speed" class="text-emerald-400 font-black text-sm">0 km/h</span>
-            </div>
-            <!-- Controles -->
-            <button onclick="toggleAudio()" id="btn-sound" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500 text-xs text-slate-300">
-                🔊
-            </button>
-            <a href="index.html" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:bg-rose-950 text-xs text-slate-400 hover:text-rose-300">
-                🚪
-            </a>
-        </div>
-    </header>
+        <!-- MODAL DE PIT-STOP CLÍNICO (CHECKPOINT DE RADIOLOGÍA) -->
+        <div id="checkpoint-modal" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="cp-title">
+            <div class="max-w-xl w-full bg-slate-900 border-2 border-cyan-500/80 rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col gap-3">
+                <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-2.5">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2 mb-1">
+                            <span id="cp-badge" class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-[10px] mono-console font-bold uppercase tracking-wider">RX • URGENCIA</span>
+                            <span id="cp-counter" class="text-[10px] mono-console text-amber-400 font-bold">PIT-STOP 1 / 12</span>
+                        </div>
+                        <h2 id="cp-title" class="text-base sm:text-lg font-black text-white leading-snug">Decisión Clínica en Pit-Stop</h2>
+                    </div>
+                    <span id="cp-icon" class="text-3xl shrink-0">🩺</span>
+                </div>
 
-    <!-- MENSAJE DE CUENTA REGRESIVA ARCADE (3... 2... 1... GO!) -->
-    <div id="countdown-banner" class="hidden absolute z-30 pointer-events-none text-center">
-        <h2 id="countdown-text" class="arcade-font text-4xl sm:text-7xl text-amber-400 drop-shadow-[0_6px_20px_rgba(245,158,11,0.8)] animate-pulse">
-            3
-        </h2>
+                <p id="cp-prompt" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+
+                <div id="cp-options" class="grid grid-cols-1 gap-2"></div>
+
+                <!-- Retroalimentación inmediata + Perla Clínica -->
+                <div id="cp-feedback" class="hidden rounded-xl border p-3 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="cp-feedback-status" class="text-xs sm:text-sm font-black"></span>
+                        <span id="cp-feedback-effect" class="text-[10px] mono-console font-bold px-2 py-0.5 rounded-full"></span>
+                    </div>
+                    <p id="cp-pearl" class="text-xs text-slate-100 leading-relaxed"></p>
+                    <div class="flex justify-end pt-1">
+                        <button type="button" id="cp-continue-btn" onclick="resumeFromCheckpoint()" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider transition">
+                            Continuar Carrera (Enter) ➔
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE SELECCIÓN DE VEHÍCULO & INICIO -->
+        <div id="start-screen" class="absolute inset-0 z-40 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4 overflow-y-auto">
+            <div class="max-w-2xl w-full flex flex-col items-center gap-4 text-center my-auto">
+                <div class="flex items-center gap-3">
+                    <span class="text-4xl p-2 rounded-2xl bg-slate-900 border border-amber-500/60 shadow">🏎️</span>
+                    <div class="text-left">
+                        <span class="arcade-font text-[10px] text-amber-400">GRAND PRIX RADIOLÓGICO</span>
+                        <h1 class="text-2xl sm:text-3xl font-black text-white mt-0.5">RAD-KART</h1>
+                    </div>
+                </div>
+
+                <p class="text-xs sm:text-sm text-slate-300 max-w-xl">
+                    Compite en 3 vueltas por el Pabellón de Urgencias. Cruza los <b class="text-amber-400">12 Pit-Stops clínicos</b> (RX, TC, RM, ECO, ALARA y Contraste): cada acierto activa <b class="text-emerald-400">Turbo + Escudo Pb</b>; cada error frena tu kart o consume un escudo.
+                </p>
+
+                <!-- Selección de Karts -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
+                    <button type="button" onclick="selectVehicle('samu')" id="card-samu" class="p-3 rounded-2xl bg-slate-900 border-2 border-cyan-400 cursor-pointer flex flex-col items-center gap-1 transition hover:scale-105 shadow">
+                        <span class="text-3xl">🚑</span>
+                        <h4 class="font-black text-xs text-white">AMBULANCIA SAMU</h4>
+                        <span class="text-[9px] text-cyan-400 mono-console font-bold">Alta Vel. Máxima</span>
+                    </button>
+                    <button type="button" onclick="selectVehicle('cryo')" id="card-cryo" class="p-3 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1 transition hover:scale-105 shadow">
+                        <span class="text-3xl">🧲</span>
+                        <h4 class="font-black text-xs text-white">MÓVIL CRYO RM</h4>
+                        <span class="text-[9px] text-amber-400 mono-console font-bold">+1 Escudo Pb Inicial</span>
+                    </button>
+                    <button type="button" onclick="selectVehicle('drone')" id="card-drone" class="p-3 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1 transition hover:scale-105 shadow">
+                        <span class="text-3xl">🛸</span>
+                        <h4 class="font-black text-xs text-white">DRON DE ÓRGANOS</h4>
+                        <span class="text-[9px] text-emerald-400 mono-console font-bold">Aceleración Rápida</span>
+                    </button>
+                    <button type="button" onclick="selectVehicle('crash')" id="card-crash" class="p-3 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1 transition hover:scale-105 shadow">
+                        <span class="text-3xl">⚡</span>
+                        <h4 class="font-black text-xs text-white">CARRO DE PARO</h4>
+                        <span class="text-[9px] text-purple-400 mono-console font-bold">Giro Ágil &amp; Derrape</span>
+                    </button>
+                </div>
+
+                <!-- Controles y Reglas Clínicas -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-2xl text-left text-[11px] text-slate-300 mono-console">
+                    <div class="bg-slate-900/85 border border-slate-800 p-3 rounded-xl">
+                        <div class="font-bold text-slate-100 mb-1">🎮 CONTROLES</div>
+                        <div><b>W / ▲:</b> Acelerar</div>
+                        <div><b>S / ▼:</b> Frenar / Reversa</div>
+                        <div><b>A / D / ◀ ▶:</b> Dirección</div>
+                        <div><b>ESPACIO:</b> Usar Ítem</div>
+                    </div>
+                    <div class="bg-slate-900/85 border border-slate-800 p-3 rounded-xl">
+                        <div class="font-bold text-amber-300 mb-1">🩺 PIT-STOPS CLÍNICOS (12)</div>
+                        <div><b>Teclas 1–4 o clic:</b> Elegir opción</div>
+                        <div><b>Acierto:</b> Turbo Nitro + Escudo Pb</div>
+                        <div><b>Error:</b> -1 Escudo o trompo/freno</div>
+                        <div><b>Meta:</b> Revisión de errores + perla</div>
+                    </div>
+                </div>
+
+                <button type="button" onclick="startGrandPrix()" class="w-full max-w-sm py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
+                    ¡Encender Motores y Correr! ➔
+                </button>
+            </div>
+        </div>
+
+        <!-- MODAL DE RESUMEN / FALLBACK DE PODIO (si se cierra el modal de revisión o no existe RadPlay.shell) -->
+        <div id="finish-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center overflow-y-auto">
+            <div class="max-w-md w-full bg-slate-900 border-2 border-amber-500 p-5 sm:p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-3">
+                <span class="text-5xl" id="podium-trophy">🏆</span>
+                <div>
+                    <span class="arcade-font text-[10px] text-amber-400">FIN DE LA CARRERA</span>
+                    <h2 class="text-2xl font-black text-white mt-1" id="podium-title">¡1º LUGAR!</h2>
+                    <p class="text-xs text-slate-300 mt-0.5" id="podium-desc">¡Grand Prix de Urgencias completado!</p>
+                </div>
+
+                <div class="w-full bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs mono-console flex flex-col gap-1.5 text-left">
+                    <div class="flex justify-between text-slate-400">Tiempo Total: <span id="finish-time" class="font-bold text-white">00:00.00</span></div>
+                    <div class="flex justify-between text-slate-400">Mejor Vuelta: <span id="finish-best-lap" class="font-bold text-emerald-400">--:--.--</span></div>
+                    <div class="flex justify-between text-slate-400">Pit-Stops Clínicos: <span id="finish-clinical" class="font-bold text-cyan-400">0 / 0 (0%)</span></div>
+                </div>
+
+                <div id="finish-fallback-pearl" class="w-full text-left text-xs text-slate-200 bg-cyan-950/50 border border-cyan-500/40 rounded-xl p-3 leading-relaxed"></div>
+
+                <div id="finish-fallback-missed" class="hidden w-full text-left max-h-36 overflow-y-auto bg-rose-950/30 border border-rose-500/30 rounded-xl p-2.5 text-xs text-slate-200"></div>
+
+                <button type="button" onclick="openClinicalReviewModal()" id="btn-open-review" class="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
+                    📋 Ver Revisión de Errores y Perla
+                </button>
+                <button type="button" onclick="restartRace()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
+                    Correr Nuevamente 🔄
+                </button>
+                <a href="./index.html" class="text-xs text-slate-400 hover:text-white">
+                    Volver al Hub Rad-Play
+                </a>
+            </div>
+        </div>
+
     </div>
 
-    <!-- RADAR MINIMAPA EN PANTALLA -->
-    <div class="absolute bottom-4 right-4 z-20 pointer-events-none bg-slate-950/80 border-2 border-slate-800 rounded-2xl p-2 shadow-2xl backdrop-blur">
-        <canvas id="minimap-canvas" width="130" height="130" class="block"></canvas>
-    </div>
+    <!-- RADPLAY KIT (scripts clásicos compatibles con file:// y localhost) -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
 
-    <!-- LIENZO DE CARRERAS (CANVAS 2D) -->
-    <canvas id="race-canvas" class="w-full h-full block bg-[#0a0f1d] cursor-crosshair"></canvas>
-
-    <!-- CONTROLES EN PANTALLA (TÁCTIL / MÓVIL) -->
-    <div class="absolute bottom-4 left-4 z-30 flex items-end gap-3 pointer-events-none">
-        <!-- Botones de Dirección -->
-        <div class="pointer-events-auto bg-slate-950/80 p-2 rounded-2xl border border-slate-800 flex gap-2">
-            <button onmousedown="setVirtualKey('ArrowLeft', true)" onmouseup="setVirtualKey('ArrowLeft', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">◀</button>
-            <button onmousedown="setVirtualKey('ArrowRight', true)" onmouseup="setVirtualKey('ArrowRight', false)" class="w-12 h-12 rounded-xl bg-slate-800 text-white font-bold text-lg active:scale-95">▶</button>
-        </div>
-        <!-- Botones Gas / Freno / Ítem -->
-        <div class="pointer-events-auto bg-slate-950/80 p-2 rounded-2xl border border-slate-800 flex gap-2">
-            <button onmousedown="setVirtualKey('ArrowDown', true)" onmouseup="setVirtualKey('ArrowDown', false)" class="w-12 h-12 rounded-xl bg-rose-900/80 text-rose-300 font-bold text-xs active:scale-95">FRENO</button>
-            <button onclick="useCurrentItem()" class="w-12 h-12 rounded-xl bg-amber-600 text-slate-950 font-black text-xs active:scale-95">ÍTEM</button>
-            <button onmousedown="setVirtualKey('ArrowUp', true)" onmouseup="setVirtualKey('ArrowUp', false)" class="w-14 h-12 rounded-xl bg-emerald-600 text-slate-950 font-black text-xs active:scale-95">GAS ➔</button>
-        </div>
-    </div>
-
-    <!-- PANTALLA DE SELECCIÓN DE VEHÍCULO & CIRCUITO -->
-    <div id="start-screen" class="absolute inset-0 z-40 bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4">
-        <div class="max-w-2xl w-full flex flex-col items-center gap-4 text-center">
-            <div class="flex items-center gap-3">
-                <span class="text-4xl p-2 rounded-2xl bg-slate-900 border border-amber-500/60 shadow">🏎️</span>
-                <div class="text-left">
-                    <span class="arcade-font text-[10px] text-amber-400">GRAND PRIX RADIOLÓGICO</span>
-                    <h1 class="text-2xl sm:text-3xl font-black text-white mt-0.5">RAD-KART</h1>
-                </div>
-            </div>
-
-            <p class="text-xs text-slate-400">Elige tu vehículo de emergencia y compite contra la IA en circuitos hospitalarios</p>
-
-            <!-- Selección de Karts -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full">
-                <!-- Kart 1 -->
-                <div onclick="selectVehicle('samu')" id="card-samu" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-cyan-400 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
-                    <span class="text-3xl">🚑</span>
-                    <h4 class="font-black text-xs text-white">AMBULANCIA SAMU</h4>
-                    <span class="text-[9px] text-cyan-400 mono-console font-bold">Alta Velocidad Máxima</span>
-                </div>
-                <!-- Kart 2 -->
-                <div onclick="selectVehicle('cryo')" id="card-cryo" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
-                    <span class="text-3xl">🧲</span>
-                    <h4 class="font-black text-xs text-white">MÓVIL CRYO RM</h4>
-                    <span class="text-[9px] text-amber-400 mono-console font-bold">Tanque Pesado Antichoque</span>
-                </div>
-                <!-- Kart 3 -->
-                <div onclick="selectVehicle('drone')" id="card-drone" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
-                    <span class="text-3xl">🛸</span>
-                    <h4 class="font-black text-xs text-white">DRON DE ÓRGANOS</h4>
-                    <span class="text-[9px] text-emerald-400 mono-console font-bold">Aceleración Explosiva</span>
-                </div>
-                <!-- Kart 4 -->
-                <div onclick="selectVehicle('crash')" id="card-crash" class="p-3.5 rounded-2xl bg-slate-900 border-2 border-slate-700 cursor-pointer flex flex-col items-center gap-1.5 transition hover:scale-105 shadow">
-                    <span class="text-3xl">⚡</span>
-                    <h4 class="font-black text-xs text-white">CARRO DE PARO</h4>
-                    <span class="text-[9px] text-purple-400 mono-console font-bold">Manejo Ágil & Derrape</span>
-                </div>
-            </div>
-
-            <!-- Controles de Teclado -->
-            <div class="text-[11px] text-slate-400 mono-console bg-slate-900/80 border border-slate-800 p-3 rounded-xl max-w-lg w-full text-left">
-                <div class="font-bold text-slate-200 mb-1">🎮 CONTROLES:</div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div><b>W / ▲:</b> Acelerar a Fondo</div>
-                    <div><b>S / ▼:</b> Frenar / Reversa</div>
-                    <div><b>A / D / ◀ ▶:</b> Girar Volante</div>
-                    <div><b>ESPACIO:</b> Usar Ítem / Power-Up</div>
-                </div>
-            </div>
-
-            <button onclick="startGrandPrix()" class="w-full max-w-sm py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-emerald-500 hover:from-amber-400 hover:to-emerald-400 text-slate-950 font-black text-sm uppercase tracking-wider transition shadow-2xl">
-                ¡Encender Motores y Correr! ➔
-            </button>
-        </div>
-    </div>
-
-    <!-- MODAL DE FINAL DE CARRERA (PODIO) -->
-    <div id="finish-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
-        <div class="max-w-sm w-full bg-slate-900 border-2 border-amber-500 p-6 rounded-3xl shadow-2xl flex flex-col items-center gap-4">
-            <span class="text-5xl" id="podium-trophy">🏆</span>
-            <div>
-                <span class="arcade-font text-[10px] text-amber-400">FIN DE LA CARRERA</span>
-                <h2 class="text-2xl font-black text-white mt-1" id="podium-title">¡1er LUGAR!</h2>
-                <p class="text-xs text-slate-400 mt-0.5" id="podium-desc">¡Has ganado el Grand Prix de Emergencias!</p>
-            </div>
-
-            <div class="w-full bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs mono-console flex flex-col gap-1.5 text-left">
-                <div class="flex justify-between text-slate-400">Tiempo Total: <span id="finish-time" class="font-bold text-white">01:24.50</span></div>
-                <div class="flex justify-between text-slate-400">Mejor Vuelta: <span id="finish-best-lap" class="font-bold text-emerald-400">00:26.12</span></div>
-            </div>
-
-            <button onclick="restartRace()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition shadow-lg">
-                Correr Nuevamente 🔄
-            </button>
-            <a href="index.html" class="text-xs text-slate-400 hover:text-white">
-                Volver al Hub Rad-Play
-            </a>
-        </div>
-    </div>
-
-    <!-- MOTOR DEL JUEGO RAD-KART (ES6) -->
+    <!-- MOTOR DEL JUEGO RAD-KART -->
     <script>
-        // ==========================================
-        // SISTEMA DE AUDIO PROCEDIMENTAL
-        // ==========================================
-        let audioCtx = null;
-        let isAudioMuted = false;
+        'use strict';
 
-        function initAudio() {
-            if (!audioCtx) {
-                const AudioContext = window.AudioContext || window.webkitAudioContext;
-                if (AudioContext) audioCtx = new AudioContext();
+        // ==========================================
+        // MONTAJE DE SHELL RAD-PLAY
+        // ==========================================
+        const GAME_ID = 'rad_kart_grand_prix';
+        window.RadPlay?.shell?.mount({
+            gameId: GAME_ID,
+            title: 'Rad-Kart Grand Prix',
+            modality: 'RX • TC • RM • ECO',
+            showElo: false
+        });
+
+        // ==========================================
+        // SISTEMA DE AUDIO INTEGRADO CON RADPLAY
+        // ==========================================
+        let fallbackMuted = false;
+
+        function isAudioMutedSafe() {
+            if (window.RadPlay?.audio && typeof window.RadPlay.audio.isMuted === 'function') {
+                return Boolean(window.RadPlay.audio.isMuted());
+            }
+            return fallbackMuted;
+        }
+
+        function updateSoundBtnUI() {
+            const btn = document.getElementById('btn-sound');
+            if (!btn) return;
+            const muted = isAudioMutedSafe();
+            btn.textContent = muted ? '🔇' : '🔊';
+            btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+        }
+
+        function playSfx(preset) {
+            if (window.RadPlay?.audio && typeof window.RadPlay.audio.play === 'function') {
+                window.RadPlay.audio.play(preset);
             }
         }
 
-        function playTone(freq, type = 'sawtooth', duration = 0.1, vol = 0.1) {
-            if (isAudioMuted) return;
-            initAudio();
-            if (!audioCtx) return;
-            try {
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.type = type;
-                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                osc.start();
-                osc.stop(audioCtx.currentTime + duration);
-            } catch (e) {}
-        }
-
-        function sfxBeepCount(isGo = false) {
-            playTone(isGo ? 880 : 440, 'triangle', isGo ? 0.35 : 0.15, 0.2);
-        }
-
-        function sfxBoost() {
-            playTone(320, 'sine', 0.2, 0.2);
-            setTimeout(() => playTone(640, 'sine', 0.25, 0.25), 80);
-        }
-
-        function sfxItemPickup() {
-            playTone(523, 'triangle', 0.08, 0.15);
-            setTimeout(() => playTone(784, 'triangle', 0.12, 0.15), 60);
-        }
-
-        function sfxSpinout() {
-            playTone(180, 'sawtooth', 0.3, 0.2);
-        }
-
         function toggleAudio() {
-            isAudioMuted = !isAudioMuted;
-            document.getElementById('btn-sound').innerText = isAudioMuted ? '🔇' : '🔊';
+            if (window.RadPlay?.audio && typeof window.RadPlay.audio.toggleMute === 'function') {
+                const muted = window.RadPlay.audio.toggleMute();
+                fallbackMuted = muted;
+                if (!muted) playSfx('click');
+                window.RadPlay?.shell?.refresh?.();
+            } else {
+                fallbackMuted = !fallbackMuted;
+            }
+            updateSoundBtnUI();
         }
+
+        window.addEventListener('radplay:profile-updated', updateSoundBtnUI);
+        updateSoundBtnUI();
+
+        // ==========================================
+        // BANCO CLÍNICO: 16 DECISIONES DE PIT-STOP
+        // (RX, TC, RM, ECO, ALARA, Contraste, Urgencias)
+        // ==========================================
+        const CLINICAL_CHECKPOINTS_DB = [
+            {
+                id: 'rx_neumotorax_tension',
+                category: 'RX • URGENCIA',
+                icon: '🫁',
+                title: 'Neumotórax a tensión',
+                prompt: 'Politraumatizado con hipotensión, ingurgitación yugular, ausencia de murmullo vesicular izquierdo y desviación traqueal contralateral. ¿Conducta inmediata?',
+                options: [
+                    'Solicitar TC de tórax con contraste urgente',
+                    'Descomprimir con aguja de inmediato sin retrasar por imagen',
+                    'Realizar Rx de tórax en inspiración y espiración',
+                    'Indicar RM torácica para descartar hemotórax'
+                ],
+                answerIndex: 1,
+                pearl: 'El neumotórax a tensión es un diagnóstico clínico; en inestabilidad hemodinámica se realiza descompresión inmediata antes de solicitar estudios de imagen.'
+            },
+            {
+                id: 'tc_stroke_inicial',
+                category: 'TC • URGENCIA',
+                icon: '🧠',
+                title: 'Código ACV agudo',
+                prompt: 'Hemiparesia derecha súbita de 90 minutos de evolución. ¿Cuál es el primer estudio de imagen para decidir trombólisis IV?',
+                options: [
+                    'TC cerebral sin contraste',
+                    'RM cerebral con gadolinio IV',
+                    'Ecografía transcraneal con microburbujas',
+                    'Radiografía de cráneo AP y lateral'
+                ],
+                answerIndex: 0,
+                pearl: 'La TC sin contraste es el estudio inicial de elección en ACV agudo: excluye hemorragia intracraneal en segundos y no retrasa la reperfusión.'
+            },
+            {
+                id: 'tc_diseccion_aortica',
+                category: 'TC • URGENCIA',
+                icon: '🫀',
+                title: 'Disección aórtica aguda',
+                prompt: 'Dolor torácico desgarrante irradiado a dorso y diferencia de presión arterial entre brazos. ¿Qué estudio confirma extensión Stanford A vs B?',
+                options: [
+                    'Rx de tórax portátil en decúbito',
+                    'TC abdominal simple sin contraste',
+                    'Angio-TC de aorta toracoabdominal con contraste IV',
+                    'Ecografía abdominal FAST'
+                ],
+                answerIndex: 2,
+                pearl: 'La angio-TC muestra el colgajo intimal y la luz falsa; distinguir compromiso de aorta ascendente (Stanford A) es vital por requerir cirugía urgente.'
+            },
+            {
+                id: 'tc_tep_wells_alto',
+                category: 'TC • URGENCIA',
+                icon: '💨',
+                title: 'Sospecha alta de TEP',
+                prompt: 'Disnea súbita, taquicardia, hemoptisis leve y puntaje de Wells alto (probabilidad preprueba alta). ¿Siguiente paso diagnóstico?',
+                options: [
+                    'Solicitar dímero D y esperar resultado para decidir',
+                    'Indicar angio-TC pulmonar directamente',
+                    'Indicar Rx de tórax normal para descartar TEP',
+                    'Solicitar gammagrafía ósea'
+                ],
+                answerIndex: 1,
+                pearl: 'En pacientes con alta probabilidad clínica de TEP se omite el dímero D (un resultado bajo no excluye con seguridad el evento) y se realiza angio-TC pulmonar.'
+            },
+            {
+                id: 'eco_apendicitis_ped',
+                category: 'ECO • ALARA',
+                icon: '🩺',
+                title: 'Apendicitis pediátrica',
+                prompt: 'Niño de 7 años con dolor en fosa ilíaca derecha, fiebre y leucocitosis. Siguiendo ALARA, ¿cuál es la modalidad inicial de elección?',
+                options: [
+                    'TC abdomino-pélvica con doble contraste',
+                    'Ecografía abdominal con compresión graduada',
+                    'Rx de abdomen simple en bipedestación',
+                    'RM de cuerpo entero con sedación'
+                ],
+                answerIndex: 1,
+                pearl: 'En pediatría y embarazo la ecografía es primera línea (sin radiación ionizante); un apéndice no compresible > 6 mm con hiperemia apoya el diagnóstico.'
+            },
+            {
+                id: 'rm_metal_intraocular',
+                category: 'RM • SEGURIDAD',
+                icon: '🧲',
+                title: 'Seguridad metálica en RM',
+                prompt: 'Soldador programado para RM cerebral refiere posible esquirla metálica antigua en un ojo. ¿Qué debes hacer antes del ingreso a Zona IV?',
+                options: [
+                    'Ingresarlo en secuencia rápida T1',
+                    'Administrar gadolinio para contrarrestar el artefacto',
+                    'Realizar cribado y Rx de órbitas antes de entrar al imán',
+                    'Colocar una manta plomada sobre los ojos'
+                ],
+                answerIndex: 2,
+                pearl: 'Los fragmentos ferromagnéticos intraoculares pueden desplazarse o calentarse en el campo magnético principal (B0) y causar lesión ocular irreversible; el plomo no bloquea campos magnéticos.'
+            },
+            {
+                id: 'alara_triada',
+                category: 'ALARA • FÍSICA',
+                icon: '☢️',
+                title: 'Tríada de radioprotección',
+                prompt: 'Durante fluoroscopía en urgencias, ¿qué tres principios físicos reducen la dosis ocupacional según ALARA?',
+                options: [
+                    'Más kVp, menor distancia y sin colimación',
+                    'Menor tiempo, mayor distancia y blindaje adecuado',
+                    'Mayor tiempo, mayor amperaje y uso de gel acústico',
+                    'Acercarse al tubo emisor y usar solo guantes estériles'
+                ],
+                answerIndex: 1,
+                pearl: 'Por la ley del inverso del cuadrado (1/d²), duplicar la distancia a la fuente de radiación dispersa reduce la exposición aproximadamente a la cuarta parte.'
+            },
+            {
+                id: 'contraste_alergia_grave',
+                category: 'CONTRASTE • SEGURIDAD',
+                icon: '⚠️',
+                title: 'Alergia grave a contraste yodado',
+                prompt: 'Paciente con antecedente de anafilaxia a contraste yodado IV requiere evaluación electiva hepática. ¿Cuál es la alternativa más segura?',
+                options: [
+                    'Repetir el mismo contraste yodado a mayor velocidad',
+                    'Elegir una modalidad sin contraste yodado (RM o ECO)',
+                    'Indicar solo hidratación oral con agua',
+                    'Reducir el kVp del tomógrafo para evitar alergia'
+                ],
+                answerIndex: 1,
+                pearl: 'Ante alergia grave previa a yodo, la conducta más segura es cambiar a una modalidad alternativa sin ese medio; si fuera imprescindible, se premedica y se cambia de agente bajo soporte.'
+            },
+            {
+                id: 'contraste_metformina_egfr',
+                category: 'CONTRASTE • SEGURIDAD',
+                icon: '🧪',
+                title: 'Metformina y función renal',
+                prompt: 'Paciente diabético en tratamiento con metformina y eGFR de 24 mL/min/1,73 m² requiere TC con contraste yodado IV. ¿Medida correcta?',
+                options: [
+                    'Duplicar la dosis de metformina el día del estudio',
+                    'Administrar contraste iónico hiperosmolar sin control',
+                    'Suspender metformina, hidratar IV / evaluar alternativa y controlar creatinina',
+                    'No tomar ninguna precaución si no tiene fiebre'
+                ],
+                answerIndex: 2,
+                pearl: 'Con eGFR < 30 mL/min/1,73 m² aumenta el riesgo de lesión renal aguda postcontraste y acidosis láctica por metformina; prioriza alternativa o nefroprotección y control renal en 48 h.'
+            },
+            {
+                id: 'tc_hematoma_epidural',
+                category: 'TC • URGENCIA',
+                icon: '🩸',
+                title: 'Hematoma epidural vs subdural',
+                prompt: 'Tras golpe temporal con intervalo lúcido, la TC muestra una colección hiperdensa biconvexa (forma de lente) que NO cruza suturas. ¿Diagnóstico?',
+                options: [
+                    'Hematoma subdural crónico',
+                    'Hematoma epidural agudo',
+                    'Hemorragia subaracnoidea aislada',
+                    'Quiste aracnoideo'
+                ],
+                answerIndex: 1,
+                pearl: 'El hematoma epidural es lenticular/biconvexo, suele asociarse a fractura temporal y arteria meníngea media, y respeta las suturas; el subdural es semilunar y sí las cruza.'
+            },
+            {
+                id: 'rx_signo_silueta',
+                category: 'RX • SEMIOLOGÍA',
+                icon: '🩻',
+                title: 'Signo de la silueta',
+                prompt: 'En una Rx de tórax PA, una opacidad borra claramente el borde cardiaco derecho. ¿Qué estructura pulmonar está afectada?',
+                options: [
+                    'Lóbulo inferior derecho posterior',
+                    'Lóbulo superior izquierdo',
+                    'Lóbulo medio derecho (segmento medial)',
+                    'Seno costofrénico posterior'
+                ],
+                answerIndex: 2,
+                pearl: 'Dos estructuras de igual densidad en contacto pierden su borde: borde cardiaco derecho = lóbulo medio; borde cardiaco izquierdo = língula; hemidiafragma = lóbulo inferior.'
+            },
+            {
+                id: 'rm_secuencia_t2',
+                category: 'RM • FÍSICA',
+                icon: '💧',
+                title: 'Contraste tisular en RM T2',
+                prompt: 'En una RM cerebral ponderada en T2 convencional (sin supresión de líquido), ¿cómo se observa el líquido cefalorraquídeo (LCR)?',
+                options: [
+                    'Hiperintenso (brillante)',
+                    'Completamente negro por vacío de flujo',
+                    'Isointenso al hueso cortical',
+                    'Siempre con realce periférico por aire'
+                ],
+                answerIndex: 0,
+                pearl: 'En T2 el agua libre y el LCR son hiperintensos (brillantes); en T1 el LCR es hipointenso (oscuro) y la grasa brilla. FLAIR suprime específicamente el brillo del LCR.'
+            },
+            {
+                id: 'eco_sombra_acustica',
+                category: 'ECO • ARTEFACTOS',
+                icon: '🔊',
+                title: 'Sombra acústica posterior',
+                prompt: 'En una ecografía vesicular identificas una estructura hiperecogénica móvil que proyecta una banda oscura (anecogénica) detrás. ¿A qué corresponde?',
+                options: [
+                    'Quiste simple con refuerzo posterior',
+                    'Litiasis biliar (colelitiasis) con sombra acústica',
+                    'Vena porta dilatada con flujo laminar',
+                    'Artefacto de espejo hepático benigno'
+                ],
+                answerIndex: 1,
+                pearl: 'Los cálculos, calcificaciones y hueso atenúan o reflejan casi todo el ultrasonido dejando sombra acústica posterior; los quistes simples transmiten mejor y producen refuerzo posterior.'
+            },
+            {
+                id: 'rx_neumoperitoneo',
+                category: 'RX • URGENCIA',
+                icon: '🚨',
+                title: 'Aire libre subdiafragmático',
+                prompt: 'Dolor epigástrico súbito y abdomen en tabla. La Rx de tórax en bipedestación muestra semiluna aérea bajo el hemidiafragma derecho. ¿Interpretación?',
+                options: [
+                    'Signo normal de interposición del hígado',
+                    'Atelectasia basal subsegmentaria',
+                    'Neumoperitoneo por probable perforación de víscera hueca',
+                    'Derrame pleural encapsulado'
+                ],
+                answerIndex: 2,
+                pearl: 'Una semiluna aérea subdiafragmática en bipedestación sugiere neumoperitoneo (emergencia quirúrgica). También puede confirmarse en decúbito lateral izquierdo si el paciente no tolera estar de pie.'
+            },
+            {
+                id: 'tc_unidades_hounsfield',
+                category: 'TC • FÍSICA',
+                icon: '📊',
+                title: 'Escala de Unidades Hounsfield',
+                prompt: 'En la escala cuantitativa de atenuación de TC (UH), ¿qué valores aproximados corresponden al agua pura y al aire?',
+                options: [
+                    'Agua ≈ 0 UH; Aire ≈ −1000 UH',
+                    'Agua ≈ +100 UH; Aire ≈ 0 UH',
+                    'Agua ≈ −500 UH; Aire ≈ +500 UH',
+                    'Agua ≈ +700 UH; Aire ≈ −100 UH'
+                ],
+                answerIndex: 0,
+                pearl: 'La escala Hounsfield fija agua = 0 UH y aire = −1000 UH. Referencias rápidas: grasa −50 a −120 UH, sangre aguda +50 a +70 UH y hueso cortical > +700 UH.'
+            },
+            {
+                id: 'alara_tc_pediatrica',
+                category: 'ALARA • TC',
+                icon: '🛡️',
+                title: 'Optimización TC pediátrica',
+                prompt: 'Para una TC craneal pediátrica justificada por TEC moderado, ¿cuál es la medida de optimización MÁS efectiva para reducir dosis?',
+                options: [
+                    'Mantener protocolo estándar de adulto y repetir en doble fase',
+                    'Ajustar kVp/mAs al tamaño del niño y acotar la longitud de escaneo',
+                    'Aumentar el grosor de corte sin ajustar corriente del tubo',
+                    'Usar siempre contraste IV para bajar la radiación'
+                ],
+                answerIndex: 1,
+                pearl: 'En pediatría se aplica "Image Gently": adaptar kVp y mAs al biotipo corporal y colimar estrictamente al volumen anatómico necesario reduce significativamente la dosis efectiva.'
+            }
+        ];
 
         // ==========================================
         // CATÁLOGO DE VEHÍCULOS & POWER-UPS
         // ==========================================
         const VEHICLES_DB = {
-            samu: { id: 'samu', name: 'Ambulancia SAMU', icon: '🚑', color: '#ef4444', maxSpeed: 7.2, accel: 0.14, turnSpeed: 0.055, handling: 0.94 },
-            cryo: { id: 'cryo', name: 'Móvil Cryo RM', icon: '🧲', color: '#0284c7', maxSpeed: 6.5, accel: 0.11, turnSpeed: 0.048, handling: 0.96 },
-            drone: { id: 'drone', name: 'Dron de Órganos', icon: '🛸', color: '#10b981', maxSpeed: 6.9, accel: 0.22, turnSpeed: 0.065, handling: 0.92 },
-            crash: { id: 'crash', name: 'Carro de Paro', icon: '⚡', color: '#eab308', maxSpeed: 6.8, accel: 0.16, turnSpeed: 0.060, handling: 0.95 }
+            samu:  { id: 'samu',  name: 'Ambulancia SAMU',  icon: '🚑', color: '#ef4444', maxSpeed: 7.2, accel: 0.14, turnSpeed: 0.056, handling: 0.94, startShields: 0 },
+            cryo:  { id: 'cryo',  name: 'Móvil Cryo RM',    icon: '🧲', color: '#0284c7', maxSpeed: 6.7, accel: 0.12, turnSpeed: 0.052, handling: 0.96, startShields: 1 },
+            drone: { id: 'drone', name: 'Dron de Órganos',  icon: '🛸', color: '#10b981', maxSpeed: 6.9, accel: 0.21, turnSpeed: 0.064, handling: 0.93, startShields: 0 },
+            crash: { id: 'crash', name: 'Carro de Paro',    icon: '⚡', color: '#eab308', maxSpeed: 6.9, accel: 0.16, turnSpeed: 0.062, handling: 0.95, startShields: 0 }
         };
 
         const ITEMS_DB = [
-            { id: 'adrenalina', name: 'Adrenalina Turbo', icon: '💉', effect: 'boost' },
-            { id: 'gel', name: 'Charco de Gel Acústico', icon: '🧴', effect: 'trap' },
-            { id: 'desfibrilador', name: 'Onda Desfibriladora', icon: '⚡', effect: 'shock' },
-            { id: 'plomo', name: 'Escudo Plomado Pb', icon: '🛡️', effect: 'shield' }
+            { id: 'adrenalina',    name: 'Adrenalina Turbo',       icon: '💉', effect: 'boost' },
+            { id: 'gel',           name: 'Charco de Gel Acústico', icon: '🧴', effect: 'trap' },
+            { id: 'desfibrilador', name: 'Onda Desfibriladora',    icon: '⚡', effect: 'shock' },
+            { id: 'plomo',         name: 'Escudo Plomado Pb',      icon: '🛡️', effect: 'shield' }
         ];
 
         let selectedVehicleKey = 'samu';
@@ -280,6 +642,7 @@
             selectedVehicleKey = key;
             ['samu', 'cryo', 'drone', 'crash'].forEach(k => {
                 const card = document.getElementById(`card-${k}`);
+                if (!card) return;
                 if (k === key) {
                     card.classList.add('border-cyan-400', 'scale-105');
                     card.classList.remove('border-slate-700');
@@ -288,30 +651,30 @@
                     card.classList.add('border-slate-700');
                 }
             });
-            playTone(550, 'sine', 0.06, 0.1);
+            playSfx('click');
         }
 
         // ==========================================
-        // MOTOR DE PISTA & FÍSICA
+        // PISTA, CHECKPOINTS & ESTADO DE CARRERA
         // ==========================================
+        const stageEl = document.getElementById('game-stage');
         const canvas = document.getElementById('race-canvas');
         const ctx = canvas.getContext('2d');
-
         const minimapCanvas = document.getElementById('minimap-canvas');
         const mCtx = minimapCanvas.getContext('2d');
 
         function resizeRaceCanvas() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
+            const w = stageEl ? stageEl.clientWidth : window.innerWidth;
+            const h = stageEl ? stageEl.clientHeight : window.innerHeight;
+            canvas.width = Math.max(320, w);
+            canvas.height = Math.max(240, h);
         }
         window.addEventListener('resize', resizeRaceCanvas);
         resizeRaceCanvas();
 
-        let raceState = 'menu'; // menu, countdown, racing, finished
-        let raceTimer = 0;
-        let currentItem = null;
+        const TOTAL_LAPS = 3;
 
-        // Pista de carreras (Waypoints para trazado de circuito cerrado)
+        // Circuito cerrado
         const TRACK_WAYPOINTS = [
             { x: 300, y: 300 },
             { x: 900, y: 300 },
@@ -323,7 +686,7 @@
             { x: 200, y: 700 }
         ];
 
-        // Cajas de ítems en pista
+        // 4 cajas de ítems intercaladas con los 4 Pit-Stops
         const ITEM_BOXES = [
             { x: 600, y: 300, active: true },
             { x: 1500, y: 600, active: true },
@@ -331,55 +694,222 @@
             { x: 320, y: 900, active: true }
         ];
 
-        let trapsOnTrack = []; // Charcos de gel colocados
-        let tireSkids = [];
+        // 4 Pit-Stop Gates clínicos por vuelta (3 vueltas × 4 gates = 12 decisiones por carrera)
+        const PIT_STOP_GATES = [
+            { x: 1150, y: 350, angle: Math.atan2(100, 500),  label: 'PIT-RX/TC' },
+            { x: 1425, y: 1000, angle: Math.atan2(400, -250), label: 'PIT-RM/SEG' },
+            { x: 625,  y: 1225, angle: Math.atan2(-250, -350), label: 'PIT-ECO/ALARA' },
+            { x: 250,  y: 500, angle: Math.atan2(-400, 100),  label: 'PIT-URGENCIAS' }
+        ];
 
-        // Karts competidores
+        let raceState = 'menu'; // menu | countdown | racing | checkpoint | finished
+        let raceTimer = 0;
+        let lapStartTime = 0;
+        let bestLapTime = null;
+        let currentItem = null;
+        let trapsOnTrack = [];
+        let tireSkids = [];
         let karts = [];
         let playerKart = null;
+        let rafId = null;
+        let countdownInterval = null;
+        let lastTimestamp = 0;
+        let toastTimer = null;
+        let boxRespawnTimers = [];
 
-        const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, w: false, s: false, a: false, d: false, ' ': false };
+        // Estado pedagógico de la carrera
+        let questionDeck = [];
+        let questionCursor = 0;
+        let triggeredGates = new Set();
+        let activeCheckpoint = null;
+        let checkpointAnswered = false;
+        let clinicalCorrect = 0;
+        let clinicalTotal = 0;
+        let missedItems = [];
+        let lastFinishPayload = null;
+        let finishOrder = [];
+        let lastAnswerCorrect = false;
+
+        const keys = {
+            ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false,
+            w: false, s: false, a: false, d: false
+        };
+
+        function normalizeKey(raw) {
+            if (raw === 'W' || raw === 'S' || raw === 'A' || raw === 'D') return raw.toLowerCase();
+            return raw;
+        }
 
         window.addEventListener('keydown', (e) => {
-            if (keys.hasOwnProperty(e.key)) keys[e.key] = true;
-            if (e.key === ' ' || e.code === 'Space') {
+            if (raceState === 'checkpoint') {
+                if (!checkpointAnswered && ['1', '2', '3', '4'].includes(e.key)) {
+                    e.preventDefault();
+                    answerCheckpoint(parseInt(e.key, 10) - 1);
+                } else if (checkpointAnswered && (e.key === 'Enter' || e.key === ' ' || e.code === 'Space')) {
+                    e.preventDefault();
+                    resumeFromCheckpoint();
+                }
+                return;
+            }
+
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key) || e.code === 'Space') {
+                if (raceState === 'racing' || raceState === 'countdown') e.preventDefault();
+            }
+
+            const key = normalizeKey(e.key);
+            if (Object.prototype.hasOwnProperty.call(keys, key)) {
+                keys[key] = true;
+            }
+            if ((e.key === ' ' || e.code === 'Space') && raceState === 'racing') {
                 useCurrentItem();
             }
         });
+
         window.addEventListener('keyup', (e) => {
-            if (keys.hasOwnProperty(e.key)) keys[e.key] = false;
+            const key = normalizeKey(e.key);
+            if (Object.prototype.hasOwnProperty.call(keys, key)) {
+                keys[key] = false;
+            }
         });
 
         function setVirtualKey(key, isPressed) {
-            keys[key] = isPressed;
+            const k = normalizeKey(key);
+            if (Object.prototype.hasOwnProperty.call(keys, k)) {
+                keys[k] = isPressed;
+            }
+        }
+
+        function showToast(msg, tone = 'cyan') {
+            const el = document.getElementById('race-toast');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = 'absolute top-16 left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4 py-1.5 rounded-full border text-xs mono-console font-bold shadow-xl whitespace-nowrap';
+            if (tone === 'emerald') {
+                el.classList.add('border-emerald-400', 'bg-emerald-950/90', 'text-emerald-200');
+            } else if (tone === 'rose') {
+                el.classList.add('border-rose-400', 'bg-rose-950/90', 'text-rose-200');
+            } else if (tone === 'amber') {
+                el.classList.add('border-amber-400', 'bg-amber-950/90', 'text-amber-200');
+            } else {
+                el.classList.add('border-cyan-400/70', 'bg-slate-950/90', 'text-cyan-200');
+            }
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 2400);
+        }
+
+        function formatTime(seconds) {
+            if (seconds === null || !Number.isFinite(seconds)) return '--:--.--';
+            const min = String(Math.floor(seconds / 60)).padStart(2, '0');
+            const sec = String(Math.floor(seconds % 60)).padStart(2, '0');
+            const cs = String(Math.floor((seconds * 100) % 100)).padStart(2, '0');
+            return `${min}:${sec}.${cs}`;
+        }
+
+        function shuffleArray(arr) {
+            const copy = arr.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function resetDeck() {
+            questionDeck = shuffleArray(CLINICAL_CHECKPOINTS_DB);
+            questionCursor = 0;
+        }
+
+        function nextClinicalQuestion() {
+            if (questionCursor >= questionDeck.length) {
+                resetDeck();
+            }
+            const q = questionDeck[questionCursor];
+            questionCursor += 1;
+            return q;
+        }
+
+        function updateClinicalHUD() {
+            const scoreEl = document.getElementById('hud-clinical-score');
+            if (scoreEl) scoreEl.textContent = `${clinicalCorrect}/${clinicalTotal}`;
+            const shieldsEl = document.getElementById('hud-shields');
+            if (shieldsEl && playerKart) shieldsEl.textContent = String(playerKart.shields);
         }
 
         // ==========================================
-        // INICIO Y CONFIGURACIÓN DEL GRAND PRIX
+        // INICIO Y REINICIO DE CARRERA
         // ==========================================
-        function startGrandPrix() {
-            initAudio();
-            document.getElementById('start-screen').classList.add('hidden');
+        function clearTimersAndLoop() {
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+            if (countdownInterval !== null) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            boxRespawnTimers.forEach(t => clearTimeout(t));
+            boxRespawnTimers = [];
+        }
 
-            // Crear Karts (Jugador + 3 IA)
+        function startGrandPrix() {
+            clearTimersAndLoop();
+            resizeRaceCanvas();
+            playSfx('click');
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('finish-modal').classList.add('hidden');
+            document.getElementById('checkpoint-modal').classList.add('hidden');
+
+            // Reiniciar estado de carrera y mazo clínico
+            raceTimer = 0;
+            lapStartTime = 0;
+            bestLapTime = null;
+            currentItem = null;
+            trapsOnTrack = [];
+            tireSkids = [];
+            triggeredGates = new Set();
+            activeCheckpoint = null;
+            checkpointAnswered = false;
+            clinicalCorrect = 0;
+            clinicalTotal = 0;
+            missedItems = [];
+            lastFinishPayload = null;
+            finishOrder = [];
+            lastAnswerCorrect = false;
+            lastTimestamp = 0;
+            resetDeck();
+
+            ITEM_BOXES.forEach(b => { b.active = true; });
+            const slot = document.getElementById('hud-item-slot');
+            if (slot) {
+                slot.textContent = '❓';
+                slot.classList.remove('glow-amber');
+            }
+            document.getElementById('hud-laps').textContent = `1/${TOTAL_LAPS}`;
+            document.getElementById('hud-race-timer').textContent = '00:00.00';
+
+            Object.keys(keys).forEach(k => { keys[k] = false; });
+
+            // Crear karts (Jugador + 3 rivales IA)
             const chosen = VEHICLES_DB[selectedVehicleKey];
             const rivals = Object.values(VEHICLES_DB).filter(v => v.id !== selectedVehicleKey);
 
             karts = [
-                createKart(chosen, 320, 270, 0, true),
-                createKart(rivals[0], 280, 330, 0, false),
-                createKart(rivals[1], 230, 270, 0, false),
-                createKart(rivals[2], 190, 330, 0, false)
+                createKart(chosen,    260, 276, 0, true),
+                createKart(rivals[0], 260, 324, 0, false),
+                createKart(rivals[1], 195, 276, 0, false),
+                createKart(rivals[2], 195, 324, 0, false)
             ];
 
             playerKart = karts[0];
-            raceTimer = 0;
-            trapsOnTrack = [];
-            tireSkids = [];
+            playerKart.shields = chosen.startShields || 0;
+            updateClinicalHUD();
+            updateLeaderboardPosition();
 
-            // Iniciar Cuenta Regresiva
             startCountdown();
-            requestAnimationFrame(gameLoop);
+            rafId = requestAnimationFrame(gameLoop);
         }
 
         function createKart(veh, x, y, angle, isPlayer) {
@@ -389,13 +919,15 @@
                 angle,
                 speed: 0,
                 isPlayer,
-                currentWaypoint: 0,
+                currentWaypoint: 1,
                 lap: 1,
-                distanceOnLap: 0,
                 spinTimer: 0,
                 boostTimer: 0,
                 shieldTimer: 0,
-                finished: false
+                slowTimer: 0,
+                shields: 0,
+                finished: false,
+                aiPace: isPlayer ? 1 : (0.78 + Math.random() * 0.14)
             };
         }
 
@@ -406,34 +938,34 @@
             banner.classList.remove('hidden');
 
             let count = 3;
-            txt.innerText = count;
-            sfxBeepCount(false);
+            txt.textContent = String(count);
+            txt.className = 'arcade-font text-5xl sm:text-8xl text-amber-400 drop-shadow-[0_6px_20px_rgba(245,158,11,0.8)] animate-pulse';
+            playSfx('tick');
 
-            const interval = setInterval(() => {
-                count--;
+            countdownInterval = setInterval(() => {
+                count -= 1;
                 if (count > 0) {
-                    txt.innerText = count;
-                    sfxBeepCount(false);
+                    txt.textContent = String(count);
+                    playSfx('tick');
                 } else if (count === 0) {
-                    txt.innerText = '¡GO!';
+                    txt.textContent = '¡GO!';
                     txt.className = 'arcade-font text-5xl sm:text-8xl text-emerald-400 drop-shadow-[0_6px_25px_rgba(16,185,129,0.9)] animate-bounce';
-                    sfxBeepCount(true);
+                    playSfx('bet');
                     raceState = 'racing';
                 } else {
-                    clearInterval(interval);
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
                     banner.classList.add('hidden');
                 }
-            }, 900);
+            }, 820);
         }
 
         // ==========================================
-        // BUCLE PRINCIPAL DE CARRERA (60 FPS)
+        // BUCLE PRINCIPAL (60 FPS)
         // ==========================================
-        let lastTimestamp = 0;
-
         function gameLoop(timestamp) {
             if (!lastTimestamp) lastTimestamp = timestamp;
-            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.1);
+            const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
             lastTimestamp = timestamp;
 
             if (raceState === 'racing') {
@@ -441,125 +973,347 @@
                 updateRaceTimerHUD();
                 updateKarts(dt);
                 checkItemCollisions();
+                checkPitStopGates();
             }
 
-            renderTrack();
-            renderMinimap();
+            if (playerKart) {
+                renderTrack();
+                renderMinimap();
+            }
 
-            requestAnimationFrame(gameLoop);
+            rafId = requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // UTILIDAD DE DISTANCIA AL TRAZADO
+        // ==========================================
+        function distPointToSegment(px, py, ax, ay, bx, by) {
+            const dx = bx - ax;
+            const dy = by - ay;
+            const lenSq = dx * dx + dy * dy;
+            if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+            const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+            return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+        }
+
+        function distanceToTrackCenter(x, y) {
+            let best = Infinity;
+            for (let i = 0; i < TRACK_WAYPOINTS.length; i++) {
+                const a = TRACK_WAYPOINTS[i];
+                const b = TRACK_WAYPOINTS[(i + 1) % TRACK_WAYPOINTS.length];
+                const d = distPointToSegment(x, y, a.x, a.y, b.x, b.y);
+                if (d < best) best = d;
+            }
+            return best;
         }
 
         // ==========================================
         // FÍSICA Y MOVIMIENTO DE KARTS
         // ==========================================
         function updateKarts(dt) {
+            const dtFactor = dt * 60;
+
             karts.forEach(k => {
+                if (k.boostTimer > 0) k.boostTimer = Math.max(0, k.boostTimer - dt);
+                if (k.shieldTimer > 0) k.shieldTimer = Math.max(0, k.shieldTimer - dt);
+                if (k.slowTimer > 0) k.slowTimer = Math.max(0, k.slowTimer - dt);
+
                 if (k.spinTimer > 0) {
-                    k.spinTimer -= dt;
-                    k.angle += 12 * dt;
-                    k.speed *= 0.92;
+                    k.spinTimer = Math.max(0, k.spinTimer - dt);
+                    k.angle += 10.5 * dt;
+                    k.speed *= Math.pow(0.92, dtFactor);
                 } else if (k.isPlayer) {
-                    // Controles del Jugador
                     const isGas = keys.ArrowUp || keys.w;
                     const isBrake = keys.ArrowDown || keys.s;
                     const isLeft = keys.ArrowLeft || keys.a;
                     const isRight = keys.ArrowRight || keys.d;
 
-                    const accel = k.boostTimer > 0 ? k.veh.accel * 2.2 : k.veh.accel;
-                    const maxSpd = k.boostTimer > 0 ? k.veh.maxSpeed * 1.45 : k.veh.maxSpeed;
+                    const offTrack = distanceToTrackCenter(k.x, k.y) > 74;
+                    let maxSpd = k.veh.maxSpeed;
+                    let accel = k.veh.accel;
 
-                    if (k.boostTimer > 0) k.boostTimer -= dt;
-                    if (k.shieldTimer > 0) k.shieldTimer -= dt;
-
-                    if (isGas) {
-                        k.speed = Math.min(maxSpd, k.speed + accel);
-                    } else if (isBrake) {
-                        k.speed = Math.max(-2.5, k.speed - 0.2);
-                    } else {
-                        k.speed *= 0.96; // Fricción natural
+                    if (k.boostTimer > 0) {
+                        maxSpd *= 1.42;
+                        accel *= 2.1;
+                    }
+                    if (k.slowTimer > 0) {
+                        maxSpd *= 0.6;
+                    }
+                    if (offTrack && k.boostTimer <= 0) {
+                        maxSpd *= 0.68;
                     }
 
-                    if (Math.abs(k.speed) > 0.5) {
-                        const dir = k.speed > 0 ? 1 : -1;
-                        if (isLeft) k.angle -= k.veh.turnSpeed * dir;
-                        if (isRight) k.angle += k.veh.turnSpeed * dir;
+                    if (isGas) {
+                        k.speed = Math.min(maxSpd, k.speed + accel * dtFactor);
+                    } else if (isBrake) {
+                        k.speed = Math.max(-2.4, k.speed - 0.22 * dtFactor);
+                    } else {
+                        k.speed *= Math.pow(0.96, dtFactor);
+                    }
 
-                        // Marcas de derrape si gira a gran velocidad
-                        if ((isLeft || isRight) && Math.abs(k.speed) > 4.5 && Math.random() < 0.3) {
-                            tireSkids.push({ x: k.x, y: k.y, alpha: 0.6 });
+                    if (Math.abs(k.speed) > 0.35) {
+                        const dir = k.speed > 0 ? 1 : -1;
+                        if (isLeft) k.angle -= k.veh.turnSpeed * dir * dtFactor;
+                        if (isRight) k.angle += k.veh.turnSpeed * dir * dtFactor;
+
+                        if ((isLeft || isRight) && Math.abs(k.speed) > 4.2 && Math.random() < 0.35) {
+                            tireSkids.push({ x: k.x, y: k.y, alpha: 0.48 });
+                            if (tireSkids.length > 260) tireSkids.shift();
                         }
                     }
                 } else {
-                    // IA de Karts Rivales (Navegación por Waypoints)
-                    updateKartAI(k, dt);
+                    updateKartAI(k, dtFactor);
                 }
 
-                // Aplicar movimiento
-                k.x += Math.cos(k.angle) * k.speed * 60 * dt;
-                k.y += Math.sin(k.angle) * k.speed * 60 * dt;
+                k.x = Math.max(80, Math.min(1720, k.x + Math.cos(k.angle) * k.speed * dtFactor));
+                k.y = Math.max(80, Math.min(1520, k.y + Math.sin(k.angle) * k.speed * dtFactor));
 
-                // Chequear paso de meta / waypoint
                 updateKartLapProgress(k);
             });
 
-            // Actualizar HUD de velocidad y posición
-            const kmh = Math.round(playerKart.speed * 18);
-            document.getElementById('hud-speed').innerText = `${Math.max(0, kmh)} km/h`;
+            const kmh = Math.round(Math.max(0, playerKart.speed) * 18);
+            document.getElementById('hud-speed').textContent = `${kmh} km/h`;
             updateLeaderboardPosition();
         }
 
-        function updateKartAI(k, dt) {
+        function updateKartAI(k, dtFactor) {
             const target = TRACK_WAYPOINTS[k.currentWaypoint];
             const dx = target.x - k.x;
             const dy = target.y - k.y;
-            const dist = Math.hypot(dx, dy);
-
             const targetAngle = Math.atan2(dy, dx);
             let diff = targetAngle - k.angle;
 
-            // Normalizar ángulo entre -PI y PI
             while (diff < -Math.PI) diff += Math.PI * 2;
             while (diff > Math.PI) diff -= Math.PI * 2;
 
-            if (diff > 0.05) k.angle += k.veh.turnSpeed;
-            if (diff < -0.05) k.angle -= k.veh.turnSpeed;
+            const turnStep = k.veh.turnSpeed * dtFactor;
+            if (diff > 0.04) k.angle += Math.min(diff, turnStep);
+            if (diff < -0.04) k.angle += Math.max(diff, -turnStep);
 
-            // Acelerar
-            k.speed = Math.min(k.veh.maxSpeed * 0.95, k.speed + k.veh.accel);
-
-            if (dist < 140) {
-                k.currentWaypoint = (k.currentWaypoint + 1) % TRACK_WAYPOINTS.length;
-            }
+            const targetSpeed = k.veh.maxSpeed * k.aiPace * (k.finished ? 0.65 : 1);
+            k.speed = Math.min(targetSpeed, k.speed + k.veh.accel * 0.9 * dtFactor);
         }
 
         function updateKartLapProgress(k) {
-            // Distancia al siguiente waypoint
             const target = TRACK_WAYPOINTS[k.currentWaypoint];
             const dist = Math.hypot(target.x - k.x, target.y - k.y);
+            const threshold = k.isPlayer ? 155 : 135;
 
-            if (k.isPlayer && dist < 160) {
+            if (dist < threshold) {
                 k.currentWaypoint = (k.currentWaypoint + 1) % TRACK_WAYPOINTS.length;
-                if (k.currentWaypoint === 0) {
-                    k.lap++;
-                    if (k.lap > 3) {
-                        finishGrandPrix();
-                    } else {
-                        document.getElementById('hud-laps').innerText = `${k.lap} / 3`;
-                        sfxBoost();
+                if (k.finished) return;
+                if (k.currentWaypoint === 1 && k.lapStartPassed) {
+                    const lapDuration = raceTimer - lapStartTime;
+                    if (k.isPlayer) {
+                        if (bestLapTime === null || lapDuration < bestLapTime) {
+                            bestLapTime = lapDuration;
+                        }
+                        lapStartTime = raceTimer;
                     }
+                    k.lap += 1;
+                    k.lapStartPassed = false;
+                    if (k.lap > TOTAL_LAPS) {
+                        k.finished = true;
+                        k.lap = TOTAL_LAPS + 1;
+                        if (!finishOrder.includes(k)) finishOrder.push(k);
+                        if (k.isPlayer) {
+                            finishGrandPrix();
+                        }
+                    } else if (k.isPlayer) {
+                        document.getElementById('hud-laps').textContent = `${k.lap}/${TOTAL_LAPS}`;
+                        playSfx('bet');
+                        showToast(`🏁 Vuelta ${k.lap} / ${TOTAL_LAPS}`, 'amber');
+                    }
+                }
+                if (k.currentWaypoint === 0) {
+                    k.lapStartPassed = true;
                 }
             }
         }
 
+        function getKartProgressScore(k) {
+            const wpCount = TRACK_WAYPOINTS.length;
+            const completedWps = (k.currentWaypoint - 1 + wpCount) % wpCount;
+            const nextPt = TRACK_WAYPOINTS[k.currentWaypoint];
+            const distNext = Math.hypot(nextPt.x - k.x, nextPt.y - k.y);
+            return (k.lap * wpCount * 1000) + (completedWps * 1000) - distNext;
+        }
+
+        function getPlayerPosition() {
+            const unfinished = karts
+                .filter(k => !k.finished)
+                .sort((a, b) => getKartProgressScore(b) - getKartProgressScore(a));
+            const sorted = finishOrder.concat(unfinished);
+            const idx = sorted.indexOf(playerKart);
+            return idx >= 0 ? idx + 1 : 1;
+        }
+
         function updateLeaderboardPosition() {
-            // Ordenar karts por vuelta y waypoint
-            const sorted = [...karts].sort((a, b) => {
-                if (a.lap !== b.lap) return b.lap - a.lap;
-                return b.currentWaypoint - a.currentWaypoint;
+            const pos = getPlayerPosition();
+            document.getElementById('hud-position').textContent = `${pos}º`;
+        }
+
+        // ==========================================
+        // CHECKPOINTS CLÍNICOS (PIT-STOPS)
+        // ==========================================
+        function checkPitStopGates() {
+            if (raceState !== 'racing' || !playerKart) return;
+            for (let i = 0; i < PIT_STOP_GATES.length; i++) {
+                const key = `${playerKart.lap}-${i}`;
+                if (triggeredGates.has(key)) continue;
+                const gate = PIT_STOP_GATES[i];
+                if (Math.hypot(playerKart.x - gate.x, playerKart.y - gate.y) < 88) {
+                    triggeredGates.add(key);
+                    openClinicalCheckpoint(i);
+                    return;
+                }
+            }
+        }
+
+        function openClinicalCheckpoint(gateIndex) {
+            raceState = 'checkpoint';
+            checkpointAnswered = false;
+            Object.keys(keys).forEach(k => { keys[k] = false; });
+            const q = nextClinicalQuestion();
+            activeCheckpoint = { gateIndex, question: q };
+
+            playSfx('alarm');
+
+            const modal = document.getElementById('checkpoint-modal');
+            const badge = document.getElementById('cp-badge');
+            const counter = document.getElementById('cp-counter');
+            const title = document.getElementById('cp-title');
+            const icon = document.getElementById('cp-icon');
+            const prompt = document.getElementById('cp-prompt');
+            const optionsEl = document.getElementById('cp-options');
+            const feedback = document.getElementById('cp-feedback');
+
+            badge.textContent = q.category;
+            const totalExpected = TOTAL_LAPS * PIT_STOP_GATES.length;
+            counter.textContent = `PIT-STOP ${clinicalTotal + 1} / ${totalExpected}`;
+            title.textContent = q.title;
+            icon.textContent = q.icon;
+            prompt.textContent = q.prompt;
+            feedback.classList.add('hidden');
+
+            optionsEl.innerHTML = '';
+            q.options.forEach((optText, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'pit-option-btn w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-slate-700 text-xs sm:text-sm text-slate-100 flex items-start gap-2.5 cursor-pointer';
+                btn.setAttribute('data-opt-idx', String(idx));
+
+                const num = document.createElement('span');
+                num.className = 'shrink-0 w-5 h-5 rounded-md bg-slate-800 text-cyan-300 mono-console text-[11px] font-bold flex items-center justify-center mt-0.5';
+                num.textContent = String(idx + 1);
+
+                const label = document.createElement('span');
+                label.textContent = optText;
+
+                btn.appendChild(num);
+                btn.appendChild(label);
+                btn.addEventListener('click', () => answerCheckpoint(idx));
+                optionsEl.appendChild(btn);
             });
 
-            const pIndex = sorted.indexOf(playerKart) + 1;
-            document.getElementById('hud-position').innerText = `${pIndex}º`;
+            modal.classList.remove('hidden');
+            const firstBtn = optionsEl.querySelector('button');
+            if (firstBtn) firstBtn.focus();
+        }
+
+        function answerCheckpoint(selectedIdx) {
+            if (!activeCheckpoint || checkpointAnswered) return;
+            checkpointAnswered = true;
+
+            const q = activeCheckpoint.question;
+            const isCorrect = selectedIdx === q.answerIndex;
+            lastAnswerCorrect = isCorrect;
+            clinicalTotal += 1;
+
+            const buttons = document.querySelectorAll('#cp-options button');
+            buttons.forEach((btn, idx) => {
+                btn.disabled = true;
+                if (idx === q.answerIndex) {
+                    btn.classList.add('is-correct');
+                } else if (idx === selectedIdx && !isCorrect) {
+                    btn.classList.add('is-wrong');
+                } else {
+                    btn.classList.add('is-dimmed');
+                }
+            });
+
+            const feedback = document.getElementById('cp-feedback');
+            const status = document.getElementById('cp-feedback-status');
+            const effect = document.getElementById('cp-feedback-effect');
+            const pearl = document.getElementById('cp-pearl');
+
+            feedback.classList.remove('hidden', 'border-emerald-500/60', 'bg-emerald-950/50', 'border-rose-500/60', 'bg-rose-950/50');
+            effect.className = 'text-[10px] mono-console font-bold px-2 py-0.5 rounded-full';
+
+            if (isCorrect) {
+                clinicalCorrect += 1;
+                playerKart.boostTimer = Math.max(playerKart.boostTimer, 2.6);
+                playerKart.shieldTimer = Math.max(playerKart.shieldTimer, 1.5);
+                playerKart.shields = Math.min(3, playerKart.shields + 1);
+                playerKart.speed = Math.max(playerKart.speed, playerKart.veh.maxSpeed * 1.15);
+
+                playSfx('correct');
+                feedback.classList.add('border-emerald-500/60', 'bg-emerald-950/50');
+                status.textContent = '✅ ¡Correcto! Decisión óptima';
+                status.className = 'text-xs sm:text-sm font-black text-emerald-300';
+                effect.textContent = '⚡ TURBO +1 ESCUDO Pb';
+                effect.classList.add('bg-emerald-500/20', 'text-emerald-300', 'border', 'border-emerald-400/50');
+            } else {
+                missedItems.push({
+                    title: `${q.category} — ${q.title}`,
+                    yourAnswer: q.options[selectedIdx] || 'Sin respuesta',
+                    correctAnswer: q.options[q.answerIndex],
+                    note: q.pearl
+                });
+
+                playerKart.boostTimer = 0;
+                playSfx('wrong');
+                feedback.classList.add('border-rose-500/60', 'bg-rose-950/50');
+                status.textContent = '❌ Respuesta incorrecta';
+                status.className = 'text-xs sm:text-sm font-black text-rose-300';
+
+                if (playerKart.shields > 0) {
+                    playerKart.shields -= 1;
+                    playerKart.slowTimer = 1.1;
+                    effect.textContent = '🛡️ ESCUDO Pb ABSORBIÓ TROMPO';
+                    effect.classList.add('bg-amber-500/20', 'text-amber-200', 'border', 'border-amber-400/50');
+                } else {
+                    playerKart.spinTimer = 0.85;
+                    playerKart.slowTimer = 2.0;
+                    playerKart.speed *= 0.45;
+                    effect.textContent = '⚠️ PENALIZACIÓN: FRENO / TROMPO';
+                    effect.classList.add('bg-rose-500/20', 'text-rose-200', 'border', 'border-rose-400/50');
+                }
+            }
+
+            pearl.textContent = `💡 Perla clínica: ${q.pearl}`;
+            updateClinicalHUD();
+
+            const contBtn = document.getElementById('cp-continue-btn');
+            if (contBtn) contBtn.focus();
+        }
+
+        function resumeFromCheckpoint() {
+            if (raceState !== 'checkpoint') return;
+            playSfx('click');
+            document.getElementById('checkpoint-modal').classList.add('hidden');
+
+            const wasCorrect = lastAnswerCorrect;
+            activeCheckpoint = null;
+            checkpointAnswered = false;
+            lastTimestamp = 0;
+            raceState = 'racing';
+
+            if (wasCorrect) {
+                showToast('⚡ ¡TURBO CLÍNICO ACTIVADO!', 'emerald');
+            } else {
+                showToast('⚠️ Reincorporándose a pista...', 'rose');
+            }
         }
 
         // ==========================================
@@ -567,118 +1321,200 @@
         // ==========================================
         function checkItemCollisions() {
             ITEM_BOXES.forEach(box => {
-                if (box.active && Math.hypot(playerKart.x - box.x, playerKart.y - box.y) < 35) {
+                if (box.active && Math.hypot(playerKart.x - box.x, playerKart.y - box.y) < 38) {
                     box.active = false;
-                    sfxItemPickup();
+                    playSfx('bet');
                     giveRandomItem();
-                    setTimeout(() => box.active = true, 5000); // Reaparece en 5s
+                    const t = setTimeout(() => { box.active = true; }, 5000);
+                    boxRespawnTimers.push(t);
                 }
             });
 
-            // Colisión con trampas (Gel)
             for (let i = trapsOnTrack.length - 1; i >= 0; i--) {
                 const tr = trapsOnTrack[i];
-                karts.forEach(k => {
-                    if (k.shieldTimer <= 0 && Math.hypot(k.x - tr.x, k.y - tr.y) < 28) {
-                        k.spinTimer = 1.0;
-                        sfxSpinout();
-                        trapsOnTrack.splice(i, 1);
+                let hit = false;
+                for (let j = 0; j < karts.length; j++) {
+                    const k = karts[j];
+                    if (Math.hypot(k.x - tr.x, k.y - tr.y) < 28) {
+                        if (k.shieldTimer > 0) continue;
+                        if (k.isPlayer && k.shields > 0) {
+                            k.shields -= 1;
+                            k.shieldTimer = 1.2;
+                            updateClinicalHUD();
+                            showToast('🛡️ Escudo Pb bloqueó el gel acústico', 'cyan');
+                            playSfx('click');
+                        } else {
+                            k.spinTimer = 0.95;
+                            playSfx('wrong');
+                        }
+                        hit = true;
+                        break;
                     }
-                });
+                }
+                if (hit) trapsOnTrack.splice(i, 1);
             }
         }
 
         function giveRandomItem() {
             currentItem = ITEMS_DB[Math.floor(Math.random() * ITEMS_DB.length)];
             const slot = document.getElementById('hud-item-slot');
-            slot.innerText = currentItem.icon;
+            slot.textContent = currentItem.icon;
+            slot.title = `${currentItem.name} (Presiona ESPACIO)`;
             slot.classList.add('glow-amber');
+            showToast(`${currentItem.icon} ${currentItem.name}`, 'amber');
         }
 
         function useCurrentItem() {
             if (!currentItem || raceState !== 'racing') return;
 
             if (currentItem.effect === 'boost') {
-                playerKart.boostTimer = 2.0;
-                sfxBoost();
+                playerKart.boostTimer = Math.max(playerKart.boostTimer, 2.2);
+                playSfx('correct');
+                showToast('💉 Adrenalina Turbo', 'emerald');
             } else if (currentItem.effect === 'trap') {
-                trapsOnTrack.push({ x: playerKart.x, y: playerKart.y });
-                playTone(320, 'sine', 0.1, 0.1);
+                const dropX = playerKart.x - Math.cos(playerKart.angle) * 34;
+                const dropY = playerKart.y - Math.sin(playerKart.angle) * 34;
+                trapsOnTrack.push({ x: dropX, y: dropY });
+                playSfx('click');
+                showToast('🧴 Gel acústico soltado', 'cyan');
             } else if (currentItem.effect === 'shield') {
-                playerKart.shieldTimer = 4.0;
-                sfxBoost();
+                playerKart.shieldTimer = Math.max(playerKart.shieldTimer, 4.0);
+                playerKart.shields = Math.min(3, playerKart.shields + 1);
+                updateClinicalHUD();
+                playSfx('correct');
+                showToast('🛡️ Escudo Plomado Pb (+1)', 'cyan');
             } else if (currentItem.effect === 'shock') {
-                // Frena a rivales cercanos
+                let stunned = 0;
                 karts.forEach(k => {
-                    if (!k.isPlayer && Math.hypot(k.x - playerKart.x, k.y - playerKart.y) < 280) {
-                        k.spinTimer = 1.2;
+                    if (!k.isPlayer && Math.hypot(k.x - playerKart.x, k.y - playerKart.y) < 320) {
+                        k.spinTimer = 1.25;
+                        stunned += 1;
                     }
                 });
-                sfxSpinout();
+                playSfx('alarm');
+                showToast(stunned > 0 ? `⚡ Onda desfibriladora (${stunned} rival/es)` : '⚡ Onda desfibriladora', 'amber');
             }
 
             currentItem = null;
             const slot = document.getElementById('hud-item-slot');
-            slot.innerText = '❓';
+            slot.textContent = '❓';
+            slot.title = 'Ítem obtenido (Presiona ESPACIO)';
             slot.classList.remove('glow-amber');
         }
 
         // ==========================================
-        // RENDERIZADO VISUAL DE LA PISTA Y KARTS
+        // RENDERIZADO DE LA PISTA Y KARTS
         // ==========================================
+        function traceTrackPath(targetCtx) {
+            targetCtx.beginPath();
+            TRACK_WAYPOINTS.forEach((pt, i) => {
+                if (i === 0) targetCtx.moveTo(pt.x, pt.y);
+                else targetCtx.lineTo(pt.x, pt.y);
+            });
+            targetCtx.closePath();
+        }
+
         function renderTrack() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Cámara centrada en el jugador
+            // Fondo hospitalario con retícula suave
+            ctx.fillStyle = '#060c18';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
             ctx.save();
             ctx.translate(canvas.width / 2 - playerKart.x, canvas.height / 2 - playerKart.y);
 
-            // Asfalto del Circuito (Polígono trazado por waypoints con ancho)
-            ctx.strokeStyle = '#1e293b';
-            ctx.lineWidth = 140;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            TRACK_WAYPOINTS.forEach((pt, i) => {
-                if (i === 0) ctx.moveTo(pt.x, pt.y);
-                else ctx.lineTo(pt.x, pt.y);
-            });
-            ctx.closePath();
-            ctx.stroke();
-
-            // Bordillos de Carrera Rojos y Blancos (Peralte)
-            ctx.strokeStyle = '#ef4444';
-            ctx.lineWidth = 150;
-            ctx.beginPath();
-            TRACK_WAYPOINTS.forEach((pt, i) => {
-                if (i === 0) ctx.moveTo(pt.x, pt.y);
-                else ctx.lineTo(pt.x, pt.y);
-            });
-            ctx.closePath();
-            ctx.stroke();
-
-            // Repintar asfalto interior
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 130;
-            ctx.beginPath();
-            TRACK_WAYPOINTS.forEach((pt, i) => {
-                if (i === 0) ctx.moveTo(pt.x, pt.y);
-                else ctx.lineTo(pt.x, pt.y);
-            });
-            ctx.closePath();
-            ctx.stroke();
-
-            // Línea de Meta a cuadros
-            const startPt = TRACK_WAYPOINTS[0];
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(startPt.x - 10, startPt.y - 65, 20, 130);
-            ctx.fillStyle = '#000000';
-            for (let y = startPt.y - 65; y < startPt.y + 65; y += 20) {
-                ctx.fillRect(startPt.x - 10, y, 10, 10);
-                ctx.fillRect(startPt.x, y + 10, 10, 10);
+            // Cuadrícula sutil tipo plano de urgencias
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+            ctx.lineWidth = 1;
+            const gridSize = 80;
+            for (let gx = 0; gx <= 1840; gx += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(gx, 0);
+                ctx.lineTo(gx, 1600);
+                ctx.stroke();
+            }
+            for (let gy = 0; gy <= 1600; gy += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, gy);
+                ctx.lineTo(1840, gy);
+                ctx.stroke();
             }
 
-            // Marcas de Derrape de Neumáticos
+            // Bordillos externos rojo/blanco
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 154;
+            traceTrackPath(ctx);
+            ctx.stroke();
+
+            ctx.setLineDash([28, 28]);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 152;
+            traceTrackPath(ctx);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Asfalto interior
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 132;
+            traceTrackPath(ctx);
+            ctx.stroke();
+
+            // Línea discontinua central
+            ctx.setLineDash([22, 24]);
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.lineWidth = 3;
+            traceTrackPath(ctx);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Línea de meta a cuadros
+            const startPt = TRACK_WAYPOINTS[0];
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(startPt.x - 10, startPt.y - 66, 20, 132);
+            ctx.fillStyle = '#020617';
+            for (let y = startPt.y - 66; y < startPt.y + 66; y += 22) {
+                ctx.fillRect(startPt.x - 10, y, 10, 11);
+                ctx.fillRect(startPt.x, y + 11, 10, 11);
+            }
+
+            // Pit-Stop Gates clínicos
+            const pulse = 0.7 + 0.3 * Math.sin(performance.now() / 220);
+            PIT_STOP_GATES.forEach((gate, i) => {
+                const done = triggeredGates.has(`${playerKart.lap}-${i}`);
+                ctx.save();
+                ctx.translate(gate.x, gate.y);
+                ctx.rotate(gate.angle);
+
+                if (done) {
+                    ctx.fillStyle = 'rgba(52, 211, 153, 0.14)';
+                    ctx.strokeStyle = 'rgba(52, 211, 153, 0.55)';
+                } else {
+                    ctx.fillStyle = `rgba(245, 158, 11, ${0.14 * pulse})`;
+                    ctx.strokeStyle = `rgba(251, 191, 36, ${0.85 * pulse})`;
+                }
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.roundRect(-22, -64, 44, 128, 10);
+                ctx.fill();
+                ctx.stroke();
+
+                // Icono + etiqueta legible horizontalmente
+                ctx.rotate(-gate.angle);
+                ctx.font = 'bold 18px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(done ? '✅' : '🩺', 0, -4);
+
+                ctx.font = 'bold 9px monospace';
+                ctx.fillStyle = done ? '#6ee7b7' : '#fde68a';
+                ctx.fillText(gate.label, 0, 18);
+                ctx.restore();
+            });
+
+            // Marcas de derrape
             tireSkids.forEach(sk => {
                 ctx.fillStyle = `rgba(0, 0, 0, ${sk.alpha})`;
                 ctx.beginPath();
@@ -686,36 +1522,50 @@
                 ctx.fill();
             });
 
-            // Trampas en Pista (Gel Acústico)
+            // Trampas de gel acústico
             trapsOnTrack.forEach(tr => {
-                ctx.fillStyle = 'rgba(56, 189, 248, 0.7)';
+                ctx.fillStyle = 'rgba(56, 189, 248, 0.72)';
                 ctx.beginPath();
                 ctx.ellipse(tr.x, tr.y, 18, 12, 0.3, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#38bdf8';
+                ctx.strokeStyle = '#bae6fd';
+                ctx.lineWidth = 1.5;
                 ctx.stroke();
             });
 
-            // Cajas de Ítems flotantes
+            // Cajas de ítems
             ITEM_BOXES.forEach(b => {
-                if (b.active) {
-                    ctx.fillStyle = '#f59e0b';
-                    ctx.shadowColor = '#f59e0b';
-                    ctx.shadowBlur = 12;
-                    ctx.fillRect(b.x - 12, b.y - 12, 24, 24);
-                    ctx.shadowBlur = 0;
-                    ctx.fillStyle = '#ffffff';
-                    ctx.font = '14px sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText('❓', b.x, b.y);
-                }
+                if (!b.active) return;
+                ctx.save();
+                ctx.fillStyle = '#f59e0b';
+                ctx.shadowColor = '#f59e0b';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.roundRect(b.x - 13, b.y - 13, 26, 26, 6);
+                ctx.fill();
+                ctx.restore();
+                ctx.font = '14px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('❓', b.x, b.y + 1);
             });
 
-            // Dibujar Todos los Karts
+            // Karts
             karts.forEach(k => drawKart(k));
 
             ctx.restore();
+
+            // Halo verde sutil en borde de pantalla cuando hay turbo
+            if (playerKart.boostTimer > 0) {
+                const grad = ctx.createRadialGradient(
+                    canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.35,
+                    canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.65
+                );
+                grad.addColorStop(0, 'rgba(16, 185, 129, 0)');
+                grad.addColorStop(1, 'rgba(16, 185, 129, 0.18)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
         }
 
         function drawKart(k) {
@@ -724,37 +1574,48 @@
             ctx.rotate(k.angle);
 
             // Sombra
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
             ctx.beginPath();
-            ctx.ellipse(0, 4, 22, 14, 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 5, 22, 14, 0, 0, Math.PI * 2);
             ctx.fill();
 
-            // Chasis del Kart
+            // Estela de turbo
+            if (k.boostTimer > 0) {
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.78)';
+                ctx.beginPath();
+                ctx.moveTo(-20, -6);
+                ctx.lineTo(-34 - Math.random() * 10, 0);
+                ctx.lineTo(-20, 6);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Chasis
             ctx.fillStyle = k.veh.color;
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
+            ctx.strokeStyle = k.isPlayer ? '#ffffff' : '#cbd5e1';
+            ctx.lineWidth = k.isPlayer ? 2.5 : 1.5;
             ctx.beginPath();
             ctx.roundRect(-20, -12, 40, 24, 6);
             ctx.fill();
             ctx.stroke();
 
             // Neumáticos
-            ctx.fillStyle = '#0f172a';
+            ctx.fillStyle = '#020617';
             ctx.fillRect(-18, -16, 10, 5);
             ctx.fillRect(8, -16, 10, 5);
             ctx.fillRect(-18, 11, 10, 5);
             ctx.fillRect(8, 11, 10, 5);
 
-            // Icono / Conductor
+            // Icono
             ctx.font = '16px sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(k.veh.icon, 0, 0);
 
-            // Escudo activo (Aura protectora)
-            if (k.shieldTimer > 0) {
-                ctx.strokeStyle = '#38bdf8';
-                ctx.lineWidth = 3;
+            // Escudo activo o carga Pb
+            if (k.shieldTimer > 0 || k.shields > 0) {
+                ctx.strokeStyle = k.shieldTimer > 0 ? '#38bdf8' : 'rgba(56, 189, 248, 0.5)';
+                ctx.lineWidth = k.shieldTimer > 0 ? 3 : 2;
                 ctx.beginPath();
                 ctx.arc(0, 0, 28, 0, Math.PI * 2);
                 ctx.stroke();
@@ -765,13 +1626,13 @@
 
         function renderMinimap() {
             mCtx.clearRect(0, 0, minimapCanvas.width, minimapCanvas.height);
-            const scale = 0.07;
-            const ox = 15;
-            const oy = 15;
+            const scale = 0.068;
+            const ox = 8;
+            const oy = 6;
 
-            // Pista en minimapa
             mCtx.strokeStyle = '#334155';
-            mCtx.lineWidth = 10;
+            mCtx.lineWidth = 9;
+            mCtx.lineJoin = 'round';
             mCtx.beginPath();
             TRACK_WAYPOINTS.forEach((pt, i) => {
                 if (i === 0) mCtx.moveTo(ox + pt.x * scale, oy + pt.y * scale);
@@ -780,30 +1641,132 @@
             mCtx.closePath();
             mCtx.stroke();
 
-            // Puntos de karts
+            // Pit-Stops en minimapa
+            PIT_STOP_GATES.forEach((gate, i) => {
+                const done = triggeredGates.has(`${playerKart.lap}-${i}`);
+                mCtx.fillStyle = done ? '#34d399' : '#fbbf24';
+                mCtx.beginPath();
+                mCtx.arc(ox + gate.x * scale, oy + gate.y * scale, 3, 0, Math.PI * 2);
+                mCtx.fill();
+            });
+
+            // Karts
             karts.forEach(k => {
                 mCtx.fillStyle = k.isPlayer ? '#38bdf8' : '#ef4444';
                 mCtx.beginPath();
-                mCtx.arc(ox + k.x * scale, oy + k.y * scale, k.isPlayer ? 4 : 3, 0, Math.PI * 2);
+                mCtx.arc(ox + k.x * scale, oy + k.y * scale, k.isPlayer ? 4.2 : 3, 0, Math.PI * 2);
                 mCtx.fill();
             });
         }
 
         function updateRaceTimerHUD() {
-            const min = String(Math.floor(raceTimer / 60)).padStart(2, '0');
-            const sec = String(Math.floor(raceTimer % 60)).padStart(2, '0');
-            const ms = String(Math.floor((raceTimer * 100) % 100)).padStart(2, '0');
-            document.getElementById('hud-race-timer').innerText = `${min}:${sec}.${ms}`;
+            document.getElementById('hud-race-timer').textContent = formatTime(raceTimer);
+        }
+
+        // ==========================================
+        // FINAL DE CARRERA, PROGRESO & REVISIÓN CLÍNICA
+        // ==========================================
+        function buildFinalPearl(pos, timeStr) {
+            if (missedItems.length > 0) {
+                return `Resultado: ${pos}º lugar (${timeStr}). Enfoque de repaso: ${missedItems[0].note}`;
+            }
+            return `Resultado: ${pos}º lugar (${timeStr}). ¡Ronda clínica limpia! Recuerda siempre la tríada ALARA (tiempo, distancia, blindaje) y priorizar estudios sin radiación cuando sean equivalentes.`;
+        }
+
+        function openClinicalReviewModal() {
+            if (!lastFinishPayload) return false;
+            if (window.RadPlay?.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                window.RadPlay.shell.showReviewModal({
+                    title: lastFinishPayload.title,
+                    score: lastFinishPayload.score,
+                    total: lastFinishPayload.total,
+                    accuracy: lastFinishPayload.accuracy,
+                    missedItems: lastFinishPayload.missedItems,
+                    pearl: lastFinishPayload.pearl,
+                    onReplay: restartRace
+                });
+                return true;
+            }
+            return false;
         }
 
         function finishGrandPrix() {
             raceState = 'finished';
-            sfxBoost();
+            const pos = getPlayerPosition();
+            const won = pos === 1;
+            const timeStr = formatTime(raceTimer);
+            const bestLapStr = bestLapTime !== null ? formatTime(bestLapTime) : timeStr;
+            const score = clinicalCorrect;
+            const total = clinicalTotal;
+            const accuracyRatio = total > 0 ? Number((score / total).toFixed(4)) : 0;
+            const accuracyPct = Math.round(accuracyRatio * 100);
+            const pearl = buildFinalPearl(pos, timeStr);
 
-            const pIdx = document.getElementById('hud-position').innerText;
-            document.getElementById('podium-title').innerText = `¡${pIdx} LUGAR!`;
-            document.getElementById('finish-time').innerText = document.getElementById('hud-race-timer').innerText;
+            playSfx(won ? 'win' : 'lose');
+
+            // Persistir progreso en RadPlay
+            try {
+                window.RadPlay?.progress?.recordSession(GAME_ID, {
+                    score,
+                    total,
+                    accuracy: accuracyRatio,
+                    won
+                });
+            } catch (_err) {
+                // Continuar si localStorage no está disponible.
+            }
+
+            const trophy = pos === 1 ? '🏆' : (pos === 2 ? '🥈' : (pos === 3 ? '🥉' : '🏁'));
+            const modalTitle = `${trophy} ${pos}º Lugar · ${timeStr} (Mejor vuelta: ${bestLapStr})`;
+
+            lastFinishPayload = {
+                title: modalTitle,
+                score,
+                total,
+                accuracy: accuracyRatio,
+                missedItems: missedItems.slice(),
+                pearl
+            };
+
+            // Rellenar siempre el panel de podio/fallback
+            document.getElementById('podium-trophy').textContent = trophy;
+            document.getElementById('podium-title').textContent = `¡${pos}º LUGAR!`;
+            document.getElementById('podium-desc').textContent = won
+                ? '¡Victoria en el Grand Prix de Urgencias!'
+                : '¡Buena carrera! Repasa tus Pit-Stops para ganar ventaja Turbo.';
+            document.getElementById('finish-time').textContent = timeStr;
+            document.getElementById('finish-best-lap').textContent = bestLapStr;
+            document.getElementById('finish-clinical').textContent = `${score} / ${total} (${accuracyPct}%)`;
+            document.getElementById('finish-fallback-pearl').textContent = `💡 ${pearl}`;
+
+            const fallbackMissedEl = document.getElementById('finish-fallback-missed');
+            fallbackMissedEl.innerHTML = '';
+            if (missedItems.length > 0) {
+                missedItems.forEach(item => {
+                    const row = document.createElement('div');
+                    row.className = 'mb-2 last:mb-0 border-b border-rose-500/20 last:border-b-0 pb-1.5 last:pb-0';
+                    const head = document.createElement('div');
+                    head.className = 'font-bold text-rose-200';
+                    head.textContent = item.title;
+                    const ans = document.createElement('div');
+                    ans.className = 'text-[11px] text-slate-300 mt-0.5';
+                    ans.textContent = `Tu respuesta: ${item.yourAnswer} · Correcta: ${item.correctAnswer}`;
+                    row.appendChild(head);
+                    row.appendChild(ans);
+                    fallbackMissedEl.appendChild(row);
+                });
+                fallbackMissedEl.classList.remove('hidden');
+            } else {
+                fallbackMissedEl.classList.add('hidden');
+            }
+
+            // Mostrar podio de respaldo y abrir modal de revisión de RadPlay encima
             document.getElementById('finish-modal').classList.remove('hidden');
+            const opened = openClinicalReviewModal();
+            const openReviewBtn = document.getElementById('btn-open-review');
+            if (openReviewBtn) {
+                openReviewBtn.classList.toggle('hidden', !opened);
+            }
         }
 
         function restartRace() {

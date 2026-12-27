@@ -3,20 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Radiordle | Adivina el Signo Radiológico</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Radiordle | Signos Radiológicos &amp; Términos de 5 Letras</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23082f49'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3Cpath d='M32 23 L22 9 A22 22 0 0 1 42 9 Z M39.8 36.5 L51 44 A22 22 0 0 1 41 53 Z M24.2 36.5 L13 44 A22 22 0 0 1 23 53 Z' fill='%23fbbf24'/%3E%3C/svg%3E">
+    <!-- Estilos Offline Locales -->
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: var(--rp-font-sans, 'Inter', system-ui, -apple-system, sans-serif);
             user-select: none;
             background-color: #0b0f17;
         }
 
         .mono-font {
-            font-family: 'Fira Code', monospace;
+            font-family: var(--rp-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+            font-variant-numeric: tabular-nums;
         }
 
         /* Iluminación tipo negatoscopio de fondo */
@@ -29,25 +30,40 @@
             transition: filter 0.5s cubic-bezier(0.4, 0, 0.2, 1);
         }
 
-        /* Animación de volteo de tarjeta Wordle */
-        @keyframes flipTile {
-            0% { transform: rotateX(0deg); }
-            50% { transform: rotateX(90deg); }
-            100% { transform: rotateX(0deg); }
-        }
-
-        .tile-flip {
-            animation: flipTile 0.4s ease forwards;
-        }
-
         /* Animación de entrada de fila */
         @keyframes rowPop {
             0% { opacity: 0; transform: translateY(12px) scale(0.96); }
             100% { opacity: 1; transform: translateY(0) scale(1); }
         }
-
         .row-pop-in {
             animation: rowPop 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+        }
+
+        /* Animaciones modo 5 letras */
+        @keyframes popIn {
+            0% { transform: scale(0.9); }
+            55% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .tile-pop { animation: popIn 0.14s ease-out; }
+
+        @keyframes flipTile {
+            0% { transform: rotateX(0deg); }
+            50% { transform: rotateX(90deg); }
+            100% { transform: rotateX(0deg); }
+        }
+        .tile-flip { animation: flipTile 0.36s ease forwards; }
+
+        @keyframes shakeRow {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .row-shake { animation: shakeRow 0.28s ease-in-out; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .row-pop-in, .tile-pop, .tile-flip, .row-shake { animation: none; }
+            .sign-viewer { transition: none; }
         }
 
         /* Estilo para autocompletado */
@@ -55,185 +71,232 @@
             background-color: #1e293b;
             color: #38bdf8;
         }
+
+        .mode-tab-active {
+            background-color: #0284c7;
+            color: #ffffff;
+            border-color: #38bdf8;
+            box-shadow: 0 0 12px rgba(14, 165, 233, 0.35);
+        }
     </style>
 </head>
 <body class="text-slate-100 min-h-screen flex flex-col justify-between antialiased">
 
-    <!-- HEADER SUPERIOR -->
-    <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-40 px-4 py-2.5 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center text-white font-black text-xl shadow-lg">
-                ☢️
-            </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="font-black text-base sm:text-lg tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400">
-                        RADIORDLE
-                    </h1>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono">EDICIÓN SIGNOS</span>
+    <!-- CABECERA DEL JUEGO (debajo de .rp-topbar) -->
+    <header class="border-b border-slate-800 bg-slate-950/90 px-4 py-2.5">
+        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center text-white font-black text-xl shadow-lg shrink-0">
+                    ☢️
                 </div>
-                <p class="text-[11px] text-slate-400 font-mono">Adivina el signo o patología en 5 intentos</p>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-black text-base sm:text-lg tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-teal-300 to-emerald-400">
+                            RADIORDLE
+                        </h1>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 mono-font">EDICIÓN UNIFICADA</span>
+                    </div>
+                    <p id="mode-subtitle" class="text-[11px] text-slate-400 mono-font truncate">
+                        12 signos radiológicos visuales + 18 términos anatómicos de 5 letras
+                    </p>
+                </div>
             </div>
-        </div>
 
-        <!-- Estadísticas & Controles -->
-        <div class="flex items-center gap-3 text-xs font-mono">
-            <!-- Racha -->
-            <div class="bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-                <span class="text-amber-400 text-sm">🔥</span>
-                <span class="text-slate-400 hidden sm:inline">RACHA:</span>
-                <span id="stat-streak" class="text-amber-300 font-bold">0</span>
+            <!-- Estadísticas & Controles -->
+            <div class="flex items-center gap-2 text-xs mono-font">
+                <div class="bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+                    <span class="text-amber-400 text-sm">🔥</span>
+                    <span class="text-slate-400 hidden sm:inline">RACHA:</span>
+                    <span id="stat-streak" class="text-amber-300 font-bold">0</span>
+                </div>
+                <button id="btn-how-to-play" type="button" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-sm transition" title="Cómo jugar" aria-label="Cómo jugar">
+                    ❓
+                </button>
+                <button id="btn-sound-toggle" type="button" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm transition" title="Sonido" aria-label="Alternar sonido">
+                    🔊
+                </button>
             </div>
-
-            <!-- Botón Ayuda / Reglas -->
-            <button id="btn-how-to-play" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-sm transition" title="Cómo jugar">
-                ❓
-            </button>
-            <!-- Sonido -->
-            <button id="btn-sound-toggle" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-sm transition" title="Sonido">
-                🔊
-            </button>
         </div>
     </header>
 
-    <!-- CUERPO PRINCIPAL DEL JUEGO -->
+    <!-- CUERPO PRINCIPAL -->
     <main class="flex-1 max-w-3xl w-full mx-auto p-3 sm:p-5 flex flex-col gap-4">
 
-        <!-- VISOR RADIOLÓGICO / NEGATOSCOPIO (CON DESENFOQUE PROGRESIVO) -->
-        <div class="relative bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden lightbox-glow flex flex-col">
-            
-            <!-- Barra superior del visor -->
-            <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800/80 flex justify-between items-center text-xs font-mono">
-                <div class="flex items-center gap-2">
-                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse"></span>
-                    <span class="text-slate-300 font-bold">RECONOCIMIENTO DE PATRÓN</span>
-                    <span id="case-badge" class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded">CASO #01</span>
-                </div>
-                <div class="flex items-center gap-2 text-slate-400">
-                    <span>NITIDEZ:</span>
-                    <span id="blur-status" class="text-cyan-400 font-bold">20% (BORROSO)</span>
-                </div>
+        <!-- SELECTOR DE MODO -->
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900/70 border border-slate-800 rounded-xl p-2 text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="tab-mode-signs" type="button" class="mode-tab-active px-3 py-1.5 rounded-lg border border-slate-700 font-bold transition">
+                    🩻 Signos Visuales (<span id="count-signs">12</span>)
+                </button>
+                <button id="tab-mode-words" type="button" class="px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 font-bold transition">
+                    🔤 Términos 5 Letras (<span id="count-words">18</span>)
+                </button>
             </div>
-
-            <!-- Ventana de Imagen / Ilustración Anatómica de Alta Definición -->
-            <div class="relative w-full h-56 sm:h-64 bg-black flex items-center justify-center p-3 overflow-hidden">
-                <div id="image-container" class="w-full h-full flex items-center justify-center sign-viewer" style="filter: blur(18px);">
-                    <!-- El SVG interactivo del signo se inserta aquí dinámicamente -->
-                </div>
-
-                <!-- Capa indicadora sobre la imagen -->
-                <div class="absolute bottom-2 left-2 bg-black/70 backdrop-blur border border-white/10 px-2.5 py-1 rounded text-[11px] font-mono text-slate-300 flex items-center gap-2">
-                    <span>🔍</span> <span id="image-hint-text">Intento 1/5: La imagen se aclarará con cada respuesta</span>
-                </div>
-            </div>
-
-            <!-- Riel de Pistas Desbloqueables -->
-            <div class="p-3 bg-slate-900/70 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                
-                <!-- Pista 1: Modalidad -->
-                <div id="clue-card-modality" class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
-                    <span class="text-[10px] font-mono text-slate-500 uppercase font-bold block mb-1">1. MODALIDAD</span>
-                    <span id="clue-modality-val" class="font-bold text-cyan-300">🔓 Desbloqueada</span>
-                </div>
-
-                <!-- Pista 2: Región Anatómica -->
-                <div id="clue-card-region" class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
-                    <span class="text-[10px] font-mono text-slate-500 uppercase font-bold block mb-1">2. REGIÓN</span>
-                    <span id="clue-region-val" class="text-slate-500 font-mono">🔒 Intento 2</span>
-                </div>
-
-                <!-- Pista 3: Clínica y Síntomas -->
-                <div id="clue-card-clinic" class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
-                    <span class="text-[10px] font-mono text-slate-500 uppercase font-bold block mb-1">3. CUADRO CLÍNICO</span>
-                    <span id="clue-clinic-val" class="text-slate-500 font-mono">🔒 Intento 3</span>
-                </div>
-
-                <!-- Pista 4: Letra Inicial & Patrón -->
-                <div id="clue-card-initial" class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
-                    <span class="text-[10px] font-mono text-slate-500 uppercase font-bold block mb-1">4. ETIOLOGÍA / AYUDA</span>
-                    <span id="clue-initial-val" class="text-slate-500 font-mono">🔒 Intento 4</span>
-                </div>
-
-            </div>
-
+            <span class="text-[11px] text-slate-400 mono-font px-2">
+                Banco total: <strong id="count-total" class="text-cyan-400">30</strong> términos únicos
+            </span>
         </div>
 
-        <!-- TABLERO DE COMPARACIÓN ESTILO WORDLE -->
-        <div class="bg-slate-950 rounded-2xl border border-slate-800 p-3 sm:p-4 shadow-xl">
-            
-            <div class="flex justify-between items-center mb-2 px-1 text-xs font-mono text-slate-400">
-                <span>HISTORIAL DE INTENTOS</span>
-                <span id="attempts-counter">0 / 5 INTENTOS</span>
-            </div>
-
-            <!-- Encabezados de columnas comparativas -->
-            <div class="grid grid-cols-12 gap-1.5 sm:gap-2 text-[10px] sm:text-xs font-mono font-bold text-slate-400 text-center pb-2 border-b border-slate-800/80 uppercase">
-                <div class="col-span-5 text-left pl-2">Signo / Patología</div>
-                <div class="col-span-3">Modalidad</div>
-                <div class="col-span-2">Región</div>
-                <div class="col-span-2">Etiología</div>
-            </div>
-
-            <!-- Filas de Intentos (5 filas fijas) -->
-            <div id="guess-grid" class="space-y-1.5 mt-2">
-                <!-- Se generan dinámicamente -->
-            </div>
-
-        </div>
-
-        <!-- BARRA DE ENTRADA / BUSCADOR PREDICTIVO -->
-        <div id="input-section" class="relative">
-            <div class="flex gap-2">
-                <div class="relative flex-1">
-                    <input 
-                        type="text" 
-                        id="sign-input" 
-                        class="w-full bg-slate-900 border-2 border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition font-medium"
-                        placeholder="Escribe el nombre del signo radiológico..."
-                        autocomplete="off"
-                    >
-                    <!-- Menú desplegable de sugerencias -->
-                    <div id="autocomplete-list" class="hidden absolute left-0 right-0 bottom-full mb-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto z-50 text-xs divide-y divide-slate-800">
+        <!-- ========================================================== -->
+        <!-- MODO 1: SIGNOS RADIOLÓGICOS VISUALES (NEGATOSCOPIO)        -->
+        <!-- ========================================================== -->
+        <section id="panel-signs" class="flex flex-col gap-4">
+            <!-- VISOR RADIOLÓGICO / NEGATOSCOPIO (CON DESENFOQUE PROGRESIVO) -->
+            <div class="relative bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden lightbox-glow flex flex-col">
+                <div class="px-4 py-2 bg-slate-900/90 border-b border-slate-800/80 flex justify-between items-center text-xs mono-font gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-500 animate-pulse shrink-0"></span>
+                        <span class="text-slate-300 font-bold truncate">RECONOCIMIENTO DE PATRÓN</span>
+                        <span id="case-badge" class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded shrink-0">CASO #01</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-slate-400 shrink-0">
+                        <span class="hidden sm:inline">NITIDEZ:</span>
+                        <span id="blur-status" class="text-cyan-400 font-bold">20% (BORROSO)</span>
                     </div>
                 </div>
 
-                <button 
-                    id="btn-submit-guess" 
-                    class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black px-5 sm:px-8 py-3 rounded-xl text-sm transition shadow-lg active:scale-95 flex items-center gap-1.5"
-                >
-                    <span>ENVIAR</span>
-                    <span class="text-xs">➔</span>
-                </button>
+                <!-- Ventana de Imagen / Ilustración Anatómica -->
+                <div class="relative w-full h-56 sm:h-64 bg-black flex items-center justify-center p-3 overflow-hidden">
+                    <div id="image-container" class="w-full h-full flex items-center justify-center sign-viewer" style="filter: blur(18px);"></div>
+                    <div class="absolute bottom-2 left-2 bg-black/70 backdrop-blur border border-white/10 px-2.5 py-1 rounded text-[11px] mono-font text-slate-300 flex items-center gap-2">
+                        <span>🔍</span> <span id="image-hint-text">Intento 1/5: La imagen se aclarará con cada respuesta</span>
+                    </div>
+                </div>
+
+                <!-- Riel de Pistas Desbloqueables -->
+                <div class="p-3 bg-slate-900/70 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
+                        <span class="text-[10px] mono-font text-slate-500 uppercase font-bold block mb-1">1. MODALIDAD</span>
+                        <span id="clue-modality-val" class="font-bold text-cyan-300">🔓 Desbloqueada</span>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
+                        <span class="text-[10px] mono-font text-slate-500 uppercase font-bold block mb-1">2. REGIÓN</span>
+                        <span id="clue-region-val" class="text-slate-500 mono-font">🔒 Intento 2</span>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
+                        <span class="text-[10px] mono-font text-slate-500 uppercase font-bold block mb-1">3. CUADRO CLÍNICO</span>
+                        <span id="clue-clinic-val" class="text-slate-500 mono-font">🔒 Intento 3</span>
+                    </div>
+                    <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-xl flex flex-col justify-between">
+                        <span class="text-[10px] mono-font text-slate-500 uppercase font-bold block mb-1">4. ETIOLOGÍA / AYUDA</span>
+                        <span id="clue-initial-val" class="text-slate-500 mono-font">🔒 Intento 4</span>
+                    </div>
+                </div>
             </div>
-            <div class="text-[11px] text-slate-500 mt-1.5 px-2 flex justify-between font-mono">
-                <span>💡 Tip: Selecciona el signo de las sugerencias automáticas</span>
-                <span>Enter ↵ para enviar</span>
+
+            <!-- TABLERO DE COMPARACIÓN ESTILO WORDLE -->
+            <div class="bg-slate-950 rounded-2xl border border-slate-800 p-3 sm:p-4 shadow-xl">
+                <div class="flex justify-between items-center mb-2 px-1 text-xs mono-font text-slate-400">
+                    <span>HISTORIAL DE INTENTOS</span>
+                    <span id="attempts-counter">0 / 5 INTENTOS</span>
+                </div>
+                <div class="grid grid-cols-12 gap-1.5 sm:gap-2 text-[10px] sm:text-xs mono-font font-bold text-slate-400 text-center pb-2 border-b border-slate-800/80 uppercase">
+                    <div class="col-span-5 text-left pl-2">Signo / Patología</div>
+                    <div class="col-span-3">Modalidad</div>
+                    <div class="col-span-2">Región</div>
+                    <div class="col-span-2">Etiología</div>
+                </div>
+                <div id="guess-grid" class="space-y-1.5 mt-2"></div>
             </div>
-        </div>
+
+            <!-- BARRA DE ENTRADA / BUSCADOR PREDICTIVO -->
+            <div id="input-section" class="relative">
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <input
+                            type="text"
+                            id="sign-input"
+                            class="w-full bg-slate-900 border-2 border-slate-700 focus:border-cyan-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-500 outline-none transition font-medium"
+                            placeholder="Escribe el nombre del signo radiológico..."
+                            autocomplete="off"
+                        >
+                        <div id="autocomplete-list" class="hidden absolute left-0 right-0 bottom-full mb-2 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto z-50 text-xs divide-y divide-slate-800"></div>
+                    </div>
+                    <button
+                        id="btn-submit-guess"
+                        type="button"
+                        class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black px-5 sm:px-8 py-3 rounded-xl text-sm transition shadow-lg active:scale-95 flex items-center gap-1.5 shrink-0"
+                    >
+                        <span>ENVIAR</span>
+                        <span class="text-xs">➔</span>
+                    </button>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-1.5 px-2 flex flex-wrap justify-between gap-2 mono-font">
+                    <span>💡 Tip: Selecciona el signo de las sugerencias automáticas</span>
+                    <span>Enter ↵ para enviar</span>
+                </div>
+            </div>
+
+            <!-- Barra post-ronda para avanzar tras cerrar el modal de revisión -->
+            <div id="sign-post-round" class="hidden bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="sign-post-text" class="text-slate-300"></span>
+                <div class="flex items-center gap-2">
+                    <button id="btn-sign-review" type="button" class="px-3 py-1.5 rounded-lg border border-cyan-700 bg-cyan-950 text-cyan-300 font-bold hover:bg-cyan-900 transition">
+                        Ver perla clínica
+                    </button>
+                    <button id="btn-sign-next-inline" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition">
+                        Siguiente signo →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================== -->
+        <!-- MODO 2: TÉRMINOS DE 5 LETRAS (FUSIONADO DE RAD-WORDLE)     -->
+        <!-- ========================================================== -->
+        <section id="panel-words" class="hidden flex-col items-center gap-4">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+                <div class="text-slate-300">
+                    <span class="text-slate-400">Área:</span> <strong id="wdArea" class="text-cyan-300">Cardiovascular</strong>
+                    <span id="wdClueText" class="hidden text-amber-200 ml-2"></span>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="btnToggleClue" type="button" class="text-amber-300 hover:text-amber-200 font-semibold underline underline-offset-4 transition whitespace-nowrap">
+                        Ver pista
+                    </button>
+                    <button id="btnNewWord" type="button" class="text-slate-400 hover:text-white font-semibold underline underline-offset-4 transition whitespace-nowrap">
+                        Cambiar palabra
+                    </button>
+                </div>
+            </div>
+
+            <div class="w-full flex items-center justify-center">
+                <div id="wdGrid" class="grid grid-rows-6 gap-2 p-3 sm:p-4 rounded-2xl bg-slate-900/80 border border-slate-800 shadow-2xl"></div>
+            </div>
+
+            <div id="wdResultBar" class="w-full min-h-[52px] px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p id="wdFeedback" class="text-xs sm:text-sm text-slate-300">Escribe un término radiológico de 5 letras y pulsa Enter.</p>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button id="btnWordReview" type="button" class="hidden py-2 px-3 rounded-lg border border-cyan-700 bg-cyan-950 hover:bg-cyan-900 text-cyan-300 font-bold text-xs transition whitespace-nowrap">
+                        Ver perla
+                    </button>
+                    <button id="btnNextWord" type="button" class="hidden py-2 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition whitespace-nowrap">
+                        Siguiente palabra →
+                    </button>
+                </div>
+            </div>
+
+            <div id="wdKeyboard" class="w-full max-w-lg flex flex-col gap-1.5 items-center"></div>
+        </section>
 
     </main>
 
-    <!-- MODAL DE VICTORIA / DERROTA -->
+    <!-- MODAL DE RESPUESTA FALLBACK (solo si RadPlay.shell.showReviewModal no está disponible) -->
     <div id="modal-result" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
         <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative overflow-hidden">
-            
             <div id="result-icon" class="text-6xl mb-2">🎉</div>
             <h2 id="result-title" class="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 mb-1">
                 ¡DIAGNÓSTICO ACERTADO!
             </h2>
-            <div id="result-sign-name" class="text-lg font-bold text-amber-300 font-mono mb-3">
-                Signo del Grano de Café
-            </div>
-
-            <!-- Ficha Didáctica Médica -->
+            <div id="result-sign-name" class="text-lg font-bold text-amber-300 mono-font mb-3"></div>
             <div class="bg-slate-950 text-left p-4 rounded-2xl border border-slate-800 text-xs space-y-2.5 mb-5">
                 <div>
-                    <span class="text-[10px] text-cyan-400 font-bold uppercase font-mono block">¿Qué representa?</span>
-                    <p id="result-explanation" class="text-slate-300 leading-relaxed font-sans"></p>
+                    <span class="text-[10px] text-cyan-400 font-bold uppercase mono-font block">Perla radiológica</span>
+                    <p id="result-explanation" class="text-slate-300 leading-relaxed"></p>
                 </div>
-                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 font-mono text-[11px]">
+                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 mono-font text-[11px]">
                     <div>
-                        <span class="text-slate-500 block">Patología:</span>
+                        <span class="text-slate-500 block">Patología / Área:</span>
                         <span id="result-pathology" class="font-bold text-slate-200"></span>
                     </div>
                     <div>
@@ -242,17 +305,14 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Botones de Acción -->
             <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
-                <button id="btn-share" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-700/50 font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
+                <button id="btn-share" type="button" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-700/50 font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-1.5">
                     📋 <span>Copiar Resultado</span>
                 </button>
-                <button id="btn-next-sign" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-2.5 px-6 rounded-xl text-xs transition shadow-lg flex items-center justify-center gap-1.5">
-                    <span>Siguiente Signo</span> <span>➔</span>
+                <button id="btn-next-sign" type="button" class="bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-2.5 px-6 rounded-xl text-xs transition shadow-lg flex items-center justify-center gap-1.5">
+                    <span>Siguiente</span> <span>➔</span>
                 </button>
             </div>
-
         </div>
     </div>
 
@@ -263,774 +323,1191 @@
                 <h3 class="font-bold text-base text-cyan-300 flex items-center gap-2">
                     <span>📖</span> Cómo Jugar a Radiordle
                 </h3>
-                <button id="btn-close-rules" class="text-slate-400 hover:text-white text-lg">✕</button>
+                <button id="btn-close-rules" type="button" class="text-slate-400 hover:text-white text-lg" aria-label="Cerrar reglas">✕</button>
             </div>
-            
+
             <div class="space-y-3 leading-relaxed">
-                <p>Adivina el **signo radiológico clásico** en 5 intentos:</p>
-                <ul class="list-disc list-inside space-y-1.5 text-slate-300">
-                    <li><strong class="text-white">Imagen con desenfoque:</strong> Con cada intento fallido, la imagen radiológica del visor pierde borrosidad y se vuelve más nítida.</li>
-                    <li><strong class="text-white">Pistas desbloqueables:</strong> Cada fallo desbloquea pistas clínicas (Modalidad, Región, Síntomas y Etiología).</li>
-                    <li><strong class="text-white">Códigos de Color:</strong>
-                        <div class="flex gap-2 mt-1">
-                            <span class="px-2 py-0.5 rounded bg-emerald-900/80 text-emerald-200 border border-emerald-600">Verde: Coincide</span>
-                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Gris: No coincide</span>
-                        </div>
-                    </li>
+                <p><strong class="text-white">Modo Signos Visuales (12 casos):</strong> adivina el <strong class="text-cyan-300">signo radiológico clásico</strong> en 5 intentos.</p>
+                <ul class="list-disc list-inside space-y-1 text-slate-300">
+                    <li>Cada fallo reduce el desenfoque del negatoscopio y desbloquea pistas (Modalidad, Región, Cuadro Clínico y Etiología).</li>
+                    <li>Las columnas en verde indican coincidencia exacta con el signo objetivo.</li>
                 </ul>
+                <p class="pt-2 border-t border-slate-800"><strong class="text-white">Modo Términos 5 Letras (18 términos):</strong> banco anatómico y radiológico unificado de Rad-Wordle en 6 intentos.</p>
+                <div class="flex flex-wrap gap-2 mt-1">
+                    <span class="px-2 py-0.5 rounded bg-emerald-900/80 text-emerald-200 border border-emerald-600">Verde: exacta</span>
+                    <span class="px-2 py-0.5 rounded bg-amber-900/80 text-amber-200 border border-amber-600">Ámbar: otra posición</span>
+                    <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Gris: ausente</span>
+                </div>
             </div>
 
             <div class="mt-5 text-right">
-                <button id="btn-ok-rules" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-5 rounded-xl transition text-xs">
+                <button id="btn-ok-rules" type="button" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold py-2 px-5 rounded-xl transition text-xs">
                     ¡Entendido, a jugar!
                 </button>
             </div>
         </div>
     </div>
 
+    <!-- Scripts Offline Rad-Play Kit (clásicos, compatibles con file://) -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+
     <!-- SCRIPT DE LÓGICA DEL JUEGO -->
     <script>
-        // --- MOTOR DE SONIDO (WEB AUDIO SINTETIZADO) ---
-        class SoundEngine {
-            constructor() {
-                this.ctx = null;
-                this.enabled = true;
-            }
+        (function () {
+            'use strict';
 
-            init() {
-                if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
+            // --- AUDIO A TRAVÉS DE RADPLAY KIT ---
+            const sfx = {
+                play(preset) {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                        window.RadPlay.audio.play(preset);
+                    }
+                },
+                isMuted() {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.isMuted === 'function') {
+                        return Boolean(window.RadPlay.audio.isMuted());
+                    }
+                    return false;
+                },
+                toggleMute() {
+                    if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.toggleMute === 'function') {
+                        return Boolean(window.RadPlay.audio.toggleMute());
+                    }
+                    return false;
                 }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+            };
+
+            function normalizeText(str) {
+                return String(str || '')
+                    .toLowerCase()
+                    .normalize('NFD')
+                    .replace(/[\u0300-\u036f]/g, '')
+                    .trim();
+            }
+
+            // Normaliza a mayúsculas preservando Ñ para Wordle en español
+            function normalizeWordleLetter(ch) {
+                const upper = String(ch || '').toUpperCase();
+                if (upper === 'Ñ') return 'Ñ';
+                return upper.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            }
+
+            // --- BANCO 1: 12 SIGNOS RADIOLÓGICOS VISUALES CON ILUSTRACIONES SVG ---
+            const SIGNS_DB = [
+                {
+                    id: 'coffee-bean',
+                    name: 'Signo del grano de café',
+                    pathology: 'Vólvulo de sigmoides',
+                    modality: 'Radiografía',
+                    region: 'Abdomen',
+                    etiology: 'Mecánica / Obstructiva',
+                    clinicalClue: 'Anciano institucionalizado con dolor y distensión abdominal masiva; falta de eliminación de heces y gases.',
+                    etiologyClue: 'Torsión del asa colónica sobre su propio meso produciendo obstrucción en asa cerrada con pared medial engrosada.',
+                    explanation: 'Representa el asa sigmoidea enormemente dilatada y repleta de gas que asciende desde la pelvis hacia el cuadrante superior derecho. Las paredes mediales contiguas forman la línea central hendida característica del grano de café.',
+                    pearl: 'En el vólvulo de sigmoides el asa suele apuntar hacia el cuadrante superior derecho y carece de haustras; si se sospecha perforación o isquemia está contraindicada la descompresión endoscópica.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <path d="M 30,20 L 270,20 L 260,220 L 40,220 Z" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <path d="M 40,190 Q 70,160 100,190" fill="none" stroke="#64748b" stroke-width="4"/>
+                            <path d="M 260,190 Q 230,160 200,190" fill="none" stroke="#64748b" stroke-width="4"/>
+                            <g transform="translate(150, 115) rotate(-15)">
+                                <path d="M 0,90 C -60,90 -90,30 -80,-50 C -70,-90 -20,-90 0,-30 Z" fill="#e2e8f0" fill-opacity="0.9" stroke="#94a3b8" stroke-width="2"/>
+                                <path d="M 0,90 C 60,90 90,30 80,-50 C 70,-90 20,-90 0,-30 Z" fill="#e2e8f0" fill-opacity="0.9" stroke="#94a3b8" stroke-width="2"/>
+                                <path d="M 0,-60 L 0,85" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
+                            </g>
+                            <text x="15" y="30" fill="#475569" font-size="10" font-family="monospace">RX ABDOMEN DE PIE</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'silhouette-sign',
+                    name: 'Signo de la silueta',
+                    pathology: 'Consolidación pulmonar / Neumonía del lóbulo medio o língula',
+                    modality: 'Radiografía',
+                    region: 'Tórax',
+                    etiology: 'Infecciosa',
+                    clinicalClue: 'Fiebre, tos con expectoración herrumbrosa y crepitantes basales en paciente joven. Pérdida del borde anatómico cardíaco.',
+                    etiologyClue: 'Dos estructuras de densidad radiológica similar (agua/tejido blando) en contacto anatómico directo borran sus bordes.',
+                    explanation: 'Descrito clásicamente por Benjamin Felson: si una lesión radiopaca borra el contorno del borde cardíaco derecho, está en contacto anatómico directo con él, situándose obligatoriamente en el lóbulo medio.',
+                    pearl: 'Regla de oro de Felson: borde cardíaco derecho borrado = lóbulo medio; borde cardíaco izquierdo borrado = língula; hemidiafragma borrado = lóbulo inferior.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <path d="M 40,20 Q 150,5 260,20 L 260,210 Q 150,230 40,210 Z" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <path d="M 160,50 Q 230,60 230,170 Q 190,190 160,180 Z" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+                            <path d="M 160,90 Q 200,120 185,165" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+                            <path d="M 140,50 Q 70,60 70,170 Q 110,190 140,180 Z" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+                            <path d="M 140,100 C 100,100 80,130 90,170 C 120,180 140,170 140,100 Z" fill="#e2e8f0" fill-opacity="0.88"/>
+                            <path d="M 140,95 L 140,165" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3"/>
+                            <text x="15" y="30" fill="#475569" font-size="10" font-family="monospace">RX TÓRAX PA - FELSON</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'target-sign',
+                    name: 'Signo de la diana / dona',
+                    pathology: 'Invaginación intestinal (Intususcepción)',
+                    modality: 'Ecografía',
+                    region: 'Abdomen',
+                    etiology: 'Mecánica / Obstructiva',
+                    clinicalClue: 'Lactante con crisis de llanto cólico intermitente, vómitos, masa palpable en morcilla y heces en jalea de grosella.',
+                    etiologyClue: 'Introducción telescópica de un segmento proximal de intestino dentro de la luz del segmento distal adyacente.',
+                    explanation: 'En corte ecográfico transversal, las capas alternadas de pared intestinal edematosa y grasa mesentérica invaginada crean anillos concéntricos hiperecoicos e hipoecoicos clásicos.',
+                    pearl: 'La ecografía tiene sensibilidad cercana al 100% para intususcepción ileocólica en pediatría y evita radiación ionizante; una diana >2.5 cm es altamente sospechosa.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <path d="M 150,15 L 20,220 A 180,180 0 0,0 280,220 Z" fill="#050811" stroke="#334155" stroke-width="2"/>
+                            <g transform="translate(150, 140)">
+                                <circle cx="0" cy="0" r="65" fill="#0f172a" stroke="#475569" stroke-width="8"/>
+                                <circle cx="0" cy="0" r="48" fill="#e2e8f0" fill-opacity="0.85" stroke="#94a3b8" stroke-width="4"/>
+                                <circle cx="0" cy="0" r="28" fill="#1e293b" stroke="#64748b" stroke-width="6"/>
+                                <ellipse cx="-4" cy="-2" rx="10" ry="7" fill="#f8fafc"/>
+                            </g>
+                            <text x="25" y="35" fill="#38bdf8" font-size="10" font-family="monospace">US ABDOMEN - CORTE AXIAL</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'tree-in-bud',
+                    name: 'Signo del árbol en brote',
+                    pathology: 'Bronquiolitis infecciosa / Tuberculosis activa',
+                    modality: 'Tomografía (TC)',
+                    region: 'Tórax',
+                    etiology: 'Infecciosa',
+                    clinicalClue: 'Tos crónica productiva, sudoración nocturna, hemoptisis y pérdida de peso en paciente de riesgo.',
+                    etiologyClue: 'Impacto mucoso, pus o detritos inflamatorios que dilatan los bronquiolos centrolobulillares ramificados.',
+                    explanation: 'Patrón tomográfico en TACAR consistente en opacidades nodulares centrolobulillares ramificadas en Y o V que asemejan ramas de árbol con yemas en floración por compromiso de la vía aérea pequeña.',
+                    pearl: 'Si el patrón en árbol en brote predomina en lóbulos superiores o segmento apical inferior, sospecha diseminación endobronquial de tuberculosis activa y considera aislamiento respiratorio.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="20" y="15" width="260" height="210" rx="15" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <circle cx="150" cy="120" r="80" fill="#030712"/>
+                            <g stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" fill="#e2e8f0">
+                                <path d="M 120,160 Q 140,120 160,100" fill="none"/>
+                                <circle cx="160" cy="100" r="5"/>
+                                <path d="M 160,100 L 180,85" fill="none"/>
+                                <circle cx="180" cy="85" r="4.5"/>
+                                <path d="M 160,100 L 150,75" fill="none"/>
+                                <circle cx="150" cy="75" r="5"/>
+                                <path d="M 140,120 Q 115,105 105,90" fill="none"/>
+                                <circle cx="105" cy="90" r="4.5"/>
+                                <path d="M 105,90 L 90,80" fill="none"/>
+                                <circle cx="90" cy="80" r="4"/>
+                                <path d="M 105,90 L 115,70" fill="none"/>
+                                <circle cx="115" cy="70" r="4.5"/>
+                            </g>
+                            <text x="30" y="35" fill="#10b981" font-size="10" font-family="monospace">TACAR TÓRAX - ALTA RESOLUCIÓN</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'dense-mca',
+                    name: 'Signo de la arteria cerebral media hiperdensa',
+                    pathology: 'ACV isquémico agudo por trombo en M1',
+                    modality: 'Tomografía (TC)',
+                    region: 'Cerebro',
+                    etiology: 'Vascular',
+                    clinicalClue: 'Hemiparesia facio-braquio-crural súbita de 90 minutos de evolución con afasia motora (Código Ictus).',
+                    etiologyClue: 'Trombo endoluminal reciente rico en hematíes y fibrina con coeficiente de atenuación elevado (>70 UH).',
+                    explanation: 'Signo precoz de infarto isquémico cerebral en TC sin contraste; el trombo hiperatenuante en el segmento horizontal (M1) de la arteria cerebral media destaca sobre el parénquima antes de que aparezca la hipodensidad del tejido infartado.',
+                    pearl: 'Compara siempre con la ACM contralateral y descarta hiperdensidad difusa por hematocrito elevado o ateromatosis calcificada antes de llamar trombo agudo; confirma con angio-TC.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <ellipse cx="150" cy="120" rx="95" ry="90" fill="#1e293b" stroke="#f8fafc" stroke-width="8"/>
+                            <line x1="150" y1="35" x2="150" y2="205" stroke="#0f172a" stroke-width="3"/>
+                            <path d="M 144,90 Q 135,115 144,140" fill="none" stroke="#020617" stroke-width="6"/>
+                            <path d="M 156,90 Q 165,115 156,140" fill="none" stroke="#020617" stroke-width="6"/>
+                            <path d="M 160,118 Q 185,115 205,110" fill="none" stroke="#334155" stroke-width="3"/>
+                            <path d="M 140,118 Q 115,115 95,110" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+                            <ellipse cx="118" cy="115" rx="16" ry="6" fill="#38bdf8" fill-opacity="0.3"/>
+                            <text x="25" y="30" fill="#38bdf8" font-size="10" font-family="monospace">TC CEREBRAL SIN CONTRASTE</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'rigler-sign',
+                    name: 'Signo de Rigler / Doble pared',
+                    pathology: 'Neumoperitoneo masivo por perforación de víscera hueca',
+                    modality: 'Radiografía',
+                    region: 'Abdomen',
+                    etiology: 'Mecánica / Obstructiva',
+                    clinicalClue: 'Dolor abdominal en puñalada súbito, abdomen en tabla a la palpación y descompensación hemodinámica.',
+                    etiologyClue: 'Gas libre en la cavidad peritoneal que perfila tanto la superficie mucosa interna como la serosa externa del asa.',
+                    explanation: 'Normalmente en una radiografía simple solo se visualiza el lumen interno con aire de un asa. Cuando hay aire libre en la cavidad peritoneal, la pared externa del intestino también entra en contacto con gas, haciendo visible el espesor total de la pared (doble contorno).',
+                    pearl: 'El signo de Rigler es útil en pacientes críticos que no pueden tolerar bipedestación; requiere al menos ~1 L de gas libre y debe diferenciarse de dos asas distendidas adyacentes (falso Rigler).',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <circle cx="150" cy="120" r="75" fill="#18181b"/>
+                            <g transform="translate(150, 120)">
+                                <rect x="-65" y="-35" width="130" height="70" rx="30" fill="none" stroke="#f8fafc" stroke-width="4"/>
+                                <rect x="-57" y="-27" width="114" height="54" rx="22" fill="#09090b" stroke="#94a3b8" stroke-width="3"/>
+                                <text x="-44" y="5" fill="#64748b" font-size="9" font-family="monospace">GAS INTRALUMINAL</text>
+                            </g>
+                            <text x="35" y="35" fill="#f59e0b" font-size="10" font-family="monospace">RX ABDOMEN SUPINO - RIGLER</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'string-of-pearls',
+                    name: 'Signo del collar de perlas',
+                    pathology: 'Obstrucción intestinal mecánica del intestino delgado',
+                    modality: 'Radiografía',
+                    region: 'Abdomen',
+                    etiology: 'Mecánica / Obstructiva',
+                    clinicalClue: 'Vómitos biliosos repetidos, distensión abdominal y ruidos hidroaéreos aumentados de tono de lucha.',
+                    etiologyClue: 'Pequeñas burbujas de gas atrapadas de forma seriada entre las válvulas conniventes en asas llenas de líquido.',
+                    explanation: 'En la obstrucción mecánica del intestino delgado predominantemente llena de líquido, diminutas burbujas de aire ascienden y quedan retenidas entre los pliegues mucosos contiguos, asemejando las cuentas de un collar de perlas.',
+                    pearl: 'A diferencia del íleo paralítico, las asas llenas de líquido pueden pasar inadvertidas en la placa supina; busca siempre pequeñas burbujas alineadas en bipedestación o decúbito lateral.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#050505" stroke="#334155" stroke-width="2"/>
+                            <path d="M 45,70 Q 150,110 255,80 Q 255,140 150,170 Q 45,130 45,70 Z" fill="#1e293b"/>
+                            <g fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5">
+                                <circle cx="65" cy="85" r="7"/>
+                                <circle cx="85" cy="91" r="7.5"/>
+                                <circle cx="106" cy="96" r="8"/>
+                                <circle cx="128" cy="99" r="8.5"/>
+                                <circle cx="150" cy="100" r="9"/>
+                                <circle cx="172" cy="98" r="8.5"/>
+                                <circle cx="194" cy="94" r="8"/>
+                                <circle cx="215" cy="88" r="7.5"/>
+                                <circle cx="235" cy="80" r="7"/>
+                            </g>
+                            <text x="35" y="35" fill="#38bdf8" font-size="10" font-family="monospace">RX ABDOMEN DECÚBITO LATERAL</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'halo-sign',
+                    name: 'Signo del halo',
+                    pathology: 'Aspergilosis pulmonar invasiva',
+                    modality: 'Tomografía (TC)',
+                    region: 'Tórax',
+                    etiology: 'Infecciosa',
+                    clinicalClue: 'Paciente oncohematológico neutropénico con leucemia aguda, fiebre refractaria a antibióticos y dolor torácico.',
+                    etiologyClue: 'Invasión angioinvasiva fúngica que produce infarto nodular rodeado por una zona de hemorragia alveolar perinodular.',
+                    explanation: 'Corresponde a un nódulo o masa densa de consolidación rodeada concéntricamente por una corona de atenuación en vidrio deslustrado (esmerilado). Es un signo precoz altamente específico de infección por Aspergillus en neutropénicos.',
+                    pearl: 'No confundir con el signo del halo invertido (atolón), donde el vidrio esmerilado está en el centro y el anillo periférico es consolidación (clásico de neumonía organizada y mucormicosis).',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <path d="M 60,40 Q 150,30 200,60 Q 230,130 180,190 Q 70,180 60,40 Z" fill="#090d16"/>
+                            <circle cx="140" cy="115" r="45" fill="#94a3b8" fill-opacity="0.38" stroke="#cbd5e1" stroke-dasharray="2,2"/>
+                            <circle cx="140" cy="115" r="22" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+                            <text x="35" y="35" fill="#a855f7" font-size="10" font-family="monospace">TC TÓRAX - INMUNODEPRIMIDO</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'deep-sulcus',
+                    name: 'Signo del surco profundo',
+                    pathology: 'Neumotórax en paciente en decúbito supino',
+                    modality: 'Radiografía',
+                    region: 'Tórax',
+                    etiology: 'Traumática / Mecánica',
+                    clinicalClue: 'Politraumatizado en tabla espinal o paciente ventilado en UCI con desaturación súbita e hipotensión.',
+                    etiologyClue: 'En decúbito supino el aire pleural migra al punto más no dependiente (anterior y basal), ahondando el receso costofrénico lateral.',
+                    explanation: 'Consiste en un ángulo costofrénico lateral anormalmente profundo, hipertransparente y afilado que desciende mucho más abajo que el lado contralateral. Puede ser la única pista de neumotórax oculto en la radiografía portátil.',
+                    pearl: 'En pacientes en decúbito supino hasta el 30% de los neumotórax pasan inadvertidos si solo buscas una línea pleural apical; revisa siempre ambos surcos costofrénicos y la silueta cardíaca nítida.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <!-- Pulmón derecho normal -->
+                            <path d="M 140,45 Q 80,55 72,155 Q 105,162 140,152 Z" fill="#1e293b" stroke="#64748b" stroke-width="2"/>
+                            <!-- Hemidiafragma derecho normal -->
+                            <path d="M 65,158 Q 105,142 140,155" fill="none" stroke="#e2e8f0" stroke-width="4"/>
+                            <!-- Pulmón izquierdo con surco profundo -->
+                            <path d="M 160,45 Q 220,55 228,155 L 240,210 Q 195,180 160,158 Z" fill="#020617" stroke="#38bdf8" stroke-width="2"/>
+                            <path d="M 160,158 Q 195,165 240,210" fill="none" stroke="#f8fafc" stroke-width="4"/>
+                            <path d="M 226,182 L 242,208" stroke="#fbbf24" stroke-width="2" stroke-dasharray="3,2"/>
+                            <text x="35" y="34" fill="#fbbf24" font-size="10" font-family="monospace">RX TÓRAX PORTÁTIL SUPINO</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'bird-beak',
+                    name: 'Signo del pico de pájaro',
+                    pathology: 'Acalasia esofágica',
+                    modality: 'Radiografía',
+                    region: 'Tórax',
+                    etiology: 'Motora / Funcional',
+                    clinicalClue: 'Disfagia progresiva tanto a sólidos como a líquidos, regurgitación de alimentos no digeridos y pérdida ponderal.',
+                    etiologyClue: 'Ausencia de relajación del esfínter esofágico inferior (EEI) por degeneración del plexo mientérico de Auerbach.',
+                    explanation: 'En el esofagograma baritado se observa dilatación marcada del cuerpo esofágico proximal con afilamiento distal liso y simétrico en forma de pico de ave a nivel de la unión gastroesofágica.',
+                    pearl: 'Un afilamiento simétrico y suave sugiere acalasia primaria; si el contorno es irregular, excéntrico o hay pérdida de peso rápida en mayores de 50 años, descarta pseudoacalasia tumoral.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#060911" stroke="#334155" stroke-width="2"/>
+                            <path d="M 105,35 C 95,95 100,145 142,175 L 150,208 L 158,175 C 200,145 205,95 195,35 Z" fill="#e2e8f0" fill-opacity="0.92" stroke="#94a3b8" stroke-width="2"/>
+                            <line x1="103" y1="68" x2="197" y2="68" stroke="#475569" stroke-width="2" stroke-dasharray="4,3"/>
+                            <circle cx="150" cy="192" r="22" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="3,3"/>
+                            <text x="35" y="34" fill="#38bdf8" font-size="10" font-family="monospace">ESOFAGOGRAMA BARITADO</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'hampton-hump',
+                    name: 'Signo de la joroba de Hampton',
+                    pathology: 'Infarto pulmonar secundario a TEP',
+                    modality: 'Radiografía',
+                    region: 'Tórax',
+                    etiology: 'Vascular',
+                    clinicalClue: 'Disnea súbita, dolor torácico pleurítico y hemoptisis tras inmovilización prolongada o viaje reciente.',
+                    etiologyClue: 'Oclusión tromboembólica de rama arterial pulmonar periférica que origina hemorragia alveolar e infarto subpleural.',
+                    explanation: 'Opacidad focal periférica en forma de cuña con base apoyada en la superficie pleural y vértice romo orientado hacia el hilio pulmonar. Suele ubicarse en los lóbulos inferiores y costodiafragmáticos.',
+                    pearl: 'La radiografía de tórax en el TEP suele ser normal; la joroba de Hampton y el signo de Westermark son poco frecuentes pero muy sugestivos cuando aparecen junto a factores de riesgo.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <path d="M 60,40 Q 115,35 140,80 L 140,190 Q 90,195 60,165 Z" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+                            <path d="M 240,40 Q 185,35 160,80 L 160,190 Q 210,195 240,165 Z" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+                            <!-- Joroba de Hampton subpleural derecha -->
+                            <path d="M 240,115 Q 205,120 192,145 Q 208,172 240,165 Z" fill="#e2e8f0" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="2"/>
+                            <text x="35" y="34" fill="#fb7185" font-size="10" font-family="monospace">RX TÓRAX PA - INFARTO PLEURAL</text>
+                        </svg>
+                    `
+                },
+                {
+                    id: 'comb-sign',
+                    name: 'Signo del peine',
+                    pathology: 'Enfermedad de Crohn activa',
+                    modality: 'Tomografía (TC)',
+                    region: 'Abdomen',
+                    etiology: 'Inflamatoria',
+                    clinicalClue: 'Adulto joven con dolor en fosa ilíaca derecha, diarrea crónica, pérdida de peso y elevación de calprotectina fecal.',
+                    etiologyClue: 'Ingurgitación hipervascular y tortuosidad de los vasa recta mesentéricos perpendiculares a un asa ileal inflamada.',
+                    explanation: 'En entero-TC con contraste en fase entérica, los vasos mesentéricos dilatados y separados por proliferación adiposa mesentérica (grasa reptante) forman líneas paralelas radiopacas similares a los dientes de un peine.',
+                    pearl: 'Junto al engrosamiento mural estratificado (>3 mm) y realce mucoso intenso, el signo del peine confirma actividad inflamatoria aguda frente a una estenosis puramente fibrótica.',
+                    svg: `
+                        <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
+                            <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
+                            <!-- Asa ileal engrosada con realce -->
+                            <path d="M 48,145 Q 150,155 252,145" fill="none" stroke="#f8fafc" stroke-width="18" stroke-linecap="round"/>
+                            <path d="M 48,145 Q 150,155 252,145" fill="none" stroke="#1e293b" stroke-width="8" stroke-linecap="round"/>
+                            <!-- Vasa recta ingurgitados paralelos (dientes de peine) -->
+                            <g stroke="#e2e8f0" stroke-width="4" stroke-linecap="round">
+                                <line x1="75" y1="68" x2="78" y2="132"/>
+                                <line x1="100" y1="62" x2="103" y2="134"/>
+                                <line x1="125" y1="58" x2="128" y2="135"/>
+                                <line x1="150" y1="56" x2="152" y2="136"/>
+                                <line x1="175" y1="58" x2="177" y2="135"/>
+                                <line x1="200" y1="62" x2="202" y2="134"/>
+                                <line x1="225" y1="68" x2="225" y2="132"/>
+                            </g>
+                            <text x="35" y="34" fill="#34d399" font-size="10" font-family="monospace">ENTERO-TC FASE ENTÉRICA</text>
+                        </svg>
+                    `
                 }
-            }
+            ];
 
-            playKey() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(350, now);
-                gain.gain.setValueAtTime(0.05, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.04);
-            }
+            // --- BANCO 2: 18 TÉRMINOS DE 5 LETRAS (FUSIONADO DE rad_wordle.html, CON TILDES Y PERLAS) ---
+            const RAW_WORDLE_TERMS = [
+                { word: 'AORTA', display: 'AORTA', area: 'Cardiovascular', clue: 'Arteria principal que nace del ventrículo izquierdo.', def: 'Gran arteria elástica principal del cuerpo, origen de la circulación sistémica.', pearl: 'En angio-TC torácica, un diámetro aórtico ascendente ≥40 mm orienta a ectasia y ≥50–55 mm suele indicar evaluación quirúrgica.' },
+                { word: 'FEMUR', display: 'FÉMUR', area: 'Musculoesquelético', clue: 'Hueso más largo del cuerpo, clave en radiografía de cadera.', def: 'Hueso largo del muslo cuya fractura de cuello es clásica en adultos mayores.', pearl: 'Si sospechas fractura oculta de cadera con radiografía normal y dolor persistente, la resonancia magnética es el estudio de mayor sensibilidad.' },
+                { word: 'RADIO', display: 'RADIO', area: 'Musculoesquelético', clue: 'Hueso lateral del antebrazo afectado en la fractura de Colles.', def: 'Hueso lateral del antebrazo; su metáfisis distal es la fractura más frecuente de muñeca.', pearl: 'En la radiografía lateral de muñeca evalúa siempre la inclinación volar normal (~11°); su inversión define angulación dorsal típica de Colles.' },
+                { word: 'COLON', display: 'COLON', area: 'Abdomen', clue: 'Intestino grueso evaluable en colonografía por TAC.', def: 'Segmento del tubo digestivo con haustras, evaluable en enema baritado y TAC.', pearl: 'Las haustras colónicas no atraviesan por completo la luz intestinal, a diferencia de las válvulas conniventes del intestino delgado.' },
+                { word: 'CALIZ', display: 'CÁLIZ', area: 'Urorradiología', clue: 'Estructura del sistema colector renal visible en Uro-TAC.', def: 'Cavidad renal en forma de copa que recoge la orina desde las papilas hacia la pelvis renal.', pearl: 'En fase excretora del Uro-TAC, la pérdida de concavidad calicial con borramiento del fórnix alerta sobre hidronefrosis o necrosis papilar.' },
+                { word: 'HILIO', display: 'HILIO', area: 'Tórax', clue: 'Región medial pulmonar por donde ingresan bronquios y vasos.', def: 'Zona anatómica de entrada y salida de vasos pulmonares, bronquios principales y ganglios.', pearl: 'En la radiografía PA normal, el hilio izquierdo está ligeramente más alto que el derecho en la mayoría de los pacientes.' },
+                { word: 'TIBIA', display: 'TIBIA', area: 'Musculoesquelético', clue: 'Hueso medial de la pierna que soporta la mayor carga axial.', def: 'Hueso principal de la pierna articulado con el fémur arriba y el astrágalo abajo.', pearl: 'Las fracturas de meseta tibial con escalón articular >2 mm requieren TC con reconstrucciones coronales y sagitales para planificación quirúrgica.' },
+                { word: 'SACRO', display: 'SACRO', area: 'Columna', clue: 'Hueso triangular formado por cinco vértebras fusionadas.', def: 'Base ósea de la columna vertebral articulada con ambos huesos ilíacos.', pearl: 'Los arcos sacros intactos en la radiografía AP pélvica descartan lesión neural en la mayoría de las fracturas sacras desplazadas.' },
+                { word: 'PUBIS', display: 'PUBIS', area: 'Pelvis', clue: 'Porción anterior del hueso coxal unida por una sínfisis.', def: 'Hueso anterior de la pelvis evaluado en trauma pélvico y pubalgia por RM.', pearl: 'Una diástasis de la sínfisis del pubis >2.5 cm en trauma de alta energía sugiere lesión del ligamento sacroilíaco anterior (libro abierto).' },
+                { word: 'ILION', display: 'ILION', area: 'Pelvis', clue: 'Porción superior y más amplia del hueso coxal.', def: 'Hueso en abanico de la pelvis que forma la cresta ilíaca y parte del acetábulo.', pearl: 'Las fracturas de ala ilíaca (Duverney) suelen ser estables, pero obligan a descartar hematomas retroperitoneales asociados.' },
+                { word: 'CLIVO', display: 'CLIVO', area: 'Neurorradiología', clue: 'Pendiente ósea de la base craneal anterior al tronco encefálico.', def: 'Superficie ósea esfeno-occipital clave en el estudio de cordomas por RM.', pearl: 'En el adulto, el clivo normal presenta señal grasa hiperintensa en T1; su reemplazo hipointenso difuso sugiere infiltración medular o neoplasia.' },
+                { word: 'SURCO', display: 'SURCO', area: 'Neurorradiología', clue: 'Hendidura cortical cerebral que separa dos circunvoluciones.', def: 'Pliegue cortical lleno de LCR; su borramiento sugiere edema cerebral o hemorragia.', pearl: 'En la hemorragia subaracnoidea aguda, los surcos pierden su hipointensidad en FLAIR y se vuelven hiperintensos por sangre/proteínas en el LCR.' },
+                { word: 'BULBO', display: 'BULBO', area: 'Neurorradiología', clue: 'Porción inferior del tronco encefálico que continúa con la médula.', def: 'Médula oblongada ubicada en la fosa posterior, evaluable con precisión en RM.', pearl: 'La RM con difusión (DWI) supera ampliamente a la TC para detectar infartos de fosa posterior, donde el endurecimiento del haz limita el diagnóstico.' },
+                { word: 'TORAX', display: 'TÓRAX', area: 'Tórax', clue: 'Región anatómica evaluada en la radiografía más solicitada del hospital.', def: 'Cavidad delimitada por la parrilla costal que aloja pulmones, corazón y mediastino.', pearl: 'Una placa PA de tórax bien inspirada muestra al menos 9–10 arcos costales posteriores o 6 anteriores por encima del hemidiafragma derecho.' },
+                { word: 'ATRIO', display: 'ATRIO', area: 'Cardiovascular', clue: 'Cavidad cardíaca superior receptora de retorno venoso.', def: 'Aurícula cardíaca derecha o izquierda, evaluable en angio-TAC y cardio-RM.', pearl: 'En el TEP masivo, la sobrecarga aguda derecha invierte la relación VD/VI >1.0 y puede abombar el tabique interventricular hacia la izquierda.' },
+                { word: 'AXIAL', display: 'AXIAL', area: 'Física de Imagen', clue: 'Plano anatómico transversal base de la tomografía computarizada.', def: 'Corte perpendicular al eje longitudinal del cuerpo que divide en superior e inferior.', pearl: 'Las reconstrucciones multiplanares isotrópicas permiten pasar del plano axial a sagital y coronal sin perder resolución espacial.' },
+                { word: 'RENAL', display: 'RENAL', area: 'Urorradiología', clue: 'Adjetivo anatómico referido al órgano retroperitoneal filtrador.', def: 'Relativo al riñón (arteria renal, parénquima renal, quiste renal).', pearl: 'La clasificación de Bosniak en TC o RM con contraste evalúa la complejidad de los quistes renales para estimar riesgo de malignidad.' },
+                { word: 'NASAL', display: 'NASAL', area: 'Cabeza y Cuello', clue: 'Relativo a los huesos propios o cavidad respiratoria facial.', def: 'Estructura facial evaluada en radiografía de huesos propios y TAC de cavidades paranasales.', pearl: 'En trauma facial complejo, la TC con reconstrucción coronal y 3D reemplaza a las radiografías simples para evaluar el complejo naso-orbito-etmoidal.' }
+            ];
 
-            playTileReveal() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(440, now);
-                osc.frequency.exponentialRampToValueAtTime(587, now + 0.08);
-                gain.gain.setValueAtTime(0.12, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.1);
-            }
-
-            playVictory() {
-                if (!this.enabled) return;
-                this.init();
-                const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-                notes.forEach((freq, idx) => {
-                    const now = this.ctx.currentTime + (idx * 0.1);
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(freq, now);
-                    gain.gain.setValueAtTime(0.2, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now);
-                    osc.stop(now + 0.35);
-                });
-            }
-
-            playFailure() {
-                if (!this.enabled) return;
-                this.init();
-                const notes = [311.13, 293.66, 277.18]; // Eb4, D4, Db4
-                notes.forEach((freq, idx) => {
-                    const now = this.ctx.currentTime + (idx * 0.12);
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(freq, now);
-                    gain.gain.setValueAtTime(0.18, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now);
-                    osc.stop(now + 0.2);
-                });
-            }
-        }
-
-        const sound = new SoundEngine();
-
-        // --- BASE DE DATOS DE SIGNOS RADIOLÓGICOS CON ILUSTRACIONES SVG PRECISAS ---
-        const SIGNS_DB = [
-            {
-                id: "coffee-bean",
-                name: "Signo del grano de café",
-                pathology: "Vólvulo de sigmoides",
-                modality: "Radiografía",
-                region: "Abdomen",
-                etiology: "Mecánica / Obstructiva",
-                clinicalClue: "Anciano institucionalizado con dolor y distensión abdominal masiva; falta de eliminación de heces y gases.",
-                etiologyClue: "Torsión del asa colónica sobre su propio meso produciendo obstrucción en asa cerrada con pared medial engrosada.",
-                explanation: "Representa el asa sigmoidea enormemente dilatada y repleta de gas que asciende desde la pelvis hacia el cuadrante superior derecho. Las paredes mediales contiguas forman la línea central hendida característica del grano de café.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <!-- Silueta Abdominal Ósea -->
-                        <path d="M 30,20 L 270,20 L 260,220 L 40,220 Z" fill="#080808" stroke="#334155" stroke-width="2"/>
-                        <!-- Crestas Ilíacas -->
-                        <path d="M 40,190 Q 70,160 100,190" fill="none" stroke="#64748b" stroke-width="4"/>
-                        <path d="M 260,190 Q 230,160 200,190" fill="none" stroke="#64748b" stroke-width="4"/>
-                        <!-- El Grano de Café (Asa sigmoidea invertida) -->
-                        <g transform="translate(150, 115) rotate(-15)">
-                            <!-- Asa izquierda -->
-                            <path d="M 0,90 C -60,90 -90,30 -80,-50 C -70,-90 -20,-90 0,-30 Z" fill="#e2e8f0" fill-opacity="0.9" stroke="#94a3b8" stroke-width="2"/>
-                            <!-- Asa derecha -->
-                            <path d="M 0,90 C 60,90 90,30 80,-50 C 70,-90 20,-90 0,-30 Z" fill="#e2e8f0" fill-opacity="0.9" stroke="#94a3b8" stroke-width="2"/>
-                            <!-- Hendidura central (pared medial contigua) -->
-                            <path d="M 0,-60 L 0,85" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
-                        </g>
-                        <!-- Texto Marca de Agua de Negatoscopio -->
-                        <text x="15" y="30" fill="#475569" font-size="10" font-family="monospace">RX ABDOMEN DE PIE</text>
-                    </svg>
-                `
-            },
-            {
-                id: "silhouette-sign",
-                name: "Signo de la silueta",
-                pathology: "Consolidación pulmonar / Neumonía del lóbulo medio o língula",
-                modality: "Radiografía",
-                region: "Tórax",
-                etiology: "Infecciosa",
-                clinicalClue: "Fiebre, tos con expectoración herrumbrosa y crepitantes basales en paciente joven. Pérdida del borde anatómico cardíaco.",
-                etiologyClue: "Dos estructuras de densidad radiológica similar (agua/tejido blando) en contacto anatómico directo borran sus bordes.",
-                explanation: "Descrito clásicamente por Benjamin Felson: si una lesión radiopaca borra el contorno del borde cardíaco derecho, está en contacto anatómico directo con él, situándose obligatoriamente en el lóbulo medio.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <!-- Caja torácica -->
-                        <path d="M 40,20 Q 150,5 260,20 L 260,210 Q 150,230 40,210 Z" fill="#080808" stroke="#334155" stroke-width="2"/>
-                        <!-- Pulmón Izquierdo (Normal) -->
-                        <path d="M 160,50 Q 230,60 230,170 Q 190,190 160,180 Z" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
-                        <!-- Silueta Cardíaca Izquierda visible -->
-                        <path d="M 160,90 Q 200,120 185,165" fill="none" stroke="#e2e8f0" stroke-width="4"/>
-                        <!-- Pulmón Derecho con consolidación que borra el borde derecho -->
-                        <path d="M 140,50 Q 70,60 70,170 Q 110,190 140,180 Z" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
-                        <!-- Consolidación Lóbulo Medio (Radio-opacidad que borra borde cardíaco) -->
-                        <path d="M 140,100 C 100,100 80,130 90,170 C 120,180 140,170 140,100 Z" fill="#e2e8f0" fill-opacity="0.88"/>
-                        <!-- Borde cardíaco derecho borrado por la consolidación -->
-                        <path d="M 140,95 L 140,165" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="3,3"/>
-                        <text x="15" y="30" fill="#475569" font-size="10" font-family="monospace">RX TÓRAX PA - FELSON</text>
-                    </svg>
-                `
-            },
-            {
-                id: "target-sign",
-                name: "Signo de la diana / dona",
-                pathology: "Invaginación intestinal (Intususcepción)",
-                modality: "Ecografía",
-                region: "Abdomen",
-                etiology: "Mecánica / Obstructiva",
-                clinicalClue: "Lactante con crisis de llanto cólico intermitente, vómitos, masa palpable en morcilla y heces en jalea de grosella.",
-                etiologyClue: "Introducción telescópica de un segmento proximal de intestino dentro de la luz del segmento distal adyacente.",
-                explanation: "En corte ecográfico transversal, las capas alternadas de pared intestinal edematosa y grasa mesentérica invaginada crean anillos concéntricos hiperecoicos e hipoecoicos clásicos.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <!-- Fondo Ecográfico en abanico sectorial -->
-                        <path d="M 150,15 L 20,220 A 180,180 0 0,0 280,220 Z" fill="#050811" stroke="#334155" stroke-width="2"/>
-                        <!-- Anillos Concéntricos de la Diana / Dona -->
-                        <g transform="translate(150, 140)">
-                            <!-- Anillo externo hipoecoico -->
-                            <circle cx="0" cy="0" r="65" fill="#0f172a" stroke="#475569" stroke-width="8"/>
-                            <!-- Anillo medio hiperecoico (grasa mesentérica) -->
-                            <circle cx="0" cy="0" r="48" fill="#e2e8f0" fill-opacity="0.85" stroke="#94a3b8" stroke-width="4"/>
-                            <!-- Anillo interno hipoecoico (asa invaginada) -->
-                            <circle cx="0" cy="0" r="28" fill="#1e293b" stroke="#64748b" stroke-width="6"/>
-                            <!-- Centro hiperecoico / luz colapsada -->
-                            <ellipse cx="-4" cy="-2" rx="10" ry="7" fill="#f8fafc"/>
-                        </g>
-                        <text x="25" y="35" fill="#38bdf8" font-size="10" font-family="monospace">US ABDOMEN - CORTE AXIAL</text>
-                    </svg>
-                `
-            },
-            {
-                id: "tree-in-bud",
-                name: "Signo del árbol en brote",
-                pathology: "Bronquiolitis infecciosa / Tuberculosis activa",
-                modality: "Tomografía (TC)",
-                region: "Tórax",
-                etiology: "Infecciosa",
-                clinicalClue: "Tos crónica productiva, sudoración nocturna, hemoptisis y pérdida de peso en paciente de riesgo.",
-                etiologyClue: "Impacto mucoso, pus o detritos inflamatorios que dilatan los bronquiolos centrolobulillares ramificados.",
-                explanation: "Patrón tomográfico en TACAR consistente en opacidades nodulares centrolobulillares ramificadas en Y o V que asemejan ramas de árbol con yemas en floración por compromiso de la vía aérea pequeña.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <!-- Corte Axial TC Tórax Parénquima -->
-                        <rect x="20" y="15" width="260" height="210" rx="15" fill="#080808" stroke="#334155" stroke-width="2"/>
-                        <circle cx="150" cy="120" r="80" fill="#030712"/>
-                        <!-- Árbol en Brote (Ramificaciones y nódulos) -->
-                        <g stroke="#e2e8f0" stroke-width="3" stroke-linecap="round" fill="#e2e8f0">
-                            <!-- Rama principal 1 -->
-                            <path d="M 120,160 Q 140,120 160,100" fill="none"/>
-                            <!-- Brotes -->
-                            <circle cx="160" cy="100" r="5"/>
-                            <path d="M 160,100 L 180,85" fill="none"/>
-                            <circle cx="180" cy="85" r="4.5"/>
-                            <path d="M 160,100 L 150,75" fill="none"/>
-                            <circle cx="150" cy="75" r="5"/>
-
-                            <!-- Rama secundaria 2 -->
-                            <path d="M 140,120 Q 115,105 105,90" fill="none"/>
-                            <circle cx="105" cy="90" r="4.5"/>
-                            <path d="M 105,90 L 90,80" fill="none"/>
-                            <circle cx="90" cy="80" r="4"/>
-                            <path d="M 105,90 L 115,70" fill="none"/>
-                            <circle cx="115" cy="70" r="4.5"/>
-                        </g>
-                        <text x="30" y="35" fill="#10b981" font-size="10" font-family="monospace">TACAR TÓRAX - ALTA RESOLUCIÓN</text>
-                    </svg>
-                `
-            },
-            {
-                id: "dense-mca",
-                name: "Signo de la arteria cerebral media hiperdensa",
-                pathology: "ACV isquémico agudo por trombo en M1",
-                modality: "Tomografía (TC)",
-                region: "Cerebro",
-                etiology: "Vascular",
-                clinicalClue: "Hemiparesia facio-braquio-crural súbita de 90 minutos de evolución con afasia motora (Código Ictus).",
-                etiologyClue: "Trombo endoluminal reciente rico en hematíes y fibrina con coeficiente de atenuación elevado (>70 UH).",
-                explanation: "Signo precoz de infarto isquémico cerebral en TC sin contraste; el trombo hiperatenuante en el segmento horizontal (M1) de la arteria cerebral media destaca sobre el parénquima antes de que aparezca la hipodensidad del tejido infartado.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <!-- Bóveda craneal y parénquima cerebral en TC -->
-                        <ellipse cx="150" cy="120" rx="95" ry="90" fill="#1e293b" stroke="#f8fafc" stroke-width="8"/>
-                        <!-- Cisura interhemisférica -->
-                        <line x1="150" y1="35" x2="150" y2="205" stroke="#0f172a" stroke-width="3"/>
-                        <!-- Ventrículos laterales -->
-                        <path d="M 144,90 Q 135,115 144,140" fill="none" stroke="#020617" stroke-width="6"/>
-                        <path d="M 156,90 Q 165,115 156,140" fill="none" stroke="#020617" stroke-width="6"/>
-                        <!-- ACM Izquierda (Normal) -->
-                        <path d="M 160,118 Q 185,115 205,110" fill="none" stroke="#334155" stroke-width="3"/>
-                        <!-- ACM Derecha Hiperdensa (Trombo brillante) -->
-                        <path d="M 140,118 Q 115,115 95,110" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
-                        <!-- Resplandor del trombo -->
-                        <ellipse cx="118" cy="115" rx="16" ry="6" fill="#38bdf8" fill-opacity="0.3"/>
-                        <text x="25" y="30" fill="#38bdf8" font-size="10" font-family="monospace">TC CEREBRAL SIN CONTRASTE</text>
-                    </svg>
-                `
-            },
-            {
-                id: "rigler-sign",
-                name: "Signo de Rigler / Doble pared",
-                pathology: "Neumoperitoneo masivo por perforación de víscera hueca",
-                modality: "Radiografía",
-                region: "Abdomen",
-                etiology: "Mecánica / Obstructiva",
-                clinicalClue: "Dolor abdominal en puñalada súbito, abdomen en tabla a la palpación y descompensación hemodinámica.",
-                etiologyClue: "Gas libre en la cavidad peritoneal que perfila tanto la superficie mucosa interna como la serosa externa del asa.",
-                explanation: "Normalmente en una radiografía simple solo se visualiza el lumen interno con aire de un asa. Cuando hay aire libre en la cavidad peritoneal, la pared externa del intestino también entra en contacto con gas, haciendo visible el espesor total de la pared (doble contorno).",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <!-- Fondo Abdomen Supino -->
-                        <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
-                        <!-- Gas libre peritoneal (radiolúcido difuso) -->
-                        <circle cx="150" cy="120" r="75" fill="#18181b"/>
-                        <!-- Asa Intestinal con Doble Pared Visible (Rigler) -->
-                        <g transform="translate(150, 120)">
-                            <!-- Contorno seroso externo iluminado por aire libre -->
-                            <rect x="-65" y="-35" width="130" height="70" rx="30" fill="none" stroke="#f8fafc" stroke-width="4"/>
-                            <!-- Espesor de la pared muscular -->
-                            <rect x="-57" y="-27" width="114" height="54" rx="22" fill="#09090b" stroke="#94a3b8" stroke-width="3"/>
-                            <!-- Lumen con gas intraluminal -->
-                            <text x="-40" y="5" fill="#64748b" font-size="10" font-family="monospace">GAS INTRALUMINAL</text>
-                        </g>
-                        <text x="35" y="35" fill="#f59e0b" font-size="10" font-family="monospace">RX ABDOMEN SUPINO - LEO G. RIGLER</text>
-                    </svg>
-                `
-            },
-            {
-                id: "string-of-pearls",
-                name: "Signo del collar de perlas",
-                pathology: "Obstrucción intestinal mecánica del intestino delgado",
-                modality: "Radiografía",
-                region: "Abdomen",
-                etiology: "Mecánica / Obstructiva",
-                clinicalClue: "Vómitos biliosos repetidos, distensión abdominal y ruidos hidroaéreos aumentados de tono de lucha.",
-                etiologyClue: "Pequeñas burbujas de gas atrapadas de forma seriada entre las válvulas conniventes en asas llenas de líquido.",
-                explanation: "En la obstrucción mecánica del intestino delgado predominantemente llena de líquido, diminutas burbujas de aire ascienden y quedan retenidas entre los pliegues mucosos contiguos, asemejando las cuentas de un collar de perlas.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <rect x="25" y="15" width="250" height="210" rx="10" fill="#050505" stroke="#334155" stroke-width="2"/>
-                        <!-- Asa llena de líquido opaco -->
-                        <path d="M 45,70 Q 150,110 255,80 Q 255,140 150,170 Q 45,130 45,70 Z" fill="#1e293b"/>
-                        <!-- Hilera de perlas / burbujas de gas ascendidas -->
-                        <g fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5">
-                            <circle cx="65" cy="85" r="7"/>
-                            <circle cx="85" cy="91" r="7.5"/>
-                            <circle cx="106" cy="96" r="8"/>
-                            <circle cx="128" cy="99" r="8.5"/>
-                            <circle cx="150" cy="100" r="9"/>
-                            <circle cx="172" cy="98" r="8.5"/>
-                            <circle cx="194" cy="94" r="8"/>
-                            <circle cx="215" cy="88" r="7.5"/>
-                            <circle cx="235" cy="80" r="7"/>
-                        </g>
-                        <text x="35" y="35" fill="#38bdf8" font-size="10" font-family="monospace">RX ABDOMEN DECÚBITO LATERAL</text>
-                    </svg>
-                `
-            },
-            {
-                id: "halo-sign",
-                name: "Signo del halo",
-                pathology: "Aspergilosis pulmonar invasiva",
-                modality: "Tomografía (TC)",
-                region: "Tórax",
-                etiology: "Infecciosa",
-                clinicalClue: "Paciente oncohematológico neutropénico con leucemia aguda, fiebre refractaria a antibióticos y dolor torácico.",
-                etiologyClue: "Invasión angioinvasiva fúngica que produce infarto nodular rodeado por una zona de hemorragia alveolar perinodular.",
-                explanation: "Corresponde a un nódulo o masa densa de consolidación rodeada concéntricamente por una corona de atenuación en vidrio deslustrado (esmerilado). Es un signo precoz altamente específico de infección por Aspergillus en neutropénicos.",
-                svg: `
-                    <svg viewBox="0 0 300 240" class="w-full h-full max-w-sm">
-                        <rect x="25" y="15" width="250" height="210" rx="10" fill="#080808" stroke="#334155" stroke-width="2"/>
-                        <!-- Parénquima pulmonar derecho -->
-                        <path d="M 60,40 Q 150,30 200,60 Q 230,130 180,190 Q 70,180 60,40 Z" fill="#090d16"/>
-                        <!-- Corona de Halo en vidrio esmerilado -->
-                        <circle cx="140" cy="115" r="45" fill="#94a3b8" fill-opacity="0.38" stroke="#cbd5e1" stroke-dasharray="2,2"/>
-                        <!-- Nódulo sólido central (infarto fúngico) -->
-                        <circle cx="140" cy="115" r="22" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
-                        <text x="35" y="35" fill="#a855f7" font-size="10" font-family="monospace">TC TÓRAX - PACIENTE INMUNODEPRIMIDO</text>
-                    </svg>
-                `
-            }
-        ];
-
-        // Lista completa de signos para autocompletado predictivo
-        const AUTOCOMPLETE_LIST = [
-            "Signo del grano de café",
-            "Signo de la silueta",
-            "Signo de la diana / dona",
-            "Signo del árbol en brote",
-            "Signo de la arteria cerebral media hiperdensa",
-            "Signo de Rigler / Doble pared",
-            "Signo del collar de perlas",
-            "Signo del halo",
-            "Signo del donut",
-            "Signo de la cimitarra",
-            "Signo del surco profundo",
-            "Signo de la tecla de piano",
-            "Signo del neumotórax laminar",
-            "Signo de la joroba de Hampton",
-            "Signo de Westermark",
-            "Signo del peine",
-            "Signo de la rueda dentada",
-            "Signo del halo invertido",
-            "Signo del colon cortado",
-            "Signo del pico de pájaro",
-            "Signo de la copa invertida",
-            "Signo del menisco",
-            "Signo del doble contorno",
-            "Signo de la muesca costal de Roesler"
-        ];
-
-        // --- ESTADO DEL JUEGO ---
-        const gameState = {
-            currentSignIndex: 0,
-            currentSign: null,
-            attempts: [],
-            maxAttempts: 5,
-            streak: 0,
-            isFinished: false
-        };
-
-        // --- REFERENCIAS AL DOM ---
-        const dom = {
-            imageContainer: document.getElementById('image-container'),
-            blurStatus: document.getElementById('blur-status'),
-            imageHintText: document.getElementById('image-hint-text'),
-            caseBadge: document.getElementById('case-badge'),
-            attemptsCounter: document.getElementById('attempts-counter'),
-            guessGrid: document.getElementById('guess-grid'),
-            signInput: document.getElementById('sign-input'),
-            btnSubmitGuess: document.getElementById('btn-submit-guess'),
-            autocompleteList: document.getElementById('autocomplete-list'),
-            statStreak: document.getElementById('stat-streak'),
-            btnSoundToggle: document.getElementById('btn-sound-toggle'),
-            
-            // Pistas
-            clueModalityVal: document.getElementById('clue-modality-val'),
-            clueRegionVal: document.getElementById('clue-region-val'),
-            clueClinicVal: document.getElementById('clue-clinic-val'),
-            clueInitialVal: document.getElementById('clue-initial-val'),
-
-            // Modales
-            modalResult: document.getElementById('modal-result'),
-            resultIcon: document.getElementById('result-icon'),
-            resultTitle: document.getElementById('result-title'),
-            resultSignName: document.getElementById('result-sign-name'),
-            resultExplanation: document.getElementById('result-explanation'),
-            resultPathology: document.getElementById('result-pathology'),
-            resultModality: document.getElementById('result-modality'),
-            btnShare: document.getElementById('btn-share'),
-            btnNextSign: document.getElementById('btn-next-sign'),
-
-            modalRules: document.getElementById('modal-rules'),
-            btnHowToPlay: document.getElementById('btn-how-to-play'),
-            btnCloseRules: document.getElementById('btn-close-rules'),
-            btnOkRules: document.getElementById('btn-ok-rules')
-        };
-
-        // Niveles de desenfoque progresivos
-        const BLUR_LEVELS = [
-            { blur: 18, label: "20% (MUY BORROSO)" },
-            { blur: 12, label: "40% (BORROSO)" },
-            { blur: 7, label: "60% (DISTINGUIBLE)" },
-            { blur: 3, label: "80% (CASI NÍTIDO)" },
-            { blur: 0, label: "100% (ALTA DEFINICIÓN)" }
-        ];
-
-        // Inicializar Cuadrícula de 5 Filas
-        function initGrid() {
-            dom.guessGrid.innerHTML = '';
-            for (let i = 0; i < gameState.maxAttempts; i++) {
-                const row = document.createElement('div');
-                row.className = 'grid grid-cols-12 gap-1.5 sm:gap-2 h-10 items-center bg-slate-900/40 rounded-xl px-2 border border-slate-800/50 text-[11px] sm:text-xs font-mono';
-                row.id = `row-${i}`;
-                row.innerHTML = `
-                    <div class="col-span-5 text-slate-500 truncate pl-1 flex items-center gap-1.5">
-                        <span class="text-[10px] text-slate-600 font-bold">${i + 1}.</span>
-                        <span class="guess-name">---</span>
-                    </div>
-                    <div class="col-span-3 text-center py-1 rounded bg-slate-950/40 text-slate-600 guess-modality">-</div>
-                    <div class="col-span-2 text-center py-1 rounded bg-slate-950/40 text-slate-600 guess-region">-</div>
-                    <div class="col-span-2 text-center py-1 rounded bg-slate-950/40 text-slate-600 guess-etiology">-</div>
-                `;
-                dom.guessGrid.appendChild(row);
-            }
-        }
-
-        // Cargar un Signo Específico
-        function loadSign(index) {
-            gameState.currentSignIndex = index % SIGNS_DB.length;
-            gameState.currentSign = SIGNS_DB[gameState.currentSignIndex];
-            gameState.attempts = [];
-            gameState.isFinished = false;
-
-            // Header caso
-            dom.caseBadge.innerText = `CASO #${String(gameState.currentSignIndex + 1).padStart(2, '0')}`;
-            dom.attemptsCounter.innerText = `0 / ${gameState.maxAttempts} INTENTOS`;
-
-            // Cargar imagen con el filtro inicial
-            dom.imageContainer.innerHTML = gameState.currentSign.svg;
-            updateBlur(0);
-
-            // Restablecer Pistas
-            dom.clueModalityVal.innerText = gameState.currentSign.modality;
-            dom.clueModalityVal.className = 'font-bold text-cyan-300';
-
-            dom.clueRegionVal.innerText = '🔒 Intento 2';
-            dom.clueRegionVal.className = 'text-slate-500 font-mono';
-
-            dom.clueClinicVal.innerText = '🔒 Intento 3';
-            dom.clueClinicVal.className = 'text-slate-500 font-mono';
-
-            dom.clueInitialVal.innerText = '🔒 Intento 4';
-            dom.clueInitialVal.className = 'text-slate-500 font-mono';
-
-            // Limpiar input y grid
-            initGrid();
-            dom.signInput.value = '';
-            dom.signInput.disabled = false;
-            dom.btnSubmitGuess.disabled = false;
-            dom.signInput.focus();
-        }
-
-        // Actualizar el Desenfoque del Visor
-        function updateBlur(attemptCount) {
-            const level = BLUR_LEVELS[Math.min(attemptCount, BLUR_LEVELS.length - 1)];
-            dom.imageContainer.style.filter = `blur(${level.blur}px)`;
-            dom.blurStatus.innerText = level.label;
-            dom.imageHintText.innerText = attemptCount === 0 
-                ? 'Intento 1/5: La imagen se aclarará con cada respuesta' 
-                : `Intento ${attemptCount + 1}/5: Nitidez incrementada`;
-        }
-
-        // Actualizar Pistas Desbloqueadas
-        function unlockClues(attemptCount) {
-            const sign = gameState.currentSign;
-
-            if (attemptCount >= 1) {
-                dom.clueRegionVal.innerText = sign.region;
-                dom.clueRegionVal.className = 'font-bold text-emerald-300 animate-pulse';
-            }
-            if (attemptCount >= 2) {
-                dom.clueClinicVal.innerText = sign.clinicalClue;
-                dom.clueClinicVal.className = 'text-[11px] text-amber-200 font-sans leading-tight line-clamp-2';
-            }
-            if (attemptCount >= 3) {
-                dom.clueInitialVal.innerText = sign.etiologyClue;
-                dom.clueInitialVal.className = 'text-[11px] text-purple-200 font-sans leading-tight line-clamp-2';
-            }
-        }
-
-        // Normalizar texto para comparación sin tildes ni mayúsculas
-        function cleanText(str) {
-            return str
-                .toLowerCase()
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .trim();
-        }
-
-        // Enviar Intento
-        function submitGuess(guessedName) {
-            if (gameState.isFinished) return;
-            if (!guessedName || guessedName.trim() === '') return;
-
-            const target = gameState.currentSign;
-            const attemptIdx = gameState.attempts.length;
-            const isMatch = cleanText(guessedName) === cleanText(target.name);
-
-            // Buscar si coincide con alguno de la DB para obtener metadatos de comparación
-            let matchedInDB = SIGNS_DB.find(s => cleanText(s.name) === cleanText(guessedName));
-            if (!matchedInDB) {
-                matchedInDB = {
-                    name: guessedName,
-                    modality: "Desconocida",
-                    region: "Variable",
-                    etiology: "General"
-                };
-            }
-
-            gameState.attempts.push({
-                name: guessedName,
-                isMatch: isMatch,
-                modalityMatch: cleanText(matchedInDB.modality) === cleanText(target.modality),
-                regionMatch: cleanText(matchedInDB.region) === cleanText(target.region),
-                etiologyMatch: cleanText(matchedInDB.etiology) === cleanText(target.etiology)
+            // Deduplicación defensiva del banco de 5 letras
+            const WORD_BANK_5L = [];
+            const seenWords = new Set();
+            RAW_WORDLE_TERMS.forEach(item => {
+                const key = normalizeText(item.word);
+                if (!seenWords.has(key) && key.length === 5) {
+                    seenWords.add(key);
+                    WORD_BANK_5L.push(item);
+                }
             });
 
-            sound.playTileReveal();
-
-            // Pintar la fila correspondiente
-            const row = document.getElementById(`row-${attemptIdx}`);
-            row.classList.add('row-pop-in');
-            
-            const nameEl = row.querySelector('.guess-name');
-            const modEl = row.querySelector('.guess-modality');
-            const regEl = row.querySelector('.guess-region');
-            const etioEl = row.querySelector('.guess-etiology');
-
-            nameEl.innerText = matchedInDB.name;
-            modEl.innerText = matchedInDB.modality;
-            regEl.innerText = matchedInDB.region;
-            etioEl.innerText = matchedInDB.etiology;
-
-            if (isMatch) {
-                nameEl.className = 'guess-name text-emerald-300 font-bold';
-                modEl.className = 'col-span-3 text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold';
-                regEl.className = 'col-span-2 text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold';
-                etioEl.className = 'col-span-2 text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold';
-            } else {
-                nameEl.className = 'guess-name text-slate-300';
-                
-                // Modalidad
-                if (cleanText(matchedInDB.modality) === cleanText(target.modality)) {
-                    modEl.className = 'col-span-3 text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold';
-                } else {
-                    modEl.className = 'col-span-3 text-center py-1 rounded bg-slate-950 text-slate-500';
+            // Lista deduplicada para autocompletado predictivo (incluye los 12 signos en SIGNS_DB)
+            const AUTOCOMPLETE_EXTRA = [
+                'Signo del donut',
+                'Signo de la cimitarra',
+                'Signo de la tecla de piano',
+                'Signo del neumotórax laminar',
+                'Signo de Westermark',
+                'Signo de la rueda dentada',
+                'Signo del halo invertido',
+                'Signo del colon cortado',
+                'Signo de la copa invertida',
+                'Signo del menisco',
+                'Signo del doble contorno',
+                'Signo de la muesca costal de Roesler'
+            ];
+            const seenAuto = new Set();
+            const AUTOCOMPLETE_LIST = [];
+            SIGNS_DB.map(s => s.name).concat(AUTOCOMPLETE_EXTRA).forEach(name => {
+                const k = normalizeText(name);
+                if (!seenAuto.has(k)) {
+                    seenAuto.add(k);
+                    AUTOCOMPLETE_LIST.push(name);
                 }
+            });
 
-                // Región
-                if (cleanText(matchedInDB.region) === cleanText(target.region)) {
-                    regEl.className = 'col-span-2 text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold';
-                } else {
-                    regEl.className = 'col-span-2 text-center py-1 rounded bg-slate-950 text-slate-500';
-                }
+            const BLUR_LEVELS = [
+                { blur: 18, label: '20% (MUY BORROSO)' },
+                { blur: 12, label: '40% (BORROSO)' },
+                { blur: 7,  label: '60% (DISTINGUIBLE)' },
+                { blur: 3,  label: '80% (CASI NÍTIDO)' },
+                { blur: 0,  label: '100% (ALTA DEFINICIÓN)' }
+            ];
 
-                // Etiología
-                if (cleanText(matchedInDB.etiology) === cleanText(target.etiology)) {
-                    etioEl.className = 'col-span-2 text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold';
-                } else {
-                    etioEl.className = 'col-span-2 text-center py-1 rounded bg-slate-950 text-slate-500';
+            // --- ESTADO ---
+            const state = {
+                mode: 'signs', // 'signs' | 'words'
+                streak: 0,
+                signIndex: 0,
+                currentSign: null,
+                signAttempts: [],
+                signMaxAttempts: 5,
+                signFinished: false,
+                signLastOutcome: null,
+                wordOrder: [],
+                wordPos: 0,
+                currentWord: WORD_BANK_5L[0],
+                wdRow: 0,
+                wdCol: 0,
+                wdBoard: [],
+                wdActive: true,
+                wdGuesses: [],
+                wdKeyStates: {},
+                wdLastOutcome: null
+            };
+
+            const dom = {
+                tabSigns: document.getElementById('tab-mode-signs'),
+                tabWords: document.getElementById('tab-mode-words'),
+                panelSigns: document.getElementById('panel-signs'),
+                panelWords: document.getElementById('panel-words'),
+                statStreak: document.getElementById('stat-streak'),
+                btnSoundToggle: document.getElementById('btn-sound-toggle'),
+
+                imageContainer: document.getElementById('image-container'),
+                blurStatus: document.getElementById('blur-status'),
+                imageHintText: document.getElementById('image-hint-text'),
+                caseBadge: document.getElementById('case-badge'),
+                attemptsCounter: document.getElementById('attempts-counter'),
+                guessGrid: document.getElementById('guess-grid'),
+                signInput: document.getElementById('sign-input'),
+                btnSubmitGuess: document.getElementById('btn-submit-guess'),
+                autocompleteList: document.getElementById('autocomplete-list'),
+                clueModalityVal: document.getElementById('clue-modality-val'),
+                clueRegionVal: document.getElementById('clue-region-val'),
+                clueClinicVal: document.getElementById('clue-clinic-val'),
+                clueInitialVal: document.getElementById('clue-initial-val'),
+                signPostRound: document.getElementById('sign-post-round'),
+                signPostText: document.getElementById('sign-post-text'),
+                btnSignReview: document.getElementById('btn-sign-review'),
+                btnSignNextInline: document.getElementById('btn-sign-next-inline'),
+
+                wdArea: document.getElementById('wdArea'),
+                wdClueText: document.getElementById('wdClueText'),
+                btnToggleClue: document.getElementById('btnToggleClue'),
+                btnNewWord: document.getElementById('btnNewWord'),
+                wdGrid: document.getElementById('wdGrid'),
+                wdResultBar: document.getElementById('wdResultBar'),
+                wdFeedback: document.getElementById('wdFeedback'),
+                btnWordReview: document.getElementById('btnWordReview'),
+                btnNextWord: document.getElementById('btnNextWord'),
+                wdKeyboard: document.getElementById('wdKeyboard'),
+
+                modalResult: document.getElementById('modal-result'),
+                resultIcon: document.getElementById('result-icon'),
+                resultTitle: document.getElementById('result-title'),
+                resultSignName: document.getElementById('result-sign-name'),
+                resultExplanation: document.getElementById('result-explanation'),
+                resultPathology: document.getElementById('result-pathology'),
+                resultModality: document.getElementById('result-modality'),
+                btnShare: document.getElementById('btn-share'),
+                btnNextSign: document.getElementById('btn-next-sign'),
+
+                modalRules: document.getElementById('modal-rules'),
+                btnHowToPlay: document.getElementById('btn-how-to-play'),
+                btnCloseRules: document.getElementById('btn-close-rules'),
+                btnOkRules: document.getElementById('btn-ok-rules')
+            };
+
+            // Actualizar conteos visibles
+            document.getElementById('count-signs').textContent = String(SIGNS_DB.length);
+            document.getElementById('count-words').textContent = String(WORD_BANK_5L.length);
+            document.getElementById('count-total').textContent = String(SIGNS_DB.length + WORD_BANK_5L.length);
+
+            function syncMuteButton() {
+                dom.btnSoundToggle.textContent = sfx.isMuted() ? '🔇' : '🔊';
+            }
+
+            function recordSessionSafe(stats) {
+                if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+                    window.RadPlay.progress.recordSession('radiordle', stats);
                 }
             }
 
-            // Actualizar contador y pistas
-            dom.attemptsCounter.innerText = `${gameState.attempts.length} / ${gameState.maxAttempts} INTENTOS`;
-            updateBlur(gameState.attempts.length);
-            unlockClues(gameState.attempts.length);
-
-            // Limpiar buscador
-            dom.signInput.value = '';
-            dom.autocompleteList.classList.add('hidden');
-
-            // Comprobar Fin de Juego
-            if (isMatch) {
-                handleGameOver(true);
-            } else if (gameState.attempts.length >= gameState.maxAttempts) {
-                handleGameOver(false);
-            }
-        }
-
-        // Fin de la Ronda
-        function handleGameOver(won) {
-            gameState.isFinished = true;
-            dom.signInput.disabled = true;
-            dom.btnSubmitGuess.disabled = true;
-
-            // Aclarar completamente la imagen para ver el signo
-            dom.imageContainer.style.filter = 'blur(0px)';
-            dom.blurStatus.innerText = '100% (REVELADO)';
-
-            const target = gameState.currentSign;
-
-            setTimeout(() => {
-                if (won) {
-                    sound.playVictory();
-                    gameState.streak++;
-                    dom.statStreak.innerText = gameState.streak;
-                    dom.resultIcon.innerText = '🎉';
-                    dom.resultTitle.innerText = '¡DIAGNÓSTICO ACERTADO!';
-                    dom.resultTitle.className = 'text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 mb-1';
-                } else {
-                    sound.playFailure();
-                    gameState.streak = 0;
-                    dom.statStreak.innerText = gameState.streak;
-                    dom.resultIcon.innerText = '💀';
-                    dom.resultTitle.innerText = 'FIN DE LOS INTENTOS';
-                    dom.resultTitle.className = 'text-2xl font-black text-rose-500 mb-1';
+            function showEndModal(payload) {
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                    window.RadPlay.shell.showReviewModal(payload);
+                    return;
                 }
-
-                dom.resultSignName.innerText = target.name;
-                dom.resultPathology.innerText = target.pathology;
-                dom.resultModality.innerText = `${target.modality} (${target.region})`;
-                dom.resultExplanation.innerText = target.explanation;
+                // Fallback si RadPlay.shell no estuviera disponible
+                dom.resultIcon.textContent = payload.won ? '🎉' : '💀';
+                dom.resultTitle.textContent = payload.title;
+                dom.resultTitle.className = payload.won
+                    ? 'text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-300 mb-1'
+                    : 'text-2xl font-black text-rose-500 mb-1';
+                dom.resultSignName.textContent = payload.answerName || '';
+                dom.resultPathology.textContent = payload.pathology || '';
+                dom.resultModality.textContent = payload.modalityLabel || '';
+                dom.resultExplanation.textContent = payload.pearl || '';
                 dom.modalResult.classList.remove('hidden');
-            }, 600);
-        }
-
-        // --- MANEJO DE SUGERENCIAS Y AUTOCOMPLETADO ---
-        dom.signInput.addEventListener('input', (e) => {
-            const query = cleanText(e.target.value);
-            sound.playKey();
-
-            if (query.length < 1) {
-                dom.autocompleteList.classList.add('hidden');
-                return;
             }
 
-            const matches = AUTOCOMPLETE_LIST.filter(item => cleanText(item).includes(query));
-
-            if (matches.length === 0) {
-                dom.autocompleteList.classList.add('hidden');
-                return;
+            // --- MODO 1: SIGNOS VISUALES ---
+            function initSignGrid() {
+                dom.guessGrid.innerHTML = '';
+                for (let i = 0; i < state.signMaxAttempts; i++) {
+                    const row = document.createElement('div');
+                    row.className = 'grid grid-cols-12 gap-1.5 sm:gap-2 h-10 items-center bg-slate-900/40 rounded-xl px-2 border border-slate-800/50 text-[11px] sm:text-xs mono-font';
+                    row.id = `row-${i}`;
+                    row.innerHTML = `
+                        <div class="col-span-5 text-slate-500 truncate pl-1 flex items-center gap-1.5">
+                            <span class="text-[10px] text-slate-600 font-bold">${i + 1}.</span>
+                            <span class="guess-name">---</span>
+                        </div>
+                        <div class="col-span-3 text-center py-1 rounded bg-slate-950/40 text-slate-600 guess-modality">-</div>
+                        <div class="col-span-2 text-center py-1 rounded bg-slate-950/40 text-slate-600 guess-region">-</div>
+                        <div class="col-span-2 text-center py-1 rounded bg-slate-950/40 text-slate-600 guess-etiology">-</div>
+                    `;
+                    dom.guessGrid.appendChild(row);
+                }
             }
 
-            dom.autocompleteList.innerHTML = '';
-            matches.slice(0, 6).forEach(item => {
-                const div = document.createElement('div');
-                div.className = 'px-4 py-2.5 cursor-pointer autocomplete-item text-slate-200 transition font-medium flex justify-between items-center';
-                div.innerHTML = `<span>${item}</span> <span class="text-[10px] text-cyan-400 font-mono">SELECCIONAR ↵</span>`;
-                div.onclick = () => {
-                    dom.signInput.value = item;
-                    dom.autocompleteList.classList.add('hidden');
-                    submitGuess(item);
+            function updateBlur(attemptCount) {
+                const level = BLUR_LEVELS[Math.min(attemptCount, BLUR_LEVELS.length - 1)];
+                dom.imageContainer.style.filter = `blur(${level.blur}px)`;
+                dom.blurStatus.textContent = level.label;
+                dom.imageHintText.textContent = attemptCount === 0
+                    ? 'Intento 1/5: La imagen se aclarará con cada respuesta'
+                    : `Intento ${Math.min(attemptCount + 1, state.signMaxAttempts)}/5: Nitidez incrementada`;
+            }
+
+            function unlockClues(attemptCount) {
+                const sign = state.currentSign;
+                if (attemptCount >= 1) {
+                    dom.clueRegionVal.textContent = sign.region;
+                    dom.clueRegionVal.className = 'font-bold text-emerald-300';
+                }
+                if (attemptCount >= 2) {
+                    dom.clueClinicVal.textContent = sign.clinicalClue;
+                    dom.clueClinicVal.className = 'text-[11px] text-amber-200 leading-tight';
+                }
+                if (attemptCount >= 3) {
+                    dom.clueInitialVal.textContent = sign.etiologyClue;
+                    dom.clueInitialVal.className = 'text-[11px] text-purple-200 leading-tight';
+                }
+            }
+
+            function loadSign(index) {
+                state.signIndex = ((index % SIGNS_DB.length) + SIGNS_DB.length) % SIGNS_DB.length;
+                state.currentSign = SIGNS_DB[state.signIndex];
+                state.signAttempts = [];
+                state.signFinished = false;
+                state.signLastOutcome = null;
+
+                dom.caseBadge.textContent = `CASO #${String(state.signIndex + 1).padStart(2, '0')} / ${SIGNS_DB.length}`;
+                dom.attemptsCounter.textContent = `0 / ${state.signMaxAttempts} INTENTOS`;
+                dom.imageContainer.innerHTML = state.currentSign.svg;
+                updateBlur(0);
+
+                dom.clueModalityVal.textContent = state.currentSign.modality;
+                dom.clueModalityVal.className = 'font-bold text-cyan-300';
+                dom.clueRegionVal.textContent = '🔒 Intento 2';
+                dom.clueRegionVal.className = 'text-slate-500 mono-font';
+                dom.clueClinicVal.textContent = '🔒 Intento 3';
+                dom.clueClinicVal.className = 'text-slate-500 mono-font';
+                dom.clueInitialVal.textContent = '🔒 Intento 4';
+                dom.clueInitialVal.className = 'text-slate-500 mono-font';
+
+                initSignGrid();
+                dom.signPostRound.classList.add('hidden');
+                dom.signInput.value = '';
+                dom.signInput.disabled = false;
+                dom.btnSubmitGuess.disabled = false;
+                dom.autocompleteList.classList.add('hidden');
+                if (state.mode === 'signs') {
+                    dom.signInput.focus();
+                }
+            }
+
+            function submitSignGuess(guessedName) {
+                if (state.signFinished) return;
+                const cleanInput = String(guessedName || '').trim();
+                if (!cleanInput) return;
+
+                const target = state.currentSign;
+                const attemptIdx = state.signAttempts.length;
+                const isMatch = normalizeText(cleanInput) === normalizeText(target.name);
+
+                let matchedInDB = SIGNS_DB.find(s => normalizeText(s.name) === normalizeText(cleanInput));
+                if (!matchedInDB) {
+                    matchedInDB = {
+                        name: cleanInput,
+                        modality: 'Desconocida',
+                        region: 'Variable',
+                        etiology: 'General'
+                    };
+                }
+
+                const modalityMatch = normalizeText(matchedInDB.modality) === normalizeText(target.modality);
+                const regionMatch = normalizeText(matchedInDB.region) === normalizeText(target.region);
+                const etiologyMatch = normalizeText(matchedInDB.etiology) === normalizeText(target.etiology);
+
+                state.signAttempts.push({
+                    name: matchedInDB.name,
+                    isMatch,
+                    modalityMatch,
+                    regionMatch,
+                    etiologyMatch,
+                    modality: matchedInDB.modality,
+                    region: matchedInDB.region,
+                    etiology: matchedInDB.etiology
+                });
+
+                sfx.play(isMatch ? 'correct' : 'wrong');
+
+                const row = document.getElementById(`row-${attemptIdx}`);
+                if (row) {
+                    row.classList.add('row-pop-in');
+                    const nameEl = row.querySelector('.guess-name');
+                    const modEl = row.querySelector('.guess-modality');
+                    const regEl = row.querySelector('.guess-region');
+                    const etioEl = row.querySelector('.guess-etiology');
+
+                    nameEl.textContent = matchedInDB.name;
+                    modEl.textContent = matchedInDB.modality;
+                    regEl.textContent = matchedInDB.region;
+                    etioEl.textContent = matchedInDB.etiology;
+
+                    const hitCls = 'text-center py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-600 font-bold truncate';
+                    const missCls = 'text-center py-1 rounded bg-slate-950 text-slate-500 truncate';
+
+                    nameEl.className = isMatch ? 'guess-name text-emerald-300 font-bold truncate' : 'guess-name text-slate-300 truncate';
+                    modEl.className = `col-span-3 ${isMatch || modalityMatch ? hitCls : missCls}`;
+                    regEl.className = `col-span-2 ${isMatch || regionMatch ? hitCls : missCls}`;
+                    etioEl.className = `col-span-2 ${isMatch || etiologyMatch ? hitCls : missCls}`;
+                }
+
+                dom.attemptsCounter.textContent = `${state.signAttempts.length} / ${state.signMaxAttempts} INTENTOS`;
+                updateBlur(state.signAttempts.length);
+                unlockClues(state.signAttempts.length);
+
+                dom.signInput.value = '';
+                dom.autocompleteList.classList.add('hidden');
+
+                if (isMatch) {
+                    finishSignRound(true);
+                } else if (state.signAttempts.length >= state.signMaxAttempts) {
+                    finishSignRound(false);
+                }
+            }
+
+            function finishSignRound(won) {
+                state.signFinished = true;
+                dom.signInput.disabled = true;
+                dom.btnSubmitGuess.disabled = true;
+                dom.imageContainer.style.filter = 'blur(0px)';
+                dom.blurStatus.textContent = '100% (REVELADO)';
+                dom.imageHintText.textContent = `Respuesta: ${state.currentSign.name}`;
+
+                const target = state.currentSign;
+                const used = state.signAttempts.length;
+                const score = won ? (state.signMaxAttempts - used + 1) : 0;
+                const total = state.signMaxAttempts;
+                const accuracy = Math.round((score / total) * 100);
+
+                if (won) {
+                    state.streak++;
+                } else {
+                    state.streak = 0;
+                }
+                dom.statStreak.textContent = String(state.streak);
+
+                const missedItems = state.signAttempts
+                    .filter(a => !a.isMatch)
+                    .map((a, idx) => ({
+                        title: `Intento ${idx + 1}`,
+                        yourAnswer: a.name,
+                        correctAnswer: target.name,
+                        note: `Modalidad: ${a.modalityMatch ? 'coincidió' : 'distinta'} · Región: ${a.regionMatch ? 'coincidió' : 'distinta'} · Etiología: ${a.etiologyMatch ? 'coincidió' : 'distinta'}.`
+                    }));
+
+                const modalPayload = {
+                    won,
+                    title: won ? `¡Diagnóstico acertado! (${target.name})` : `Fin de los intentos — ${target.name}`,
+                    answerName: target.name,
+                    pathology: target.pathology,
+                    modalityLabel: `${target.modality} (${target.region})`,
+                    score,
+                    total,
+                    accuracy,
+                    missedItems,
+                    pearl: `${target.explanation} Perla clínica: ${target.pearl}`,
+                    onReplay: () => loadSign(state.signIndex + 1)
                 };
-                dom.autocompleteList.appendChild(div);
+                state.signLastOutcome = modalPayload;
+
+                dom.signPostText.textContent = won
+                    ? `Acertado en ${used}/${total}: ${target.name} (${target.pathology}).`
+                    : `Era ${target.name} (${target.pathology}).`;
+                dom.signPostRound.classList.remove('hidden');
+
+                recordSessionSafe({ score, total, accuracy: score / total, won });
+                setTimeout(() => {
+                    sfx.play(won ? 'win' : 'lose');
+                    showEndModal(modalPayload);
+                }, 420);
+            }
+
+            // --- MODO 2: TÉRMINOS DE 5 LETRAS (RAD-WORDLE FUSIONADO) ---
+            function refillWordOrder() {
+                state.wordOrder = WORD_BANK_5L.map((_, i) => i);
+                for (let i = state.wordOrder.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [state.wordOrder[i], state.wordOrder[j]] = [state.wordOrder[j], state.wordOrder[i]];
+                }
+                state.wordPos = 0;
+            }
+
+            function initWordRound() {
+                if (state.wordOrder.length === 0 || state.wordPos >= state.wordOrder.length) refillWordOrder();
+                state.currentWord = WORD_BANK_5L[state.wordOrder[state.wordPos++]];
+                state.wdRow = 0;
+                state.wdCol = 0;
+                state.wdActive = true;
+                state.wdGuesses = [];
+                state.wdKeyStates = {};
+                state.wdLastOutcome = null;
+                state.wdBoard = Array.from({ length: 6 }, () => Array(5).fill(''));
+
+                dom.wdArea.textContent = state.currentWord.area;
+                dom.wdClueText.textContent = `· ${state.currentWord.clue}`;
+                dom.wdClueText.classList.add('hidden');
+                dom.btnToggleClue.textContent = 'Ver pista';
+                dom.btnNextWord.classList.add('hidden');
+                dom.btnWordReview.classList.add('hidden');
+                dom.wdResultBar.className = 'w-full min-h-[52px] px-4 py-2.5 rounded-xl border border-slate-800 bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+                dom.wdFeedback.textContent = 'Escribe un término radiológico de 5 letras y pulsa Enter.';
+
+                renderWordGrid();
+                renderWordKeyboard();
+            }
+
+            function renderWordGrid() {
+                dom.wdGrid.innerHTML = '';
+                for (let r = 0; r < 6; r++) {
+                    const rowEl = document.createElement('div');
+                    rowEl.id = `wdRow_${r}`;
+                    rowEl.className = 'grid grid-cols-5 gap-2';
+                    for (let c = 0; c < 5; c++) {
+                        const tile = document.createElement('div');
+                        tile.id = `wdTile_${r}_${c}`;
+                        tile.className = 'mono-font w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 border-slate-700/90 bg-slate-950 flex items-center justify-center font-extrabold text-xl sm:text-2xl text-white transition-colors';
+                        tile.textContent = state.wdBoard[r][c];
+                        rowEl.appendChild(tile);
+                    }
+                    dom.wdGrid.appendChild(rowEl);
+                }
+            }
+
+            function renderWordKeyboard() {
+                dom.wdKeyboard.innerHTML = '';
+                const rows = [
+                    'QWERTYUIOP'.split(''),
+                    'ASDFGHJKLÑ'.split(''),
+                    ['ENTER', ...'ZXCVBNM'.split(''), '⌫']
+                ];
+                rows.forEach(keys => {
+                    const rDiv = document.createElement('div');
+                    rDiv.className = 'flex gap-1.5 justify-center w-full';
+                    keys.forEach(k => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        const isAction = k === 'ENTER' || k === '⌫';
+                        const st = state.wdKeyStates[k];
+                        let colorCls = isAction
+                            ? 'bg-slate-700 hover:bg-slate-600 text-cyan-200 px-2.5 sm:px-3.5'
+                            : 'bg-slate-800 hover:bg-slate-700 text-white w-8 sm:w-10';
+                        if (st === 'exact') colorCls = 'bg-emerald-600 text-white w-8 sm:w-10';
+                        else if (st === 'present') colorCls = 'bg-amber-600 text-white w-8 sm:w-10';
+                        else if (st === 'absent') colorCls = 'bg-slate-900 text-slate-500 border border-slate-800 w-8 sm:w-10';
+                        btn.className = `mono-font h-11 rounded-lg font-bold text-xs sm:text-sm transition active:scale-95 flex items-center justify-center ${colorCls}`;
+                        btn.textContent = k;
+                        btn.addEventListener('click', () => handleWordInput(k));
+                        rDiv.appendChild(btn);
+                    });
+                    dom.wdKeyboard.appendChild(rDiv);
+                });
+            }
+
+            function evaluateWordGuess(guess, secret) {
+                const result = Array(5).fill('absent');
+                const remaining = {};
+                for (let i = 0; i < 5; i++) {
+                    if (guess[i] === secret[i]) {
+                        result[i] = 'exact';
+                    } else {
+                        remaining[secret[i]] = (remaining[secret[i]] || 0) + 1;
+                    }
+                }
+                for (let i = 0; i < 5; i++) {
+                    if (result[i] === 'exact') continue;
+                    const ch = guess[i];
+                    if (remaining[ch] > 0) {
+                        result[i] = 'present';
+                        remaining[ch]--;
+                    }
+                }
+                return result;
+            }
+
+            function handleWordInput(rawKey) {
+                if (!state.wdActive) return;
+                if (rawKey === '⌫' || rawKey === 'BACKSPACE') {
+                    if (state.wdCol > 0) {
+                        state.wdCol--;
+                        state.wdBoard[state.wdRow][state.wdCol] = '';
+                        const tile = document.getElementById(`wdTile_${state.wdRow}_${state.wdCol}`);
+                        if (tile) {
+                            tile.textContent = '';
+                            tile.classList.remove('border-slate-500');
+                        }
+                        sfx.play('tick');
+                    }
+                    return;
+                }
+                if (rawKey === 'ENTER') {
+                    if (state.wdCol < 5) {
+                        sfx.play('wrong');
+                        const rowEl = document.getElementById(`wdRow_${state.wdRow}`);
+                        if (rowEl) {
+                            rowEl.classList.remove('row-shake');
+                            void rowEl.offsetWidth;
+                            rowEl.classList.add('row-shake');
+                        }
+                        dom.wdFeedback.textContent = 'Completa las 5 letras antes de enviar.';
+                        return;
+                    }
+                    submitWordRow();
+                    return;
+                }
+                const ch = normalizeWordleLetter(rawKey);
+                if (/^[A-ZÑ]$/.test(ch) && state.wdCol < 5) {
+                    state.wdBoard[state.wdRow][state.wdCol] = ch;
+                    const tile = document.getElementById(`wdTile_${state.wdRow}_${state.wdCol}`);
+                    if (tile) {
+                        tile.textContent = ch;
+                        tile.classList.add('border-slate-500', 'tile-pop');
+                        setTimeout(() => tile.classList.remove('tile-pop'), 150);
+                    }
+                    state.wdCol++;
+                    sfx.play('tick');
+                }
+            }
+
+            function submitWordRow() {
+                const r = state.wdRow;
+                const guess = state.wdBoard[r].join('');
+                const secret = state.currentWord.word;
+                const evals = evaluateWordGuess(guess, secret);
+                const rank = { absent: 1, present: 2, exact: 3 };
+                state.wdGuesses.push({ guess, evals });
+
+                sfx.play(guess === secret ? 'correct' : 'click');
+
+                evals.forEach((st, i) => {
+                    const tile = document.getElementById(`wdTile_${r}_${i}`);
+                    const ch = guess[i];
+                    if (!state.wdKeyStates[ch] || rank[st] > rank[state.wdKeyStates[ch]]) {
+                        state.wdKeyStates[ch] = st;
+                    }
+                    setTimeout(() => {
+                        if (!tile) return;
+                        tile.classList.add('tile-flip');
+                        tile.classList.remove('bg-slate-950', 'border-slate-700/90', 'border-slate-500');
+                        if (st === 'exact') tile.classList.add('bg-emerald-600', 'border-emerald-500', 'text-white');
+                        else if (st === 'present') tile.classList.add('bg-amber-600', 'border-amber-500', 'text-white');
+                        else tile.classList.add('bg-slate-800', 'border-slate-700', 'text-slate-400');
+                    }, i * 65);
+                });
+
+                setTimeout(() => {
+                    renderWordKeyboard();
+                    if (guess === secret) {
+                        finishWordRound(true);
+                    } else {
+                        state.wdRow++;
+                        state.wdCol = 0;
+                        if (state.wdRow >= 6) {
+                            finishWordRound(false);
+                        } else {
+                            dom.wdFeedback.textContent = `Intento ${state.wdRow + 1} de 6 · Sigue probando.`;
+                        }
+                    }
+                }, 380);
+            }
+
+            function finishWordRound(won) {
+                state.wdActive = false;
+                const target = state.currentWord;
+                const attemptsUsed = state.wdGuesses.length;
+                const maxAttempts = 6;
+                const score = won ? (maxAttempts - attemptsUsed + 1) : 0;
+                const accuracy = Math.round((score / maxAttempts) * 100);
+
+                if (won) {
+                    state.streak++;
+                } else {
+                    state.streak = 0;
+                }
+                dom.statStreak.textContent = String(state.streak);
+
+                dom.wdResultBar.className = won
+                    ? 'w-full min-h-[52px] px-4 py-2.5 rounded-xl border border-emerald-500/60 bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2'
+                    : 'w-full min-h-[52px] px-4 py-2.5 rounded-xl border border-rose-500/60 bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2';
+                dom.wdFeedback.textContent = won
+                    ? `${target.display}: ${target.def}`
+                    : `Era ${target.display}: ${target.def}`;
+                dom.btnNextWord.classList.remove('hidden');
+                dom.btnWordReview.classList.remove('hidden');
+
+                const missedItems = state.wdGuesses
+                    .filter(g => g.guess !== target.word)
+                    .map((g, idx) => {
+                        const exact = g.evals.filter(s => s === 'exact').length;
+                        const present = g.evals.filter(s => s === 'present').length;
+                        return {
+                            title: `Intento ${idx + 1}`,
+                            yourAnswer: g.guess,
+                            correctAnswer: target.display,
+                            note: `${exact} exacta(s), ${present} en otra posición.`
+                        };
+                    });
+
+                const payload = {
+                    won,
+                    title: won ? `¡Término resuelto! (${target.display})` : `Sin intentos — Era ${target.display}`,
+                    answerName: target.display,
+                    pathology: target.area,
+                    modalityLabel: 'Anatomía / Radiología (5 letras)',
+                    score,
+                    total: maxAttempts,
+                    accuracy,
+                    missedItems,
+                    pearl: `${target.def} Perla clínica: ${target.pearl}`,
+                    onReplay: initWordRound
+                };
+                state.wdLastOutcome = payload;
+
+                sfx.play(won ? 'win' : 'lose');
+                recordSessionSafe({ score, total: maxAttempts, accuracy: score / maxAttempts, won });
+                showEndModal(payload);
+            }
+
+            // --- CAMBIO DE MODO ---
+            function switchMode(nextMode) {
+                if (state.mode === nextMode) return;
+                state.mode = nextMode;
+                sfx.play('click');
+                if (nextMode === 'signs') {
+                    dom.panelSigns.classList.remove('hidden');
+                    dom.panelWords.classList.add('hidden');
+                    dom.panelWords.classList.remove('flex');
+                    dom.tabSigns.className = 'mode-tab-active px-3 py-1.5 rounded-lg border border-slate-700 font-bold transition';
+                    dom.tabWords.className = 'px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 font-bold transition';
+                    if (!state.signFinished) dom.signInput.focus();
+                } else {
+                    dom.panelSigns.classList.add('hidden');
+                    dom.panelWords.classList.remove('hidden');
+                    dom.panelWords.classList.add('flex');
+                    dom.tabWords.className = 'mode-tab-active px-3 py-1.5 rounded-lg border border-slate-700 font-bold transition';
+                    dom.tabSigns.className = 'px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 font-bold transition';
+                }
+            }
+
+            // --- EVENTOS ---
+            dom.tabSigns.addEventListener('click', () => switchMode('signs'));
+            dom.tabWords.addEventListener('click', () => switchMode('words'));
+
+            dom.signInput.addEventListener('input', (e) => {
+                const query = normalizeText(e.target.value);
+                sfx.play('tick');
+                if (query.length < 1) {
+                    dom.autocompleteList.classList.add('hidden');
+                    return;
+                }
+                const matches = AUTOCOMPLETE_LIST.filter(item => normalizeText(item).includes(query));
+                if (matches.length === 0) {
+                    dom.autocompleteList.classList.add('hidden');
+                    return;
+                }
+                dom.autocompleteList.innerHTML = '';
+                matches.slice(0, 7).forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'px-4 py-2.5 cursor-pointer autocomplete-item text-slate-200 transition font-medium flex justify-between items-center gap-2';
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = item;
+                    const hintSpan = document.createElement('span');
+                    hintSpan.className = 'text-[10px] text-cyan-400 mono-font shrink-0';
+                    hintSpan.textContent = 'SELECCIONAR ↵';
+                    div.appendChild(nameSpan);
+                    div.appendChild(hintSpan);
+                    div.addEventListener('click', () => {
+                        dom.signInput.value = item;
+                        dom.autocompleteList.classList.add('hidden');
+                        submitSignGuess(item);
+                    });
+                    dom.autocompleteList.appendChild(div);
+                });
+                dom.autocompleteList.classList.remove('hidden');
             });
 
-            dom.autocompleteList.classList.remove('hidden');
-        });
+            dom.signInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const firstOption = dom.autocompleteList.querySelector('.autocomplete-item span');
+                    if (!dom.autocompleteList.classList.contains('hidden') && firstOption) {
+                        dom.signInput.value = firstOption.textContent;
+                        dom.autocompleteList.classList.add('hidden');
+                    }
+                    submitSignGuess(dom.signInput.value);
+                }
+            });
 
-        // Enviar con Enter
-        dom.signInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                const firstOption = dom.autocompleteList.querySelector('.autocomplete-item span');
-                if (!dom.autocompleteList.classList.contains('hidden') && firstOption) {
-                    dom.signInput.value = firstOption.innerText;
+            dom.btnSubmitGuess.addEventListener('click', () => submitSignGuess(dom.signInput.value));
+            dom.btnSignReview.addEventListener('click', () => {
+                if (state.signLastOutcome) showEndModal(state.signLastOutcome);
+            });
+            dom.btnSignNextInline.addEventListener('click', () => {
+                sfx.play('click');
+                loadSign(state.signIndex + 1);
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!dom.signInput.contains(e.target) && !dom.autocompleteList.contains(e.target)) {
                     dom.autocompleteList.classList.add('hidden');
                 }
-                submitGuess(dom.signInput.value);
-            }
-        });
-
-        // Click en Botón Enviar
-        dom.btnSubmitGuess.addEventListener('click', () => {
-            submitGuess(dom.signInput.value);
-        });
-
-        // Cerrar autocompletado si hace clic afuera
-        document.addEventListener('click', (e) => {
-            if (!dom.signInput.contains(e.target) && !dom.autocompleteList.contains(e.target)) {
-                dom.autocompleteList.classList.add('hidden');
-            }
-        });
-
-        // Botón Siguiente Signo
-        dom.btnNextSign.addEventListener('click', () => {
-            dom.modalResult.classList.add('hidden');
-            loadSign(gameState.currentSignIndex + 1);
-        });
-
-        // Copiar Resultados para Compartir (Estilo Wordle)
-        dom.btnShare.addEventListener('click', () => {
-            const sign = gameState.currentSign;
-            const won = gameState.attempts.some(a => a.isMatch);
-            const scoreText = won ? `${gameState.attempts.length}/${gameState.maxAttempts}` : 'X/5';
-            
-            let shareText = `Radiordle #${gameState.currentSignIndex + 1} (${scoreText})\n`;
-            gameState.attempts.forEach(a => {
-                const box1 = a.isMatch ? '🟩' : '⬛';
-                const box2 = a.modalityMatch ? '🟩' : '⬛';
-                const box3 = a.regionMatch ? '🟩' : '⬛';
-                const box4 = a.etiologyMatch ? '🟩' : '⬛';
-                shareText += `${box1}${box2}${box3}${box4}\n`;
             });
-            shareText += `🎮 Juega Radiordle en tu navegador`;
 
-            navigator.clipboard.writeText(shareText).then(() => {
-                dom.btnShare.innerHTML = '✅ <span>¡Copiado al portapapeles!</span>';
-                setTimeout(() => {
-                    dom.btnShare.innerHTML = '📋 <span>Copiar Resultado</span>';
-                }, 2000);
+            // Eventos modo 5 letras
+            dom.btnToggleClue.addEventListener('click', () => {
+                sfx.play('click');
+                const hidden = dom.wdClueText.classList.toggle('hidden');
+                dom.btnToggleClue.textContent = hidden ? 'Ver pista' : 'Ocultar pista';
             });
-        });
+            dom.btnNewWord.addEventListener('click', () => { sfx.play('click'); initWordRound(); });
+            dom.btnNextWord.addEventListener('click', () => { sfx.play('click'); initWordRound(); });
+            dom.btnWordReview.addEventListener('click', () => {
+                if (state.wdLastOutcome) showEndModal(state.wdLastOutcome);
+            });
 
-        // Alternar Sonido
-        dom.btnSoundToggle.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
-            dom.btnSoundToggle.innerText = sound.enabled ? '🔊' : '🔇';
-        });
+            window.addEventListener('keydown', (e) => {
+                if (state.mode !== 'words') return;
+                if (e.ctrlKey || e.metaKey || e.altKey) return;
+                if (!dom.modalRules.classList.contains('hidden') || !dom.modalResult.classList.contains('hidden')) return;
+                if (document.querySelector('[data-rp-review-modal="true"]')) return;
+                const k = e.key.toUpperCase();
+                if (!state.wdActive && k === 'ENTER') {
+                    e.preventDefault();
+                    initWordRound();
+                    return;
+                }
+                if (k === 'ENTER' || k === 'BACKSPACE' || /^[A-ZÑÁÉÍÓÚÜ]$/.test(k)) {
+                    e.preventDefault();
+                    handleWordInput(k);
+                }
+            });
 
-        // Modal Cómo Jugar
-        dom.btnHowToPlay.addEventListener('click', () => dom.modalRules.classList.remove('hidden'));
-        dom.btnCloseRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
-        dom.btnOkRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+            // Fallback modal botones
+            dom.btnNextSign.addEventListener('click', () => {
+                dom.modalResult.classList.add('hidden');
+                if (state.mode === 'signs') loadSign(state.signIndex + 1);
+                else initWordRound();
+            });
 
-        // Carga inicial
-        window.addEventListener('DOMContentLoaded', () => {
-            loadSign(0);
-        });
+            dom.btnShare.addEventListener('click', () => {
+                let shareText = '';
+                if (state.mode === 'signs') {
+                    const won = state.signAttempts.some(a => a.isMatch);
+                    const scoreText = won ? `${state.signAttempts.length}/${state.signMaxAttempts}` : `X/${state.signMaxAttempts}`;
+                    shareText = `Radiordle Signos #${state.signIndex + 1} (${scoreText})\n`;
+                    state.signAttempts.forEach(a => {
+                        shareText += `${a.isMatch ? '🟩' : '⬛'}${a.modalityMatch ? '🟩' : '⬛'}${a.regionMatch ? '🟩' : '⬛'}${a.etiologyMatch ? '🟩' : '⬛'}\n`;
+                    });
+                } else {
+                    const won = state.wdGuesses.some(g => g.guess === state.currentWord.word);
+                    shareText = `Radiordle 5L (${won ? state.wdGuesses.length : 'X'}/6)\n`;
+                    state.wdGuesses.forEach(g => {
+                        shareText += g.evals.map(s => s === 'exact' ? '🟩' : (s === 'present' ? '🟨' : '⬛')).join('') + '\n';
+                    });
+                }
+                shareText += 'Juega Radiordle en Rad-Play';
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(shareText).then(() => {
+                        dom.btnShare.textContent = '✅ ¡Copiado al portapapeles!';
+                        setTimeout(() => { dom.btnShare.textContent = '📋 Copiar Resultado'; }, 1800);
+                    }).catch(() => {});
+                }
+            });
+
+            dom.btnSoundToggle.addEventListener('click', () => {
+                const muted = sfx.toggleMute();
+                syncMuteButton();
+                if (!muted) sfx.play('click');
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.refresh === 'function') {
+                    window.RadPlay.shell.refresh();
+                }
+            });
+
+            dom.btnHowToPlay.addEventListener('click', () => { sfx.play('click'); dom.modalRules.classList.remove('hidden'); });
+            dom.btnCloseRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+            dom.btnOkRules.addEventListener('click', () => dom.modalRules.classList.add('hidden'));
+            window.addEventListener('radplay:profile-updated', syncMuteButton);
+
+            function init() {
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+                    window.RadPlay.shell.mount({
+                        gameId: 'radiordle',
+                        title: 'Radiordle',
+                        modality: 'RX • TC • RM • ECO',
+                        showElo: false
+                    });
+                }
+                syncMuteButton();
+                loadSign(0);
+                initWordRound();
+            }
+
+            if (document.readyState === 'loading') {
+                window.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+        })();
     </script>
 </body>
 </html>
