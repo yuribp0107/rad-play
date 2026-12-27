@@ -3,634 +3,1338 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sopa de Letras Radiológica - RadSearch</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>RadSearch | Sopa de Letras Radiológica</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='none' stroke='%2322d3ee' stroke-width='3'/%3E%3Crect x='14' y='14' width='14' height='14' rx='3' fill='%231e293b' stroke='%23334155'/%3E%3Crect x='36' y='14' width='14' height='14' rx='3' fill='%230891b2'/%3E%3Crect x='14' y='36' width='14' height='14' rx='3' fill='%2310b981'/%3E%3Crect x='36' y='36' width='14' height='14' rx='3' fill='%231e293b' stroke='%23334155'/%3E%3Ctext x='21' y='26' font-family='sans-serif' font-size='11' font-weight='bold' text-anchor='middle' fill='%23e2e8f0'%3ER%3C/text%3E%3Ctext x='43' y='26' font-family='sans-serif' font-size='11' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3EX%3C/text%3E%3Ctext x='21' y='48' font-family='sans-serif' font-size='11' font-weight='bold' text-anchor='middle' fill='%23ffffff'%3ET%3C/text%3E%3Ctext x='43' y='48' font-family='sans-serif' font-size='11' font-weight='bold' text-anchor='middle' fill='%2338bdf8'%3EC%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
-    /* Estilos para selección fluida en cuadrícula */
-    .grid-cell {
-      transition: background-color 0.15s, transform 0.1s;
+    :root {
+      --card: #0f172a;
+      --sidebar: #020617;
+      --border: #1e293b;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--rp-bg, #030712);
+      color: var(--rp-text, #f1f5f9);
+      font-family: var(--rp-font-sans, Inter, system-ui, -apple-system, sans-serif);
       user-select: none;
       -webkit-user-select: none;
     }
+
+    .mono {
+      font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    }
+
+    .ws-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 3px;
+      padding: 8px;
+      border-radius: 16px;
+      background: #020617;
+      border: 2px solid rgba(34, 211, 238, 0.3);
+      touch-action: none;
+      width: 100%;
+      max-width: 448px;
+    }
+
+    .grid-cell {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-family: var(--rp-font-mono, ui-monospace, monospace);
+      font-weight: 700;
+      font-size: clamp(11px, 2.8vw, 15px);
+      line-height: 1;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
     .grid-cell:hover {
+      border-color: #38bdf8;
+    }
+
+    .grid-cell.anchor {
+      background: rgba(251, 191, 36, 0.28) !important;
+      border-color: #fbbf24 !important;
+      color: #fef3c7 !important;
       transform: scale(1.06);
     }
+
+    .grid-cell.hint-pulse {
+      background: rgba(251, 191, 36, 0.45) !important;
+      border-color: #f59e0b !important;
+      color: #ffffff !important;
+      animation: pulseHint 0.7s ease-in-out 2;
+    }
+
     .grid-cell.selected {
-      background-color: rgba(6, 182, 212, 0.45) !important;
-      border-color: #06b6d4 !important;
+      background: rgba(6, 182, 212, 0.48) !important;
+      border-color: #22d3ee !important;
       color: #ffffff !important;
     }
-    .grid-cell.found {
-      background-color: rgba(16, 185, 129, 0.35) !important;
-      border-color: #10b981 !important;
-      color: #34d399 !important;
-      font-weight: 800;
+
+    .grid-cell.found-0 { background: rgba(16, 185, 129, 0.32); border-color: #10b981; color: #6ee7b7; font-weight: 800; }
+    .grid-cell.found-1 { background: rgba(14, 165, 233, 0.32); border-color: #38bdf8; color: #7dd3fc; font-weight: 800; }
+    .grid-cell.found-2 { background: rgba(245, 158, 11, 0.30); border-color: #fbbf24; color: #fde68a; font-weight: 800; }
+    .grid-cell.found-3 { background: rgba(168, 85, 247, 0.30); border-color: #c084fc; color: #e9d5ff; font-weight: 800; }
+    .grid-cell.found-4 { background: rgba(244, 63, 94, 0.28); border-color: #fb7185; color: #fecdd3; font-weight: 800; }
+    .grid-cell.found-5 { background: rgba(20, 184, 166, 0.32); border-color: #2dd4bf; color: #99f6e4; font-weight: 800; }
+
+    .grid-cell.missed-reveal {
+      background: rgba(244, 63, 94, 0.28);
+      border-color: #fb7185;
+      color: #ffe4e6;
     }
+
     @keyframes popMatch {
       0% { transform: scale(1); }
-      50% { transform: scale(1.2); }
+      50% { transform: scale(1.16); }
       100% { transform: scale(1); }
     }
+
+    @keyframes pulseHint {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.14); }
+    }
+
     .animate-match {
-      animation: popMatch 0.3s ease-out;
+      animation: popMatch 0.28s ease-out;
+    }
+
+    .ws-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .ws-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: #273549;
+    }
+
+    .ws-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ws-btn-cyan {
+      border-color: rgba(34, 211, 238, 0.5);
+      background: rgba(8, 145, 178, 0.25);
+      color: #a5f3fc;
+    }
+
+    .ws-btn-warn {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(120, 53, 15, 0.28);
+      color: #fde68a;
+    }
+
+    .word-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid #1e293b;
+      background: #020617;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 600;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .word-chip.is-found {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: rgba(6, 78, 59, 0.35);
+      color: #6ee7b7;
+      text-decoration: line-through;
+    }
+
+    .word-chip.is-missed {
+      border-color: rgba(251, 113, 133, 0.5);
+      background: rgba(136, 19, 55, 0.28);
+      color: #fda4af;
+    }
+
+    .explainer-box {
+      border-radius: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(8, 47, 73, 0.35);
+      padding: 12px 14px;
+    }
+
+    .explainer-box.is-found {
+      border-color: rgba(52, 211, 153, 0.5);
+      background: rgba(6, 78, 59, 0.3);
+    }
+
+    .explainer-box.is-warn {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(120, 53, 15, 0.28);
+    }
+
+    .quiz-option {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .quiz-option:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: #172554;
+    }
+
+    .quiz-option.is-correct {
+      border-color: #34d399;
+      background: rgba(6, 78, 59, 0.5);
+      color: #d1fae5;
+    }
+
+    .quiz-option.is-wrong {
+      border-color: #fb7185;
+      background: rgba(136, 19, 55, 0.45);
+      color: #ffe4e6;
     }
   </style>
 </head>
-<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+<body class="text-slate-100">
+  <div class="w-full max-w-3xl mx-auto px-3 py-4 flex flex-col gap-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col">
 
-  <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-    
-    <!-- Cabecera -->
-    <header class="flex items-center justify-between px-4 py-3 border-b border-[var(--border)] bg-[var(--card)]">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-700 text-white flex items-center justify-center font-black text-xl shadow-md border border-cyan-400/30">
-          🔤
-        </div>
-        <div>
-          <h1 class="font-bold text-sm sm:text-base leading-tight flex items-center gap-1.5">
-            RadSearch <span class="text-xs font-mono text-cyan-400 border border-cyan-500/40 px-1.5 py-0.2 rounded bg-cyan-950/60">Sopa de Letras</span>
-          </h1>
-          <p class="text-[11px] text-[var(--muted-foreground)]">Encuentra términos de imagenología y anatomía</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <button id="soundToggle" class="p-1.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-80 transition text-xs flex items-center gap-1" title="Activar/desactivar audio">
-          <span id="soundIcon">🔊</span>
-        </button>
-        <div class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-cyan-400 font-bold flex items-center gap-1">
-          ⏱️ <span id="timerEl">00:00</span>
-        </div>
-      </div>
-    </header>
-
-    <!-- Selector de Categoría y Controles -->
-    <div class="p-2.5 bg-[var(--sidebar)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
-      <div class="flex items-center gap-1.5 flex-1 min-w-[200px]">
-        <label for="categorySelect" class="text-xs text-[var(--muted-foreground)] font-semibold whitespace-nowrap">Tema:</label>
-        <select id="categorySelect" class="w-full bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-xs rounded-lg px-2 py-1 outline-none focus:border-cyan-500">
-          <option value="modalidades">🩻 Modalidades de Exámenes</option>
-          <option value="anatomia">🧠 Anatomía Radiológica</option>
-          <option value="signos">🔍 Signos Patognomónicos</option>
-          <option value="fisica">⚖️ Física, Densidades y Contrastes</option>
-        </select>
-      </div>
-
-      <div class="flex items-center gap-1.5">
-        <button id="hintBtn" class="text-xs py-1 px-2.5 rounded-lg border border-cyan-700/50 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/50 transition flex items-center gap-1">
-          💡 Pista (<span id="hintsLeft">3</span>)
-        </button>
-        <button id="newGameBtn" class="text-xs py-1 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] hover:bg-[var(--accent)] transition">
-          🔄 Nuevo
-        </button>
-      </div>
-    </div>
-
-    <!-- Área Principal de Juego -->
-    <main class="p-3 flex flex-col items-center">
-      
-      <!-- Contenedor de la Cuadrícula y Lista de Palabras -->
-      <div class="w-full flex flex-col sm:flex-row gap-3 items-center sm:items-start justify-center">
-        
-        <!-- Cuadrícula 10x10 -->
-        <div id="gridContainer" class="grid grid-cols-10 gap-1 p-2 rounded-2xl bg-slate-900/90 border-2 border-cyan-900/60 shadow-xl touch-none">
-          <!-- Celdas generadas dinámicamente -->
-        </div>
-
-        <!-- Panel Lateral de Palabras por Encontrar -->
-        <div class="w-full sm:w-44 flex flex-col gap-1.5 p-2.5 rounded-xl bg-slate-900/50 border border-[var(--border)]">
-          <div class="flex justify-between items-center text-xs font-bold text-cyan-300 border-b border-[var(--border)] pb-1 mb-1">
-            <span>PALABRAS</span>
-            <span id="foundCounter" class="font-mono text-cyan-400">0/5</span>
+      <!-- CABECERA DEL MÓDULO -->
+      <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-950">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slate-900 border border-cyan-500/50 flex items-center justify-center text-xl">
+            🔤
           </div>
-
-          <div id="wordsList" class="flex flex-col gap-1 text-xs">
-            <!-- Palabras de la categoría -->
+          <div>
+            <h1 class="font-black text-base leading-tight m-0 text-cyan-300 flex items-center gap-2">
+              RadSearch
+              <span class="text-xs mono text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full bg-slate-900">12×12</span>
+            </h1>
+            <p class="text-xs text-slate-400 m-0">24 términos curados · Arrastra o haz 2 clics (inicio → fin)</p>
           </div>
         </div>
 
-      </div>
-
-      <!-- Ficha Explicativa Educativa de la última palabra encontrada -->
-      <div id="wordExplainer" class="w-full max-w-[480px] mt-3 p-2.5 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-xs text-center min-h-[46px] flex items-center justify-center transition-all">
-        👆 Arrastra el ratón o desliza el dedo sobre las letras para formar las palabras de la lista.
-      </div>
-
-    </main>
-
-    <!-- Modal de Victoria -->
-    <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-emerald-500/50 rounded-2xl max-w-xs w-full p-4 flex flex-col items-center text-center shadow-2xl animate-pop">
-        <div class="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mb-2">
-          🏆
+        <div class="flex items-center gap-2 mono text-xs">
+          <div class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-cyan-300 font-bold">
+            ⏱ <span id="timerEl">00:00</span>
+          </div>
+          <div class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-emerald-400 font-bold">
+            ✓ <span id="scoreBadge">0</span> pts
+          </div>
         </div>
-        <h3 class="text-base font-bold text-white mb-1">¡Sopa Completada!</h3>
-        <p class="text-xs text-slate-300 mb-3">Has encontrado todos los términos médicos en <strong id="winTime" class="text-cyan-400 font-mono">00:00</strong>.</p>
-        <button id="modalPlayAgain" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg">
-          JUGAR OTRO TEMA
-        </button>
+      </header>
+
+      <!-- BARRA DE CATEGORÍA Y CONTROLES -->
+      <div class="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-1" style="min-width: 210px;">
+          <label for="categorySelect" class="text-xs text-slate-400 font-semibold whitespace-nowrap">Categoría:</label>
+          <select id="categorySelect" class="w-full bg-slate-900 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 outline-none">
+            <option value="modalidades">🩻 Modalidades y Técnica (6)</option>
+            <option value="anatomia">🧠 Anatomía Radiológica (6)</option>
+            <option value="signos">🔍 Signos Agudos y Patología (6)</option>
+            <option value="fisica">⚖️ Física, Densidades y Seguridad (6)</option>
+            <option value="mix">🚨 Mix de Guardia (8 aleatorias)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="hintBtn" type="button" class="ws-btn ws-btn-cyan">
+            💡 Pista (<span id="hintsLeft">3</span>)
+          </button>
+          <button id="finishBtn" type="button" class="ws-btn ws-btn-warn" title="Termina la ronda actual para revisar los términos pendientes y sus perlas">
+            📋 Terminar y revisar
+          </button>
+          <button id="newGameBtn" type="button" class="ws-btn">
+            🔄 Nuevo
+          </button>
+        </div>
       </div>
+
+      <!-- ÁREA PRINCIPAL -->
+      <main class="p-3 sm:p-4 flex flex-col gap-3">
+        <div class="w-full flex flex-col md:flex-row gap-4 items-center md:items-start justify-center">
+          <!-- CUADRÍCULA 12×12 -->
+          <div id="gridContainer" class="ws-grid" role="grid" aria-label="Cuadrícula de sopa de letras radiológica"></div>
+
+          <!-- LISTA DE TÉRMINOS -->
+          <aside class="w-full md:w-56 flex flex-col gap-2 p-3 rounded-xl bg-slate-950 border border-slate-800">
+            <div class="flex justify-between items-center text-xs font-bold text-cyan-300 border-b border-slate-800 pb-1.5">
+              <span id="catTitleLabel" class="truncate">Modalidades</span>
+              <span id="foundCounter" class="mono text-emerald-400">0/6</span>
+            </div>
+            <div id="wordsList" class="flex flex-col gap-1.5"></div>
+            <div class="text-xs text-slate-400 leading-snug pt-1 border-t border-slate-800">
+              Consejo: toca una letra para fijarla (ámbar) y toca el extremo de la palabra, o arrastra directamente.
+            </div>
+          </aside>
+        </div>
+
+        <!-- FICHA DE DEFINICIÓN + PERLA CLÍNICA -->
+        <section id="wordExplainer" class="explainer-box flex flex-col gap-1" aria-live="polite">
+          <div id="explainerTag" class="text-xs mono font-bold text-cyan-300 uppercase">INSTRUCCIÓN</div>
+          <p id="explainerDef" class="text-xs text-slate-200 m-0 leading-relaxed">
+            Encuentra los términos en horizontal, vertical o diagonal (hacia adelante o atrás). Cada hallazgo desbloquea su definición y perla clínica.
+          </p>
+          <p id="explainerPearl" class="text-xs text-emerald-300 m-0 leading-relaxed hidden"></p>
+        </section>
+
+        <!-- MINI-QUIZ DE CIERRE (OPCIONAL, 3 PREGUNTAS) -->
+        <section id="quizPanel" class="hidden border border-cyan-500/50 bg-slate-950 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div id="quizProgress" class="text-xs mono font-bold text-amber-400 uppercase">MINI-QUIZ DE REPASO · 1/3</div>
+              <h2 id="quizQuestion" class="text-sm font-bold text-slate-100 mt-1 mb-0"></h2>
+            </div>
+            <button id="skipQuizBtn" type="button" class="ws-btn text-xs">Saltar y ver resumen</button>
+          </div>
+          <div id="quizOptions" class="flex flex-col gap-2"></div>
+          <div id="quizFeedback" class="hidden text-xs rounded-xl p-2.5 border border-slate-700 bg-slate-900 leading-relaxed"></div>
+          <div class="flex justify-end">
+            <button id="nextQuizBtn" type="button" class="hidden ws-btn ws-btn-cyan">Siguiente →</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- PIE -->
+      <footer class="px-4 py-2 border-t border-slate-800 bg-slate-950 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+        <span>🏥 Banco radiológico offline · 24 términos en 4 categorías</span>
+        <span class="mono">Tildes normalizadas en cuadrícula</span>
+      </footer>
     </div>
-
-    <!-- Footer -->
-    <footer class="px-3 py-1.5 border-t border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
-      <span>🏥 Vocabulario Radiológico & Anatómico</span>
-      <span class="flex items-center gap-1">RadSearch v1.0</span>
-    </footer>
-
   </div>
 
+  <!-- FALLBACK MODAL SI RadPlay.shell.showReviewModal NO ESTÁ DISPONIBLE -->
+  <div id="winModal" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-emerald-500/50 rounded-2xl max-w-md w-full p-5 flex flex-col gap-3 shadow-2xl max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center gap-3">
+        <div id="modalEmoji" class="text-3xl">🏆</div>
+        <div>
+          <h3 id="modalTitle" class="text-lg font-bold text-white m-0">¡Sopa Completada!</h3>
+          <p class="text-xs text-slate-300 m-0">
+            Tiempo: <strong id="winTime" class="text-cyan-300 mono">00:00</strong> ·
+            Encontradas: <strong id="winFound" class="text-emerald-400 mono">0/0</strong>
+          </p>
+        </div>
+      </div>
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+        <div class="text-xs mono uppercase text-slate-400 font-bold mb-1">Revisión de pendientes / quiz</div>
+        <ul id="winMissedList" class="m-0 pl-4 text-xs text-slate-300 space-y-1"></ul>
+      </div>
+      <div class="explainer-box">
+        <div class="text-xs mono font-bold text-cyan-300 uppercase mb-1">Perla radiológica</div>
+        <p id="winPearl" class="text-xs text-slate-200 m-0 leading-relaxed"></p>
+      </div>
+      <button id="modalPlayAgain" type="button" class="ws-btn ws-btn-cyan w-full py-2.5 text-sm font-bold">
+        Nueva Sopa Radiológica 🔄
+      </button>
+    </div>
+  </div>
+
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script>
-    // Theme Fallback
-    (function checkThemeFallback() {
-      const cardVar = getComputedStyle(document.documentElement).getPropertyValue('--card').trim();
-      if (!cardVar) {
-        const root = document.documentElement;
-        root.style.setProperty('--background', '#0b1120');
-        root.style.setProperty('--card', '#0f172a');
-        root.style.setProperty('--sidebar', '#020617');
-        root.style.setProperty('--border', '#1e293b');
-        root.style.setProperty('--foreground', '#f1f5f9');
-        root.style.setProperty('--muted-foreground', '#94a3b8');
-        root.style.setProperty('--primary', '#06b6d4');
-        root.style.setProperty('--primary-foreground', '#ffffff');
-        root.style.setProperty('--secondary', '#1e293b');
-        root.style.setProperty('--secondary-foreground', '#f8fafc');
-        root.style.setProperty('--accent', '#334155');
-        root.style.setProperty('--accent-foreground', '#ffffff');
-        document.body.classList.add('bg-slate-950');
+    (function () {
+      'use strict';
+
+      // Normaliza acentos/espacios para búsqueda limpia en cuadrícula española
+      function normalizeForGrid(text) {
+        return String(text || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toUpperCase()
+          .replace(/[^A-Z]/g, '');
       }
-    })();
 
-    // ==========================================
-    // AUDIO SYNTHESIZER
-    // ==========================================
-    let audioCtx = null;
-    let soundEnabled = true;
+      // Banco curado de 24 términos en 4 categorías radiológicas (todos <= 11 letras normalizadas)
+      const CATEGORIES = {
+        modalidades: {
+          title: 'Modalidades y Técnica',
+          words: [
+            {
+              display: 'TAC',
+              def: 'Tomografía Computarizada: reconstruye cortes axiales milimétricos mediante rayos X y detectores giratorios.',
+              pearl: 'En urgencias permite diferenciar en segundos hemorragia aguda (+60 a +80 UH) de isquemia o aire libre.',
+              quizQ: '¿Qué parámetro físico mide directamente cada vóxel de una TAC?',
+              quizOptions: ['Atenuación de rayos X (Unidades Hounsfield)', 'Velocidad de flujo por efecto Doppler', 'Tiempo de relajación T2 del hidrógeno', 'Frecuencia de precesión del gadolinio'],
+              answerIndex: 0
+            },
+            {
+              display: 'RESONANCIA',
+              def: 'Resonancia Magnética (RM): imagen basada en protones de hidrógeno, campo magnético intenso y pulsos de radiofrecuencia.',
+              pearl: 'Sin radiación ionizante; la secuencia DWI detecta restricción a la difusión en ACV isquémico hiperagudo.',
+              quizQ: '¿Qué ventaja clínica ofrece la RM frente a la TC en neuroimagen aguda sin hemorragia?',
+              quizOptions: ['No usa campo magnético estático', 'Alta sensibilidad de DWI para isquemia precoz sin radiación', 'Visualiza mejor microcalcificaciones corticales', 'Adquiere todo el cuerpo en 1 segundo'],
+              answerIndex: 1
+            },
+            {
+              display: 'ECOGRAFÍA',
+              def: 'Ultrasonido diagnóstico basado en ecos generados por diferencias de impedancia acústica entre tejidos.',
+              pearl: 'Es el estudio de primera línea en patología biliar, obstétrica y pediátrica por ausencia de radiación.',
+              quizQ: '¿Por qué la ecografía suele elegirse primero en sospecha de litiasis biliar?',
+              quizOptions: ['Mide con precisión el hierro hepático', 'Detecta cálculos con sombra posterior sin radiación', 'Atraviesa mejor el hueso cortical que la TC', 'Usa contraste yodado de rutina'],
+              answerIndex: 1
+            },
+            {
+              display: 'ANGIOGRAFÍA',
+              def: 'Estudio vascular con contraste yodado para mapear estenosis, disecciones, aneurismas o sangrado activo.',
+              pearl: 'El angio-TC con fase arterial precoz y disparo en aorta/pulmonar es clave ante sospecha de TEP o disección.',
+              quizQ: '¿Qué elemento es imprescindible para evaluar luz arterial en angio-TC?',
+              quizOptions: ['Contraste yodado IV sincronizado en fase arterial', 'Gadolinio intratecal únicamente', 'Ventana ósea exclusiva sin contraste', 'Ayuno hídrico de 72 horas'],
+              answerIndex: 0
+            },
+            {
+              display: 'RAYOS X',
+              def: 'Radiografía convencional: proyección 2D obtenida por atenuación diferencial del haz de rayos X en placa/detector.',
+              pearl: 'Evalúa siempre densidad, bordes y proyección (PA vs AP portátil: la AP magnifica la silueta cardíaca).',
+              quizQ: '¿Qué efecto técnico produce una Rx de tórax AP portátil respecto a la PA estándar?',
+              quizOptions: ['Reduce a la mitad la silueta cardíaca', 'Magnifica la silueta cardíaca y mediastino', 'Elimina por completo las escápulas', 'Mide directamente las Unidades Hounsfield'],
+              answerIndex: 1
+            },
+            {
+              display: 'MAMOGRAFÍA',
+              def: 'Estudio radiográfico de baja energía dedicado al tamizaje y diagnóstico de patología mamaria.',
+              pearl: 'Las microcalcificaciones agrupadas pleomórficas son un signo clave de carcinoma ductal in situ (BI-RADS).',
+              quizQ: '¿Qué hallazgo mamográfico eleva la sospecha de malignidad y requiere evaluación BI-RADS?',
+              quizOptions: ['Quiste simple anecoico', 'Microcalcificaciones pleomórficas agrupadas', 'Ganglio intramamario con hilio graso', 'Calcificación gruesa en palomita de maíz'],
+              answerIndex: 1
+            }
+          ]
+        },
+        anatomia: {
+          title: 'Anatomía Radiológica',
+          words: [
+            {
+              display: 'ESCAFOIDES',
+              def: 'Hueso del carpo más frecuentemente fracturado tras caída con muñeca en hiperextensión.',
+              pearl: 'Su irrigación retrógrada expone al polo proximal a necrosis avascular; si hay dolor en tabaquera anatómica y Rx normal, inmovilizar y repetir/RM.',
+              quizQ: '¿Qué complicación grave amenaza al polo proximal tras fractura de escafoides?',
+              quizOptions: ['Necrosis avascular por flujo retrógrado', 'Trombosis del seno cavernoso', 'Neumotórax a tensión', 'Síndrome de Ogilvie'],
+              answerIndex: 0
+            },
+            {
+              display: 'CARINA',
+              def: 'Bifurcación traqueal situada aproximadamente a nivel T4-T5 en la Rx de tórax.',
+              pearl: 'Un tubo endotraqueal ideal debe quedar 3–5 cm por encima de la carina; ensanchamiento >90° sugiere adenopatía subcarinal o crecimiento auricular izquierdo.',
+              quizQ: '¿Cuál es la distancia óptima habitual de la punta del tubo endotraqueal sobre la carina?',
+              quizOptions: ['Dentro del bronquio derecho', '3 a 5 cm por encima de la carina', 'En la unión faringoesofágica', 'A nivel de L1-L2'],
+              answerIndex: 1
+            },
+            {
+              display: 'VENTRÍCULOS',
+              def: 'Sistema ventricular cerebral ocupado por líquido cefalorraquídeo (LCR).',
+              pearl: 'En TC el LCR es hipodenso (~0 a +10 UH) y en RM T2 es intensamente hiperintenso; revisa siempre simetría y desviación de la línea media.',
+              quizQ: '¿Cómo se visualiza normalmente el LCR intraventricular en una RM potenciada en T2?',
+              quizOptions: ['Completamente hipointenso (negro)', 'Intensamente hiperintenso (brillante)', 'Con vacío de flujo metálico', 'Con densidad ósea > +1000 UH'],
+              answerIndex: 1
+            },
+            {
+              display: 'COUINAUD',
+              def: 'Segmentación funcional del hígado en 8 segmentos independientes según venas suprahepáticas y rama portal.',
+              pearl: 'Las venas suprahepáticas separan sectores en plano vertical; la vena porta divide los segmentos superiores (II, IVA, VII, VIII) de los inferiores (III, IVB, V, VI).',
+              quizQ: '¿Qué estructura anatómica divide verticalmente los sectores hepáticos de Couinaud?',
+              quizOptions: ['Las tres venas suprahepáticas', 'El colédoco distal', 'La arteria esplénica', 'El ligamento gastroesplénico'],
+              answerIndex: 0
+            },
+            {
+              display: 'AORTA',
+              def: 'Arteria principal de distribución sistémica que recorre mediastino y retroperitoneo.',
+              pearl: 'En síndrome aórtico agudo, la clasificación de Stanford tipo A afecta la aorta ascendente y constituye emergencia quirúrgica.',
+              quizQ: '¿Qué define una disección aórtica Stanford tipo A en angio-TC?',
+              quizOptions: ['Compromiso exclusivo de arterias ilíacas', 'Afectación de la aorta ascendente', 'Estenosis benigna de la aorta abdominal infrarrenal', 'Presencia de placa calcificada sin flap'],
+              answerIndex: 1
+            },
+            {
+              display: 'HILIOS',
+              def: 'Regiones mediastínicas por donde ingresan bronquios principales y vasos pulmonares.',
+              pearl: 'En ~97% de los adultos el hilio izquierdo se sitúa ligeramente más alto que el derecho debido al trayecto del bronquio y arteria pulmonar izquierda.',
+              quizQ: '¿Cuál hilio pulmonar se encuentra normalmente algo más alto en la Rx PA de tórax?',
+              quizOptions: ['El hilio izquierdo en la mayoría de personas', 'El hilio derecho siempre por debajo de T12', 'Nunca son visibles en Rx PA', 'Depende del decúbito prono'],
+              answerIndex: 0
+            }
+          ]
+        },
+        signos: {
+          title: 'Signos Agudos y Patología',
+          words: [
+            {
+              display: 'NEUMOTÓRAX',
+              def: 'Presencia de aire dentro del espacio pleural con colapso pulmonar variable.',
+              pearl: 'Busca la línea pleural visceral sin trama vascular distal; en decúbito supino puede manifestarse solo como signo del surco profundo.',
+              quizQ: '¿Qué hallazgo confirma un neumotórax en Rx de tórax en bipedestación?',
+              quizOptions: ['Línea pleural visceral y ausencia de trama vascular periférica', 'Broncograma aéreo difuso bilateral', 'Calcificación lineal subdiafragmática', 'Aumento del índice cardiotorácico'],
+              answerIndex: 0
+            },
+            {
+              display: 'HEMATOMA',
+              def: 'Colección de sangre extravasada en parénquima o espacios meníngeos/corporales.',
+              pearl: 'En TC cerebral la sangre aguda se ve hiperdensa (+60 a +80 UH) por concentración de hemoglobina y se vuelve isodensa/hipodensa con el paso de semanas.',
+              quizQ: '¿Cómo suele verse un hematoma parenquimatoso agudo en TC sin contraste?',
+              quizOptions: ['Hipodenso como aire (-1000 UH)', 'Hiperdenso (+60 a +80 UH)', 'Anecoico con sombra acústica', 'Completamente invisible'],
+              answerIndex: 1
+            },
+            {
+              display: 'ATELECTASIA',
+              def: 'Pérdida de volumen pulmonar por colapso alveolar distal a obstrucción o compresión.',
+              pearl: 'Se diferencia de consolidación/derrame porque TRAE estructuras hacia la lesión (desplaza cisuras, tráquea y mediastino ipsilateralmente).',
+              quizQ: '¿Qué signo distingue a una atelectasia masiva de un gran derrame pleural?',
+              quizOptions: ['La atelectasia desvía el mediastino hacia el lado afectado', 'La atelectasia siempre genera broncograma aéreo masivo', 'El derrame pleural eleva el hemidiafragma y retrae la tráquea', 'No existe diferencia en Rx'],
+              answerIndex: 0
+            },
+            {
+              display: 'VÓLVULO',
+              def: 'Torsión de un segmento intestinal sobre su eje mesentérico causando obstrucción en asa cerrada.',
+              pearl: 'El vólvulo de sigmoides dibuja el clásico "signo del grano de café" dirigido hacia el cuadrante superior derecho en Rx de abdomen.',
+              quizQ: '¿Qué signo clásico orienta a vólvulo de sigmoides en radiografía abdominal?',
+              quizOptions: ['Signo del grano de café', 'Signo del surco profundo', 'Signo de la diana renal', 'Signo de Rigler exclusivamente'],
+              answerIndex: 0
+            },
+            {
+              display: 'LITIASIS',
+              def: 'Presencia de cálculos o concreciones minerales en vía biliar, urinaria o ductal.',
+              pearl: 'En ecografía se ve como foco hiperecogénico con sombra acústica posterior nítida; en TC renal sin contraste casi todos los cálculos son hiperdensos.',
+              quizQ: '¿Qué artefacto ecográfico confirma un cálculo biliar o renal?',
+              quizOptions: ['Refuerzo acústico posterior líquido', 'Sombra acústica posterior limpia', 'Reverberación metálica en línea A', 'Hipervascularización Doppler en todo el quiste'],
+              answerIndex: 1
+            },
+            {
+              display: 'BRONCOGRAMA',
+              def: 'Visualización de bronquios llenos de aire rodeados por alvéolos ocupados por líquido, pus o sangre.',
+              pearl: 'Indica patología del espacio aéreo (ej. neumonía, edema pulmonar) con vía aérea permeable proximal; no suele verse en derrame pleural puro.',
+              quizQ: '¿Qué proceso patológico traduce clásicamente el broncograma aéreo?',
+              quizOptions: ['Ocupación alveolar (consolidación) con bronquios permeables', 'Aire libre en el peritoneo', 'Fractura lineal de cráneo', 'Quiste hepático simple'],
+              answerIndex: 0
+            }
+          ]
+        },
+        fisica: {
+          title: 'Física, Densidades y Seguridad',
+          words: [
+            {
+              display: 'HOUNSFIELD',
+              def: 'Escala cuantitativa (UH) de densidad radiológica en TC calibrada con aire (-1000) y agua (0).',
+              pearl: 'Memoriza los 5 anclajes: Aire -1000, Grasa -100, Agua 0, Tejido blando +40, Hueso >+1000 UH.',
+              quizQ: '¿Cuál es el valor de referencia calibrado para el agua destilada en Unidades Hounsfield?',
+              quizOptions: ['-1000 UH', '-100 UH', '0 UH', '+400 UH'],
+              answerIndex: 2
+            },
+            {
+              display: 'GADOLINIO',
+              def: 'Agente de contraste paramagnético usado en RM que acorta T1 y realza lesiones con rotura de barrera.',
+              pearl: 'Los agentes macrocíclicos tienen mayor estabilidad y menor riesgo de depósito o fibrosis sistémica nefrogénica que los lineales antiguos.',
+              quizQ: '¿Cuál es el efecto principal del gadolinio intravenoso en secuencias T1 de RM?',
+              quizOptions: ['Acorta T1 produciendo realce hiperintenso', 'Genera vacío absoluto de señal como el aire', 'Aumenta la radiación ionizante de la sala', 'Reemplaza la necesidad de campo B0'],
+              answerIndex: 0
+            },
+            {
+              display: 'HIPERDENSO',
+              def: 'Descriptor en TC para estructuras de alta atenuación que se visualizan blancas.',
+              pearl: 'Usa "hiperdenso" en TC, "hiperintenso" en RM, "hiperecogénico" en ecografía y "radiopaco" en radiografía simple.',
+              quizQ: '¿A qué modalidad pertenece correctamente el descriptor "hiperdenso"?',
+              quizOptions: ['Ecografía Doppler', 'Tomografía Computarizada (TC)', 'Resonancia Magnética (RM)', 'Gammagrafía pulmonar'],
+              answerIndex: 1
+            },
+            {
+              display: 'ANECOICO',
+              def: 'Descriptor ecográfico de estructuras sin ecos internos (negras), típicas de fluidos simples.',
+              pearl: 'Un quiste simple verdadero es anecoico, de paredes finas y presenta refuerzo acústico posterior.',
+              quizQ: '¿Qué combinación ecográfica define a un quiste simple benigno?',
+              quizOptions: ['Hiperecogénico con sombra posterior', 'Anecoico con refuerzo acústico posterior', 'Heterogéneo con vasos centrales gruesos', 'Aire con reverberación sucia'],
+              answerIndex: 1
+            },
+            {
+              display: 'ARTEFACTO',
+              def: 'Estructura o distorsión artificial en la imagen que no corresponde a la anatomía real.',
+              pearl: 'Reconocer artefactos (endurecimiento del haz en TC, susceptibilidad en RM, movimiento) evita falsos diagnósticos de patología.',
+              quizQ: '¿Por qué es crítico identificar artefactos técnicos antes de redactar un informe?',
+              quizOptions: ['Para evitar confundir distorsiones con lesiones reales', 'Porque siempre requieren biopsia urgente', 'Para multiplicar por diez la dosis de contraste', 'Porque solo ocurren en radiografía analógica'],
+              answerIndex: 0
+            },
+            {
+              display: 'ALARA',
+              def: 'Principio rector de radioprotección: dosis "tan baja como sea razonablemente alcanzable".',
+              pearl: 'Sus tres pilares operativos son reducir el tiempo de exposición, aumentar la distancia y emplear blindaje adecuado.',
+              quizQ: '¿Cuáles son los tres pilares básicos del principio ALARA en radioprotección?',
+              quizOptions: ['Tiempo mínimo, distancia máxima y blindaje adecuado', 'Contraste doble, apnea larga y alto kVp siempre', 'Más cortes, menos colimación y sin plomo', 'Solo usar TC en pediatría'],
+              answerIndex: 0
+            }
+          ]
+        }
+      };
 
-    function initAudio() {
-      if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (AudioContext) audioCtx = new AudioContext();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-    }
-
-    function playTone(freq, type = 'sine', duration = 0.08, volume = 0.15) {
-      if (!soundEnabled) return;
-      initAudio();
-      if (!audioCtx) return;
-      try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + duration);
-      } catch (e) {}
-    }
-
-    const sound = {
-      click: () => playTone(650, 'triangle', 0.03, 0.08),
-      found: () => {
-        playTone(523.25, 'sine', 0.08, 0.18);
-        setTimeout(() => playTone(659.25, 'sine', 0.08, 0.18), 70);
-        setTimeout(() => playTone(783.99, 'sine', 0.14, 0.2), 140);
-      },
-      win: () => {
-        [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.15, 0.18), i * 90));
-      },
-      hint: () => playTone(880, 'sine', 0.1, 0.12)
-    };
-
-    const soundToggle = document.getElementById('soundToggle');
-    const soundIcon = document.getElementById('soundIcon');
-    soundToggle.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
-      if (soundEnabled) sound.click();
-    });
-
-    // ==========================================
-    // BANCO DE CATEGORÍAS RADIOLÓGICAS
-    // ==========================================
-    const CATEGORIES = {
-      modalidades: {
-        title: "Modalidades de Exámenes",
-        words: [
-          { word: "TAC", def: "Tomografía Axial Computarizada: utiliza rayos X en abanico y detectores giratorios para reconstruir cortes axiales milimétricos." },
-          { word: "RESONANCIA", def: "Resonancia Magnética (RM): basa su imagen en la manipulación de los núcleos de hidrógeno mediante pulsos de radiofrecuencia en un campo magnético." },
-          { word: "ECOGRAFIA", def: "Ecografía: método diagnóstico que utiliza ondas de ultrasonido de alta frecuencia e impedancia acústica sin radiación ionizante." },
-          { word: "ANGIOGRAFIA", def: "Angiografía: estudio radiológico vascular con inyección de contraste iodado para evaluar estenosis, aneurismas y embolizaciones." },
-          { word: "RAYOSX", def: "Radiografía Convencional (RX): producción de sombras radiológicas en placa según los coeficientes de atenuación de los tejidos." }
-        ]
-      },
-      anatomia: {
-        title: "Anatomía Radiológica",
-        words: [
-          { word: "ESCAFOIDES", def: "Hueso del carpo más susceptible a fracturas por caída en hiperextensión; su polo proximal tiene riesgo de necrosis avascular." },
-          { word: "CARINA", def: "Bifurcación traqueal a nivel vertebral T4-T5 que divide los bronquios principales derecho e izquierdo en la Rx de tórax." },
-          { word: "VENTRICULOS", def: "Cavidades cerebrales por donde circula el LCR; en TAC se aprecian hipodensos y en RM T2 intensamente hiperintensos." },
-          { word: "COUINAUD", def: "Sistema de segmentación hepática en 8 segmentos independientes basado en la distribución de la tríada portal y venas suprahepáticas." },
-          { word: "AORTA", def: "Gran vaso central; en angio-TAC permite evaluar disecciones de tipo Stanford A o B y aneurismas fusiformes." }
-        ]
-      },
-      signos: {
-        title: "Signos Patognomónicos",
-        words: [
-          { word: "NEUMOTORAX", def: "Presencia de aire en el espacio pleural; se reconoce en Rx por hiperclaridad periférica y visualización de la línea pleural visceral." },
-          { word: "HEMATOMA", def: "Colección sanguínea; en fase aguda en TAC cerebral se presenta con alta atenuación (+60 a +80 UH) por la globina deshidratada." },
-          { word: "ATELECTASIA", def: "Colapso del parénquima pulmonar con pérdida de volumen, retracción mediastínica ipsilateral y desplazamiento cisural." },
-          { word: "VOLVULO", def: "Torsión de un asa intestinal sobre su eje mesentérico; en sigmoides genera el clásico 'signo del grano de café' en Rx." },
-          { word: "LITIASIS", def: "Cálculo o concreción mineral; en ecografía se identifica como un foco hiperecogénico que proyecta una densa sombra acústica posterior." }
-        ]
-      },
-      fisica: {
-        title: "Física, Densidades y Contrastes",
-        words: [
-          { word: "HOUNSFIELD", def: "Unidad cuantitativa (UH) de atenuación en TAC: Aire = -1000, Grasa = -100, Agua = 0, Tejido blando = +40, Hueso = +1000." },
-          { word: "GADOLINIO", def: "Agente de contraste paramagnético utilizado en RM; acorta el tiempo de relajación T1 generando brillantez en tejidos con realce." },
-          { word: "HIPERDENSO", def: "Término en TAC para estructuras que atenúan mucho el haz de rayos X y se ven blancas (ej. hueso, contraste, hemorragia aguda)." },
-          { word: "ANECOICO", def: "Término en Ecografía para medios sin interfases acústicas que no generan ecos y se ven negros (ej. agua, bilis, quistes simples)." },
-          { word: "ARTEFACTO", def: "Distorsión técnica o error artificial en la imagen (por movimiento, endurecimiento del haz, clips metálicos o pulsación cardíaca)." }
-        ]
-      }
-    };
-
-    // ==========================================
-    // LÓGICA DE LA CUADRÍCULA
-    // ==========================================
-    const GRID_SIZE = 10;
-    let grid = [];
-    let placedWords = [];
-    let foundWords = new Set();
-    let currentCategoryKey = "modalidades";
-    let hintsLeft = 3;
-
-    // Elementos DOM
-    const gridContainer = document.getElementById('gridContainer');
-    const wordsList = document.getElementById('wordsList');
-    const wordExplainer = document.getElementById('wordExplainer');
-    const foundCounter = document.getElementById('foundCounter');
-    const categorySelect = document.getElementById('categorySelect');
-    const hintBtn = document.getElementById('hintBtn');
-    const hintsLeftEl = document.getElementById('hintsLeft');
-    const newGameBtn = document.getElementById('newGameBtn');
-    const timerEl = document.getElementById('timerEl');
-    const winModal = document.getElementById('winModal');
-    const winTime = document.getElementById('winTime');
-    const modalPlayAgain = document.getElementById('modalPlayAgain');
-
-    // Cronómetro
-    let timerSeconds = 0;
-    let timerInterval = null;
-
-    function startTimer() {
-      clearInterval(timerInterval);
-      timerSeconds = 0;
-      timerEl.textContent = "00:00";
-      timerInterval = setInterval(() => {
-        timerSeconds++;
-        const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
-        const secs = String(timerSeconds % 60).padStart(2, '0');
-        timerEl.textContent = `${mins}:${secs}`;
-      }, 1000);
-    }
-
-    // Inicializar nueva partida
-    function generatePuzzle(categoryKey) {
-      currentCategoryKey = categoryKey;
-      foundWords.clear();
-      hintsLeft = 3;
-      hintsLeftEl.textContent = hintsLeft;
-      winModal.classList.add('hidden');
-      wordExplainer.innerHTML = "👆 Arrastra el ratón o desliza el dedo sobre las letras para formar las palabras de la lista.";
-
-      // Crear matriz vacía
-      grid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(null));
-      placedWords = [];
-
-      const targetWords = CATEGORIES[categoryKey].words;
-
-      // Direcciones: [dRow, dCol] (Horizontal, Vertical, Diagonal)
-      const directions = [
-        [0, 1],   // Derecha
-        [1, 0],   // Abajo
-        [1, 1],   // Diagonal Abajo-Derecha
-        [-1, 1]   // Diagonal Arriba-Derecha
+      const GRID_SIZE = 12;
+      const ALPHABET = 'ABCDEFGHIJLMNOPQRSTUVZ';
+      const DIRECTIONS = [
+        [0, 1],   // Horizontal derecha
+        [1, 0],   // Vertical abajo
+        [1, 1],   // Diagonal abajo-derecha
+        [-1, 1]   // Diagonal arriba-derecha
       ];
 
-      targetWords.forEach(item => {
-        const word = item.word.toUpperCase();
-        let placed = false;
-        let attempts = 0;
+      let grid = [];
+      let placedWords = [];
+      let foundWords = new Set();
+      let foundColorMap = {};
+      let currentCategoryKey = 'modalidades';
+      let currentCategoryTitle = 'Modalidades y Técnica';
+      let hintsLeft = 3;
+      let hintsUsed = 0;
+      let scorePts = 0;
+      let roundEnded = false;
+      let sessionRecorded = false;
+      let timerSeconds = 0;
+      let timerInterval = null;
 
-        while (!placed && attempts < 150) {
-          attempts++;
-          const dir = directions[Math.floor(Math.random() * directions.length)];
+      // Interacción: drag (mouse/touch) + 2 clics
+      let isSelecting = false;
+      let startCell = null;
+      let anchorCell = null;
+      let selectedCells = [];
+      let didDragMove = false;
+
+      // Estado del mini-quiz de cierre
+      let quizItems = [];
+      let quizIdx = 0;
+      let quizMissed = [];
+      let quizAnswered = false;
+      let quizAttempted = 0;
+      let pendingMissedUnfound = [];
+
+      const dom = {
+        gridContainer: document.getElementById('gridContainer'),
+        wordsList: document.getElementById('wordsList'),
+        catTitleLabel: document.getElementById('catTitleLabel'),
+        foundCounter: document.getElementById('foundCounter'),
+        categorySelect: document.getElementById('categorySelect'),
+        hintBtn: document.getElementById('hintBtn'),
+        hintsLeft: document.getElementById('hintsLeft'),
+        finishBtn: document.getElementById('finishBtn'),
+        newGameBtn: document.getElementById('newGameBtn'),
+        timerEl: document.getElementById('timerEl'),
+        scoreBadge: document.getElementById('scoreBadge'),
+        explainerBox: document.getElementById('wordExplainer'),
+        explainerTag: document.getElementById('explainerTag'),
+        explainerDef: document.getElementById('explainerDef'),
+        explainerPearl: document.getElementById('explainerPearl'),
+        quizPanel: document.getElementById('quizPanel'),
+        quizProgress: document.getElementById('quizProgress'),
+        quizQuestion: document.getElementById('quizQuestion'),
+        quizOptions: document.getElementById('quizOptions'),
+        quizFeedback: document.getElementById('quizFeedback'),
+        skipQuizBtn: document.getElementById('skipQuizBtn'),
+        nextQuizBtn: document.getElementById('nextQuizBtn'),
+        winModal: document.getElementById('winModal'),
+        modalEmoji: document.getElementById('modalEmoji'),
+        modalTitle: document.getElementById('modalTitle'),
+        winTime: document.getElementById('winTime'),
+        winFound: document.getElementById('winFound'),
+        winMissedList: document.getElementById('winMissedList'),
+        winPearl: document.getElementById('winPearl'),
+        modalPlayAgain: document.getElementById('modalPlayAgain')
+      };
+
+      function playSfx(preset) {
+        if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+          window.RadPlay.audio.play(preset);
+        }
+      }
+
+      function shuffle(arr) {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = copy[i];
+          copy[i] = copy[j];
+          copy[j] = tmp;
+        }
+        return copy;
+      }
+
+      function buildWordList(categoryKey) {
+        if (categoryKey === 'mix') {
+          currentCategoryTitle = 'Mix de Guardia';
+          const all = [];
+          Object.keys(CATEGORIES).forEach(function (k) {
+            CATEGORIES[k].words.forEach(function (w) {
+              all.push(Object.assign({ category: CATEGORIES[k].title }, w));
+            });
+          });
+          return shuffle(all).slice(0, 8);
+        }
+        const cat = CATEGORIES[categoryKey] || CATEGORIES.modalidades;
+        currentCategoryTitle = cat.title;
+        return cat.words.map(function (w) {
+          return Object.assign({ category: cat.title }, w);
+        });
+      }
+
+      function startTimer() {
+        clearInterval(timerInterval);
+        timerSeconds = 0;
+        dom.timerEl.textContent = '00:00';
+        timerInterval = setInterval(function () {
+          timerSeconds += 1;
+          const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+          const secs = String(timerSeconds % 60).padStart(2, '0');
+          dom.timerEl.textContent = mins + ':' + secs;
+        }, 1000);
+      }
+
+      function canPlaceWord(word, r0, c0, dr, dc) {
+        const rEnd = r0 + dr * (word.length - 1);
+        const cEnd = c0 + dc * (word.length - 1);
+        if (rEnd < 0 || rEnd >= GRID_SIZE || cEnd < 0 || cEnd >= GRID_SIZE) return false;
+        for (let i = 0; i < word.length; i += 1) {
+          const r = r0 + dr * i;
+          const c = c0 + dc * i;
+          if (grid[r][c] !== null && grid[r][c] !== word[i]) return false;
+        }
+        return true;
+      }
+
+      function writeWord(word, r0, c0, dr, dc) {
+        const coords = [];
+        for (let i = 0; i < word.length; i += 1) {
+          const r = r0 + dr * i;
+          const c = c0 + dc * i;
+          grid[r][c] = word[i];
+          coords.push({ r: r, c: c });
+        }
+        return coords;
+      }
+
+      function tryPlaceWordGuaranteed(normalized) {
+        // Primero intentos aleatorios
+        for (let attempts = 0; attempts < 220; attempts += 1) {
+          const dir = DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
           const r0 = Math.floor(Math.random() * GRID_SIZE);
           const c0 = Math.floor(Math.random() * GRID_SIZE);
-
-          const rEnd = r0 + dir[0] * (word.length - 1);
-          const cEnd = c0 + dir[1] * (word.length - 1);
-
-          if (rEnd >= 0 && rEnd < GRID_SIZE && cEnd >= 0 && cEnd < GRID_SIZE) {
-            let canPlace = true;
-            for (let i = 0; i < word.length; i++) {
-              const r = r0 + dir[0] * i;
-              const c = c0 + dir[1] * i;
-              if (grid[r][c] !== null && grid[r][c] !== word[i]) {
-                canPlace = false;
-                break;
+          if (canPlaceWord(normalized, r0, c0, dir[0], dir[1])) {
+            return writeWord(normalized, r0, c0, dir[0], dir[1]);
+          }
+        }
+        // Barrido determinista de respaldo para garantizar 100% colocación
+        const dirsShuffled = shuffle(DIRECTIONS);
+        for (let d = 0; d < dirsShuffled.length; d += 1) {
+          const dir = dirsShuffled[d];
+          for (let r0 = 0; r0 < GRID_SIZE; r0 += 1) {
+            for (let c0 = 0; c0 < GRID_SIZE; c0 += 1) {
+              if (canPlaceWord(normalized, r0, c0, dir[0], dir[1])) {
+                return writeWord(normalized, r0, c0, dir[0], dir[1]);
               }
             }
-
-            if (canPlace) {
-              const coords = [];
-              for (let i = 0; i < word.length; i++) {
-                const r = r0 + dir[0] * i;
-                const c = c0 + dir[1] * i;
-                grid[r][c] = word[i];
-                coords.push({ r, c });
-              }
-              placedWords.push({ word, def: item.def, coords });
-              placed = true;
-            }
           }
         }
-      });
+        return null;
+      }
 
-      // Rellenar espacios vacíos con letras aleatorias
-      const alphabet = "ABCDEFGHIJLMNOPRSTUVZ";
-      for (let r = 0; r < GRID_SIZE; r++) {
-        for (let c = 0; c < GRID_SIZE; c++) {
-          if (grid[r][c] === null) {
-            grid[r][c] = alphabet[Math.floor(Math.random() * alphabet.length)];
-          }
+      function setExplainer(tag, defText, pearlText, tone) {
+        dom.explainerBox.className = 'explainer-box flex flex-col gap-1';
+        if (tone === 'found') dom.explainerBox.classList.add('is-found');
+        if (tone === 'warn') dom.explainerBox.classList.add('is-warn');
+        dom.explainerTag.textContent = tag;
+        dom.explainerDef.textContent = defText;
+        if (pearlText) {
+          dom.explainerPearl.textContent = 'Perla clínica: ' + pearlText;
+          dom.explainerPearl.classList.remove('hidden');
+        } else {
+          dom.explainerPearl.textContent = '';
+          dom.explainerPearl.classList.add('hidden');
         }
       }
 
-      renderGrid();
-      renderWordsList();
-      startTimer();
-    }
+      function generatePuzzle(categoryKey) {
+        currentCategoryKey = categoryKey;
+        foundWords.clear();
+        foundColorMap = {};
+        hintsLeft = 3;
+        hintsUsed = 0;
+        scorePts = 0;
+        roundEnded = false;
+        sessionRecorded = false;
+        isSelecting = false;
+        startCell = null;
+        anchorCell = null;
+        selectedCells = [];
+        quizItems = [];
+        quizIdx = 0;
+        quizMissed = [];
+        quizAttempted = 0;
+        pendingMissedUnfound = [];
 
-    // Dibujar la cuadrícula en el DOM
-    function renderGrid() {
-      gridContainer.innerHTML = '';
-      for (let r = 0; r < GRID_SIZE; r++) {
-        for (let c = 0; c < GRID_SIZE; c++) {
-          const cell = document.createElement('div');
-          cell.className = "grid-cell w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-700 bg-slate-800 flex items-center justify-center font-bold text-xs sm:text-sm text-slate-200 cursor-pointer shadow-sm";
-          cell.textContent = grid[r][c];
-          cell.dataset.r = r;
-          cell.dataset.c = c;
-          gridContainer.appendChild(cell);
-        }
-      }
-    }
+        dom.hintsLeft.textContent = String(hintsLeft);
+        dom.scoreBadge.textContent = '0';
+        dom.hintBtn.disabled = false;
+        dom.finishBtn.disabled = false;
+        dom.quizPanel.classList.add('hidden');
+        dom.winModal.classList.add('hidden');
 
-    // Dibujar la lista de palabras
-    function renderWordsList() {
-      wordsList.innerHTML = '';
-      const targetWords = CATEGORIES[currentCategoryKey].words;
-      foundCounter.textContent = `${foundWords.size}/${targetWords.length}`;
+        // Construir palabras ordenadas por longitud descendente para colocación óptima
+        const targetItems = buildWordList(categoryKey).sort(function (a, b) {
+          return normalizeForGrid(b.display).length - normalizeForGrid(a.display).length;
+        });
 
-      targetWords.forEach(item => {
-        const isFound = foundWords.has(item.word);
-        const el = document.createElement('div');
-        el.className = `p-1 px-2 rounded-lg flex items-center justify-between border transition ${isFound ? 'border-emerald-500/50 bg-emerald-950/40 text-emerald-400 line-through' : 'border-slate-800 bg-slate-900 text-slate-300'}`;
-        el.innerHTML = `<span>${item.word}</span> <span>${isFound ? '✓' : '○'}</span>`;
-        wordsList.appendChild(el);
-      });
-    }
+        grid = Array.from({ length: GRID_SIZE }, function () {
+          return Array(GRID_SIZE).fill(null);
+        });
+        placedWords = [];
 
-    // ==========================================
-    // INTERACCIÓN: SELECCIÓN DE CELDAS (TOUCH & MOUSE)
-    // ==========================================
-    let isSelecting = false;
-    let startCell = null;
-    let selectedCells = [];
-
-    function getCellFromPoint(x, y) {
-      const el = document.elementFromPoint(x, y);
-      if (el && el.classList.contains('grid-cell')) {
-        return {
-          r: parseInt(el.dataset.r, 10),
-          c: parseInt(el.dataset.c, 10),
-          element: el
-        };
-      }
-      return null;
-    }
-
-    function calculateLine(r0, c0, r1, c1) {
-      const dr = r1 - r0;
-      const dc = c1 - c0;
-      const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
-      const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
-
-      // Solo líneas rectas: Horizontal, Vertical o Diagonal exacta
-      const isHorizontal = dr === 0 && dc !== 0;
-      const isVertical = dc === 0 && dr !== 0;
-      const isDiagonal = Math.abs(dr) === Math.abs(dc) && dr !== 0;
-
-      if (!isHorizontal && !isVertical && !isDiagonal) return null;
-
-      const line = [];
-      let currR = r0;
-      let currC = c0;
-      const length = Math.max(Math.abs(dr), Math.abs(dc)) + 1;
-
-      for (let i = 0; i < length; i++) {
-        line.push({ r: currR, c: currC });
-        currR += stepR;
-        currC += stepC;
-      }
-      return line;
-    }
-
-    function clearSelectionVisuals() {
-      document.querySelectorAll('.grid-cell.selected').forEach(el => el.classList.remove('selected'));
-      selectedCells = [];
-    }
-
-    function updateSelection(r0, c0, r1, c1) {
-      clearSelectionVisuals();
-      const line = calculateLine(r0, c0, r1, c1);
-      if (!line) return;
-
-      selectedCells = line;
-      line.forEach(pos => {
-        const cellEl = gridContainer.children[pos.r * GRID_SIZE + pos.c];
-        if (cellEl) cellEl.classList.add('selected');
-      });
-    }
-
-    function checkSelection() {
-      if (selectedCells.length < 2) {
-        clearSelectionVisuals();
-        return;
-      }
-
-      // Obtener la palabra formada hacia adelante y al revés
-      let wordForward = "";
-      let wordBackward = "";
-      selectedCells.forEach(pos => {
-        wordForward += grid[pos.r][pos.c];
-      });
-      wordBackward = wordForward.split('').reverse().join('');
-
-      let matchedWord = null;
-      let matchedData = null;
-
-      placedWords.forEach(pw => {
-        if (!foundWords.has(pw.word)) {
-          if (pw.word === wordForward || pw.word === wordBackward) {
-            matchedWord = pw.word;
-            matchedData = pw;
-          }
-        }
-      });
-
-      if (matchedWord) {
-        // ¡Palabra encontrada!
-        sound.found();
-        foundWords.add(matchedWord);
-
-        // Marcar visualmente celdas encontradas
-        selectedCells.forEach(pos => {
-          const cellEl = gridContainer.children[pos.r * GRID_SIZE + pos.c];
-          if (cellEl) {
-            cellEl.classList.add('found', 'animate-match');
+        targetItems.forEach(function (item, idx) {
+          const normalized = normalizeForGrid(item.display);
+          const coords = tryPlaceWordGuaranteed(normalized);
+          if (coords) {
+            placedWords.push(Object.assign({}, item, {
+              normalized: normalized,
+              coords: coords,
+              colorIdx: idx % 6
+            }));
           }
         });
 
-        // Mostrar perla educativa
-        wordExplainer.innerHTML = `💡 <strong>${matchedData.word}:</strong> ${matchedData.def}`;
-        wordExplainer.className = "w-full max-w-[480px] mt-3 p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-600/50 text-xs text-emerald-200 text-center min-h-[46px] flex items-center justify-center animate-pop";
+        // Rellenar celdas vacías
+        for (let r = 0; r < GRID_SIZE; r += 1) {
+          for (let c = 0; c < GRID_SIZE; c += 1) {
+            if (grid[r][c] === null) {
+              grid[r][c] = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+            }
+          }
+        }
 
+        dom.catTitleLabel.textContent = currentCategoryTitle;
+        setExplainer(
+          'INSTRUCCIÓN',
+          'Arrastra el ratón/dedo o haz 2 clics (primera y última letra) sobre términos de ' + currentCategoryTitle + '. Se admiten líneas horizontales, verticales y diagonales en ambos sentidos.',
+          '',
+          'normal'
+        );
+
+        renderGrid();
         renderWordsList();
+        startTimer();
+      }
 
-        // Verificar victoria
-        if (foundWords.size === placedWords.length) {
-          clearInterval(timerInterval);
-          setTimeout(() => {
-            sound.win();
-            winTime.textContent = timerEl.textContent;
-            winModal.classList.remove('hidden');
-          }, 400);
+      function renderGrid() {
+        dom.gridContainer.innerHTML = '';
+        for (let r = 0; r < GRID_SIZE; r += 1) {
+          for (let c = 0; c < GRID_SIZE; c += 1) {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell';
+            cell.setAttribute('role', 'gridcell');
+            cell.textContent = grid[r][c];
+            cell.dataset.r = String(r);
+            cell.dataset.c = String(c);
+            dom.gridContainer.appendChild(cell);
+          }
         }
       }
 
-      clearSelectionVisuals();
-    }
-
-    // Eventos Ratón
-    gridContainer.addEventListener('mousedown', (e) => {
-      const cell = getCellFromPoint(e.clientX, e.clientY);
-      if (!cell) return;
-      initAudio();
-      sound.click();
-      isSelecting = true;
-      startCell = cell;
-      updateSelection(startCell.r, startCell.c, cell.r, cell.c);
-    });
-
-    window.addEventListener('mousemove', (e) => {
-      if (!isSelecting || !startCell) return;
-      const cell = getCellFromPoint(e.clientX, e.clientY);
-      if (cell) {
-        updateSelection(startCell.r, startCell.c, cell.r, cell.c);
+      function getCellEl(r, c) {
+        return dom.gridContainer.children[r * GRID_SIZE + c] || null;
       }
-    });
 
-    window.addEventListener('mouseup', () => {
-      if (isSelecting) {
+      function renderWordsList() {
+        dom.wordsList.innerHTML = '';
+        dom.foundCounter.textContent = foundWords.size + '/' + placedWords.length;
+
+        const ordered = placedWords.slice().sort(function (a, b) {
+          return a.display.localeCompare(b.display, 'es');
+        });
+
+        ordered.forEach(function (item) {
+          const isFound = foundWords.has(item.normalized);
+          const el = document.createElement('div');
+          el.className = 'word-chip';
+          if (isFound) el.classList.add('is-found');
+          else if (roundEnded) el.classList.add('is-missed');
+
+          const wordSpan = document.createElement('span');
+          wordSpan.textContent = item.display;
+          const iconSpan = document.createElement('span');
+          iconSpan.textContent = isFound ? '✓' : (roundEnded ? '!' : '○');
+          el.appendChild(wordSpan);
+          el.appendChild(iconSpan);
+          dom.wordsList.appendChild(el);
+        });
+      }
+
+      function getCellFromPoint(x, y) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.classList && el.classList.contains('grid-cell')) {
+          return {
+            r: parseInt(el.dataset.r, 10),
+            c: parseInt(el.dataset.c, 10)
+          };
+        }
+        return null;
+      }
+
+      function calculateLine(r0, c0, r1, c1) {
+        const dr = r1 - r0;
+        const dc = c1 - c0;
+        const isHorizontal = dr === 0 && dc !== 0;
+        const isVertical = dc === 0 && dr !== 0;
+        const isDiagonal = Math.abs(dr) === Math.abs(dc) && dr !== 0;
+        if (!isHorizontal && !isVertical && !isDiagonal) return null;
+
+        const stepR = dr === 0 ? 0 : dr / Math.abs(dr);
+        const stepC = dc === 0 ? 0 : dc / Math.abs(dc);
+        const length = Math.max(Math.abs(dr), Math.abs(dc)) + 1;
+        const line = [];
+        for (let i = 0; i < length; i += 1) {
+          line.push({ r: r0 + stepR * i, c: c0 + stepC * i });
+        }
+        return line;
+      }
+
+      function clearSelectionVisuals() {
+        dom.gridContainer.querySelectorAll('.grid-cell.selected').forEach(function (el) {
+          el.classList.remove('selected');
+        });
+        selectedCells = [];
+      }
+
+      function clearAnchorVisual() {
+        dom.gridContainer.querySelectorAll('.grid-cell.anchor').forEach(function (el) {
+          el.classList.remove('anchor');
+        });
+        anchorCell = null;
+      }
+
+      function highlightLine(r0, c0, r1, c1) {
+        clearSelectionVisuals();
+        const line = calculateLine(r0, c0, r1, c1);
+        if (!line) return false;
+        selectedCells = line;
+        line.forEach(function (pos) {
+          const el = getCellEl(pos.r, pos.c);
+          if (el) el.classList.add('selected');
+        });
+        return true;
+      }
+
+      function checkLine(line) {
+        if (!line || line.length < 2 || roundEnded) {
+          clearSelectionVisuals();
+          return false;
+        }
+
+        let wordForward = '';
+        line.forEach(function (pos) {
+          wordForward += grid[pos.r][pos.c];
+        });
+        const wordBackward = wordForward.split('').reverse().join('');
+
+        let matched = null;
+        for (let i = 0; i < placedWords.length; i += 1) {
+          const pw = placedWords[i];
+          if (!foundWords.has(pw.normalized) && (pw.normalized === wordForward || pw.normalized === wordBackward)) {
+            matched = pw;
+            break;
+          }
+        }
+
+        clearSelectionVisuals();
+        if (!matched) {
+          playSfx('wrong');
+          return false;
+        }
+
+        foundWords.add(matched.normalized);
+        foundColorMap[matched.normalized] = matched.colorIdx;
+        scorePts += 100 + Math.max(0, 20 - hintsUsed * 5);
+        dom.scoreBadge.textContent = String(scorePts);
+
+        playSfx('correct');
+        line.forEach(function (pos) {
+          const el = getCellEl(pos.r, pos.c);
+          if (el) {
+            el.classList.add('found-' + matched.colorIdx, 'animate-match');
+          }
+        });
+
+        setExplainer(
+          'HALLAZGO · ' + matched.display + ' (' + (matched.category || currentCategoryTitle) + ')',
+          matched.def,
+          matched.pearl,
+          'found'
+        );
+
+        renderWordsList();
+
+        if (foundWords.size === placedWords.length) {
+          beginEndOfRound(false);
+        }
+        return true;
+      }
+
+      function handlePointerDown(x, y) {
+        if (roundEnded) return;
+        const cell = getCellFromPoint(x, y);
+        if (!cell) return;
+        playSfx('click');
+        isSelecting = true;
+        startCell = cell;
+        didDragMove = false;
+        clearSelectionVisuals();
+        const el = getCellEl(cell.r, cell.c);
+        if (el) el.classList.add('selected');
+      }
+
+      function handlePointerMove(x, y) {
+        if (!isSelecting || !startCell || roundEnded) return;
+        const cell = getCellFromPoint(x, y);
+        if (!cell) return;
+        if (cell.r !== startCell.r || cell.c !== startCell.c) {
+          didDragMove = true;
+          highlightLine(startCell.r, startCell.c, cell.r, cell.c);
+        }
+      }
+
+      function handlePointerUp() {
+        if (!isSelecting || !startCell) return;
         isSelecting = false;
-        checkSelection();
+
+        if (didDragMove && selectedCells.length >= 2) {
+          clearAnchorVisual();
+          checkLine(selectedCells.slice());
+        } else {
+          // Soporte de 2 clics (inicio -> fin)
+          clearSelectionVisuals();
+          if (anchorCell && (anchorCell.r !== startCell.r || anchorCell.c !== startCell.c)) {
+            const line = calculateLine(anchorCell.r, anchorCell.c, startCell.r, startCell.c);
+            clearAnchorVisual();
+            if (line) {
+              checkLine(line);
+            } else {
+              anchorCell = startCell;
+              const newAnchorEl = getCellEl(startCell.r, startCell.c);
+              if (newAnchorEl) newAnchorEl.classList.add('anchor');
+              setExplainer('SELECCIÓN EN 2 CLICS', 'El extremo debe alinearse en línea recta horizontal, vertical o diagonal. Nueva letra inicial fijada.', '', 'warn');
+            }
+          } else if (anchorCell && anchorCell.r === startCell.r && anchorCell.c === startCell.c) {
+            clearAnchorVisual();
+          } else {
+            anchorCell = startCell;
+            const anchorEl = getCellEl(startCell.r, startCell.c);
+            if (anchorEl) anchorEl.classList.add('anchor');
+          }
+        }
         startCell = null;
       }
-    });
 
-    // Eventos Táctiles (Móvil/Tablet)
-    gridContainer.addEventListener('touchstart', (e) => {
-      const touch = e.touches[0];
-      const cell = getCellFromPoint(touch.clientX, touch.clientY);
-      if (!cell) return;
-      initAudio();
-      sound.click();
-      isSelecting = true;
-      startCell = cell;
-      updateSelection(startCell.r, startCell.c, cell.r, cell.c);
-    }, { passive: false });
+      dom.gridContainer.addEventListener('mousedown', function (e) {
+        e.preventDefault();
+        handlePointerDown(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', function (e) {
+        handlePointerMove(e.clientX, e.clientY);
+      });
+      window.addEventListener('mouseup', handlePointerUp);
 
-    window.addEventListener('touchmove', (e) => {
-      if (!isSelecting || !startCell) return;
-      const touch = e.touches[0];
-      const cell = getCellFromPoint(touch.clientX, touch.clientY);
-      if (cell) {
-        updateSelection(startCell.r, startCell.c, cell.r, cell.c);
+      dom.gridContainer.addEventListener('touchstart', function (e) {
+        if (!e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      window.addEventListener('touchmove', function (e) {
+        if (!isSelecting || !e.touches || !e.touches[0]) return;
+        e.preventDefault();
+        handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      window.addEventListener('touchend', handlePointerUp);
+
+      dom.hintBtn.addEventListener('click', function () {
+        if (roundEnded || hintsLeft <= 0) return;
+        const remaining = placedWords.filter(function (pw) {
+          return !foundWords.has(pw.normalized);
+        });
+        if (remaining.length === 0) return;
+
+        const target = remaining[0];
+        const first = target.coords[0];
+        const cellEl = getCellEl(first.r, first.c);
+        if (!cellEl) return;
+
+        playSfx('bet');
+        hintsLeft -= 1;
+        hintsUsed += 1;
+        dom.hintsLeft.textContent = String(hintsLeft);
+        cellEl.classList.add('hint-pulse');
+        setExplainer(
+          'PISTA CLÍNICA · ' + target.display,
+          'Empieza en la fila ' + (first.r + 1) + ', columna ' + (first.c + 1) + '. Definición breve: ' + target.def,
+          '',
+          'warn'
+        );
+        setTimeout(function () {
+          cellEl.classList.remove('hint-pulse');
+        }, 1600);
+      });
+
+      function beginEndOfRound(endedEarly) {
+        if (roundEnded) return;
+        roundEnded = true;
+        clearInterval(timerInterval);
+        clearSelectionVisuals();
+        clearAnchorVisual();
+        dom.hintBtn.disabled = true;
+        dom.finishBtn.disabled = true;
+
+        pendingMissedUnfound = [];
+        placedWords.forEach(function (pw) {
+          if (!foundWords.has(pw.normalized)) {
+            pendingMissedUnfound.push({
+              title: 'Término no encontrado: ' + pw.display,
+              yourAnswer: endedEarly ? 'Ronda finalizada antes de hallarlo' : 'Pendiente',
+              correctAnswer: 'Fila ' + (pw.coords[0].r + 1) + ', col ' + (pw.coords[0].c + 1),
+              note: pw.def + ' Perla: ' + pw.pearl
+            });
+            pw.coords.forEach(function (pos) {
+              const el = getCellEl(pos.r, pos.c);
+              if (el) el.classList.add('missed-reveal');
+            });
+          }
+        });
+        renderWordsList();
+
+        // Ofrecer un mini-quiz rápido de 3 preguntas de la ronda
+        const quizSource = placedWords.filter(function (pw) { return pw.quizQ && pw.quizOptions; });
+        if (quizSource.length > 0 && !endedEarly) {
+          playSfx('win');
+          quizItems = shuffle(quizSource).slice(0, 3);
+          quizIdx = 0;
+          quizMissed = [];
+          quizAttempted = 0;
+          renderQuizQuestion();
+          dom.quizPanel.classList.remove('hidden');
+          dom.quizPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+
+        // Si terminó temprano, ir directo al resumen de términos no encontrados y perlas
+        finalizeReviewModal();
       }
-    }, { passive: false });
 
-    window.addEventListener('touchend', () => {
-      if (isSelecting) {
-        isSelecting = false;
-        checkSelection();
-        startCell = null;
+      function renderQuizQuestion() {
+        const item = quizItems[quizIdx];
+        if (!item) {
+          finalizeReviewModal();
+          return;
+        }
+        quizAnswered = false;
+        dom.quizProgress.textContent = 'MINI-QUIZ DE REPASO · ' + (quizIdx + 1) + '/' + quizItems.length + ' · ' + item.display;
+        dom.quizQuestion.textContent = item.quizQ;
+        dom.quizOptions.innerHTML = '';
+        dom.quizFeedback.classList.add('hidden');
+        dom.nextQuizBtn.classList.add('hidden');
+
+        item.quizOptions.forEach(function (optText, idx) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quiz-option';
+          btn.textContent = optText;
+          btn.addEventListener('click', function () {
+            if (quizAnswered) return;
+            quizAnswered = true;
+            quizAttempted += 1;
+            const buttons = dom.quizOptions.querySelectorAll('button');
+            buttons.forEach(function (b, bIdx) {
+              b.disabled = true;
+              if (bIdx === item.answerIndex) b.classList.add('is-correct');
+              else if (bIdx === idx) b.classList.add('is-wrong');
+            });
+
+            if (idx === item.answerIndex) {
+              playSfx('correct');
+              scorePts += 40;
+              dom.scoreBadge.textContent = String(scorePts);
+              dom.quizFeedback.textContent = '✓ Correcto. ' + item.pearl;
+              dom.quizFeedback.className = 'text-xs rounded-xl p-2.5 border border-emerald-500/50 bg-slate-900 text-emerald-200 leading-relaxed';
+            } else {
+              playSfx('wrong');
+              quizMissed.push({
+                title: 'Quiz: ' + item.display,
+                yourAnswer: optText,
+                correctAnswer: item.quizOptions[item.answerIndex],
+                note: item.pearl
+              });
+              dom.quizFeedback.textContent = '✕ Incorrecto. Correcta: ' + item.quizOptions[item.answerIndex] + '. ' + item.pearl;
+              dom.quizFeedback.className = 'text-xs rounded-xl p-2.5 border border-rose-500/50 bg-slate-900 text-rose-200 leading-relaxed';
+            }
+            dom.quizFeedback.classList.remove('hidden');
+            dom.nextQuizBtn.textContent = quizIdx + 1 < quizItems.length ? 'Siguiente →' : 'Ver resumen final →';
+            dom.nextQuizBtn.classList.remove('hidden');
+          });
+          dom.quizOptions.appendChild(btn);
+        });
       }
-    });
 
-    // Botón de Pistas
-    hintBtn.addEventListener('click', () => {
-      if (hintsLeft <= 0) return;
-      initAudio();
+      dom.nextQuizBtn.addEventListener('click', function () {
+        playSfx('click');
+        quizIdx += 1;
+        if (quizIdx < quizItems.length) {
+          renderQuizQuestion();
+        } else {
+          dom.quizPanel.classList.add('hidden');
+          finalizeReviewModal();
+        }
+      });
 
-      const remaining = placedWords.filter(pw => !foundWords.has(pw.word));
-      if (remaining.length === 0) return;
+      dom.skipQuizBtn.addEventListener('click', function () {
+        playSfx('click');
+        dom.quizPanel.classList.add('hidden');
+        finalizeReviewModal();
+      });
 
-      const target = remaining[0];
-      const firstCell = target.coords[0];
-      const cellEl = gridContainer.children[firstCell.r * GRID_SIZE + firstCell.c];
+      dom.finishBtn.addEventListener('click', function () {
+        playSfx('click');
+        beginEndOfRound(true);
+      });
 
-      if (cellEl) {
-        sound.hint();
-        hintsLeft--;
-        hintsLeftEl.textContent = hintsLeft;
-        cellEl.classList.add('selected', 'animate-match');
-        wordExplainer.innerHTML = `🔍 <strong>Pista:</strong> La palabra <em>${target.word}</em> comienza en la fila ${firstCell.r + 1}, columna ${firstCell.c + 1}.`;
-        
-        setTimeout(() => {
-          if (!cellEl.classList.contains('found')) cellEl.classList.remove('selected', 'animate-match');
-        }, 1500);
+      function finalizeReviewModal() {
+        const allMissed = pendingMissedUnfound.concat(quizMissed);
+        const totalTerms = Math.max(1, placedWords.length);
+        const foundCount = foundWords.size;
+        const quizCorrect = Math.max(0, quizAttempted - quizMissed.length);
+        const denom = totalTerms + quizAttempted;
+        const num = foundCount + quizCorrect;
+        const accuracyPct = Math.max(0, Math.min(100, Math.round((num / Math.max(1, denom)) * 100)));
+
+        const keyObj = placedWords[Math.floor(Math.random() * placedWords.length)];
+        const pearlText = keyObj
+          ? (keyObj.display + ': ' + keyObj.pearl)
+          : 'Revisa las definiciones y perlas clínicas al completar cada categoría radiológica.';
+
+        if (!sessionRecorded && window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+          sessionRecorded = true;
+          try {
+            window.RadPlay.progress.recordSession('sopa_letras_radiologia', {
+              score: scorePts,
+              total: totalTerms,
+              accuracy: accuracyPct / 100,
+              xpEarned: Math.min(180, Math.max(15, foundCount * 15 + quizCorrect * 12))
+            });
+          } catch (_err) {
+            // Ignore storage errors.
+          }
+        }
+
+        const title = foundCount === totalTerms
+          ? '¡Sopa Radiológica Completada!'
+          : 'Revisión de Ronda · ' + foundCount + '/' + totalTerms + ' hallazgos';
+
+        if (foundCount < totalTerms) playSfx('lose');
+
+        const challengePayload = {
+          game: 'sopa_letras_radiologia',
+          category: currentCategoryKey,
+          found: foundCount,
+          total: totalTerms,
+          score: scorePts,
+          time: dom.timerEl.textContent
+        };
+
+        if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+          window.RadPlay.shell.showReviewModal({
+            title: title,
+            score: scorePts,
+            accuracy: accuracyPct,
+            missedItems: allMissed,
+            pearl: pearlText,
+            challengePayload: challengePayload,
+            onReplay: function () { generatePuzzle(currentCategoryKey); }
+          });
+          return;
+        }
+
+        // Fallback si RadPlay.shell no está disponible
+        dom.modalEmoji.textContent = foundCount === totalTerms ? '🏆' : '📋';
+        dom.modalTitle.textContent = title;
+        dom.winTime.textContent = dom.timerEl.textContent;
+        dom.winFound.textContent = foundCount + '/' + totalTerms;
+        dom.winPearl.textContent = pearlText;
+        dom.winMissedList.innerHTML = '';
+        if (allMissed.length === 0) {
+          const li = document.createElement('li');
+          li.textContent = 'Ronda limpia: todos los términos y preguntas correctos.';
+          dom.winMissedList.appendChild(li);
+        } else {
+          allMissed.forEach(function (m) {
+            const li = document.createElement('li');
+            li.textContent = m.title + (m.correctAnswer ? ' — ' + m.correctAnswer : '');
+            dom.winMissedList.appendChild(li);
+          });
+        }
+        dom.winModal.classList.remove('hidden');
       }
-    });
 
-    // Cambiar Categoría
-    categorySelect.addEventListener('change', (e) => {
-      sound.click();
-      generatePuzzle(e.target.value);
-    });
+      dom.categorySelect.addEventListener('change', function (e) {
+        playSfx('click');
+        generatePuzzle(e.target.value);
+      });
+      dom.newGameBtn.addEventListener('click', function () {
+        playSfx('click');
+        generatePuzzle(currentCategoryKey);
+      });
+      dom.modalPlayAgain.addEventListener('click', function () {
+        playSfx('click');
+        dom.winModal.classList.add('hidden');
+        generatePuzzle(currentCategoryKey);
+      });
 
-    newGameBtn.addEventListener('click', () => {
-      sound.click();
-      generatePuzzle(currentCategoryKey);
-    });
+      function boot() {
+        if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+          window.RadPlay.shell.mount({
+            gameId: 'sopa_letras_radiologia',
+            title: 'RadSearch · Sopa de Letras',
+            modality: 'Vocabulario • Multi-modalidad',
+            showElo: false
+          });
+        }
+        generatePuzzle('modalidades');
+      }
 
-    modalPlayAgain.addEventListener('click', () => {
-      sound.click();
-      winModal.classList.add('hidden');
-      generatePuzzle(currentCategoryKey);
-    });
-
-    // Iniciar primer juego
-    generatePuzzle("modalidades");
-
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+    })();
   </script>
 </body>
 </html>

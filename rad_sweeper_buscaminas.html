@@ -3,33 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rad-Sweeper | Buscaminas Radiológico & Detector de Metástasis</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <title>Rad-Sweeper | Seguridad RM &amp; Detector de Riesgos Ferromagnéticos</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Cpath d='M32 14a14 14 0 0 1 14 14v8h-6v-8a8 8 0 0 0-16 0v8h-6v-8a14 14 0 0 1 14-14Z' fill='%2338bdf8'/%3E%3Crect x='16' y='38' width='8' height='12' rx='2' fill='%23f43f5e'/%3E%3Crect x='40' y='38' width='8' height='12' rx='2' fill='%23f43f5e'/%3E%3Ccircle cx='32' cy='44' r='4' fill='%2334d399'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            font-family: var(--rp-font-sans, Inter, system-ui, -apple-system, sans-serif);
             user-select: none;
-            background-color: #030712;
-            overflow: auto;
+            -webkit-user-select: none;
+            background-color: var(--rp-bg, #030712);
+            color: var(--rp-text, #f1f5f9);
+            min-height: 100vh;
         }
 
         .lcd-font {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
         }
 
-        /* Display LED digital retro estilo clásico */
         .led-display {
             background-color: #000000;
-            color: #ef4444;
-            font-family: 'Share Tech Mono', monospace;
-            text-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
+            color: #fb7185;
+            font-family: var(--rp-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+            text-shadow: 0 0 8px rgba(244, 63, 94, 0.7);
             letter-spacing: 2px;
+            border: 1px solid #334155;
+            min-width: 68px;
+            text-align: center;
         }
 
-        /* Celda del tablero Buscaminas */
         .mine-cell {
             width: 32px;
             height: 32px;
@@ -42,16 +46,19 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-family: 'Share Tech Mono', monospace;
-            font-weight: 900;
+            font-family: var(--rp-font-mono, ui-monospace, monospace);
+            font-weight: 800;
             font-size: 14px;
             cursor: pointer;
-            transition: filter 0.05s ease;
+            border-radius: 4px;
+            transition: filter 0.08s ease, border-color 0.08s ease, background-color 0.1s ease;
         }
+
         .mine-cell:hover:not(.revealed) {
-            filter: brightness(1.2);
+            filter: brightness(1.22);
             border-color: #38bdf8;
         }
+
         .mine-cell:active:not(.revealed) {
             border-top: 2px solid #020617;
             border-left: 2px solid #020617;
@@ -60,570 +67,1320 @@
             background: #090d16;
         }
 
-        /* Celda revelada */
         .mine-cell.revealed {
             background: #020617;
             border: 1px solid #1e293b;
             cursor: default;
         }
 
-        /* Colores clásicos de los números según vecindad */
-        .num-1 { color: #38bdf8; } /* 1: Azul Cian */
-        .num-2 { color: #10b981; } /* 2: Verde */
-        .num-3 { color: #ef4444; } /* 3: Rojo */
-        .num-4 { color: #818cf8; } /* 4: Azul oscuro / Púrpura */
-        .num-5 { color: #b91c1c; } /* 5: Granate */
-        .num-6 { color: #06b6d4; } /* 6: Turquesa */
-        .num-7 { color: #f59e0b; } /* 7: Ámbar */
-        .num-8 { color: #94a3b8; } /* 8: Gris */
+        .mine-cell.revealed-num {
+            cursor: pointer;
+        }
+
+        .mine-cell.flagged {
+            border-color: rgba(251, 191, 36, 0.7);
+            background: linear-gradient(135deg, #292524 0%, #1c1917 100%);
+        }
+
+        .mine-cell.hazard-hit {
+            background: #dc2626 !important;
+            border-color: #fca5a5 !important;
+            color: #ffffff !important;
+        }
+
+        .mine-cell.hazard-revealed {
+            background: rgba(136, 19, 55, 0.75) !important;
+            border-color: rgba(244, 63, 94, 0.6) !important;
+            color: #fda4af !important;
+        }
+
+        .mine-cell.flag-wrong {
+            background: rgba(120, 53, 15, 0.75) !important;
+            border-color: #fbbf24 !important;
+            color: #fef08a !important;
+        }
+
+        .mine-cell.safe-scanned {
+            box-shadow: inset 0 0 0 2px rgba(52, 211, 153, 0.85);
+        }
+
+        .num-1 { color: #38bdf8; }
+        .num-2 { color: #34d399; }
+        .num-3 { color: #fb7185; }
+        .num-4 { color: #818cf8; }
+        .num-5 { color: #f87171; }
+        .num-6 { color: #22d3ee; }
+        .num-7 { color: #fbbf24; }
+        .num-8 { color: #cbd5e1; }
+
+        .zone-strip {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .zone-pill {
+            padding: 5px 6px;
+            border-radius: 8px;
+            border: 1px solid #1e293b;
+            background: #020617;
+            color: #64748b;
+            text-align: center;
+            font-family: var(--rp-font-mono, ui-monospace, monospace);
+            font-size: 10px;
+            line-height: 1.25;
+            transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .zone-pill.active-1 { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+        .zone-pill.active-2 { border-color: #34d399; background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }
+        .zone-pill.active-3 { border-color: #fbbf24; background: rgba(251, 191, 36, 0.14); color: #fde68a; }
+        .zone-pill.active-4 { border-color: #fb7185; background: rgba(251, 113, 133, 0.16); color: #fecdd3; }
+
+        .diff-btn {
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-family: var(--rp-font-mono, ui-monospace, monospace);
+            border: 1px solid #1e293b;
+            background: #0f172a;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .diff-btn:hover {
+            color: #f8fafc;
+            border-color: #334155;
+        }
+
+        .diff-btn.is-active {
+            background: rgba(8, 145, 178, 0.22);
+            border-color: #22d3ee;
+            color: #67e8f9;
+            font-weight: 700;
+        }
+
+        .pearl-card {
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            background: rgba(8, 47, 73, 0.38);
+            border-radius: 14px;
+            padding: 12px 14px;
+        }
+
+        .pearl-card.is-warn {
+            border-color: rgba(251, 191, 36, 0.45);
+            background: rgba(120, 53, 15, 0.28);
+        }
+
+        .pearl-card.is-ok {
+            border-color: rgba(52, 211, 153, 0.45);
+            background: rgba(6, 78, 59, 0.3);
+        }
+
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #f1f5f9;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.08s ease;
+        }
+
+        .action-btn:hover:not(:disabled) {
+            border-color: #38bdf8;
+            background: #273549;
+        }
+
+        .action-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .action-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .action-btn.is-flag-on {
+            border-color: #fbbf24;
+            background: rgba(120, 53, 15, 0.6);
+            color: #fde68a;
+        }
+
+        .check-option-btn {
+            width: 100%;
+            text-align: left;
+            padding: 9px 12px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #e2e8f0;
+            font-size: 13px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .check-option-btn:hover {
+            border-color: #38bdf8;
+            background: #172554;
+        }
+
+        .library-item {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #1e293b;
+            background: #020617;
+        }
+
+        .library-item.is-locked {
+            opacity: 0.55;
+        }
+
+        @media (max-width: 480px) {
+            .mine-cell {
+                width: 28px;
+                height: 28px;
+                font-size: 13px;
+            }
+            .led-display {
+                min-width: 58px;
+                font-size: 18px;
+            }
+        }
     </style>
 </head>
-<body class="text-slate-100 flex flex-col min-h-screen items-center justify-between p-2 sm:p-4 select-none">
-
-    <!-- HEADER / HUD DEL BUSCAMINAS -->
-    <header class="w-full max-w-xl border-b border-slate-800 bg-slate-950/90 px-4 py-2.5 rounded-2xl flex items-center justify-between shadow-xl mb-3">
-        <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-base shadow-inner">
-                ☢️
-            </div>
-            <div>
-                <h1 class="font-black text-sm tracking-wider uppercase text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-emerald-400">
-                    RAD-SWEEPER
-                </h1>
-                <div class="text-[10px] text-slate-400 lcd-font">Detector de Metástasis & Nódulos</div>
-            </div>
-        </div>
-
-        <!-- Selector de Dificultad -->
-        <div class="flex items-center gap-1.5 text-xs font-mono">
-            <button id="btn-diff-easy" class="px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold">
-                Fácil
-            </button>
-            <button id="btn-diff-med" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">
-                Medio
-            </button>
-            <button id="btn-diff-hard" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white">
-                Difícil
-            </button>
-        </div>
-
-        <!-- Toggle Sonido -->
-        <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 text-xs ml-1" title="Sonido">
-            🔊
-        </button>
-    </header>
-
-    <!-- TABLERO CLÁSICO DE BUSCAMINAS (VENTANA DEL ESCÁNER) -->
-    <div id="game-window" class="bg-slate-900 border-4 border-slate-700 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col items-center">
-        
-        <!-- CABECERA DEL TABLERO: MINAS RESTANTES | CARA EMOTICON | CRONÓMETRO -->
-        <div class="w-full bg-slate-950 border-2 border-slate-800 rounded-2xl p-3 flex items-center justify-between mb-4 shadow-inner">
-            
-            <!-- Contador de Metástasis Restantes -->
-            <div class="flex items-center gap-2">
-                <span class="text-[10px] text-slate-500 font-mono hidden sm:inline">LESIONES:</span>
-                <div id="display-mines" class="led-display px-3 py-1 rounded-lg text-xl sm:text-2xl font-black">
-                    010
+<body class="text-slate-100">
+    <div class="w-full max-w-3xl mx-auto px-3 py-4 flex flex-col gap-3">
+        <!-- HEADER DEL MÓDULO -->
+        <header class="w-full border border-slate-800 bg-slate-900 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-slate-950 border border-cyan-500/50 flex items-center justify-center text-xl">
+                    🧲
+                </div>
+                <div>
+                    <h1 class="font-black text-base tracking-wide uppercase text-cyan-300 m-0 leading-tight">
+                        Rad-Sweeper · Zonas RM
+                    </h1>
+                    <div class="text-xs text-slate-400 lcd-font">
+                        Detección de Artefactos &amp; Riesgos Ferromagnéticos
+                    </div>
                 </div>
             </div>
 
-            <!-- Botón Central de Reinicio (Cara del Radiólogo) -->
-            <button id="btn-reset-face" class="w-12 h-12 rounded-2xl bg-gradient-to-b from-slate-700 to-slate-800 border-2 border-slate-600 hover:border-cyan-400 flex items-center justify-center text-2xl shadow-lg active:scale-95 transition" title="Reiniciar Escáner">
-                <span id="face-icon">👨‍⚕️</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btn-diff-easy" type="button" class="diff-btn is-active">Fácil 9×9</button>
+                <button id="btn-diff-med" type="button" class="diff-btn">Medio 16×16</button>
+                <button id="btn-diff-hard" type="button" class="diff-btn">Difícil 16×30</button>
+            </div>
+        </header>
 
-            <!-- Cronómetro Digital -->
-            <div class="flex items-center gap-2">
-                <span class="text-[10px] text-slate-500 font-mono hidden sm:inline">TIEMPO:</span>
-                <div id="display-timer" class="led-display px-3 py-1 rounded-lg text-xl sm:text-2xl font-black">
-                    000
+        <!-- PANEL PRINCIPAL DEL ESCÁNER -->
+        <main class="w-full bg-slate-900 border border-slate-700 rounded-2xl p-3 sm:p-4 shadow-2xl flex flex-col gap-3">
+            <!-- INDICADOR DE ZONAS RM I–IV -->
+            <div class="zone-strip" aria-label="Progreso de inspección por zonas de seguridad RM">
+                <div id="zone-pill-1" class="zone-pill active-1">
+                    <strong>ZONA I</strong><br>Público
+                </div>
+                <div id="zone-pill-2" class="zone-pill">
+                    <strong>ZONA II</strong><br>Cribado
+                </div>
+                <div id="zone-pill-3" class="zone-pill">
+                    <strong>ZONA III</strong><br>Control
+                </div>
+                <div id="zone-pill-4" class="zone-pill">
+                    <strong>ZONA IV</strong><br>Imán
                 </div>
             </div>
 
-        </div>
+            <!-- CABECERA LED: RIESGOS | ROSTRO | TIEMPO -->
+            <div class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400 lcd-font hidden sm:inline">RIESGOS:</span>
+                    <div id="display-mines" class="led-display px-2.5 py-1 rounded-lg text-xl font-black">010</div>
+                </div>
 
-        <!-- CONTENEDOR DE LA CUADRÍCULA DE CELDAS -->
-        <div id="board-container" class="overflow-auto max-w-full max-h-[65vh] p-2 bg-slate-950 rounded-2xl border-2 border-slate-800 shadow-inner">
-            <div id="grid-element" class="inline-grid gap-[2px] bg-slate-950">
-                <!-- Celdas generadas dinámicamente -->
-            </div>
-        </div>
+                <div class="flex items-center gap-2">
+                    <button id="btn-reset-face" type="button" class="w-11 h-11 rounded-xl bg-slate-800 border-2 border-slate-600 hover:border-cyan-400 flex items-center justify-center text-2xl cursor-pointer transition" title="Nuevo escaneo de seguridad" aria-label="Reiniciar partida">
+                        <span id="face-icon">👨‍⚕️</span>
+                    </button>
+                    <div class="text-xs lcd-font text-slate-400 hidden sm:flex flex-col leading-tight">
+                        <span>PERLAS: <strong id="pearl-count-badge" class="text-cyan-300">1/15</strong></span>
+                        <span>CHECK RM: <strong id="checks-stats-badge" class="text-emerald-400">0 OK</strong></span>
+                    </div>
+                </div>
 
-        <!-- BARRA INFERIOR DE ACCESO MÓVIL / TÁCTIL (MODO BANDERA / BIOPSIA) -->
-        <div class="w-full mt-3 flex items-center justify-between text-xs font-mono text-slate-400">
-            <div class="flex items-center gap-2">
-                <button id="btn-toggle-flag-mode" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200 flex items-center gap-1.5 active:scale-95 transition">
-                    <span id="flag-mode-icon">🚩</span>
-                    <span>Modo Bandera / Biopsia: <strong id="flag-mode-state" class="text-cyan-400">DESACTIVADO</strong></span>
-                </button>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400 lcd-font hidden sm:inline">TIEMPO:</span>
+                    <div id="display-timer" class="led-display px-2.5 py-1 rounded-lg text-xl font-black">000</div>
+                </div>
             </div>
-            <div class="text-[11px] text-slate-500 hidden sm:block">
-                Clic Izq = Escaneo | Clic Der = Biopsia 🚩
-            </div>
-        </div>
 
+            <!-- CUADRÍCULA -->
+            <div id="board-container" class="w-full overflow-auto p-2 bg-slate-950 rounded-xl border border-slate-800 flex justify-center" style="max-height: 60vh;">
+                <div id="grid-element" class="inline-grid gap-[2px] bg-slate-950" role="grid" aria-label="Tablero de inspección RM"></div>
+            </div>
+
+            <!-- CONTROLES DE ACCIÓN Y CHECK DE SEGURIDAD -->
+            <div class="w-full flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-toggle-flag-mode" type="button" class="action-btn">
+                        <span>🚩</span>
+                        <span>Bandera: <strong id="flag-mode-state" class="text-cyan-300">OFF</strong></span>
+                    </button>
+                    <button id="btn-safety-check" type="button" class="action-btn" title="Responde una verificación de seguridad RM/ALARA/UH para revelar una celda segura sin adivinar">
+                        <span>🛡️</span>
+                        <span>Check RM (<span id="scans-left">3</span>)</span>
+                    </button>
+                    <button id="btn-toggle-library" type="button" class="action-btn">
+                        <span>📚</span>
+                        <span>Perlas (<span id="lib-count">1</span>/15)</span>
+                    </button>
+                </div>
+                <div class="text-xs lcd-font text-slate-400">
+                    Clic izq = Inspeccionar · Clic der = Marcar 🚩 · Clic en número = Acorde
+                </div>
+            </div>
+
+            <!-- PERLA CLÍNICA ACTIVA -->
+            <section id="pearl-banner" class="pearl-card flex flex-col gap-1" aria-live="polite">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span id="pearl-tag" class="text-xs font-bold lcd-font text-cyan-300 uppercase">ZONAS RM · PERLA DESBLOQUEADA</span>
+                    <span id="pearl-progress" class="text-xs lcd-font text-slate-400">Hito inicial</span>
+                </div>
+                <h2 id="pearl-title" class="text-sm font-bold text-slate-100 m-0">Zona I RM (Acceso Público)</h2>
+                <p id="pearl-text" class="text-xs text-slate-300 m-0 leading-relaxed"></p>
+            </section>
+
+            <!-- PANEL INLINE DE CHECK DE SEGURIDAD RM -->
+            <section id="safety-check-panel" class="hidden border border-cyan-500/50 bg-slate-950 rounded-xl p-3.5 flex flex-col gap-2.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div id="check-cat" class="text-xs lcd-font text-amber-400 uppercase font-bold">VERIFICACIÓN DE DESACTIVACIÓN / SEGURIDAD</div>
+                        <p id="check-question" class="text-sm font-semibold text-slate-100 mt-1 mb-0"></p>
+                    </div>
+                    <button id="btn-close-check" type="button" class="action-btn text-xs px-2 py-1" aria-label="Cerrar verificación">✕</button>
+                </div>
+                <div id="check-options" class="flex flex-col gap-1.5"></div>
+                <p id="check-hint" class="text-xs text-slate-400 m-0">
+                    Acertar revela automáticamente una zona segura verificada (+50 pts). Fallar registra la incidencia en la revisión final.
+                </p>
+            </section>
+
+            <!-- BIBLIOTECA DE 15 PERLAS CLÍNICAS -->
+            <section id="library-panel" class="hidden border border-slate-700 bg-slate-950 rounded-xl p-3.5 flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-cyan-300 m-0">Guía de Seguridad RM, ALARA, UH &amp; Signos Agudos (15 perlas)</h3>
+                    <button id="btn-close-library" type="button" class="action-btn text-xs px-2 py-1">Cerrar</button>
+                </div>
+                <div id="library-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto pr-1" style="max-height: 18rem;"></div>
+            </section>
+        </main>
     </div>
 
-    <!-- MODAL DE VICTORIA O DERROTA -->
-    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-cyan-500/60 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl relative">
-            <div id="modal-icon" class="text-6xl mb-2">🎉</div>
-            <h2 id="modal-title" class="text-2xl font-black text-cyan-300 mb-1">¡MAPA ONCOLÓGICO LIMPIO!</h2>
-            <p id="modal-subtitle" class="text-xs text-slate-300 font-sans mb-4">Has identificado todas las metástasis sin biopsiar tejido sano.</p>
-
-            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-xs lcd-font space-y-2 mb-5 text-left">
-                <div class="flex justify-between">
-                    <span class="text-slate-400">Tiempo de Escaneo:</span>
-                    <span id="modal-time" class="font-bold text-amber-400 text-base">45s</span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-slate-400">Dificultad:</span>
-                    <span id="modal-diff" class="font-bold text-cyan-300">Fácil (9x9)</span>
-                </div>
-                <div class="flex justify-between border-t border-slate-800 pt-1.5">
-                    <span class="text-slate-400">Puntaje Diagnóstico:</span>
-                    <span id="modal-score" class="font-black text-emerald-400 text-base">+500 pts</span>
+    <!-- FALLBACK MODAL SI RadPlay.shell.showReviewModal NO ESTÁ DISPONIBLE -->
+    <div id="modal-gameover" class="hidden fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-cyan-500/60 rounded-2xl max-w-lg w-full p-5 shadow-2xl flex flex-col gap-3 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center gap-3">
+                <div id="modal-icon" class="text-4xl">🏆</div>
+                <div>
+                    <h2 id="modal-title" class="text-lg font-black text-cyan-300 m-0">¡Inspección Completada!</h2>
+                    <p id="modal-subtitle" class="text-xs text-slate-300 m-0"></p>
                 </div>
             </div>
 
-            <button id="btn-play-again" class="w-full bg-gradient-to-r from-cyan-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
-                Nuevo Estudio Oncológico 🔄
+            <div class="grid grid-cols-3 gap-2 text-center lcd-font text-xs">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                    <div class="text-slate-400">TIEMPO</div>
+                    <div id="modal-time" class="text-base font-bold text-amber-400">0s</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                    <div class="text-slate-400">NIVEL</div>
+                    <div id="modal-diff" class="text-xs font-bold text-cyan-300 mt-1">Fácil 9×9</div>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                    <div class="text-slate-400">PUNTAJE</div>
+                    <div id="modal-score" class="text-base font-black text-emerald-400">0 pts</div>
+                </div>
+            </div>
+
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+                <div class="text-xs lcd-font uppercase text-slate-400 mb-1.5 font-bold">Revisión de incidencias</div>
+                <ul id="modal-missed-list" class="m-0 pl-4 text-xs text-slate-300 space-y-1"></ul>
+            </div>
+
+            <div class="pearl-card">
+                <div class="text-xs lcd-font font-bold text-cyan-300 uppercase mb-1">Perla clave de la guardia</div>
+                <p id="modal-pearl" class="text-xs text-slate-200 m-0 leading-relaxed"></p>
+            </div>
+
+            <button id="btn-play-again" type="button" class="action-btn is-flag-on w-full py-2.5 text-sm font-bold">
+                Nuevo Escaneo de Seguridad RM 🔄
             </button>
         </div>
     </div>
 
-    <!-- SCRIPT DE LÓGICA DE BUSCAMINAS CON FÍSICA Y REGLAS ORIGINALES -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script>
-        // --- MOTOR DE AUDIO SINTETIZADO ---
-        class RadSound {
-            constructor() {
-                this.ctx = null;
-                this.enabled = true;
-            }
+        (function () {
+            'use strict';
 
-            init() {
-                if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
+            // Banco curado de 15 perlas radiológicas + verificaciones de seguridad
+            const CLINICAL_PEARLS = [
+                {
+                    id: 'rm_z1',
+                    category: 'Zonas RM',
+                    title: 'Zona I RM · Acceso Público',
+                    pearl: 'Área libre fuera de la influencia peligrosa del campo magnético (pasillos, sala de espera general). No requiere cribado ferromagnético ni supervisión especializada.',
+                    checkQ: '¿Qué define correctamente a la Zona I de seguridad en RM?',
+                    options: [
+                        'Área de acceso público general sin riesgo magnético ni cribado',
+                        'Sala del imán con campo magnético activo las 24 horas',
+                        'Consola del tecnólogo con control de puerta bloqueada'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'rm_z2',
+                    category: 'Zonas RM',
+                    title: 'Zona II RM · Interfaz y Cribado',
+                    pearl: 'Interfaz entre el área pública y la restringida (recepción, vestidores, evaluación clínica). Aquí los pacientes completan el cuestionario de implantes y metales bajo supervisión del personal.',
+                    checkQ: '¿En qué zona debe completarse el cribado de implantes y retiro de objetos metálicos?',
+                    options: [
+                        'Zona IV, al lado del gantry del resonador',
+                        'Zona II, bajo supervisión antes de cruzar el control',
+                        'Zona I sin presencia de personal sanitario'
+                    ],
+                    answerIndex: 1
+                },
+                {
+                    id: 'rm_z3',
+                    category: 'Zonas RM',
+                    title: 'Zona III RM · Acceso Restringido',
+                    pearl: 'Zona físicamente bloqueada (tarjeta/cerradura) contigua a la sala del imán; incluye la consola de operación. Todo acceso requiere personal RM capacitado para evitar el ingreso de camillas o cilindros ferromagnéticos.',
+                    checkQ: '¿Qué medida es obligatoria en la Zona III (consola y antesala de RM)?',
+                    options: [
+                        'Acceso físico restringido y supervisión de personal entrenado',
+                        'Entrada libre de cilindros de oxígeno de acero convencionales',
+                        'Apagar la refrigeración de helio cada mañana'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'rm_z4',
+                    category: 'Zonas RM',
+                    title: 'Zona IV RM · Sala del Imán',
+                    pearl: 'El campo magnético estático permanece activo 24/7 aunque no se esté escaneando. Cualquier objeto ferromagnético puede convertirse en proyectil letal (efecto misil) hacia el centro del imán.',
+                    checkQ: '¿Cuándo existe riesgo de efecto proyectil dentro de la Zona IV en un equipo superconductor?',
+                    options: [
+                        'Solo durante secuencias potenciadas en T2',
+                        'Únicamente cuando el paciente está dentro del túnel',
+                        'Siempre (24/7), porque el campo estático permanece activo'
+                    ],
+                    answerIndex: 2
+                },
+                {
+                    id: 'rm_5gauss',
+                    category: 'Seguridad RM',
+                    title: 'Línea de 5 Gauss y Etiquetado',
+                    pearl: 'La línea de 0.5 mT (5 Gauss) delimita interferencia potencial con marcapasos y bombas de infusión. Etiquetas ASTM: cuadrado verde = MR Safe, triángulo amarillo = MR Conditional, círculo rojo tachado = MR Unsafe.',
+                    checkQ: '¿Qué símbolo ASTM identifica a un dispositivo seguro en cualquier entorno de RM?',
+                    options: [
+                        'Cuadrado verde (MR Safe)',
+                        'Triángulo amarillo (MR Conditional)',
+                        'Círculo rojo tachado (MR Unsafe)'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'rm_quench',
+                    category: 'Seguridad RM',
+                    title: 'Quench Criogénico (Helio)',
+                    pearl: 'Es la pérdida súbita de superconductividad con ebullición rápida de helio líquido. Si falla el tubo de venteo, el gas desplaza el oxígeno y congela la sala: evacuar al paciente y cerrar Zona IV de inmediato.',
+                    checkQ: 'Ante un quench con nube fría blanca entrando a la sala del imán, ¿qué acción es prioritaria?',
+                    options: [
+                        'Permanecer dentro vigilando la saturación con puerta cerrada',
+                        'Evacuar de inmediato a paciente y personal por riesgo de asfixia',
+                        'Aplicar agua tibia sobre la cubierta del imán'
+                    ],
+                    answerIndex: 1
+                },
+                {
+                    id: 'alara',
+                    category: 'ALARA',
+                    title: 'Principio ALARA y Ley del Inverso del Cuadrado',
+                    pearl: 'Mantener dosis "tan baja como sea razonablemente alcanzable" mediante tiempo mínimo, blindaje adecuado (plomo/hormigón) y distancia: duplicar la distancia a la fuente divide la exposición por cuatro (1/4).',
+                    checkQ: 'Según la ley del inverso del cuadrado (ALARA), si duplicas la distancia al tubo de rayos X, la dosis recibida baja a:',
+                    options: [
+                        'La mitad (1/2)',
+                        'Un cuarto (1/4)',
+                        'No cambia en absoluto'
+                    ],
+                    answerIndex: 1
+                },
+                {
+                    id: 'hu_scale',
+                    category: 'Unidades Hounsfield',
+                    title: 'Escala Hounsfield (UH) Básica',
+                    pearl: 'Valores orientativos en TC: Aire ≈ -1000 UH, Pulmón ≈ -700 UH, Grasa ≈ -100 a -50 UH, Agua = 0 UH, Tejido blando ≈ +30 a +50 UH, Hemorragia aguda ≈ +60 a +80 UH, Hueso cortical > +1000 UH.',
+                    checkQ: 'En TC sin contraste, ¿qué valor de atenuación corresponde clásicamente a sangre/hematoma agudo?',
+                    options: [
+                        '-100 a -50 UH',
+                        '0 UH exactos',
+                        '+60 a +80 UH (hiperdenso)'
+                    ],
+                    answerIndex: 2
+                },
+                {
+                    id: 'hu_air_fat',
+                    category: 'Unidades Hounsfield',
+                    title: 'Aire Libre vs. Grasa en Ventana Pulmonar',
+                    pearl: 'En ventana abdominal/mediastínica tanto el aire (-1000 UH) como la grasa (-100 UH) lucen oscuros. Cambiar a ventana pulmonar (WW amplio) distingue inequívocamente neumoperitoneo (negro puro) del tejido adiposo.',
+                    checkQ: '¿Qué ventana de TC ayuda a diferenciar un pequeño neumoperitoneo frente a grasa peritoneal?',
+                    options: [
+                        'Ventana pulmonar (ancho de ventana amplio)',
+                        'Ventana cerebral hiperestrecha',
+                        'Ventana de fosa posterior únicamente'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'cxr_sulcus',
+                    category: 'Rx Tórax Agudo',
+                    title: 'Signo del Surco Profundo',
+                    pearl: 'En la Rx portátil en decúbito supino (trauma/UCI), el aire pleural asciende a la región anteroinferior y profundiza e hipertransparenta el seno costofrénico lateral: alta sospecha de neumotórax.',
+                    checkQ: 'En una Rx portátil en supino, un seno costofrénico anormalmente profundo y lúcido indica:',
+                    options: [
+                        'Derrame pleural subpulmonar loculado',
+                        'Neumotórax anterior/inferior (signo del surco profundo)',
+                        'Cardiomegalia hipertensiva aislada'
+                    ],
+                    answerIndex: 1
+                },
+                {
+                    id: 'cxr_silueta',
+                    category: 'Rx Tórax Agudo',
+                    title: 'Signo de la Silueta (Felson)',
+                    pearl: 'Dos estructuras de densidad similar en contacto anatómico borran su contorno común. Si una consolidación borra el borde cardíaco derecho se ubica en lóbulo medio; si borra el izquierdo, en língula.',
+                    checkQ: 'Una consolidación que borra el contorno del borde cardíaco derecho en Rx PA localiza la lesión en:',
+                    options: [
+                        'Lóbulo medio derecho',
+                        'Lóbulo inferior derecho (segmento posterior)',
+                        'Lóbulo superior izquierdo'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'cxr_neumoperi',
+                    category: 'Rx/TC Agudo',
+                    title: 'Neumoperitoneo Subdiafragmático',
+                    pearl: 'Una semiluna radiolúcida bajo el hemidiafragma derecho en Rx de tórax PA en bipedestación traduce aire libre intraperitoneal (perforación de víscera hueca hasta demostrar lo contrario).',
+                    checkQ: 'En un paciente estable con sospecha de perforación visceral, ¿qué Rx simple inicial detecta mejor gas libre?',
+                    options: [
+                        'Rx de tórax PA en bipedestación',
+                        'Rx lateral de cráneo',
+                        'Rx de mano PA comparativa'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'ct_epidural',
+                    category: 'TC Agudo',
+                    title: 'Hematoma Epidural vs. Subdural',
+                    pearl: 'Epidural: morfología biconvexa (lenticular) y NO cruza suturas craneales (suele ser arterial, meníngea media). Subdural: semilunar (cóncava) y SÍ cruza suturas, pero no la hoz ni el tentorio.',
+                    checkQ: '¿Qué hallazgo morfológico en TC simple favorece hematoma epidural sobre subdural?',
+                    options: [
+                        'Colección semilunar que cruza suturas craneales',
+                        'Colección biconvexa (lenticular) limitada por suturas',
+                        'Aire difuso dentro de los ventrículos laterales'
+                    ],
+                    answerIndex: 1
+                },
+                {
+                    id: 'ct_hmca',
+                    category: 'TC Agudo',
+                    title: 'Signo de la Arteria Cerebral Media Hiperdensa',
+                    pearl: 'Un segmento M1 más denso (+45 a +60 UH) que el contralateral en TC sin contraste por déficit neurológico agudo sugiere trombo intraluminal fresco antes de que sea visible la hipodensidad parenquimatosa.',
+                    checkQ: '¿Qué sugiere el signo de la ACM hiperdensa en una TC simple precoz por sospecha de ictus?',
+                    options: [
+                        'Trombo intraluminal agudo en territorio de la ACM',
+                        'Malformación del pabellón auricular externo',
+                        'Calcificación fisiológica de la glándula pineal'
+                    ],
+                    answerIndex: 0
+                },
+                {
+                    id: 'art_suscep',
+                    category: 'Artefactos RM/TC',
+                    title: 'Susceptibilidad Ferromagnética vs. Beam Hardening',
+                    pearl: 'En RM, el metal distorsiona localmente el campo B0 generando vacíos negros y halo brillante (susceptibilidad magnética). En TC, los metales de alto Z generan estrías oscuras/claras por endurecimiento del haz (beam hardening).',
+                    checkQ: '¿Qué artefacto genera un clip o fragmento metálico en RM al distorsionar localmente el campo B0?',
+                    options: [
+                        'Broncograma aéreo segmentario',
+                        'Artefacto de susceptibilidad magnética (vacío y halo)',
+                        'Sombra acústica posterior con cola de cometa'
+                    ],
+                    answerIndex: 1
                 }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
+            ];
+
+            const CONFIGS = {
+                EASY:   { rows: 9,  cols: 9,  mines: 10, label: 'Fácil 9×9',    milestoneStep: 6,  scans: 3, mult: 1.0 },
+                MEDIUM: { rows: 16, cols: 16, mines: 40, label: 'Medio 16×16',  milestoneStep: 18, scans: 4, mult: 1.8 },
+                HARD:   { rows: 16, cols: 30, mines: 99, label: 'Difícil 16×30', milestoneStep: 32, scans: 5, mult: 2.8 }
+            };
+
+            const state = {
+                currentDiff: 'EASY',
+                rows: 9,
+                cols: 9,
+                totalMines: 10,
+                flagsLeft: 10,
+                board: [],
+                isFirstClick: true,
+                isGameOver: false,
+                timerSeconds: 0,
+                timerInterval: null,
+                flagModeActive: false,
+                revealedCount: 0,
+                nextMilestone: 6,
+                unlockedPearlIds: new Set(),
+                pearlCursor: 0,
+                scansLeft: 3,
+                checksPassed: 0,
+                checksFailed: 0,
+                missedChecks: [],
+                activeCheckPearl: null,
+                sessionRecorded: false,
+                lastReviewTimer: null
+            };
+
+            const dom = {
+                gridElement: document.getElementById('grid-element'),
+                displayMines: document.getElementById('display-mines'),
+                displayTimer: document.getElementById('display-timer'),
+                faceIcon: document.getElementById('face-icon'),
+                btnResetFace: document.getElementById('btn-reset-face'),
+                btnDiffEasy: document.getElementById('btn-diff-easy'),
+                btnDiffMed: document.getElementById('btn-diff-med'),
+                btnDiffHard: document.getElementById('btn-diff-hard'),
+                btnToggleFlagMode: document.getElementById('btn-toggle-flag-mode'),
+                flagModeState: document.getElementById('flag-mode-state'),
+                btnSafetyCheck: document.getElementById('btn-safety-check'),
+                scansLeft: document.getElementById('scans-left'),
+                btnToggleLibrary: document.getElementById('btn-toggle-library'),
+                btnCloseLibrary: document.getElementById('btn-close-library'),
+                libraryPanel: document.getElementById('library-panel'),
+                libraryList: document.getElementById('library-list'),
+                libCount: document.getElementById('lib-count'),
+                pearlCountBadge: document.getElementById('pearl-count-badge'),
+                checksStatsBadge: document.getElementById('checks-stats-badge'),
+                pearlBanner: document.getElementById('pearl-banner'),
+                pearlTag: document.getElementById('pearl-tag'),
+                pearlProgress: document.getElementById('pearl-progress'),
+                pearlTitle: document.getElementById('pearl-title'),
+                pearlText: document.getElementById('pearl-text'),
+                safetyCheckPanel: document.getElementById('safety-check-panel'),
+                checkCat: document.getElementById('check-cat'),
+                checkQuestion: document.getElementById('check-question'),
+                checkOptions: document.getElementById('check-options'),
+                btnCloseCheck: document.getElementById('btn-close-check'),
+                zonePills: [
+                    document.getElementById('zone-pill-1'),
+                    document.getElementById('zone-pill-2'),
+                    document.getElementById('zone-pill-3'),
+                    document.getElementById('zone-pill-4')
+                ],
+                modalGameover: document.getElementById('modal-gameover'),
+                modalIcon: document.getElementById('modal-icon'),
+                modalTitle: document.getElementById('modal-title'),
+                modalSubtitle: document.getElementById('modal-subtitle'),
+                modalTime: document.getElementById('modal-time'),
+                modalDiff: document.getElementById('modal-diff'),
+                modalScore: document.getElementById('modal-score'),
+                modalMissedList: document.getElementById('modal-missed-list'),
+                modalPearl: document.getElementById('modal-pearl'),
+                btnPlayAgain: document.getElementById('btn-play-again')
+            };
+
+            function playSfx(preset) {
+                if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+                    window.RadPlay.audio.play(preset);
                 }
             }
 
-            playClick() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(500, now);
-                gain.gain.setValueAtTime(0.05, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.03);
+            function formatLed(num) {
+                const clamped = Math.max(-99, Math.min(999, num));
+                if (clamped < 0) return '-' + String(Math.abs(clamped)).padStart(2, '0');
+                return String(clamped).padStart(3, '0');
             }
 
-            playFlag() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(750, now);
-                gain.gain.setValueAtTime(0.08, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.06);
+            function getTotalSafeCells() {
+                return (state.rows * state.cols) - state.totalMines;
             }
 
-            playExplosion() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const bufferSize = this.ctx.sampleRate * 0.35;
-                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-                const data = buffer.getChannelData(0);
-                for (let i = 0; i < bufferSize; i++) {
-                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
-                }
-                const noise = this.ctx.createBufferSource();
-                noise.buffer = buffer;
-                const filter = this.ctx.createBiquadFilter();
-                filter.type = 'lowpass';
-                filter.frequency.value = 320;
-                const gain = this.ctx.createGain();
-                gain.gain.setValueAtTime(0.3, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
-                noise.connect(filter);
-                filter.connect(gain);
-                gain.connect(this.ctx.destination);
-                noise.start(now);
-            }
+            function updateZonePills() {
+                const totalSafe = Math.max(1, getTotalSafeCells());
+                const ratio = state.revealedCount / totalSafe;
+                let maxActive = 1;
+                if (ratio >= 0.72) maxActive = 4;
+                else if (ratio >= 0.45) maxActive = 3;
+                else if (ratio >= 0.18) maxActive = 2;
 
-            playWin() {
-                if (!this.enabled) return;
-                this.init();
-                const freqs = [523.25, 659.25, 783.99, 1046.5];
-                freqs.forEach((f, i) => {
-                    const now = this.ctx.currentTime + (i * 0.09);
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.value = f;
-                    gain.gain.setValueAtTime(0.2, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now);
-                    osc.stop(now + 0.3);
+                dom.zonePills.forEach(function (pill, idx) {
+                    pill.className = 'zone-pill';
+                    if (idx + 1 <= maxActive) {
+                        pill.classList.add('active-' + (idx + 1));
+                    }
                 });
             }
-        }
 
-        const sound = new RadSound();
-
-        // --- CONFIGURACIÓN DE DIFICULTADES CLÁSICAS DE BUSCAMINAS ---
-        const CONFIGS = {
-            EASY: { rows: 9, cols: 9, mines: 10, label: "Fácil (9x9)" },
-            MEDIUM: { rows: 16, cols: 16, mines: 40, label: "Medio (16x16)" },
-            HARD: { rows: 16, cols: 30, mines: 99, label: "Difícil (16x30)" }
-        };
-
-        // --- ESTADO DEL JUEGO ---
-        const state = {
-            currentDiff: "EASY",
-            rows: 9,
-            cols: 9,
-            totalMines: 10,
-            flagsLeft: 10,
-            board: [], // matriz de celdas
-            isFirstClick: true,
-            isGameOver: false,
-            timerSeconds: 0,
-            timerInterval: null,
-            flagModeActive: false // para pantallas táctiles
-        };
-
-        // --- REFERENCIAS AL DOM ---
-        const dom = {
-            gridElement: document.getElementById('grid-element'),
-            displayMines: document.getElementById('display-mines'),
-            displayTimer: document.getElementById('display-timer'),
-            faceIcon: document.getElementById('face-icon'),
-            btnResetFace: document.getElementById('btn-reset-face'),
-            btnDiffEasy: document.getElementById('btn-diff-easy'),
-            btnDiffMed: document.getElementById('btn-diff-med'),
-            btnDiffHard: document.getElementById('btn-diff-hard'),
-            btnToggleFlagMode: document.getElementById('btn-toggle-flag-mode'),
-            flagModeIcon: document.getElementById('flag-mode-icon'),
-            flagModeState: document.getElementById('flag-mode-state'),
-            btnSound: document.getElementById('btn-sound'),
-            modalGameover: document.getElementById('modal-gameover'),
-            modalIcon: document.getElementById('modal-icon'),
-            modalTitle: document.getElementById('modal-title'),
-            modalSubtitle: document.getElementById('modal-subtitle'),
-            modalTime: document.getElementById('modal-time'),
-            modalDiff: document.getElementById('modal-diff'),
-            modalScore: document.getElementById('modal-score'),
-            btnPlayAgain: document.getElementById('btn-play-again')
-        };
-
-        // Formato LED a 3 dígitos (ej: 009 o 045)
-        function formatLed(num) {
-            const clamped = Math.max(-99, Math.min(999, num));
-            if (clamped < 0) {
-                return `-${String(Math.abs(clamped)).padStart(2, '0')}`;
+            function updateCounters() {
+                dom.displayMines.textContent = formatLed(state.flagsLeft);
+                dom.scansLeft.textContent = String(state.scansLeft);
+                dom.btnSafetyCheck.disabled = state.isGameOver || state.scansLeft <= 0 || state.isFirstClick;
+                const count = state.unlockedPearlIds.size;
+                dom.libCount.textContent = String(count);
+                dom.pearlCountBadge.textContent = count + '/' + CLINICAL_PEARLS.length;
+                dom.checksStatsBadge.textContent = state.checksPassed + ' OK' + (state.checksFailed ? ' · ' + state.checksFailed + ' ERR' : '');
             }
-            return String(clamped).padStart(3, '0');
-        }
 
-        // Iniciar Nueva Partida
-        function initGame(diffKey) {
-            clearInterval(state.timerInterval);
-            state.timerSeconds = 0;
-            dom.displayTimer.innerText = "000";
+            function showPearl(pearl, label, tone) {
+                if (!pearl) return;
+                state.unlockedPearlIds.add(pearl.id);
+                dom.pearlBanner.className = 'pearl-card flex flex-col gap-1';
+                if (tone === 'ok') dom.pearlBanner.classList.add('is-ok');
+                if (tone === 'warn') dom.pearlBanner.classList.add('is-warn');
+                dom.pearlTag.textContent = pearl.category + ' · ' + (label || 'PERLA CLÍNICA');
+                dom.pearlProgress.textContent = state.unlockedPearlIds.size + '/' + CLINICAL_PEARLS.length + ' desbloqueadas';
+                dom.pearlTitle.textContent = pearl.title;
+                dom.pearlText.textContent = pearl.pearl;
+                renderLibrary();
+                updateCounters();
+            }
 
-            state.currentDiff = diffKey;
-            const cfg = CONFIGS[diffKey];
-            state.rows = cfg.rows;
-            state.cols = cfg.cols;
-            state.totalMines = cfg.mines;
-            state.flagsLeft = cfg.mines;
-            state.isFirstClick = true;
-            state.isGameOver = false;
-
-            dom.displayMines.innerText = formatLed(state.flagsLeft);
-            dom.faceIcon.innerText = "👨‍⚕️";
-            dom.modalGameover.classList.add('hidden');
-
-            // Actualizar botones de dificultad
-            [dom.btnDiffEasy, dom.btnDiffMed, dom.btnDiffHard].forEach(b => {
-                b.className = 'px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-400 hover:text-white';
-            });
-            if (diffKey === "EASY") dom.btnDiffEasy.className = 'px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
-            if (diffKey === "MEDIUM") dom.btnDiffMed.className = 'px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
-            if (diffKey === "HARD") dom.btnDiffHard.className = 'px-2.5 py-1 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold';
-
-            // Generar matriz de celdas vacía
-            state.board = [];
-            for (let r = 0; r < state.rows; r++) {
-                state.board[r] = [];
-                for (let c = 0; c < state.cols; c++) {
-                    state.board[r][c] = {
-                        row: r,
-                        col: c,
-                        hasMine: false,
-                        revealed: false,
-                        flagged: false,
-                        adjacentMines: 0,
-                        element: null
-                    };
+            function unlockNextPearl(reasonLabel, tone) {
+                let chosen = null;
+                for (let i = 0; i < CLINICAL_PEARLS.length; i += 1) {
+                    const idx = (state.pearlCursor + i) % CLINICAL_PEARLS.length;
+                    const candidate = CLINICAL_PEARLS[idx];
+                    if (!state.unlockedPearlIds.has(candidate.id)) {
+                        chosen = candidate;
+                        state.pearlCursor = (idx + 1) % CLINICAL_PEARLS.length;
+                        break;
+                    }
                 }
+                if (!chosen) {
+                    chosen = CLINICAL_PEARLS[state.pearlCursor % CLINICAL_PEARLS.length];
+                    state.pearlCursor = (state.pearlCursor + 1) % CLINICAL_PEARLS.length;
+                }
+                showPearl(chosen, reasonLabel, tone);
+                return chosen;
             }
 
-            // Configurar Grid CSS dinámico
-            dom.gridElement.style.gridTemplateColumns = `repeat(${state.cols}, 32px)`;
-            dom.gridElement.innerHTML = '';
+            function renderLibrary() {
+                dom.libraryList.innerHTML = '';
+                CLINICAL_PEARLS.forEach(function (item, idx) {
+                    const unlocked = state.unlockedPearlIds.has(item.id);
+                    const card = document.createElement('div');
+                    card.className = 'library-item' + (unlocked ? '' : ' is-locked');
 
-            // Crear elementos DOM de las celdas
-            for (let r = 0; r < state.rows; r++) {
-                for (let c = 0; c < state.cols; c++) {
-                    const cell = state.board[r][c];
-                    const div = document.createElement('div');
-                    div.className = 'mine-cell';
-                    div.dataset.row = r;
-                    div.dataset.col = c;
+                    const head = document.createElement('div');
+                    head.className = 'text-xs lcd-font font-bold ' + (unlocked ? 'text-cyan-300' : 'text-slate-500');
+                    head.textContent = (idx + 1) + '. ' + item.category + (unlocked ? ' ✓' : ' 🔒');
+                    card.appendChild(head);
 
-                    // Eventos de Clic
-                    div.addEventListener('click', (e) => {
-                        if (state.flagModeActive) {
+                    const title = document.createElement('div');
+                    title.className = 'text-xs font-bold text-slate-100 mt-0.5';
+                    title.textContent = unlocked ? item.title : 'Avanza en el escaneo o usa Check RM';
+                    card.appendChild(title);
+
+                    if (unlocked) {
+                        const body = document.createElement('p');
+                        body.className = 'text-xs text-slate-300 mt-1 mb-0 leading-relaxed';
+                        body.textContent = item.pearl;
+                        card.appendChild(body);
+                    }
+
+                    dom.libraryList.appendChild(card);
+                });
+            }
+
+            function initGame(diffKey) {
+                if (state.lastReviewTimer) {
+                    clearTimeout(state.lastReviewTimer);
+                    state.lastReviewTimer = null;
+                }
+                clearInterval(state.timerInterval);
+                state.timerSeconds = 0;
+                dom.displayTimer.textContent = '000';
+
+                const cfg = CONFIGS[diffKey] || CONFIGS.EASY;
+                state.currentDiff = diffKey in CONFIGS ? diffKey : 'EASY';
+                state.rows = cfg.rows;
+                state.cols = cfg.cols;
+                state.totalMines = cfg.mines;
+                state.flagsLeft = cfg.mines;
+                state.isFirstClick = true;
+                state.isGameOver = false;
+                state.revealedCount = 0;
+                state.nextMilestone = cfg.milestoneStep;
+                state.scansLeft = cfg.scans;
+                state.checksPassed = 0;
+                state.checksFailed = 0;
+                state.missedChecks = [];
+                state.activeCheckPearl = null;
+                state.sessionRecorded = false;
+                state.unlockedPearlIds.clear();
+                state.pearlCursor = 0;
+
+                dom.faceIcon.textContent = '👨‍⚕️';
+                dom.modalGameover.classList.add('hidden');
+                dom.safetyCheckPanel.classList.add('hidden');
+
+                dom.btnDiffEasy.classList.toggle('is-active', state.currentDiff === 'EASY');
+                dom.btnDiffMed.classList.toggle('is-active', state.currentDiff === 'MEDIUM');
+                dom.btnDiffHard.classList.toggle('is-active', state.currentDiff === 'HARD');
+
+                state.board = [];
+                for (let r = 0; r < state.rows; r += 1) {
+                    state.board[r] = [];
+                    for (let c = 0; c < state.cols; c += 1) {
+                        state.board[r][c] = {
+                            row: r,
+                            col: c,
+                            hasMine: false,
+                            revealed: false,
+                            flagged: false,
+                            adjacentMines: 0,
+                            element: null
+                        };
+                    }
+                }
+
+                const cellPx = window.innerWidth <= 480 ? 28 : 32;
+                dom.gridElement.style.gridTemplateColumns = 'repeat(' + state.cols + ', ' + cellPx + 'px)';
+                dom.gridElement.innerHTML = '';
+
+                for (let r = 0; r < state.rows; r += 1) {
+                    for (let c = 0; c < state.cols; c += 1) {
+                        const cell = state.board[r][c];
+                        const div = document.createElement('button');
+                        div.type = 'button';
+                        div.className = 'mine-cell';
+                        div.setAttribute('role', 'gridcell');
+                        div.setAttribute('aria-label', 'Celda fila ' + (r + 1) + ', columna ' + (c + 1));
+                        div.dataset.row = String(r);
+                        div.dataset.col = String(c);
+
+                        div.addEventListener('click', function () {
+                            if (cell.revealed && cell.adjacentMines > 0) {
+                                chordCell(cell);
+                                return;
+                            }
+                            if (state.flagModeActive) {
+                                toggleFlag(cell);
+                            } else {
+                                handleCellClick(cell);
+                            }
+                        });
+
+                        div.addEventListener('contextmenu', function (e) {
+                            e.preventDefault();
                             toggleFlag(cell);
-                        } else {
-                            handleCellClick(cell);
+                        });
+
+                        cell.element = div;
+                        dom.gridElement.appendChild(div);
+                    }
+                }
+
+                showPearl(CLINICAL_PEARLS[0], 'HITO DE INGRESO', 'normal');
+                state.pearlCursor = 1;
+                updateZonePills();
+                updateCounters();
+            }
+
+            function plantMines(startRow, startCol) {
+                let planted = 0;
+                while (planted < state.totalMines) {
+                    const r = Math.floor(Math.random() * state.rows);
+                    const c = Math.floor(Math.random() * state.cols);
+                    const isNearStart = Math.abs(r - startRow) <= 1 && Math.abs(c - startCol) <= 1;
+                    if (!state.board[r][c].hasMine && !isNearStart) {
+                        state.board[r][c].hasMine = true;
+                        planted += 1;
+                    }
+                }
+
+                for (let r = 0; r < state.rows; r += 1) {
+                    for (let c = 0; c < state.cols; c += 1) {
+                        if (state.board[r][c].hasMine) continue;
+                        let count = 0;
+                        forEachNeighbor(r, c, function (n) {
+                            if (n.hasMine) count += 1;
+                        });
+                        state.board[r][c].adjacentMines = count;
+                    }
+                }
+            }
+
+            function forEachNeighbor(row, col, fn) {
+                for (let dr = -1; dr <= 1; dr += 1) {
+                    for (let dc = -1; dc <= 1; dc += 1) {
+                        if (dr === 0 && dc === 0) continue;
+                        const nr = row + dr;
+                        const nc = col + dc;
+                        if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
+                            fn(state.board[nr][nc]);
                         }
-                    });
-
-                    div.addEventListener('contextmenu', (e) => {
-                        e.preventDefault(); // Deshabilitar menú contextual
-                        toggleFlag(cell);
-                    });
-
-                    cell.element = div;
-                    dom.gridElement.appendChild(div);
-                }
-            }
-        }
-
-        // Sembrar Minas asegurando que el PRIMER CLIC sea siempre 0 (Seguro con cascada inicial)
-        function plantMines(startRow, startCol) {
-            let planted = 0;
-            while (planted < state.totalMines) {
-                const r = Math.floor(Math.random() * state.rows);
-                const c = Math.floor(Math.random() * state.cols);
-
-                // No plantar en la celda inicial ni en sus 8 vecinas inmediatas
-                const isNearStart = Math.abs(r - startRow) <= 1 && Math.abs(c - startCol) <= 1;
-                if (!state.board[r][c].hasMine && !isNearStart) {
-                    state.board[r][c].hasMine = true;
-                    planted++;
+                    }
                 }
             }
 
-            // Calcular números adyacentes
-            for (let r = 0; r < state.rows; r++) {
-                for (let c = 0; c < state.cols; c++) {
-                    if (state.board[r][c].hasMine) continue;
-                    let count = 0;
-                    for (let dr = -1; dr <= 1; dr++) {
-                        for (let dc = -1; dc <= 1; dc++) {
-                            const nr = r + dr;
-                            const nc = c + dc;
-                            if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
-                                if (state.board[nr][nc].hasMine) count++;
+            function startTimer() {
+                clearInterval(state.timerInterval);
+                state.timerInterval = setInterval(function () {
+                    state.timerSeconds = Math.min(999, state.timerSeconds + 1);
+                    dom.displayTimer.textContent = formatLed(state.timerSeconds);
+                }, 1000);
+            }
+
+            function handleCellClick(cell, fromScan) {
+                if (state.isGameOver || cell.revealed || cell.flagged) return;
+
+                if (state.isFirstClick) {
+                    state.isFirstClick = false;
+                    plantMines(cell.row, cell.col);
+                    startTimer();
+                    updateCounters();
+                }
+
+                if (cell.hasMine) {
+                    triggerGameOver(false, cell, 'Escaneo directo en foco ferromagnético');
+                    return;
+                }
+
+                if (!fromScan) playSfx('click');
+                revealCell(cell, fromScan);
+                updateZonePills();
+                checkSafeMilestone();
+                updateCounters();
+                checkVictory();
+            }
+
+            function chordCell(cell) {
+                if (state.isGameOver || !cell.revealed || cell.adjacentMines <= 0) return;
+                let adjacentFlags = 0;
+                const unrevealed = [];
+                forEachNeighbor(cell.row, cell.col, function (n) {
+                    if (n.flagged) adjacentFlags += 1;
+                    else if (!n.revealed) unrevealed.push(n);
+                });
+                if (adjacentFlags !== cell.adjacentMines || unrevealed.length === 0) return;
+
+                let hitMine = null;
+                for (let i = 0; i < unrevealed.length; i += 1) {
+                    const target = unrevealed[i];
+                    if (target.hasMine) {
+                        hitMine = target;
+                        break;
+                    }
+                }
+
+                if (hitMine) {
+                    triggerGameOver(false, hitMine, 'Acorde ejecutado con bandera mal colocada');
+                    return;
+                }
+
+                playSfx('click');
+                unrevealed.forEach(function (target) {
+                    revealCell(target, false);
+                });
+                updateZonePills();
+                checkSafeMilestone();
+                updateCounters();
+                checkVictory();
+            }
+
+            function revealCell(startCell, highlightScan) {
+                const stack = [startCell];
+                while (stack.length > 0) {
+                    const cell = stack.pop();
+                    if (cell.revealed || cell.flagged || cell.hasMine) continue;
+                    cell.revealed = true;
+                    state.revealedCount += 1;
+
+                    const div = cell.element;
+                    div.classList.add('revealed');
+                    if (highlightScan && cell === startCell) {
+                        div.classList.add('safe-scanned');
+                    }
+
+                    if (cell.adjacentMines > 0) {
+                        div.textContent = String(cell.adjacentMines);
+                        div.classList.add('num-' + cell.adjacentMines, 'revealed-num');
+                        div.setAttribute('aria-label', cell.adjacentMines + ' riesgos adyacentes');
+                    } else {
+                        div.textContent = '';
+                        div.setAttribute('aria-label', 'Celda segura despejada');
+                        forEachNeighbor(cell.row, cell.col, function (n) {
+                            if (!n.revealed && !n.flagged) stack.push(n);
+                        });
+                    }
+                }
+            }
+
+            function toggleFlag(cell) {
+                if (state.isGameOver || cell.revealed) return;
+                playSfx('bet');
+                cell.flagged = !cell.flagged;
+
+                if (cell.flagged) {
+                    cell.element.textContent = '🚩';
+                    cell.element.classList.add('flagged');
+                    cell.element.setAttribute('aria-label', 'Marcada como riesgo ferromagnético');
+                    state.flagsLeft -= 1;
+                } else {
+                    cell.element.textContent = '';
+                    cell.element.classList.remove('flagged');
+                    cell.element.setAttribute('aria-label', 'Celda fila ' + (cell.row + 1) + ', columna ' + (cell.col + 1));
+                    state.flagsLeft += 1;
+                }
+                updateCounters();
+            }
+
+            function checkSafeMilestone() {
+                const cfg = CONFIGS[state.currentDiff];
+                if (state.revealedCount >= state.nextMilestone) {
+                    state.nextMilestone += cfg.milestoneStep;
+                    unlockNextPearl('HITO DE INSPECCIÓN SEGURA', 'normal');
+                }
+            }
+
+            function pickCheckPearl() {
+                const locked = CLINICAL_PEARLS.filter(function (p) {
+                    return !state.unlockedPearlIds.has(p.id);
+                });
+                const pool = locked.length > 0 ? locked : CLINICAL_PEARLS;
+                return pool[Math.floor(Math.random() * pool.length)];
+            }
+
+            function openSafetyCheck() {
+                if (state.isGameOver || state.scansLeft <= 0 || state.isFirstClick) return;
+                playSfx('click');
+                const pearl = pickCheckPearl();
+                state.activeCheckPearl = pearl;
+                dom.faceIcon.textContent = '🤔';
+                dom.checkCat.textContent = 'CHECK DE SEGURIDAD · ' + pearl.category.toUpperCase();
+                dom.checkQuestion.textContent = pearl.checkQ;
+                dom.checkOptions.innerHTML = '';
+
+                pearl.options.forEach(function (optText, idx) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'check-option-btn';
+                    btn.textContent = optText;
+                    btn.addEventListener('click', function () {
+                        resolveSafetyCheck(idx);
+                    });
+                    dom.checkOptions.appendChild(btn);
+                });
+
+                dom.safetyCheckPanel.classList.remove('hidden');
+            }
+
+            function findSafeUnrevealedCell() {
+                const borderSafe = [];
+                const anySafe = [];
+                for (let r = 0; r < state.rows; r += 1) {
+                    for (let c = 0; c < state.cols; c += 1) {
+                        const cell = state.board[r][c];
+                        if (!cell.hasMine && !cell.revealed && !cell.flagged) {
+                            anySafe.push(cell);
+                            let touchesRevealed = false;
+                            forEachNeighbor(r, c, function (n) {
+                                if (n.revealed) touchesRevealed = true;
+                            });
+                            if (touchesRevealed) borderSafe.push(cell);
+                        }
+                    }
+                }
+                const list = borderSafe.length > 0 ? borderSafe : anySafe;
+                if (list.length === 0) return null;
+                return list[Math.floor(Math.random() * list.length)];
+            }
+
+            function resolveSafetyCheck(selectedIdx) {
+                const pearl = state.activeCheckPearl;
+                if (!pearl || state.isGameOver) return;
+
+                dom.safetyCheckPanel.classList.add('hidden');
+                state.activeCheckPearl = null;
+                state.scansLeft -= 1;
+
+                if (selectedIdx === pearl.answerIndex) {
+                    state.checksPassed += 1;
+                    playSfx('correct');
+                    dom.faceIcon.textContent = '😎';
+                    showPearl(pearl, 'CHECK RM APROBADO · CELDA SEGURA REVELADA', 'ok');
+                    const safeCell = findSafeUnrevealedCell();
+                    if (safeCell) {
+                        handleCellClick(safeCell, true);
+                    }
+                } else {
+                    state.checksFailed += 1;
+                    playSfx('wrong');
+                    dom.faceIcon.textContent = '😬';
+                    state.missedChecks.push({
+                        title: 'Check RM fallido: ' + pearl.title,
+                        yourAnswer: pearl.options[selectedIdx] || 'Sin respuesta',
+                        correctAnswer: pearl.options[pearl.answerIndex],
+                        note: pearl.pearl
+                    });
+                    showPearl(pearl, 'CHECK RM INCORRECTO · REPASAR PERLA', 'warn');
+                }
+
+                updateCounters();
+            }
+
+            function checkVictory() {
+                if (state.revealedCount === getTotalSafeCells()) {
+                    triggerGameOver(true, null, null);
+                }
+            }
+
+            function collectMissedItems(won, clickedMineCell, lossReason) {
+                const items = state.missedChecks.slice();
+
+                if (!won && clickedMineCell) {
+                    const hazardPearl = CLINICAL_PEARLS[(clickedMineCell.row + clickedMineCell.col) % 6];
+                    items.unshift({
+                        title: 'Riesgo ferromagnético detonado (fila ' + (clickedMineCell.row + 1) + ', col ' + (clickedMineCell.col + 1) + ')',
+                        yourAnswer: lossReason || 'Escaneada sin bandera',
+                        correctAnswer: 'Aislar con bandera 🚩',
+                        note: hazardPearl.pearl
+                    });
+                }
+
+                const falseFlags = [];
+                let unflaggedHazards = 0;
+                for (let r = 0; r < state.rows; r += 1) {
+                    for (let c = 0; c < state.cols; c += 1) {
+                        const cell = state.board[r][c];
+                        if (cell.flagged && !cell.hasMine) {
+                            falseFlags.push(cell);
+                        }
+                        if (cell.hasMine && !cell.flagged && cell !== clickedMineCell) {
+                            unflaggedHazards += 1;
+                        }
+                    }
+                }
+
+                if (falseFlags.length > 0) {
+                    const preview = falseFlags.slice(0, 3).map(function (c) {
+                        return '(' + (c.row + 1) + ',' + (c.col + 1) + ')';
+                    }).join(', ');
+                    items.push({
+                        title: 'Falsas alarmas ferromagnéticas: ' + falseFlags.length,
+                        yourAnswer: 'Marcadas como riesgo en ' + preview + (falseFlags.length > 3 ? '…' : ''),
+                        correctAnswer: 'Celdas seguras (sin objeto metálico)',
+                        note: 'Verifica los conteos adyacentes antes de bloquear el acceso con bandera.'
+                    });
+                }
+
+                if (!won && unflaggedHazards > 0) {
+                    items.push({
+                        title: 'Riesgos no aislados en Zona IV: ' + unflaggedHazards,
+                        yourAnswer: 'Pendientes de marcado',
+                        correctAnswer: 'Identificar todos los focos ferromagnéticos',
+                        note: 'En Zona IV todo elemento metálico no verificado debe aislarse antes del ingreso del paciente.'
+                    });
+                }
+
+                return items;
+            }
+
+            function triggerGameOver(won, clickedMineCell, lossReason) {
+                if (state.isGameOver) return;
+                state.isGameOver = true;
+                clearInterval(state.timerInterval);
+                dom.safetyCheckPanel.classList.add('hidden');
+
+                const cfg = CONFIGS[state.currentDiff];
+                const totalSafe = getTotalSafeCells();
+
+                if (won) {
+                    playSfx('win');
+                    dom.faceIcon.textContent = '😎';
+                    for (let r = 0; r < state.rows; r += 1) {
+                        for (let c = 0; c < state.cols; c += 1) {
+                            const cell = state.board[r][c];
+                            if (cell.hasMine && !cell.flagged) {
+                                cell.flagged = true;
+                                cell.element.textContent = '🚩';
+                                cell.element.classList.add('flagged');
                             }
                         }
                     }
-                    state.board[r][c].adjacentMines = count;
-                }
-            }
-        }
-
-        // Iniciar Cronómetro al primer clic
-        function startTimer() {
-            state.timerInterval = setInterval(() => {
-                state.timerSeconds = Math.min(999, state.timerSeconds + 1);
-                dom.displayTimer.innerText = formatLed(state.timerSeconds);
-            }, 1000);
-        }
-
-        // Clic Primario en Celda (Revelar)
-        function handleCellClick(cell) {
-            if (state.isGameOver || cell.revealed || cell.flagged) return;
-
-            // Primer clic seguro: plantar minas ahora
-            if (state.isFirstClick) {
-                state.isFirstClick = false;
-                plantMines(cell.row, cell.col);
-                startTimer();
-            }
-
-            // Si es mina -> ¡Explosión / Derrota!
-            if (cell.hasMine) {
-                triggerGameOver(false, cell);
-                return;
-            }
-
-            sound.playClick();
-            revealCell(cell);
-            checkVictory();
-        }
-
-        // Revelación Recursiva de Celdas (Cascada Clásica de 0s)
-        function revealCell(cell) {
-            if (cell.revealed || cell.flagged) return;
-            cell.revealed = true;
-
-            const div = cell.element;
-            div.classList.add('revealed');
-
-            if (cell.adjacentMines > 0) {
-                div.innerText = cell.adjacentMines;
-                div.classList.add(`num-${cell.adjacentMines}`);
-            } else {
-                div.innerText = '';
-                // Cascada automática a las 8 vecinas
-                for (let dr = -1; dr <= 1; dr++) {
-                    for (let dc = -1; dc <= 1; dc++) {
-                        const nr = cell.row + dr;
-                        const nc = cell.col + dc;
-                        if (nr >= 0 && nr < state.rows && nc >= 0 && nc < state.cols) {
-                            revealCell(state.board[nr][nc]);
+                    state.flagsLeft = 0;
+                } else {
+                    playSfx('alarm');
+                    dom.faceIcon.textContent = '😵';
+                    for (let r = 0; r < state.rows; r += 1) {
+                        for (let c = 0; c < state.cols; c += 1) {
+                            const cell = state.board[r][c];
+                            if (cell.hasMine && !cell.flagged) {
+                                cell.element.textContent = '🧲';
+                                cell.element.classList.add('revealed', 'hazard-revealed');
+                            } else if (cell.flagged && !cell.hasMine) {
+                                cell.element.textContent = '✕';
+                                cell.element.classList.add('revealed', 'flag-wrong');
+                            }
                         }
                     }
-                }
-            }
-        }
-
-        // Alternar Bandera de Biopsia (🚩)
-        function toggleFlag(cell) {
-            if (state.isGameOver || cell.revealed) return;
-
-            sound.playFlag();
-            cell.flagged = !cell.flagged;
-
-            if (cell.flagged) {
-                cell.element.innerText = '🚩';
-                cell.element.classList.add('text-amber-400');
-                state.flagsLeft--;
-            } else {
-                cell.element.innerText = '';
-                cell.element.classList.remove('text-amber-400');
-                state.flagsLeft++;
-            }
-
-            dom.displayMines.innerText = formatLed(state.flagsLeft);
-        }
-
-        // Comprobar Condición de Victoria
-        function checkVictory() {
-            let revealedCount = 0;
-            for (let r = 0; r < state.rows; r++) {
-                for (let c = 0; c < state.cols; c++) {
-                    if (state.board[r][c].revealed) revealedCount++;
-                }
-            }
-
-            const totalSafeCells = (state.rows * state.cols) - state.totalMines;
-            if (revealedCount === totalSafeCells) {
-                triggerGameOver(true);
-            }
-        }
-
-        // Fin de Partida (Victoria o Derrota)
-        function triggerGameOver(won, clickedMineCell = null) {
-            state.isGameOver = true;
-            clearInterval(state.timerInterval);
-
-            if (won) {
-                sound.playWin();
-                dom.faceIcon.innerText = "😎";
-                dom.modalIcon.innerText = "🏆";
-                dom.modalTitle.innerText = "¡ESTUDIO ONCOLÓGICO PERFECTO!";
-                dom.modalTitle.className = "text-2xl font-black text-emerald-400 mb-1";
-                dom.modalSubtitle.innerText = "Has delimitado todas las metástasis sin biopsiar tejido sano.";
-                
-                const scorePts = Math.max(100, (1000 - state.timerSeconds * 5) * (state.totalMines / 10));
-                dom.modalScore.innerText = `+${Math.round(scorePts)} pts`;
-            } else {
-                sound.playExplosion();
-                dom.faceIcon.innerText = "😵";
-                dom.modalIcon.innerText = "💥";
-                dom.modalTitle.innerText = "¡METÁSTASIS INADVERTIDA!";
-                dom.modalTitle.className = "text-2xl font-black text-rose-500 mb-1";
-                dom.modalSubtitle.innerText = "Se biopsió accidentalmente un foco neoplásico sin cobertura.";
-                dom.modalScore.innerText = "0 pts";
-
-                // Revelar todas las minas
-                for (let r = 0; r < state.rows; r++) {
-                    for (let c = 0; c < state.cols; c++) {
-                        const cell = state.board[r][c];
-                        if (cell.hasMine) {
-                            cell.element.innerText = '☢️';
-                            cell.element.classList.add('revealed', 'bg-rose-950/80', 'text-rose-400');
-                        }
+                    if (clickedMineCell) {
+                        clickedMineCell.element.textContent = '💥';
+                        clickedMineCell.element.classList.remove('hazard-revealed');
+                        clickedMineCell.element.classList.add('hazard-hit');
                     }
                 }
 
-                if (clickedMineCell) {
-                    clickedMineCell.element.classList.add('bg-red-600', 'text-white');
+                updateCounters();
+
+                const missedItems = collectMissedItems(won, clickedMineCell, lossReason);
+                const basePts = won
+                    ? Math.round(Math.max(150, (1000 - state.timerSeconds * 3) * cfg.mult))
+                    : Math.round(state.revealedCount * 4 * cfg.mult);
+                const scorePts = Math.max(0, basePts + state.checksPassed * 50 - state.checksFailed * 20);
+                const safeRatio = Math.min(1, state.revealedCount / Math.max(1, totalSafe));
+                const checkPenalty = state.checksFailed * 0.08;
+                const accuracyPct = Math.max(0, Math.min(100, Math.round((safeRatio - checkPenalty) * 100)));
+
+                const closingPearlObj = unlockNextPearl(won ? 'PERLA DE CIERRE' : 'REPASO DE SEGURIDAD', won ? 'ok' : 'warn');
+                const closingPearlText = closingPearlObj.title + ': ' + closingPearlObj.pearl;
+
+                if (!state.sessionRecorded && window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+                    state.sessionRecorded = true;
+                    try {
+                        window.RadPlay.progress.recordSession('rad_sweeper_buscaminas', {
+                            score: scorePts,
+                            total: totalSafe,
+                            accuracy: accuracyPct / 100,
+                            xpEarned: Math.min(200, Math.max(15, Math.round(scorePts / 12) + (won ? 35 : 0)))
+                        });
+                    } catch (_err) {
+                        // Ignore storage failures.
+                    }
                 }
+
+                state.lastReviewTimer = setTimeout(function () {
+                    const modalTitle = won
+                        ? '¡Zona IV Segura! Inspección Completa'
+                        : 'Incidente Ferromagnético en Sala RM';
+                    const challengePayload = {
+                        game: 'rad_sweeper_buscaminas',
+                        diff: state.currentDiff,
+                        score: scorePts,
+                        time: state.timerSeconds,
+                        accuracy: accuracyPct,
+                        won: won
+                    };
+
+                    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+                        window.RadPlay.shell.showReviewModal({
+                            title: modalTitle,
+                            score: scorePts,
+                            accuracy: accuracyPct,
+                            missedItems: missedItems,
+                            pearl: closingPearlText,
+                            challengePayload: challengePayload,
+                            onReplay: function () { initGame(state.currentDiff); }
+                        });
+                        return;
+                    }
+
+                    // Fallback si el modal del shell no está disponible
+                    dom.modalIcon.textContent = won ? '🏆' : '💥';
+                    dom.modalTitle.textContent = modalTitle;
+                    dom.modalSubtitle.textContent = won
+                        ? 'Identificaste todos los riesgos ferromagnéticos sin incidentes.'
+                        : 'Se activó un riesgo metálico no aislado. Revisa el informe abajo.';
+                    dom.modalTime.textContent = state.timerSeconds + 's';
+                    dom.modalDiff.textContent = cfg.label;
+                    dom.modalScore.textContent = scorePts + ' pts';
+                    dom.modalPearl.textContent = closingPearlText;
+                    dom.modalMissedList.innerHTML = '';
+                    if (missedItems.length === 0) {
+                        const li = document.createElement('li');
+                        li.textContent = 'Ronda limpia: no hay errores registrados.';
+                        dom.modalMissedList.appendChild(li);
+                    } else {
+                        missedItems.forEach(function (m) {
+                            const li = document.createElement('li');
+                            li.textContent = m.title + (m.correctAnswer ? ' — Correcta: ' + m.correctAnswer : '');
+                            dom.modalMissedList.appendChild(li);
+                        });
+                    }
+                    dom.modalGameover.classList.remove('hidden');
+                }, 550);
             }
 
-            dom.modalTime.innerText = `${state.timerSeconds}s`;
-            dom.modalDiff.innerText = CONFIGS[state.currentDiff].label;
-            
-            setTimeout(() => {
-                dom.modalGameover.classList.remove('hidden');
-            }, 1000);
-        }
+            dom.btnDiffEasy.addEventListener('click', function () { playSfx('click'); initGame('EASY'); });
+            dom.btnDiffMed.addEventListener('click', function () { playSfx('click'); initGame('MEDIUM'); });
+            dom.btnDiffHard.addEventListener('click', function () { playSfx('click'); initGame('HARD'); });
+            dom.btnResetFace.addEventListener('click', function () { playSfx('click'); initGame(state.currentDiff); });
+            dom.btnPlayAgain.addEventListener('click', function () { playSfx('click'); initGame(state.currentDiff); });
 
-        // --- MANEJADORES DE INTERFAZ ---
+            dom.btnToggleFlagMode.addEventListener('click', function () {
+                playSfx('click');
+                state.flagModeActive = !state.flagModeActive;
+                dom.flagModeState.textContent = state.flagModeActive ? 'ON' : 'OFF';
+                dom.flagModeState.className = state.flagModeActive ? 'text-amber-300 font-bold' : 'text-cyan-300';
+                dom.btnToggleFlagMode.classList.toggle('is-flag-on', state.flagModeActive);
+            });
 
-        // Selector de Dificultad
-        dom.btnDiffEasy.addEventListener('click', () => initGame("EASY"));
-        dom.btnDiffMed.addEventListener('click', () => initGame("MEDIUM"));
-        dom.btnDiffHard.addEventListener('click', () => initGame("HARD"));
+            dom.btnSafetyCheck.addEventListener('click', openSafetyCheck);
+            dom.btnCloseCheck.addEventListener('click', function () {
+                dom.safetyCheckPanel.classList.add('hidden');
+                dom.faceIcon.textContent = '👨‍⚕️';
+            });
 
-        // Botón Cara / Reinicio
-        dom.btnResetFace.addEventListener('click', () => initGame(state.currentDiff));
-        dom.btnPlayAgain.addEventListener('click', () => initGame(state.currentDiff));
+            dom.btnToggleLibrary.addEventListener('click', function () {
+                playSfx('click');
+                dom.libraryPanel.classList.toggle('hidden');
+            });
+            dom.btnCloseLibrary.addEventListener('click', function () {
+                dom.libraryPanel.classList.add('hidden');
+            });
 
-        // Alternar Modo Bandera Táctil
-        dom.btnToggleFlagMode.addEventListener('click', () => {
-            state.flagModeActive = !state.flagModeActive;
-            dom.flagModeState.innerText = state.flagModeActive ? "ACTIVADO (🚩)" : "DESACTIVADO";
-            dom.flagModeState.className = state.flagModeActive ? "text-amber-400 font-bold" : "text-cyan-400";
-            dom.btnToggleFlagMode.classList.toggle('border-amber-500', state.flagModeActive);
-            dom.btnToggleFlagMode.classList.toggle('bg-amber-950/60', state.flagModeActive);
-        });
+            function boot() {
+                if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+                    window.RadPlay.shell.mount({
+                        gameId: 'rad_sweeper_buscaminas',
+                        title: 'Rad-Sweeper · Zonas RM',
+                        modality: 'Seguridad RM • RX/TC',
+                        showElo: false
+                    });
+                }
+                initGame('EASY');
+            }
 
-        // Alternar Sonido
-        dom.btnSound.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
-            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
-        });
-
-        // Carga Inicial
-        window.addEventListener('DOMContentLoaded', () => {
-            initGame("EASY");
-        });
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', boot);
+            } else {
+                boot();
+            }
+        })();
     </script>
 </body>
 </html>

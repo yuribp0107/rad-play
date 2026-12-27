@@ -1,684 +1,2795 @@
 <!DOCTYPE html>
-<html lang="es" class="h-full">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>CT Slice Scroller | Rastreador de Cortes PACS 3D</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>CT Slice Scroller | Estación Axial PACS — Rad-Play</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23082f49'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23020617' stroke='%2338bdf8' stroke-width='4'/%3E%3Cellipse cx='32' cy='32' rx='14' ry='11' fill='none' stroke='%2394a3b8' stroke-width='2.5'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3Cline x1='8' y1='32' x2='56' y2='32' stroke='%2338bdf8' stroke-width='1.5' stroke-dasharray='3 3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
 
-        body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            user-select: none;
-            background-color: #030712;
-            overflow: hidden;
-        }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--rp-bg, #030712);
+      color: var(--rp-text, #f1f5f9);
+      font-family: var(--rp-font-sans, Inter, system-ui, -apple-system, sans-serif);
+    }
 
-        .pacs-font {
-            font-family: 'Share Tech Mono', monospace;
-        }
+    .cs-app {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - var(--rp-topbar-h, 44px));
+    }
 
-        /* Área del Visor DICOM */
-        .dicom-viewport {
-            background-color: #000000;
-            cursor: crosshair;
-            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.9), 0 0 25px rgba(14, 165, 233, 0.15);
-        }
+    /* Sub-header de sesión PACS */
+    .cs-session-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--rp-border, #1e293b);
+    }
 
-        /* Barra de Scroll Z vertical */
-        input[type=range].slice-slider {
-            writing-mode: bt-lr; /* IE */
-            -webkit-appearance: slider-vertical; /* WebKit */
-            width: 14px;
-            height: 100%;
-            accent-color: #38bdf8;
-        }
+    .cs-study-id-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
 
-        /* Marcador de punto de rastreo */
-        @keyframes pinPop {
-            0% { transform: scale(0.3); opacity: 0; }
-            70% { transform: scale(1.3); }
-            100% { transform: scale(1); opacity: 1; }
-        }
+    .cs-icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(14, 165, 233, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
 
-        .tracking-pin {
-            animation: pinPop 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
-        }
-    </style>
+    .cs-protocol-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cs-case-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+
+    .cs-region-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .cs-region-pill.is-thorax {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.12);
+      color: #6ee7b7;
+    }
+
+    .cs-region-pill.is-abdomen {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fcd34d;
+    }
+
+    .cs-protocol-meta {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      color: var(--rp-muted, #94a3b8);
+      margin-top: 2px;
+    }
+
+    .cs-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+    }
+
+    .cs-chip-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--rp-border, #1e293b);
+      background: rgba(2, 6, 23, 0.85);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .cs-chip-stat strong {
+      font-size: 12px;
+      color: #f8fafc;
+    }
+
+    .cs-chip-stat.is-ok strong { color: #34d399; }
+    .cs-chip-stat.is-warn strong { color: #fbbf24; }
+    .cs-chip-stat.is-err strong { color: #fb7185; }
+    .cs-chip-stat.is-accent strong { color: #38bdf8; }
+
+    .cs-session-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cs-mini-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: var(--rp-surface, #0f172a);
+      color: #e2e8f0;
+      font-family: var(--rp-font-sans, system-ui, sans-serif);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .cs-mini-btn:hover {
+      border-color: var(--rp-accent, #38bdf8);
+      background: var(--rp-surface-2, #162238);
+    }
+
+    .cs-mini-btn.is-primary {
+      border-color: rgba(56, 189, 248, 0.6);
+      background: rgba(2, 132, 199, 0.25);
+      color: #e0f2fe;
+    }
+
+    /* Strip selector de 12 estudios */
+    .cs-case-strip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 14px;
+      background: #020617;
+      border-bottom: 1px solid var(--rp-border, #1e293b);
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .cs-case-strip-label {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--rp-muted, #94a3b8);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+
+    .cs-case-dot {
+      min-width: 28px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 7px;
+      border: 1px solid #1e293b;
+      background: #0f172a;
+      color: #94a3b8;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .cs-case-dot:hover {
+      border-color: #38bdf8;
+      color: #e2e8f0;
+    }
+
+    .cs-case-dot.is-current {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.2);
+      color: #f8fafc;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .cs-case-dot.is-correct {
+      border-color: rgba(52, 211, 153, 0.65);
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+    }
+
+    .cs-case-dot.is-wrong {
+      border-color: rgba(251, 113, 133, 0.65);
+      background: rgba(244, 63, 94, 0.18);
+      color: #fda4af;
+    }
+
+    /* Layout principal 2 columnas */
+    .cs-workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(330px, 430px);
+      gap: 14px;
+      padding: 14px;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    /* Columna izquierda: Visor DICOM */
+    .cs-viewer-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .cs-viewer-shell {
+      position: relative;
+      background: #020617;
+      border: 1px solid var(--rp-border-strong, #334155);
+      border-radius: 14px;
+      padding: 10px;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    .cs-viewer-stage {
+      position: relative;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    /* Anotaciones de orientación anatómica (fuera del texto del canvas) */
+    .cs-orient {
+      position: absolute;
+      pointer-events: none;
+      z-index: 6;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      font-weight: 800;
+      color: rgba(56, 189, 248, 0.88);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+      user-select: none;
+    }
+
+    .cs-orient-a { top: 6px; left: 50%; transform: translateX(-50%); }
+    .cs-orient-p { bottom: 24px; left: 50%; transform: translateX(-50%); }
+    .cs-orient-r { top: 50%; left: 8px; transform: translateY(-50%); }
+    .cs-orient-l { top: 50%; right: 8px; transform: translateY(-50%); }
+
+    #dicom-main-host .rp-dicom {
+      border: none;
+      padding: 0;
+      background: transparent;
+    }
+
+    #dicom-main-host .rp-dicom-viewport {
+      aspect-ratio: 1 / 1;
+      max-height: 62vh;
+      margin: 0 auto;
+    }
+
+    /* Barra Scout Z y controles de navegación rápidos */
+    .cs-scout-card {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--rp-border, #1e293b);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cs-scout-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .cs-scout-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cs-step-btn {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: #020617;
+      color: #e2e8f0;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cs-step-btn:hover {
+      border-color: var(--rp-accent, #38bdf8);
+      color: #7dd3fc;
+    }
+
+    .cs-slice-rail {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 3px;
+    }
+
+    .cs-slice-tick {
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid #1e293b;
+      background: #091022;
+      cursor: pointer;
+      padding: 0;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .cs-slice-tick.is-visited {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .cs-slice-tick.is-target-reveal {
+      background: rgba(52, 211, 153, 0.34);
+      border-color: rgba(52, 211, 153, 0.8);
+    }
+
+    .cs-slice-tick.is-peak-reveal {
+      background: rgba(16, 185, 129, 0.72);
+      border-color: #a7f3d0;
+    }
+
+    .cs-slice-tick.is-active {
+      border-color: #fbbf24;
+      background: rgba(251, 191, 36, 0.45);
+      transform: scaleY(1.18);
+      z-index: 2;
+    }
+
+    .cs-hint-line {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+      color: var(--rp-muted, #94a3b8);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Columna derecha: Historia clínica + MCQ + Perla + Atlas real */
+    .cs-side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .cs-card {
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--rp-border, #1e293b);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cs-section-kicker {
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #38bdf8;
+    }
+
+    .cs-history-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+
+    .cs-status-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+    }
+
+    .cs-status-box {
+      padding: 7px 9px;
+      border-radius: 9px;
+      border: 1px solid var(--rp-border, #1e293b);
+      background: #020617;
+    }
+
+    .cs-status-box .label {
+      display: block;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--rp-muted, #94a3b8);
+      margin-bottom: 2px;
+    }
+
+    .cs-status-box .val {
+      color: #f8fafc;
+      font-weight: 700;
+    }
+
+    .cs-status-box.is-match {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.09);
+    }
+
+    .cs-status-box.is-match .val {
+      color: #6ee7b7;
+    }
+
+    /* Pregunta 4 opciones */
+    .cs-question-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .cs-options {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .cs-opt-btn {
+      width: 100%;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: #020617;
+      color: #e2e8f0;
+      font-size: 12.5px;
+      line-height: 1.38;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.08s ease;
+    }
+
+    .cs-opt-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .cs-opt-btn.is-selected:not(:disabled) {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.18);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .cs-opt-btn.is-correct {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.18);
+      color: #ecfdf5;
+    }
+
+    .cs-opt-btn.is-wrong {
+      border-color: #fb7185;
+      background: rgba(244, 63, 94, 0.18);
+      color: #ffe4e6;
+    }
+
+    .cs-opt-btn:disabled {
+      cursor: default;
+    }
+
+    .cs-opt-key {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .cs-opt-btn.is-selected .cs-opt-key {
+      border-color: #38bdf8;
+      background: #0284c7;
+      color: #fff;
+    }
+
+    .cs-opt-btn.is-correct .cs-opt-key {
+      border-color: #34d399;
+      background: #059669;
+      color: #fff;
+    }
+
+    .cs-opt-btn.is-wrong .cs-opt-key {
+      border-color: #fb7185;
+      background: #e11d48;
+      color: #fff;
+    }
+
+    .cs-primary-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      background: linear-gradient(90deg, #059669 0%, #0284c7 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: filter 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+    }
+
+    .cs-primary-btn:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+
+    .cs-primary-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .cs-primary-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .cs-secondary-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--rp-border-strong, #334155);
+      background: #020617;
+      color: #7dd3fc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .cs-secondary-btn:hover {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    /* Caja de feedback y perla clínica */
+    .cs-feedback {
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid #334155;
+      background: #020617;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cs-feedback.is-hidden {
+      display: none;
+    }
+
+    .cs-feedback.is-ok {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(6, 78, 59, 0.25);
+    }
+
+    .cs-feedback.is-err {
+      border-color: rgba(251, 113, 133, 0.55);
+      background: rgba(136, 19, 55, 0.22);
+    }
+
+    .cs-feedback-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .cs-feedback.is-ok .cs-feedback-head { color: #6ee7b7; }
+    .cs-feedback.is-err .cs-feedback-head { color: #fda4af; }
+
+    .cs-bonus-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-family: var(--rp-font-mono, monospace);
+      font-size: 10px;
+    }
+
+    .cs-tag {
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #cbd5e1;
+    }
+
+    .cs-tag.is-ok {
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+    }
+
+    .cs-tag.is-warn {
+      border-color: rgba(251, 191, 36, 0.45);
+      color: #fcd34d;
+    }
+
+    .cs-pearl {
+      border-left: 3px solid #38bdf8;
+      background: rgba(14, 165, 233, 0.08);
+      padding: 8px 10px;
+      border-radius: 0 8px 8px 0;
+      font-size: 12px;
+      line-height: 1.48;
+      color: #e2e8f0;
+    }
+
+    .cs-pearl strong {
+      color: #7dd3fc;
+    }
+
+    /* Tarjeta Atlas de Referencia Normal (TC real) */
+    .cs-ref-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cs-ref-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .cs-ref-body.is-collapsed {
+      display: none;
+    }
+
+    .cs-ref-note {
+      margin: 0;
+      font-size: 11px;
+      color: var(--rp-muted, #94a3b8);
+      line-height: 1.4;
+    }
+
+    #dicom-ref-host .rp-dicom {
+      padding: 7px;
+      gap: 6px;
+      background: #020617;
+    }
+
+    #dicom-ref-host .rp-dicom-viewport {
+      min-height: 180px;
+      max-height: 240px;
+    }
+
+    #dicom-ref-host .rp-dicom-chip {
+      padding: 3px 6px;
+      font-size: 10px;
+    }
+
+    /* Modal fallback en caso de ausencia de RadPlay.shell.showReviewModal */
+    .cs-fallback-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10020;
+      background: rgba(3, 7, 18, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .cs-fallback-backdrop.is-hidden {
+      display: none;
+    }
+
+    .cs-fallback-modal {
+      width: 100%;
+      max-width: 540px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 20px;
+      color: #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cs-fallback-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .cs-fallback-list li {
+      padding: 9px 11px;
+      border-radius: 9px;
+      border: 1px solid rgba(251, 113, 133, 0.35);
+      background: rgba(251, 113, 133, 0.08);
+    }
+
+    /* Accesibilidad: foco visible */
+    .cs-app button:focus-visible,
+    .cs-app input:focus-visible {
+      outline: 2px solid var(--rp-accent, #38bdf8);
+      outline-offset: 2px;
+    }
+
+    /* Responsivo */
+    @media (max-width: 960px) {
+      .cs-workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .cs-viewer-stage {
+        max-width: 100%;
+      }
+
+      #dicom-main-host .rp-dicom-viewport {
+        max-height: 52vh;
+      }
+    }
+
+    @media (max-width: 540px) {
+      .cs-slice-rail { gap: 2px; }
+      .cs-slice-tick { height: 15px; }
+    }
+  </style>
 </head>
-<body class="text-slate-100 flex flex-col h-full w-full">
+<body>
+  <div class="cs-app">
+    <!-- Barra de estado de la guardia TC -->
+    <section class="cs-session-bar" aria-label="Estado de la sesión">
+      <div class="cs-study-id-group">
+        <div class="cs-icon-box" aria-hidden="true">🩻</div>
+        <div style="min-width:0;">
+          <div class="cs-protocol-line">
+            <span id="ui-study-code" class="cs-case-title">Estudio 1 / 12 · TC-01</span>
+            <span id="ui-region-badge" class="cs-region-pill">Cráneo</span>
+          </div>
+          <div id="ui-protocol-meta" class="cs-protocol-meta">Protocolo: TC Encéfalo s/c · Espesor 2.5 mm · Matriz 512×512</div>
+        </div>
+      </div>
 
-    <!-- HEADER: WORKSTATION PACS DICOM -->
-    <header class="h-14 border-b border-slate-800 bg-slate-950 px-4 flex items-center justify-between z-40 shrink-0">
-        <!-- Info del Estudio -->
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 font-bold text-lg shadow-inner">
-                🔄
-            </div>
+      <div class="cs-metrics">
+        <div class="cs-chip-stat is-accent"><span>Puntos</span><strong id="ui-score">0</strong></div>
+        <div class="cs-chip-stat is-ok"><span>Aciertos</span><strong id="ui-correct">0/12</strong></div>
+        <div class="cs-chip-stat is-warn"><span>Racha</span><strong id="ui-streak">0</strong></div>
+        <div class="cs-chip-stat is-err"><span>Errores</span><strong id="ui-missed">0</strong></div>
+      </div>
+
+      <div class="cs-session-actions">
+        <button id="btn-finish-session" type="button" class="cs-mini-btn is-primary" title="Ver revisión y errores">
+          Revisión final
+        </button>
+        <button id="btn-restart-session" type="button" class="cs-mini-btn" title="Reiniciar los 12 estudios">
+          Reiniciar
+        </button>
+      </div>
+    </section>
+
+    <!-- Selector rápido de los 12 casos -->
+    <nav id="ui-case-strip" class="cs-case-strip" aria-label="Selector de estudios TC">
+      <span class="cs-case-strip-label">Casos:</span>
+    </nav>
+
+    <!-- Espacio de trabajo principal PACS -->
+    <main class="cs-workspace">
+      <!-- Izquierda: Visor Axial DICOM con presets WW/WL y Scout Z -->
+      <section class="cs-viewer-col" aria-label="Visor axial de tomografía computada">
+        <div class="cs-viewer-shell">
+          <div class="cs-viewer-stage">
+            <div id="dicom-main-host"></div>
+          </div>
+        </div>
+
+        <div class="cs-scout-card">
+          <div class="cs-scout-top">
             <div>
-                <div class="flex items-center gap-2">
-                    <span class="font-black text-sm tracking-wider uppercase text-slate-100">PACS SLICE SCROLLER</span>
-                    <span id="study-modality-badge" class="text-[10px] bg-cyan-950 text-cyan-400 border border-cyan-800 px-1.5 py-0.5 rounded pacs-font font-bold">TC HELICOIDAL</span>
-                </div>
-                <div class="text-[11px] text-slate-400 pacs-font">
-                    Protocolo: <span id="study-name-text" class="text-amber-400 font-bold">TC Abdomen & Pelvis c/c</span> • Paciente: <span id="study-patient-id">#TC-8820</span>
-                </div>
+              <span id="ui-slice-label">Corte 1 / 14</span> ·
+              <span id="ui-z-coord">Z: 0.0 mm</span> ·
+              <span id="ui-visited-count">Vistos: 1/14</span>
             </div>
+            <div class="cs-scout-controls">
+              <button id="btn-slice-prev" type="button" class="cs-step-btn" aria-label="Corte anterior">▲ Anterior</button>
+              <button id="btn-slice-next" type="button" class="cs-step-btn" aria-label="Corte siguiente">▼ Siguiente</button>
+            </div>
+          </div>
+
+          <div id="ui-slice-rail" class="cs-slice-rail" role="group" aria-label="Mapa de cortes axiales Z"></div>
+
+          <div class="cs-hint-line">
+            <span>Rueda del ratón, flechas ↑/↓ o teclas W/S para scroll · 1–6 cambia ventana W/L</span>
+            <span>Convención radiológica: D = derecha del paciente</span>
+          </div>
         </div>
+      </section>
 
-        <!-- Indicadores Centrales: Corte Z, Tiempo, Puntuación -->
-        <div class="flex items-center gap-4 sm:gap-6 pacs-font text-xs sm:text-sm">
-            <!-- Corte Z Actual -->
-            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-slate-400">CORTE Z:</span>
-                <span id="stat-slice-indicator" class="text-cyan-400 font-bold text-base">1 / 20</span>
+      <!-- Derecha: Historia clínica, pregunta de 4 opciones, perla y referencia real -->
+      <aside class="cs-side-col">
+        <div class="cs-card">
+          <div class="cs-section-kicker">Historia clínica &amp; guía de exploración</div>
+          <p id="ui-history" class="cs-history-text"></p>
+
+          <div class="cs-status-grid">
+            <div id="ui-window-box" class="cs-status-box">
+              <span class="label">Ventana activa (W/L)</span>
+              <span id="ui-current-window" class="val">Cerebro (80/40)</span>
             </div>
-
-            <!-- Pines de Rastreo Colocados -->
-            <div class="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-slate-400">PINES:</span>
-                <span id="stat-pins-counter" class="text-emerald-400 font-bold text-base">0 / 4</span>
+            <div id="ui-region-box" class="cs-status-box">
+              <span class="label">Corte / rango guía</span>
+              <span id="ui-slice-guide" class="val">Explora 1–14</span>
             </div>
+          </div>
 
-            <!-- Score -->
-            <div class="hidden sm:flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-lg border border-slate-800">
-                <span class="text-slate-400">PUNTOS:</span>
-                <span id="stat-score" class="text-amber-400 font-bold text-base">0 pts</span>
+          <div class="cs-section-kicker" style="margin-top:4px;">Diagnóstico principal (elige 1 opción)</div>
+          <h2 id="ui-question-prompt" class="cs-question-title">¿Cuál es el hallazgo tomográfico dominante?</h2>
+
+          <div id="ui-options" class="cs-options" role="radiogroup" aria-label="Opciones diagnósticas"></div>
+
+          <button id="btn-submit" type="button" class="cs-primary-btn" disabled>
+            Confirmar diagnóstico en este corte
+          </button>
+
+          <div id="ui-feedback" class="cs-feedback is-hidden" aria-live="polite">
+            <div class="cs-feedback-head">
+              <span id="ui-fb-title">Resultado</span>
+              <span id="ui-fb-pts">+0 pts</span>
             </div>
-        </div>
-
-        <!-- Controles de Utilidad -->
-        <div class="flex items-center gap-2">
-            <button id="btn-sound" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs transition" title="Sonido">
-                🔊
+            <div id="ui-fb-tags" class="cs-bonus-tags"></div>
+            <button id="btn-jump-target" type="button" class="cs-secondary-btn">
+              Ver corte clave y ventana óptima
             </button>
-            <button id="btn-help" class="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-cyan-400 text-xs transition" title="Instrucciones">
-                ❓
+            <div id="ui-fb-pearl" class="cs-pearl"></div>
+            <button id="btn-next-study" type="button" class="cs-primary-btn">
+              Siguiente estudio →
             </button>
+          </div>
         </div>
-    </header>
 
-    <!-- CUERPO PRINCIPAL: VISOR AXIAL CON BARRA DE SCROLL LATERAL -->
-    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
-
-        <!-- LADO IZQUIERDO: VISOR DE CORTES AXIALES (SLICES) -->
-        <section class="flex-1 dicom-viewport relative flex items-center justify-center p-3 sm:p-6 overflow-hidden">
-            
-            <!-- Lienzo del Corte Axial (Renderizado a 60fps) -->
-            <div id="slice-viewport-container" class="relative w-full h-full max-w-xl max-h-[80vh] flex items-center justify-center">
-                <canvas id="slice-canvas" width="500" height="500" class="rounded-2xl border border-slate-800 shadow-2xl max-w-full max-h-full"></canvas>
+        <!-- Atlas de Referencia Normal (TC Real) usando las 6 imágenes locales -->
+        <div class="cs-card">
+          <div class="cs-ref-header">
+            <div>
+              <div class="cs-section-kicker">Atlas normal · TC real</div>
+              <p class="cs-ref-note" style="margin-top:2px;">Compara con cortes normales locales en las 6 ventanas.</p>
             </div>
-
-            <!-- BARRA DE SCROLL Z VERTICAL DE CORTES -->
-            <div class="absolute right-4 top-6 bottom-6 flex flex-col items-center justify-between z-30 bg-slate-950/80 p-2 rounded-2xl border border-slate-800/80">
-                <button id="btn-slice-up" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-cyan-600 text-white font-bold flex items-center justify-center transition active:scale-95 text-xs">
-                    ▲
-                </button>
-                <input id="slider-slice" type="range" min="1" max="20" value="1" step="1" class="slice-slider my-2 cursor-pointer">
-                <button id="btn-slice-down" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-cyan-600 text-white font-bold flex items-center justify-center transition active:scale-95 text-xs">
-                    ▼
-                </button>
-            </div>
-
-            <!-- Overlay DICOM Informativo en Esquinas -->
-            <div class="absolute top-4 left-4 z-20 text-[10px] pacs-font text-slate-500 space-y-0.5 pointer-events-none">
-                <div>ESPESOR: <span>2.5 mm</span> • MATRIZ: <span>512x512</span></div>
-                <div>Z-POS: <span id="disp-z-coord">-120.0 mm</span></div>
-                <div>W/L: <span id="disp-window">350 / 40 (Abdomen)</span></div>
-            </div>
-
-            <div class="absolute bottom-4 left-4 z-20 text-[10px] pacs-font text-slate-500 pointer-events-none">
-                <span>💡 Rueda del ratón o teclas W/S para hacer scroll entre cortes</span>
-            </div>
-
-        </section>
-
-        <!-- PANEL DERECHO: MISIÓN ANATÓMICA & CONFIRMACIÓN -->
-        <aside class="w-full md:w-80 bg-slate-950 p-4 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col justify-between shrink-0 overflow-y-auto">
-            
-            <div class="space-y-4">
-                
-                <!-- Tarjeta de Misión de Rastreo 3D -->
-                <div class="bg-slate-900 border border-cyan-500/40 rounded-2xl p-3.5 shadow-md">
-                    <span class="text-[10px] uppercase font-bold tracking-widest text-cyan-400 pacs-font block mb-1">
-                        OBJETIVO DE RASTREO AXIAL
-                    </span>
-                    <h3 id="mission-target-title" class="text-sm font-bold text-white mb-1">
-                        Sigue el Apéndice Cecal hasta el Apendicolito
-                    </h3>
-                    <p id="mission-target-desc" class="text-xs text-slate-300 font-sans leading-relaxed">
-                        Ubica la base del ciego en los cortes superiores. Haz scroll hacia caudal siguiendo la estructura tubular ciega hasta hallar el cálculo obstructivo hiperdenso.
-                    </p>
-                </div>
-
-                <!-- Ventanas de Densidad (Presets W/L) -->
-                <div>
-                    <span class="text-[10px] uppercase font-bold tracking-widest text-slate-400 pacs-font block mb-2">
-                        VENTANAS DE VISUALIZACIÓN (PRESETS)
-                    </span>
-                    <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
-                        <button class="btn-wl-preset p-2 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold text-center" data-wl="ABDOMEN">
-                            Abdomen
-                        </button>
-                        <button class="btn-wl-preset p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-center" data-wl="BONE">
-                            Ósea
-                        </button>
-                        <button class="btn-wl-preset p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-center" data-wl="LUNG">
-                            Pulmonar
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Estado del Rastreo -->
-                <div class="bg-slate-900/60 p-3 rounded-xl border border-slate-800 text-xs pacs-font space-y-1.5">
-                    <div class="text-slate-400 uppercase text-[10px] font-bold">Progreso de Rastreo:</div>
-                    <div class="flex items-center justify-between text-slate-300">
-                        <span>Origen Identificado:</span>
-                        <span id="status-origin-found" class="text-slate-500">No</span>
-                    </div>
-                    <div class="flex items-center justify-between text-slate-300">
-                        <span>Lesión Diana Localizada:</span>
-                        <span id="status-target-found" class="text-slate-500">No</span>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- BOTÓN DE CONFIRMACIÓN DEL DIAGNÓSTICO FINAL -->
-            <div class="mt-4 pt-3 border-t border-slate-800">
-                <button id="btn-confirm-finding" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3.5 px-4 rounded-xl text-sm transition shadow-lg active:scale-95 flex items-center justify-center gap-2">
-                    <span>🎯</span>
-                    <span>¡CONFIRMAR HALLAZGO PATOLÓGICO!</span>
-                </button>
-                <div class="text-[10px] text-center text-slate-500 pacs-font mt-1.5">
-                    Coloca el pin en la lesión en el corte correcto y confirma
-                </div>
-            </div>
-
-        </aside>
-
+            <button id="btn-toggle-ref" type="button" class="cs-mini-btn" aria-expanded="true">
+              Ocultar
+            </button>
+          </div>
+          <div id="ui-ref-body" class="cs-ref-body">
+            <div id="dicom-ref-host"></div>
+          </div>
+        </div>
+      </aside>
     </main>
+  </div>
 
-    <!-- MODAL DE CASO RESUELTO -->
-    <div id="modal-success" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-emerald-500/60 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl relative">
-            <div class="text-5xl mb-2">🎯</div>
-            <h2 class="text-xl sm:text-2xl font-black text-emerald-400 mb-1">
-                ¡RASTREO 3D IMPECABLE!
-            </h2>
-            <div id="modal-points-text" class="text-xs text-cyan-300 pacs-font font-bold mb-4">
-                +250 Puntos (Localización Perfecta en Corte 15)
-            </div>
-
-            <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800 text-left text-xs space-y-2 mb-5">
-                <span class="text-[10px] text-cyan-400 font-bold uppercase pacs-font block">Correlato Tomográfico Multiplanar:</span>
-                <h4 id="success-case-title" class="font-bold text-white text-sm"></h4>
-                <p id="success-case-desc" class="text-slate-300 leading-relaxed font-sans"></p>
-            </div>
-
-            <button id="btn-next-case" class="w-full bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-black py-3 rounded-xl text-sm transition shadow-lg">
-                Siguiente Volumen Tomográfico ➔
-            </button>
-        </div>
+  <!-- Modal fallback (solo si RadPlay.shell.showReviewModal no está disponible) -->
+  <div id="modal-fallback-backdrop" class="cs-fallback-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="fb-modal-title">
+    <div class="cs-fallback-modal">
+      <h2 id="fb-modal-title" style="margin:0; font-size:18px; font-weight:800;">Revisión de la sesión — CT Slice Scroller</h2>
+      <div id="fb-modal-stats" style="font-family:var(--rp-font-mono, monospace); font-size:13px; color:#38bdf8;"></div>
+      <div id="fb-modal-missed-wrap"></div>
+      <div id="fb-modal-pearl" class="cs-pearl"></div>
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:4px;">
+        <a href="./index.html" class="cs-mini-btn" style="text-decoration:none;">← Hub</a>
+        <button id="btn-fb-replay" type="button" class="cs-mini-btn is-primary">Reintentar</button>
+      </div>
     </div>
+  </div>
 
-    <!-- SCRIPT DE MOTOR DE SCROLL Y CORTES AXIALES -->
-    <script>
-        // --- MOTOR DE SONIDO (AUDIO SINTETIZADO) ---
-        class PacsSound {
-            constructor() {
-                this.ctx = null;
-                this.enabled = true;
-            }
+  <!-- Librerías locales offline (scripts clásicos) -->
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
+  <script src="./src/radplay-kit/dicom-canvas.js"></script>
 
-            init() {
-                if (!this.ctx) {
-                    const AudioContext = window.AudioContext || window.webkitAudioContext;
-                    this.ctx = new AudioContext();
-                }
-                if (this.ctx.state === 'suspended') {
-                    this.ctx.resume();
-                }
-            }
+  <script>
+    (function () {
+      'use strict';
 
-            // Click suave de rueda de scroll PACS
-            playScrollClick() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(600, now);
-                gain.gain.setValueAtTime(0.04, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.025);
-            }
+      var GAME_ID = 'ct_slice_scroller';
+      var SLICE_COUNT = 14;
+      var STACK_SIZE = 256;
 
-            // Fijación de Pin
-            playPinDrop() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(880, now);
-                gain.gain.setValueAtTime(0.12, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.08);
-            }
+      var PRESET_LIST = ['cerebro', 'subdural', 'osea', 'pulmon', 'mediastino', 'abdomen'];
+      var PRESET_META = {
+        cerebro:    { label: 'Cerebro',    ww: 80,   wl: 40 },
+        subdural:   { label: 'Subdural',   ww: 200,  wl: 75 },
+        osea:       { label: 'Ósea',       ww: 1800, wl: 400 },
+        pulmon:     { label: 'Pulmón',     ww: 1500, wl: -600 },
+        mediastino: { label: 'Mediastino', ww: 350,  wl: 50 },
+        abdomen:    { label: 'Abdomen',    ww: 400,  wl: 50 }
+      };
 
-            // Acierto final
-            playVictory() {
-                if (!this.enabled) return;
-                this.init();
-                const freqs = [523.25, 659.25, 783.99, 1046.5];
-                freqs.forEach((f, i) => {
-                    const now = this.ctx.currentTime + (i * 0.09);
-                    const osc = this.ctx.createOscillator();
-                    const gain = this.ctx.createGain();
-                    osc.type = 'triangle';
-                    osc.frequency.value = f;
-                    gain.gain.setValueAtTime(0.2, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
-                    osc.connect(gain);
-                    gain.connect(this.ctx.destination);
-                    osc.start(now);
-                    osc.stop(now + 0.3);
-                });
-            }
+      // Cortes reales locales de referencia anatómica normal (todas las ventanas CT disponibles)
+      var REAL_CT_REF_SLICES = [
+        {
+          src: './src/assets/images/ct_ventana_cerebro_1797551592523.jpg',
+          label: 'Normal · Cerebro (ganglios basales)',
+          modality: 'TC REAL',
+          preset: 'cerebro',
+          refPreset: 'cerebro',
+          ww: 80,
+          wl: 40
+        },
+        {
+          src: './src/assets/images/ct_ventana_subdural_1797551593953.jpg',
+          label: 'Normal · Subdural (tabla interna)',
+          modality: 'TC REAL',
+          preset: 'subdural',
+          refPreset: 'subdural',
+          ww: 200,
+          wl: 75
+        },
+        {
+          src: './src/assets/images/ct_ventana_osea_1797551593782.jpg',
+          label: 'Normal · Ósea (arco y cuerpo vertebral)',
+          modality: 'TC REAL',
+          preset: 'osea',
+          refPreset: 'osea',
+          ww: 1800,
+          wl: 400
+        },
+        {
+          src: './src/assets/images/ct_ventana_pulmonar_1797551591903.jpg',
+          label: 'Normal · Pulmonar (parénquima y vasos)',
+          modality: 'TC REAL',
+          preset: 'pulmon',
+          refPreset: 'pulmon',
+          ww: 1500,
+          wl: -600
+        },
+        {
+          src: './src/assets/images/ct_ventana_mediastino_1797551591474.jpg',
+          label: 'Normal · Mediastino (tronco pulmonar)',
+          modality: 'TC REAL',
+          preset: 'mediastino',
+          refPreset: 'mediastino',
+          ww: 350,
+          wl: 50
+        },
+        {
+          src: './src/assets/images/ct_ventana_abdomen_1797551594445.jpg',
+          label: 'Normal · Abdomen (hígado, vesícula, páncreas)',
+          modality: 'TC REAL',
+          preset: 'abdomen',
+          refPreset: 'abdomen',
+          ww: 400,
+          wl: 50
+        }
+      ];
 
-            // Error
-            playBuzz() {
-                if (!this.enabled) return;
-                this.init();
-                const now = this.ctx.currentTime;
-                const osc = this.ctx.createOscillator();
-                const gain = this.ctx.createGain();
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(140, now);
-                gain.gain.setValueAtTime(0.2, now);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-                osc.connect(gain);
-                gain.connect(this.ctx.destination);
-                osc.start(now);
-                osc.stop(now + 0.25);
-            }
+      // --- UTILIDADES DETERMINISTAS DE GENERACIÓN HU ---
+      function clamp(v, lo, hi) {
+        return v < lo ? lo : (v > hi ? hi : v);
+      }
+
+      function mulberry32(seed) {
+        var a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function huToGray(hu, refWW, refWL) {
+        var low = refWL - refWW * 0.5;
+        return clamp(Math.round(((hu - low) / refWW) * 255), 0, 255);
+      }
+
+      function huRgb(hu, refWW, refWL, alpha) {
+        var g = huToGray(hu, refWW, refWL);
+        if (typeof alpha === 'number' && alpha < 1) {
+          return 'rgba(' + g + ',' + g + ',' + g + ',' + alpha + ')';
+        }
+        return 'rgb(' + g + ',' + g + ',' + g + ')';
+      }
+
+      function addQuantumNoise(ctx, w, h, seed, amplitude) {
+        if (!amplitude) return;
+        var img = ctx.getImageData(0, 0, w, h);
+        var data = img.data;
+        var rng = mulberry32(seed);
+        for (var i = 0; i < data.length; i += 4) {
+          var base = data[i];
+          if (base < 2) continue; // Fondo aire puro sin ruido molesto
+          var n = Math.round((rng() - 0.5) * 2 * amplitude);
+          var g = clamp(base + n, 0, 255);
+          data[i] = g;
+          data[i + 1] = g;
+          data[i + 2] = g;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      function createSliceCanvas(w, h) {
+        var c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        return c;
+      }
+
+      function drawEllipse(ctx, cx, cy, rx, ry, rot, fill, stroke, lineWidth) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (rot) ctx.rotate(rot);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.max(0.5, rx), Math.max(0.5, ry), 0, 0, Math.PI * 2);
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth || 1.5;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // --- ANATOMÍA BASE: CRÁNEO / ENCÉFALO ---
+      function drawHeadBase(ctx, w, h, sliceIdx, refWW, refWL, opts) {
+        var cfg = opts || {};
+        var t = sliceIdx / (SLICE_COUNT - 1); // 0 = base, 1 = convexidad alta
+        var cx = w * 0.5;
+        var cy = h * 0.5;
+        var scale = 0.72 + 0.30 * Math.sin(clamp(t * 0.92 + 0.08, 0, 1) * Math.PI);
+        var rxOuter = w * 0.315 * scale;
+        var ryOuter = h * 0.375 * scale;
+        var skullThick = (cfg.skullThick || 0.042) * w;
+        var shiftX = (cfg.midlineShift || 0) * w;
+
+        // Fondo aire
+        ctx.fillStyle = huRgb(-990, refWW, refWL);
+        ctx.fillRect(0, 0, w, h);
+
+        // Cuero cabelludo / partes blandas
+        drawEllipse(ctx, cx, cy, rxOuter + 6, ryOuter + 7, 0, huRgb(38, refWW, refWL));
+        // Calota ósea externa / diploe
+        drawEllipse(ctx, cx, cy, rxOuter, ryOuter, 0, huRgb(cfg.boneHU || 1100, refWW, refWL));
+        // Parénquima cerebral base (sustancia blanca)
+        var rxIn = rxOuter - skullThick;
+        var ryIn = ryOuter - skullThick * 1.05;
+        drawEllipse(ctx, cx, cy, rxIn, ryIn, 0, huRgb(29, refWW, refWL));
+
+        // Corteza cerebral ondulada (sustancia gris)
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rxIn, ryIn, 0, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Ribete cortical ligeramente más hiperdenso (~39 HU)
+        drawEllipse(ctx, cx, cy, rxIn - 1, ryIn - 1, 0, null, huRgb(40, refWW, refWL), 8);
+
+        // Surcos con LCR (oscuros ~8 HU)
+        var sulciCount = 22;
+        for (var s = 0; s < sulciCount; s += 1) {
+          var ang = (s / sulciCount) * Math.PI * 2 + sliceIdx * 0.07;
+          var suppressLeft = cfg.effaceLeftSulci && Math.cos(ang) > 0.15;
+          var suppressRight = cfg.effaceRightSulci && Math.cos(ang) < -0.15;
+          if (suppressLeft || suppressRight) continue;
+          var sx = cx + Math.cos(ang) * (rxIn - 2);
+          var sy = cy + Math.sin(ang) * (ryIn - 2);
+          var dxIn = cx + Math.cos(ang) * (rxIn - 11 - ((s % 3) * 3));
+          var dyIn = cy + Math.sin(ang) * (ryIn - 11 - ((s % 3) * 3));
+          ctx.strokeStyle = huRgb(8, refWW, refWL);
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo((sx + dxIn) * 0.5 + ((s % 2) ? 3 : -3), (sy + dyIn) * 0.5, dxIn, dyIn);
+          ctx.stroke();
         }
 
-        const sound = new PacsSound();
+        // Hoz cerebral y fisura interhemisférica
+        ctx.strokeStyle = huRgb(9, refWW, refWL);
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + shiftX * 0.5, cy - ryIn);
+        ctx.quadraticCurveTo(cx + shiftX, cy, cx + shiftX * 0.5, cy + ryIn);
+        ctx.stroke();
 
-        // --- BANCO DE CASOS CON VOLÚMENES TOMOGRÁFICOS CONTINUOS (20 CORTES CADA UNO) ---
-        const CASES_DB = [
-            {
-                id: "TC-8820",
-                name: "Apendicitis Aguda con Apendicolito",
-                patientId: "Paciente #TC-8820",
-                title: "Rastreo del Apéndice Cecal (FID)",
-                desc: "Paciente joven con fiebre y dolor en fosa ilíaca derecha. Empieza en el corte 4 donde se visualiza el ciego lleno de gas, haz scroll caudal (hacia abajo) siguiendo el trayecto tubular del apéndice hasta el corte 15 donde está el apendicolito calcificado calcáreo con engrosamiento parietal.",
-                targetSlice: 15,
-                targetCoords: { x: 190, y: 310, r: 25 },
-                explanation: "¡Excelente rastreo multiplanar! En el corte 15 se localizó el apendicolito hiperdenso (>400 HU) impactado en la base del apéndice cecal engrosado (>9 mm) con estriación densa de la grasa apendicular pericecal circundante.",
-                // Generador matemático de la anatomía corte por corte
-                drawSlice: (ctx, slice, w, h, wlPreset) => {
-                    // Contorno abdominal general
-                    ctx.fillStyle = '#0f172a';
-                    ctx.strokeStyle = '#334155';
-                    ctx.lineWidth = 4;
-                    ctx.beginPath();
-                    ctx.ellipse(w/2, h/2, 220, 180, 0, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.stroke();
+        ctx.strokeStyle = huRgb(54, refWW, refWL);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx + shiftX * 0.5, cy - ryIn * 0.94);
+        ctx.quadraticCurveTo(cx + shiftX, cy - ryIn * 0.15, cx + shiftX * 0.5, cy - ryIn * 0.25);
+        ctx.moveTo(cx + shiftX * 0.5, cy + ryIn * 0.35);
+        ctx.lineTo(cx + shiftX * 0.5, cy + ryIn * 0.92);
+        ctx.stroke();
 
-                    // Columna lumbar posterior (Cortes 1 al 20)
-                    ctx.fillStyle = '#f8fafc';
-                    ctx.beginPath();
-                    ctx.arc(w/2, h/2 + 130, 28, 0, Math.PI * 2);
-                    ctx.fill();
+        // Nivel base de cráneo / cisuras de Silvio (cortes 1-5)
+        if (sliceIdx >= 2 && sliceIdx <= 5) {
+          var csfSilv = huRgb(8, refWW, refWL);
+          ctx.strokeStyle = csfSilv;
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(cx - rxIn * 0.18, cy - ryIn * 0.12);
+          ctx.lineTo(cx - rxIn * 0.72, cy - ryIn * 0.04);
+          ctx.moveTo(cx + rxIn * 0.18, cy - ryIn * 0.12);
+          ctx.lineTo(cx + rxIn * 0.72, cy - ryIn * 0.04);
+          ctx.stroke();
 
-                    // Ciego / Colon Ascendente (visible de cortes 3 a 18)
-                    const cecumSize = 45 - Math.abs(slice - 10) * 1.5;
-                    if (cecumSize > 15) {
-                        ctx.fillStyle = '#1e293b';
-                        ctx.beginPath();
-                        ctx.ellipse(150, 270, cecumSize, cecumSize * 0.8, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.strokeStyle = '#64748b';
-                        ctx.stroke();
-                    }
+          // Cisterna supraselar y tronco encefálico
+          drawEllipse(ctx, cx, cy + ryIn * 0.12, rxIn * 0.24, ryIn * 0.24, 0, huRgb(34, refWW, refWL));
+          drawEllipse(ctx, cx, cy - ryIn * 0.08, rxIn * 0.15, ryIn * 0.10, 0, huRgb(8, refWW, refWL));
+          drawEllipse(ctx, cx, cy + ryIn * 0.35, rxIn * 0.38, ryIn * 0.24, 0, huRgb(35, refWW, refWL));
+        }
 
-                    // Trayectoria del Apéndice Tubular (nace en corte 7 y avanza hasta corte 16)
-                    if (slice >= 7 && slice <= 17) {
-                        const prog = (slice - 7) / 10;
-                        const appX = 155 + prog * 35;
-                        const appY = 275 + prog * 35;
+        // Ganglios basales / cápsula interna (cortes 5-8)
+        if (sliceIdx >= 5 && sliceIdx <= 8 && !cfg.hideBasalGanglia) {
+          var bgRightHU = cfg.rightBgHU !== undefined ? cfg.rightBgHU : 40;
+          var bgLeftHU = cfg.leftBgHU !== undefined ? cfg.leftBgHU : 40;
+          // Lentiforme derecho (izq. imagen) e izquierdo (der. imagen)
+          drawEllipse(ctx, cx - rxIn * 0.27 + shiftX, cy + ryIn * 0.01, rxIn * 0.13, ryIn * 0.18, -0.18, huRgb(bgRightHU, refWW, refWL));
+          drawEllipse(ctx, cx + rxIn * 0.27 + shiftX, cy + ryIn * 0.01, rxIn * 0.13, ryIn * 0.18, 0.18, huRgb(bgLeftHU, refWW, refWL));
+          // Tálamos
+          drawEllipse(ctx, cx - rxIn * 0.12 + shiftX, cy + ryIn * 0.16, rxIn * 0.09, ryIn * 0.13, 0, huRgb(38, refWW, refWL));
+          drawEllipse(ctx, cx + rxIn * 0.12 + shiftX, cy + ryIn * 0.16, rxIn * 0.09, ryIn * 0.13, 0, huRgb(38, refWW, refWL));
+          // Ínsula (ribbons)
+          if (!cfg.blurLeftInsula) {
+            ctx.strokeStyle = huRgb(41, refWW, refWL);
+            ctx.lineWidth = 4.5;
+            ctx.beginPath();
+            ctx.moveTo(cx + rxIn * 0.50 + shiftX, cy - ryIn * 0.16);
+            ctx.quadraticCurveTo(cx + rxIn * 0.44 + shiftX, cy, cx + rxIn * 0.50 + shiftX, cy + ryIn * 0.16);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = huRgb(41, refWW, refWL);
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.moveTo(cx - rxIn * 0.50 + shiftX, cy - ryIn * 0.16);
+          ctx.quadraticCurveTo(cx - rxIn * 0.44 + shiftX, cy, cx - rxIn * 0.50 + shiftX, cy + ryIn * 0.16);
+          ctx.stroke();
+        }
 
-                        ctx.fillStyle = '#475569';
-                        ctx.beginPath();
-                        ctx.arc(appX, appY, 8 + prog * 2, 0, Math.PI * 2);
-                        ctx.fill();
+        // Ventrículos laterales (cortes 5-10)
+        if (sliceIdx >= 5 && sliceIdx <= 10) {
+          var vFactor = 1 - Math.abs(sliceIdx - 7.5) * 0.16;
+          var vrCompression = cfg.compressRightVentricle || 1;
+          var vlCompression = cfg.compressLeftVentricle || 1;
+          var csf = huRgb(7, refWW, refWL);
+          // Cuernos anteriores
+          drawEllipse(ctx, cx - rxIn * 0.10 * vrCompression + shiftX, cy - ryIn * 0.14, rxIn * 0.075 * vFactor * vrCompression, ryIn * 0.16 * vFactor, 0.35, csf);
+          drawEllipse(ctx, cx + rxIn * 0.10 * vlCompression + shiftX, cy - ryIn * 0.14, rxIn * 0.075 * vFactor * vlCompression, ryIn * 0.16 * vFactor, -0.35, csf);
+          // Atrios / cuernos posteriores (cortes 5-7)
+          if (sliceIdx <= 7) {
+            drawEllipse(ctx, cx - rxIn * 0.24 + shiftX, cy + ryIn * 0.30, rxIn * 0.07 * vFactor * vrCompression, ryIn * 0.15 * vFactor, -0.35, csf);
+            drawEllipse(ctx, cx + rxIn * 0.24 + shiftX, cy + ryIn * 0.30, rxIn * 0.07 * vFactor * vlCompression, ryIn * 0.15 * vFactor, 0.35, csf);
+            // Plexo coroideo calcificado sutil
+            drawEllipse(ctx, cx - rxIn * 0.24 + shiftX, cy + ryIn * 0.32, 2.8, 3.8, 0, huRgb(165, refWW, refWL));
+            drawEllipse(ctx, cx + rxIn * 0.24 + shiftX, cy + ryIn * 0.32, 2.8, 3.8, 0, huRgb(165, refWW, refWL));
+          }
+        }
 
-                        // En el corte diana (15): ¡Apendicolito denso blanco y edema graso!
-                        if (slice === 15) {
-                            // Grasa inflamada pericecal
-                            ctx.fillStyle = 'rgba(239, 68, 68, 0.2)';
-                            ctx.beginPath();
-                            ctx.arc(appX, appY, 26, 0, Math.PI * 2);
-                            ctx.fill();
+        // Callback para hallazgo patológico intracraneal
+        if (typeof cfg.onBrain === 'function') {
+          cfg.onBrain(ctx, { cx: cx, cy: cy, rxIn: rxIn, ryIn: ryIn, rxOuter: rxOuter, ryOuter: ryOuter, scale: scale, shiftX: shiftX });
+        }
 
-                            // Apendicolito blanco hiperdenso
-                            ctx.fillStyle = '#ffffff';
-                            ctx.beginPath();
-                            ctx.arc(appX, appY, 6.5, 0, Math.PI * 2);
-                            ctx.fill();
-                        }
-                    }
+        ctx.restore();
 
-                    // Asas de intestino delgado mesogástricas
-                    ctx.fillStyle = '#1e293b';
-                    for (let i = 0; i < 5; i++) {
-                        ctx.beginPath();
-                        ctx.arc(260 + (i % 3) * 35, 200 + Math.floor(i / 3) * 45, 18, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
+        // Callback exterior (hueso/fracturas/senos)
+        if (typeof cfg.onOuter === 'function') {
+          cfg.onOuter(ctx, { cx: cx, cy: cy, rxIn: rxIn, ryIn: ryIn, rxOuter: rxOuter, ryOuter: ryOuter, scale: scale });
+        }
+
+        addQuantumNoise(ctx, w, h, (cfg.seed || 100) + sliceIdx * 17, cfg.noise || 2.8);
+      }
+
+      // --- ANATOMÍA BASE: TÓRAX ---
+      function drawChestBase(ctx, w, h, sliceIdx, refWW, refWL, opts) {
+        var cfg = opts || {};
+        var t = sliceIdx / (SLICE_COUNT - 1); // 0 = ápex/arco, 1 = bases pulmonares
+        var cx = w * 0.5;
+        var cy = h * 0.5;
+        var bodyRx = w * (0.41 + 0.03 * Math.sin(t * Math.PI));
+        var bodyRy = h * (0.31 + 0.025 * Math.sin(t * Math.PI));
+
+        ctx.fillStyle = huRgb(-995, refWW, refWL);
+        ctx.fillRect(0, 0, w, h);
+
+        // Mesa de tomógrafo
+        ctx.strokeStyle = huRgb(450, refWW, refWL);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy + h * 0.14, w * 0.44, Math.PI * 0.28, Math.PI * 0.72);
+        ctx.stroke();
+
+        // Tejidos blandos pared torácica + grasa subcutánea
+        drawEllipse(ctx, cx, cy, bodyRx + 6, bodyRy + 6, 0, huRgb(-95, refWW, refWL));
+        drawEllipse(ctx, cx, cy, bodyRx - 3, bodyRy - 3, 0, huRgb(48, refWW, refWL));
+
+        // Escápulas posteriores
+        drawEllipse(ctx, cx - bodyRx * 0.72, cy + bodyRy * 0.48, 12, 5, -0.5, huRgb(650, refWW, refWL));
+        drawEllipse(ctx, cx + bodyRx * 0.72, cy + bodyRy * 0.48, 12, 5, 0.5, huRgb(650, refWW, refWL));
+
+        // Esternón anterior y costillas corticales
+        ctx.strokeStyle = huRgb(680, refWW, refWL);
+        ctx.lineWidth = 4.2;
+        ctx.setLineDash([22, 10]);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, bodyRx - 14, bodyRy - 14, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        drawEllipse(ctx, cx, cy - bodyRy + 12, 13, 4.5, 0, huRgb(680, refWW, refWL));
+
+        // Cavidad pulmonar derecha (izq. imagen) e izquierda (der. imagen)
+        var lungRx = w * 0.165;
+        var lungRy = h * (0.205 + 0.03 * Math.sin(t * Math.PI));
+        var rng = mulberry32((cfg.seed || 500) + sliceIdx * 31);
+
+        function paintLung(side, lx, ly) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(lx, ly, lungRx, lungRy, side * -0.1, 0, Math.PI * 2);
+          ctx.clip();
+
+          // Parénquima pulmonar aireado (~-720 HU)
+          ctx.fillStyle = huRgb(-720, refWW, refWL);
+          ctx.fillRect(lx - lungRx - 4, ly - lungRy - 4, lungRx * 2 + 8, lungRy * 2 + 8);
+
+          // Vasos pulmonares ramificados
+          var rootX = side < 0 ? cx - w * 0.07 : cx + w * 0.07;
+          var rootY = cy - h * 0.02;
+          ctx.strokeStyle = huRgb(-120, refWW, refWL);
+          ctx.lineCap = 'round';
+          for (var v = 0; v < 9; v += 1) {
+            var baseAng = (side < 0 ? Math.PI : 0) + (v - 4) * 0.34;
+            var len = 34 + rng() * 24;
+            var mx = rootX + Math.cos(baseAng) * len * 0.55;
+            var my = rootY + Math.sin(baseAng) * len * 0.55;
+            var ex = rootX + Math.cos(baseAng + (rng() - 0.5) * 0.3) * len;
+            var ey = rootY + Math.sin(baseAng + (rng() - 0.5) * 0.3) * len;
+            ctx.lineWidth = 2.4 - v * 0.12;
+            ctx.beginPath();
+            ctx.moveTo(rootX, rootY);
+            ctx.quadraticCurveTo(mx, my, ex, ey);
+            ctx.stroke();
+
+            // Rama hija
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx + Math.cos(baseAng + 0.45) * 16, my + Math.sin(baseAng + 0.45) * 16);
+            ctx.stroke();
+          }
+
+          if (typeof cfg.onLung === 'function') {
+            cfg.onLung(ctx, side, { lx: lx, ly: ly, lungRx: lungRx, lungRy: lungRy, cx: cx, cy: cy });
+          }
+
+          ctx.restore();
+        }
+
+        paintLung(-1, cx - w * 0.165, cy - h * 0.005);
+        paintLung(1, cx + w * 0.165, cy - h * 0.005);
+
+        // Grasa mediastínica
+        drawEllipse(ctx, cx, cy + h * 0.01, w * 0.115, h * (0.145 + 0.03 * t), 0, huRgb(-85, refWW, refWL));
+
+        // Cuerpo vertebral y canal medular posterior
+        drawEllipse(ctx, cx, cy + bodyRy * 0.62, 18, 15, 0, huRgb(660, refWW, refWL));
+        drawEllipse(ctx, cx, cy + bodyRy * 0.66, 7.5, 7, 0, huRgb(22, refWW, refWL));
+        drawEllipse(ctx, cx, cy + bodyRy * 0.80, 4.5, 11, 0, huRgb(680, refWW, refWL));
+
+        // Estructuras mediastínicas dependientes de Z
+        var contrast = cfg.contrast ? 265 : 52;
+        if (sliceIdx <= 3) {
+          // Arco aórtico y tráquea
+          drawEllipse(ctx, cx, cy - h * 0.035, 9, 10, 0, huRgb(-970, refWW, refWL));
+          drawEllipse(ctx, cx + 14, cy + h * 0.02, 13, 18, 0.3, huRgb(contrast, refWW, refWL));
+          drawEllipse(ctx, cx - 17, cy - h * 0.05, 8, 9, 0, huRgb(cfg.contrast ? 330 : 48, refWW, refWL));
+        } else if (sliceIdx <= 7) {
+          // Nivel bifurcación pulmonar (carina / tronco AP / Ao asc y desc / VCS)
+          drawEllipse(ctx, cx - 16, cy - h * 0.02, 9, 9, 0, huRgb(cfg.contrast ? 335 : 50, refWW, refWL)); // VCS
+          drawEllipse(ctx, cx - 2, cy - h * 0.06, 15, 15, 0, huRgb(contrast, refWW, refWL)); // Ao asc
+          drawEllipse(ctx, cx + 14, cy + h * 0.06, 12, 12, 0, huRgb(contrast, refWW, refWL)); // Ao desc
+          // Bronquios principales / carina
+          drawEllipse(ctx, cx - 13, cy + h * 0.04, 5.5, 5.5, 0, huRgb(-980, refWW, refWL));
+          drawEllipse(ctx, cx + 11, cy + h * 0.04, 5.5, 5.5, 0, huRgb(-980, refWW, refWL));
+          // Esófago
+          drawEllipse(ctx, cx, cy + h * 0.075, 4, 2.5, 0, huRgb(38, refWW, refWL));
+          // Tronco pulmonar y ramas
+          var paHU = cfg.contrast ? 300 : 54;
+          drawEllipse(ctx, cx + 13, cy - h * 0.095, 13, 17, -0.35, huRgb(paHU, refWW, refWL));
+          ctx.strokeStyle = huRgb(paHU, refWW, refWL);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(cx + 12, cy - h * 0.055);
+          ctx.lineTo(cx - 29, cy - h * 0.008); // APD
+          ctx.moveTo(cx + 12, cy - h * 0.055);
+          ctx.lineTo(cx + 34, cy - h * 0.005); // API
+          ctx.stroke();
+        } else {
+          // Cavidades cardíacas y aorta descendente
+          drawEllipse(ctx, cx + 13, cy + h * 0.04, w * 0.105, h * 0.115, 0.3, huRgb(cfg.contrast ? 160 : 50, refWW, refWL));
+          drawEllipse(ctx, cx + 13, cy + h * 0.04, w * 0.07, h * 0.08, 0.3, huRgb(cfg.contrast ? 235 : 44, refWW, refWL));
+          drawEllipse(ctx, cx + 13, cy + h * 0.10, 11.5, 11.5, 0, huRgb(contrast, refWW, refWL));
+          drawEllipse(ctx, cx, cy + h * 0.08, 4.5, 3, 0, huRgb(36, refWW, refWL));
+        }
+
+        if (typeof cfg.onOverlay === 'function') {
+          cfg.onOverlay(ctx, { cx: cx, cy: cy, bodyRx: bodyRx, bodyRy: bodyRy, lungRx: lungRx, lungRy: lungRy });
+        }
+
+        addQuantumNoise(ctx, w, h, (cfg.seed || 700) + sliceIdx * 23, cfg.noise || 2.5);
+      }
+
+      // --- ANATOMÍA BASE: ABDOMEN ---
+      function drawAbdomenBase(ctx, w, h, sliceIdx, refWW, refWL, opts) {
+        var cfg = opts || {};
+        var t = sliceIdx / (SLICE_COUNT - 1); // 0 = abdomen alto, 1 = pelvis
+        var cx = w * 0.5;
+        var cy = h * 0.5;
+        var bodyRx = w * (0.415 - 0.015 * Math.abs(t - 0.4));
+        var bodyRy = h * (0.315 + 0.02 * Math.sin(t * Math.PI));
+
+        ctx.fillStyle = huRgb(-995, refWW, refWL);
+        ctx.fillRect(0, 0, w, h);
+
+        // Mesa
+        ctx.strokeStyle = huRgb(420, refWW, refWL);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy + h * 0.15, w * 0.44, Math.PI * 0.28, Math.PI * 0.72);
+        ctx.stroke();
+
+        // Piel + grasa subcutánea (-105 HU)
+        drawEllipse(ctx, cx, cy, bodyRx + 6, bodyRy + 6, 0, huRgb(42, refWW, refWL));
+        drawEllipse(ctx, cx, cy, bodyRx + 2, bodyRy + 2, 0, huRgb(-105, refWW, refWL));
+        // Pared muscular abdominal (+50 HU)
+        drawEllipse(ctx, cx, cy, bodyRx - 11, bodyRy - 11, 0, huRgb(52, refWW, refWL));
+        // Cavidad peritoneal llena de grasa mesentérica (-105 HU)
+        drawEllipse(ctx, cx, cy, bodyRx - 19, bodyRy - 19, 0, huRgb(-105, refWW, refWL));
+
+        // Columna lumbar / sacro
+        drawEllipse(ctx, cx, cy + bodyRy * 0.62, 18, 15, 0, huRgb(640, refWW, refWL));
+        drawEllipse(ctx, cx, cy + bodyRy * 0.68, 7.5, 6.5, 0, huRgb(22, refWW, refWL));
+        drawEllipse(ctx, cx, cy + bodyRy * 0.80, 4.5, 11, 0, huRgb(660, refWW, refWL));
+
+        // Músculos psoas
+        drawEllipse(ctx, cx - 28, cy + bodyRy * 0.56, 13, 10, -0.2, huRgb(48, refWW, refWL));
+        drawEllipse(ctx, cx + 28, cy + bodyRy * 0.56, 13, 10, 0.2, huRgb(48, refWW, refWL));
+
+        // Aorta y VCI
+        drawEllipse(ctx, cx + 4, cy + bodyRy * 0.34, 9.5, 9.5, 0, huRgb(260, refWW, refWL));
+        drawEllipse(ctx, cx - 14, cy + bodyRy * 0.35, 11, 7.5, 0.1, huRgb(185, refWW, refWL));
+
+        // Costillas inferiores o alas ilíacas según Z
+        if (sliceIdx <= 6) {
+          ctx.strokeStyle = huRgb(640, refWW, refWL);
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([14, 18]);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, bodyRx - 13, bodyRy - 13, 0, 0.15, Math.PI - 0.15);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else if (sliceIdx >= 9) {
+          // Alas ilíacas en cortes bajos
+          drawEllipse(ctx, cx - bodyRx * 0.65, cy + bodyRy * 0.40, 8, 28, -0.45, huRgb(660, refWW, refWL));
+          drawEllipse(ctx, cx + bodyRx * 0.65, cy + bodyRy * 0.40, 8, 28, 0.45, huRgb(660, refWW, refWL));
+        }
+
+        // Hígado (cortes 0-7)
+        if (sliceIdx <= 7) {
+          var livScale = 1 - Math.max(0, sliceIdx - 4) * 0.22;
+          drawEllipse(ctx, cx - w * 0.14, cy - h * 0.04, w * 0.195 * livScale, h * 0.175 * livScale, -0.15, huRgb(108, refWW, refWL));
+          // Lóbulo izquierdo
+          drawEllipse(ctx, cx + w * 0.02, cy - h * 0.15, w * 0.095 * livScale, h * 0.075 * livScale, 0.2, huRgb(108, refWW, refWL));
+          // Rama portal intrahepática
+          drawEllipse(ctx, cx - w * 0.11, cy - h * 0.02, 10 * livScale, 4.5, -0.3, huRgb(195, refWW, refWL));
+        }
+
+        // Bazo (cortes 0-6)
+        if (sliceIdx <= 6) {
+          var spScale = 1 - Math.max(0, sliceIdx - 3) * 0.2;
+          drawEllipse(ctx, cx + w * 0.26, cy + h * 0.02, w * 0.08 * spScale, h * 0.115 * spScale, 0.35, huRgb(118, refWW, refWL));
+        }
+
+        // Estómago con nivel hidroaéreo (cortes 0-5)
+        if (sliceIdx <= 5) {
+          var stX = cx + w * 0.11;
+          var stY = cy - h * 0.07;
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(stX, stY, 26, 19, -0.1, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.fillStyle = huRgb(14, refWW, refWL);
+          ctx.fillRect(stX - 28, stY - 22, 56, 44);
+          ctx.fillStyle = huRgb(-990, refWW, refWL);
+          ctx.fillRect(stX - 28, stY - 22, 56, 20);
+          ctx.restore();
+          drawEllipse(ctx, stX, stY, 26, 19, -0.1, null, huRgb(65, refWW, refWL), 2.5);
+        }
+
+        // Riñones (cortes 3-8)
+        if (sliceIdx >= 3 && sliceIdx <= 8) {
+          var kScale = 1 - Math.abs(sliceIdx - 5.5) * 0.14;
+          drawEllipse(ctx, cx - w * 0.16, cy + h * 0.14, 18 * kScale, 21 * kScale, 0.25, huRgb(145, refWW, refWL));
+          drawEllipse(ctx, cx + w * 0.16, cy + h * 0.13, 18 * kScale, 21 * kScale, -0.25, huRgb(145, refWW, refWL));
+          drawEllipse(ctx, cx - w * 0.15, cy + h * 0.14, 7 * kScale, 9 * kScale, 0.25, huRgb(-40, refWW, refWL));
+          drawEllipse(ctx, cx + w * 0.15, cy + h * 0.13, 7 * kScale, 9 * kScale, -0.25, huRgb(-40, refWW, refWL));
+        }
+
+        // Páncreas (cortes 3-5)
+        if (sliceIdx >= 3 && sliceIdx <= 5) {
+          ctx.strokeStyle = huRgb(72, refWW, refWL);
+          ctx.lineWidth = 10;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(cx - 12, cy - 6);
+          ctx.quadraticCurveTo(cx + 15, cy - 10, cx + 44, cy + 2);
+          ctx.stroke();
+        }
+
+        // Asas intestinales mesogástricas genéricas
+        for (var b = 0; b < 4; b += 1) {
+          var bx = cx - 22 + ((b + sliceIdx) % 3) * 26;
+          var by = cy + 6 + Math.floor(b / 2) * 24 - (sliceIdx % 2) * 5;
+          if (sliceIdx >= 6) {
+            drawEllipse(ctx, bx, by, 14, 11, b * 0.5, huRgb(26, refWW, refWL), huRgb(60, refWW, refWL), 2.2);
+            if (b % 2 === 0) drawEllipse(ctx, bx, by - 2, 7, 5, 0, huRgb(-920, refWW, refWL));
+          }
+        }
+
+        if (typeof cfg.onAbdomen === 'function') {
+          cfg.onAbdomen(ctx, { cx: cx, cy: cy, bodyRx: bodyRx, bodyRy: bodyRy });
+        }
+
+        addQuantumNoise(ctx, w, h, (cfg.seed || 900) + sliceIdx * 29, cfg.noise || 2.5);
+      }
+
+      // --- 12 ESTUDIOS AXIALES DE ALTO RENDIMIENTO ---
+      var STUDIES = [
+        {
+          id: 'TC-01',
+          name: 'Hematoma epidural agudo',
+          region: 'Cráneo',
+          regionClass: '',
+          protocol: 'TC Encéfalo s/c · Espesor 2.5 mm',
+          expectedPreset: 'cerebro',
+          refSliceIndex: 0,
+          targetSliceRange: [5, 8], // 0-based (Cortes 6-9)
+          peakSlice: 6, // Corte 7
+          locationHint: 'Temporoparietal derecho (izq. de la imagen), biconvexo',
+          history: 'Varón de 24 años tras golpe lateral derecho con casco en bicicleta. Presentó pérdida breve de conciencia, intervalo lúcido de 45 min y ahora deterioro rápido con anisocoria derecha. Haz scroll axial y revisa las colecciones extraaxiales.',
+          options: [
+            'Hematoma epidural temporoparietal derecho (lente biconvexa)',
+            'Hematoma subdural agudo derecho (semiluna)',
+            'Contusión hemorrágica intraparenquimatosa frontal izquierda',
+            'Hemorragia subaracnoidea traumática basal'
+          ],
+          correctIndex: 0,
+          pearl: 'El hematoma epidural clásico adopta morfología biconvexa (lenticular) porque el sangrado arterial (habitualmente arteria meníngea media) despega la duramadre sin cruzar las líneas de sutura. Un intervalo lúcido seguido de deterioro neurológico es una emergencia neuroquirúrgica.',
+          refWW: 260,
+          refWL: 90,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 4 && i <= 9;
+            var factor = active ? Math.sin(((i - 4) / 5) * Math.PI) : 0;
+            drawHeadBase(ctx, w, h, i, 260, 90, {
+              seed: 101,
+              midlineShift: factor * 0.045,
+              compressRightVentricle: 1 - factor * 0.55,
+              effaceRightSulci: factor > 0.35,
+              onBrain: function (c, g) {
+                if (!active) return;
+                // Colección lenticular biconvexa derecha (x < cx)
+                c.save();
+                c.beginPath();
+                var lensW = g.rxIn * (0.28 * factor + 0.08);
+                var lensH = g.ryIn * (0.34 * factor + 0.14);
+                var xEdge = g.cx - g.rxIn * 0.99;
+                var yMid = g.cy - g.ryIn * 0.08;
+                c.moveTo(xEdge, yMid - lensH);
+                c.quadraticCurveTo(xEdge + lensW * 2.15, yMid, xEdge, yMid + lensH);
+                c.quadraticCurveTo(xEdge - lensW * 0.35, yMid, xEdge, yMid - lensH);
+                c.closePath();
+                c.fillStyle = huRgb(74, 260, 90);
+                c.fill();
+                // Pequeño signo del remolino (swirl sign) opcional en corte pico
+                if (i === 6) {
+                  drawEllipse(c, xEdge + lensW * 0.72, yMid + 2, 3.8, 5.2, 0.3, huRgb(46, 260, 90));
                 }
+                c.restore();
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-02',
+          name: 'Hematoma subdural agudo',
+          region: 'Cráneo',
+          regionClass: '',
+          protocol: 'TC Encéfalo s/c · Espesor 2.5 mm',
+          expectedPreset: 'subdural',
+          refSliceIndex: 1,
+          targetSliceRange: [5, 9], // Cortes 6-10
+          peakSlice: 7, // Corte 8
+          locationHint: 'Convexidad frontoparietal izquierda (der. de la imagen), en semiluna',
+          history: 'Mujer de 78 años anticoagulada con apixabán que cae desde su altura. Acude con cefalea intensa, somnolencia y hemiparesia derecha progresiva. Prueba alternar entre ventana Cerebro (80/40) y Subdural (200/75) para separarlo de la tabla interna.',
+          options: [
+            'Hematoma epidural occipital derecho',
+            'Hematoma subdural agudo frontoparietal izquierdo (en semiluna)',
+            'Infarto agudo extenso de arteria cerebral posterior',
+            'Quiste aracnoideo temporal izquierdo'
+          ],
+          correctIndex: 1,
+          pearl: 'El hematoma subdural agudo resulta de rotura de venas puente corticales: forma una semiluna cóncava hacia el encéfalo que cruza líneas de sutura (limitada solo por hoz y tentorio). Cambiar a ventana Subdural (WW 200 / WL 75) evita que la sangre hiperdensa se confunda con el hueso blanco de la tabla interna.',
+          refWW: 260,
+          refWL: 90,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 4 && i <= 10;
+            var factor = active ? Math.sin(((i - 4) / 6) * Math.PI) : 0;
+            drawHeadBase(ctx, w, h, i, 260, 90, {
+              seed: 202,
+              midlineShift: factor * -0.052,
+              compressLeftVentricle: 1 - factor * 0.62,
+              effaceLeftSulci: factor > 0.25,
+              onBrain: function (c, g) {
+                if (!active) return;
+                // Colección en semiluna larga izquierda (x > cx) cruzando suturas
+                var thick = 7 + factor * 14;
+                c.save();
+                c.beginPath();
+                c.ellipse(g.cx, g.cy, g.rxIn + 1, g.ryIn + 1, 0, -Math.PI * 0.44, Math.PI * 0.44);
+                c.ellipse(g.cx - thick * 0.65, g.cy, g.rxIn - thick * 0.9, g.ryIn - thick * 0.28, 0, Math.PI * 0.44, -Math.PI * 0.44, true);
+                c.closePath();
+                c.fillStyle = huRgb(76, 260, 90);
+                c.fill();
+                c.restore();
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-03',
+          name: 'ACV isquémico temprano (ASPECTS)',
+          region: 'Cráneo',
+          regionClass: '',
+          protocol: 'TC Encéfalo Código ACV · Ventana estrecha',
+          expectedPreset: 'cerebro',
+          refSliceIndex: 0,
+          targetSliceRange: [5, 7], // Cortes 6-8
+          peakSlice: 6, // Corte 7
+          locationHint: 'Territorio ACM izquierda: cinta insular y núcleo lenticular hipodensos',
+          history: 'Hombre de 66 años con fibrilación auricular. Hace 2 horas inicia afasia global y hemiplejia derecha. Descarta sangrado y busca signos precoces de isquemia en el nivel ganglionar (ASPECTS). Ajusta ventana Cerebro (80/40).',
+          options: [
+            'Hematoma subdural laminar bilateral',
+            'Hemorragia talámica derecha hipertensiva',
+            'ACV isquémico agudo de ACM izquierda (pérdida de cinta insular / lenticular)',
+            'Absceso cerebral con edema vasogénico en fosa posterior'
+          ],
+          correctIndex: 2,
+          pearl: 'En la TC sin contraste temprana del código ACV se debe descartar hemorragia y buscar signos precoces: arteria cerebral media (ACM) hiperdensa (cortes 4-5) y borramiento de la diferenciación gris-blanca en la cinta insular y núcleo lenticular (ASPECTS ganglionar). Una ventana estrecha (80/40) resalta estos cambios sutiles.',
+          refWW: 220,
+          refWL: 50,
+          renderSlice: function (ctx, i, w, h) {
+            var isGanglionic = i >= 5 && i <= 7;
+            drawHeadBase(ctx, w, h, i, 220, 50, {
+              seed: 303,
+              leftBgHU: isGanglionic ? 23 : 40,
+              blurLeftInsula: isGanglionic,
+              effaceLeftSulci: isGanglionic,
+              onBrain: function (c, g) {
+                // Signo de la ACM izquierda hiperdensa en cortes basales 4-5 (índices 3-4)
+                if (i === 3 || i === 4) {
+                  c.strokeStyle = huRgb(60, 220, 50);
+                  c.lineWidth = 4.2;
+                  c.lineCap = 'round';
+                  c.beginPath();
+                  c.moveTo(g.cx + g.rxIn * 0.14, g.cy - g.ryIn * 0.08);
+                  c.quadraticCurveTo(g.cx + g.rxIn * 0.34, g.cy - g.ryIn * 0.12, g.cx + g.rxIn * 0.56, g.cy - g.ryIn * 0.06);
+                  c.stroke();
+                }
+                // Hipodensidad cortical/insular y lenticular izquierda temprana (ASPECTS)
+                if (isGanglionic) {
+                  c.save();
+                  c.fillStyle = huRgb(23, 220, 50, 0.72);
+                  drawEllipse(c, g.cx + g.rxIn * 0.44, g.cy - g.ryIn * 0.02, g.rxIn * 0.24, g.ryIn * 0.24, 0.08, huRgb(23, 220, 50, 0.68));
+                  drawEllipse(c, g.cx + g.rxIn * 0.27, g.cy + g.ryIn * 0.01, g.rxIn * 0.14, g.ryIn * 0.19, 0.18, huRgb(22, 220, 50, 0.78));
+                  c.restore();
+                }
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-04',
+          name: 'Hemorragia subaracnoidea (cisternas)',
+          region: 'Cráneo',
+          regionClass: '',
+          protocol: 'TC Encéfalo s/c · Espesor 2.5 mm',
+          expectedPreset: 'cerebro',
+          refSliceIndex: 0,
+          targetSliceRange: [3, 5], // Cortes 4-6
+          peakSlice: 4, // Corte 5
+          locationHint: 'Cisterna supraselar, cisuras de Silvio y cisura interhemisférica (base)',
+          history: 'Mujer de 48 años con cefalea en "estallido de trueno" de inicio súbito (10/10), vómitos y rigidez de nuca. Desciende hacia la base del cráneo para evaluar las cisternas basales y cisuras de Silvio.',
+          options: [
+            'Meningioma calcificado del ala esfenoidal',
+            'Infarto lacunar de cápsula interna bilateral',
+            'Hidrocefalia obstructiva con edema transependimario',
+            'Hemorragia subaracnoidea en cisternas basales y cisuras de Silvio'
+          ],
+          correctIndex: 3,
+          pearl: 'La sangre aguda en el espacio subaracnoideo sustituye al LCR hipodenso y dibuja la silueta estrellada de la cisterna supraselar, interpeduncular y las cisuras de Silvio ("signo de la estrella"). En las primeras 6 horas la TC sin contraste tiene sensibilidad >98% para HSA aneurismática.',
+          refWW: 260,
+          refWL: 90,
+          renderSlice: function (ctx, i, w, h) {
+            var isBasal = i >= 3 && i <= 5;
+            var str = i === 4 ? 1 : (isBasal ? 0.72 : 0);
+            drawHeadBase(ctx, w, h, i, 260, 90, {
+              seed: 404,
+              onBrain: function (c, g) {
+                if (!isBasal) return;
+                c.save();
+                c.strokeStyle = huRgb(71, 260, 90, str);
+                c.lineCap = 'round';
+                c.lineJoin = 'round';
+                // Cisterna supraselar en estrella
+                drawEllipse(c, g.cx, g.cy - g.ryIn * 0.06, g.rxIn * 0.14 * str, g.ryIn * 0.095 * str, 0, huRgb(72, 260, 90, str));
+                // Cisura interhemisférica anterior hiperdensa
+                c.lineWidth = 6.5 * str;
+                c.beginPath();
+                c.moveTo(g.cx, g.cy - g.ryIn * 0.06);
+                c.lineTo(g.cx, g.cy - g.ryIn * 0.68);
+                c.stroke();
+                // Cisuras de Silvio bilaterales llenas de sangre
+                c.lineWidth = 7.5 * str;
+                c.beginPath();
+                c.moveTo(g.cx - g.rxIn * 0.08, g.cy - g.ryIn * 0.07);
+                c.quadraticCurveTo(g.cx - g.rxIn * 0.36, g.cy - g.ryIn * 0.14, g.cx - g.rxIn * 0.72, g.cy - g.ryIn * 0.02);
+                c.moveTo(g.cx + g.rxIn * 0.08, g.cy - g.ryIn * 0.07);
+                c.quadraticCurveTo(g.cx + g.rxIn * 0.36, g.cy - g.ryIn * 0.14, g.cx + g.rxIn * 0.72, g.cy - g.ryIn * 0.02);
+                c.stroke();
+                // Brazos posteriores perimesencefálicos
+                c.lineWidth = 5 * str;
+                c.beginPath();
+                c.moveTo(g.cx - g.rxIn * 0.08, g.cy + g.ryIn * 0.01);
+                c.lineTo(g.cx - g.rxIn * 0.24, g.cy + g.ryIn * 0.22);
+                c.moveTo(g.cx + g.rxIn * 0.08, g.cy + g.ryIn * 0.01);
+                c.lineTo(g.cx + g.rxIn * 0.24, g.cy + g.ryIn * 0.22);
+                c.stroke();
+                c.restore();
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-05',
+          name: 'Fractura craneal / temporal',
+          region: 'Cráneo · Ósea',
+          regionClass: '',
+          protocol: 'TC Base de Cráneo · Espesor 1.25 mm',
+          expectedPreset: 'osea',
+          refSliceIndex: 2,
+          targetSliceRange: [2, 5], // Cortes 3-6
+          peakSlice: 3, // Corte 4
+          locationHint: 'Hueso temporal/mastoideo derecho (izq. imagen), hemotímpano y neumoencéfalo',
+          history: 'Motociclista de 31 años con traumatismo craneoencefálico lateral derecho, otorragia y signo de Battle incipiente. Cambia a ventana Ósea (1800/400) y revisa la escama temporal y celdillas mastoideas.',
+          options: [
+            'Mastoiditis crónica calcificada sin trazo traumático',
+            'Sutura lambdoidea accesoria bilateral normal',
+            'Fractura longitudinal de hueso temporal derecho con ocupación mastoidea',
+            'Lesión lítica metastásica en calota parietal izquierda'
+          ],
+          correctIndex: 2,
+          pearl: 'Las fracturas de base/temporal se identifican con máxima nitidez en ventana Ósea (WW 1800 / WL 400): trazos radiolúcidos no corticados que atraviesan la cortical ósea. La ocupación mastoidea unilateral (hemotímpano) y pequeñas burbujas de neumoencéfalo son signos indirectos críticos de fractura oculta.',
+          refWW: 2400,
+          refWL: 500,
+          renderSlice: function (ctx, i, w, h) {
+            var isTemp = i >= 2 && i <= 5;
+            var cx = w * 0.5;
+            var cy = h * 0.5;
+            drawHeadBase(ctx, w, h, i, 2400, 500, {
+              seed: 505,
+              boneHU: 1350,
+              skullThick: 0.055,
+              noise: 2.2,
+              onOuter: function (c, g) {
+                if (!isTemp) return;
+                // Peñascos temporales y celdillas mastoideas (izq imagen = derecha paciente)
+                drawEllipse(c, g.cx - g.rxOuter * 0.72, g.cy + g.ryOuter * 0.24, 24, 17, 0.35, huRgb(1350, 2400, 500));
+                drawEllipse(c, g.cx + g.rxOuter * 0.72, g.cy + g.ryOuter * 0.24, 24, 17, -0.35, huRgb(1350, 2400, 500));
+
+                // Celdillas mastoideas izquierdas (normales: aire negro)
+                for (var m = 0; m < 6; m += 1) {
+                  var mx = g.cx + g.rxOuter * 0.68 + ((m % 3) - 1) * 7.5;
+                  var my = g.cy + g.ryOuter * 0.23 + (Math.floor(m / 3) - 0.5) * 8;
+                  drawEllipse(c, mx, my, 3.3, 3.3, 0, huRgb(-920, 2400, 500));
+                }
+                // Celdillas mastoideas derechas opacificadas (hemotímpano / sangre +45 HU)
+                for (var mr = 0; mr < 6; mr += 1) {
+                  var mrx = g.cx - g.rxOuter * 0.68 + ((mr % 3) - 1) * 7.5;
+                  var mry = g.cy + g.ryOuter * 0.23 + (Math.floor(mr / 3) - 0.5) * 8;
+                  drawEllipse(c, mrx, mry, 3.3, 3.3, 0, huRgb(mr === 0 ? -900 : 55, 2400, 500));
+                }
+
+                // Trazo neto de fractura longitudinal atravesando cortical temporal derecha
+                c.strokeStyle = huRgb(-580, 2400, 500);
+                c.lineWidth = i === 3 ? 2.6 : 1.9;
+                c.beginPath();
+                c.moveTo(g.cx - g.rxOuter * 1.04, g.cy + g.ryOuter * 0.14);
+                c.lineTo(g.cx - g.rxOuter * 0.85, g.cy + g.ryOuter * 0.21);
+                c.lineTo(g.cx - g.rxOuter * 0.63, g.cy + g.ryOuter * 0.27);
+                c.lineTo(g.cx - g.rxOuter * 0.52, g.cy + g.ryOuter * 0.30);
+                c.stroke();
+
+                // Dos burbujas diminutas de neumoencéfalo junto a tabla interna derecha
+                if (i === 3 || i === 4) {
+                  drawEllipse(c, g.cx - g.rxIn * 0.86, g.cy + g.ryIn * 0.06, 3.2, 2.2, -0.4, huRgb(-970, 2400, 500));
+                  drawEllipse(c, g.cx - g.rxIn * 0.81, g.cy + g.ryIn * 0.13, 2.5, 1.9, 0.2, huRgb(-970, 2400, 500));
+                }
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-06',
+          name: 'Neumotórax anterior',
+          region: 'Tórax · Pulmón',
+          regionClass: 'is-thorax',
+          protocol: 'TC Tórax s/c · Espesor 2.0 mm',
+          expectedPreset: 'pulmon',
+          refSliceIndex: 3,
+          targetSliceRange: [4, 8], // Cortes 5-9
+          peakSlice: 6, // Corte 7
+          locationHint: 'Región anterior derecha (izq. imagen), línea pleural visceral sin vasos',
+          history: 'Varón de 22 años alto y delgado con dolor pleurítico súbito derecho y disnea aguda tras toser. Activa la ventana Pulmonar (1500 / -600) y recorre los campos anteriores.',
+          options: [
+            'Bulla enfisematosa subpleural basal izquierda',
+            'Neumotórax anterior derecho con línea pleural visceral visible',
+            'Derrame pleural anterior tabicado izquierdo',
+            'Edema pulmonar cardiogénico bilateral en alas de mariposa'
+          ],
+          correctIndex: 1,
+          pearl: 'En decúbito supino el aire libre pleural asciende hacia el espacio más anterior (no apical). El signo diagnóstico es un espacio avascular negro puro (-990 a -1000 HU) delimitado por una fina línea pleural visceral más allá de la cual no existen vasos pulmonares. La ventana Pulmonar es imprescindible para detectarlo.',
+          refWW: 2000,
+          refWL: -200,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 3 && i <= 9;
+            var factor = active ? Math.sin(((i - 3) / 6) * Math.PI) : 0;
+            drawChestBase(ctx, w, h, i, 2000, -200, {
+              seed: 606,
+              contrast: true,
+              onLung: function (c, side, g) {
+                if (side !== -1 || !active) return;
+                // Cámara de neumotórax anterior derecha (aire puro -1000 HU sin vasos)
+                var depth = 12 + factor * 30;
+                c.save();
+                c.beginPath();
+                c.rect(g.lx - g.lungRx - 6, g.ly - g.lungRy - 6, g.lungRx * 2 + 12, depth + g.lungRy * 0.42);
+                c.clip();
+                c.fillStyle = huRgb(-1000, 2000, -200);
+                c.fillRect(g.lx - g.lungRx - 6, g.ly - g.lungRy - 6, g.lungRx * 2 + 12, depth + g.lungRy * 0.42);
+                c.restore();
+
+                // Línea pleural visceral colapsada curva
+                var py = g.ly - g.lungRy + depth + 16;
+                c.strokeStyle = huRgb(-40, 2000, -200);
+                c.lineWidth = 2.0;
+                c.beginPath();
+                c.moveTo(g.lx - g.lungRx * 0.92, py + 12);
+                c.quadraticCurveTo(g.lx, py - 8, g.lx + g.lungRx * 0.95, py + 4);
+                c.stroke();
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-07',
+          name: 'TEP en tronco / arteria pulmonar',
+          region: 'Tórax · Mediastino',
+          regionClass: 'is-thorax',
+          protocol: 'Angio-TC Tórax (Protocolo TEP) · 1.25 mm',
+          expectedPreset: 'mediastino',
+          refSliceIndex: 4,
+          targetSliceRange: [4, 7], // Cortes 5-8
+          peakSlice: 5, // Corte 6
+          locationHint: 'Bifurcación del tronco pulmonar y arteria pulmonar derecha',
+          history: 'Mujer de 54 años en el 5º día postoperatorio de prótesis de rodilla. Debuta con disnea brusca, taquicardia (118 lpm) y SpO₂ 88%. Utiliza ventana Mediastino (350/50) para recorrer el árbol arterial pulmonar opacificado.',
+          options: [
+            'Disección aórtica tipo A con flap intimal en aorta ascendente',
+            'Aneurisma fusiforme de la vena cava superior',
+            'Adenopatía hiliar calcificada benigna izquierda',
+            'Tromboembolismo pulmonar (TEP) en silla de montar en bifurcación pulmonar'
+          ],
+          correctIndex: 3,
+          pearl: 'El defecto de repleción central hipodenso (+40 a +60 HU) rodeado de contraste arterial (+250 a +350 HU) en el tronco o ramas principales confirma TEP agudo (signo del "polo de menta" o "vía de tren" longitudinal). La ventana Mediastino (o una ventana angiográfica algo más ancha) maximiza el contraste entre trombo y sangre.',
+          refWW: 2000,
+          refWL: -200,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 4 && i <= 7;
+            drawChestBase(ctx, w, h, i, 2000, -200, {
+              seed: 707,
+              contrast: true,
+              onOverlay: function (c, g) {
+                if (!active) return;
+                // Trombo central oscuro (+46 HU) en silla de montar dentro de la arteria pulmonar (+300 HU)
+                c.save();
+                c.strokeStyle = huRgb(46, 2000, -200);
+                c.lineCap = 'round';
+                c.lineWidth = i === 5 ? 8.2 : 6.0;
+                c.beginPath();
+                c.moveTo(g.cx - 24, g.cy - h * 0.015);
+                c.quadraticCurveTo(g.cx + 10, g.cy - h * 0.056, g.cx + 28, g.cy - h * 0.012);
+                c.stroke();
+                if (i === 5 || i === 6) {
+                  drawEllipse(c, g.cx - 10, g.cy - h * 0.032, 7.5, 4.2, -0.25, huRgb(42, 2000, -200));
+                }
+                c.restore();
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-08',
+          name: 'Derrame pleural / consolidación',
+          region: 'Tórax · Bases',
+          regionClass: 'is-thorax',
+          protocol: 'TC Tórax c/c · Espesor 2.5 mm',
+          expectedPreset: 'mediastino',
+          refSliceIndex: 4,
+          targetSliceRange: [7, 11], // Cortes 8-12
+          peakSlice: 9, // Corte 10
+          locationHint: 'Hemitórax posterior derecho (izq. imagen): líquido + broncograma aéreo',
+          history: 'Hombre de 71 años con fiebre, tos productiva y abolición del murmullo vesicular en la base derecha. Desciende hacia las bases pulmonares y alterna entre Mediastino y Pulmón.',
+          options: [
+            'Derrame pleural posterior derecho con consolidación basal y broncograma aéreo',
+            'Neumotórax masivo a tensión derecho con hernia mediastínica',
+            'Quiste broncogénico apical izquierdo sin consolidación',
+            'Tórax normal sin ocupación del espacio pleural'
+          ],
+          correctIndex: 0,
+          pearl: 'El derrame pleural libre forma una semiluna líquida homogénea (0 a +20 HU) en las porciones posteriores declives. Adyacente a él, el parénquima consolidado o atelectásico se realza (+45 a +80 HU); la presencia de broncograma aéreo ramificado (-900 HU) dentro de la opacidad confirma ocupación alveolar.',
+          refWW: 2000,
+          refWL: -200,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 7 && i <= 12;
+            var factor = active ? Math.sin(((i - 6.5) / 6) * Math.PI) : 0;
+            drawChestBase(ctx, w, h, i, 2000, -200, {
+              seed: 808,
+              contrast: true,
+              onLung: function (c, side, g) {
+                if (side !== -1 || !active) return;
+                // Derrame pleural declive posterior derecho (+14 HU)
+                var fluidY = g.ly + g.lungRy * (0.34 - factor * 0.25);
+                c.save();
+                c.fillStyle = huRgb(14, 2000, -200);
+                c.beginPath();
+                c.moveTo(g.lx - g.lungRx - 6, fluidY);
+                c.quadraticCurveTo(g.lx, fluidY + 12, g.lx + g.lungRx + 6, fluidY - 6);
+                c.lineTo(g.lx + g.lungRx + 6, g.ly + g.lungRy + 8);
+                c.lineTo(g.lx - g.lungRx - 6, g.ly + g.lungRy + 8);
+                c.closePath();
+                c.fill();
+
+                // Consolidación parenquimatosa basal adyacente (+52 HU)
+                drawEllipse(c, g.lx + g.lungRx * 0.08, fluidY - 10, g.lungRx * (0.58 * factor + 0.16), 14 + factor * 12, -0.2, huRgb(54, 2000, -200));
+
+                // Broncograma aéreo ramificado negro dentro de la consolidación
+                c.strokeStyle = huRgb(-940, 2000, -200);
+                c.lineWidth = 2.1;
+                c.lineCap = 'round';
+                c.beginPath();
+                c.moveTo(g.lx + g.lungRx * 0.34, fluidY - 15);
+                c.lineTo(g.lx - g.lungRx * 0.10, fluidY - 6);
+                c.moveTo(g.lx + g.lungRx * 0.12, fluidY - 10);
+                c.lineTo(g.lx - g.lungRx * 0.02, fluidY - 22);
+                c.moveTo(g.lx + g.lungRx * 0.04, fluidY - 9);
+                c.lineTo(g.lx + g.lungRx * 0.02, fluidY + 2);
+                c.stroke();
+                c.restore();
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-09',
+          name: 'Nódulo pulmonar espiculado',
+          region: 'Tórax · Pulmón',
+          regionClass: 'is-thorax',
+          protocol: 'TC Tórax Alta Resolución · 1.5 mm',
+          expectedPreset: 'pulmon',
+          refSliceIndex: 3,
+          targetSliceRange: [4, 7], // Cortes 5-8
+          peakSlice: 5, // Corte 6
+          locationHint: 'Periferia de lóbulo superior izquierdo (der. imagen) con retracción pleural',
+          history: 'Hombre de 64 años fumador de 40 paquetes/año en control por tos crónica. Cambia a ventana Pulmonar (1500 / -600) y recorre los lóbulos superiores en busca de lesiones parenquimatosas sospechosas.',
+          options: [
+            'Hamartoma calcificado central derecho con grasa macroscópica',
+            'Bronquiectasias cilíndricas bilaterales basales',
+            'Nódulo pulmonar sólido espiculado izquierdo con cola pleural',
+            'Neumotórax laminar apical izquierdo'
+          ],
+          correctIndex: 2,
+          pearl: 'Las espiculaciones en "corona radiada" y la retracción pleural ("cola pleural") son signos clásicos de alta sospecha de malignidad (adenocarcinoma pulmonar primario) en un nódulo sólido periférico. Ante un nódulo >8 mm con estos márgenes se indica PET-CT o biopsia según riesgo (criterios Fleischner / Lung-RADS).',
+          refWW: 2000,
+          refWL: -200,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 4 && i <= 7;
+            var factor = active ? Math.sin(((i - 3.5) / 4.5) * Math.PI) : 0;
+            drawChestBase(ctx, w, h, i, 2000, -200, {
+              seed: 909,
+              contrast: true,
+              onLung: function (c, side, g) {
+                if (side !== 1 || !active) return;
+                var nx = g.lx + g.lungRx * 0.30;
+                var ny = g.ly - g.lungRy * 0.22;
+                var rad = 4.5 + factor * 8.5;
+
+                // Espículas irregulares (corona radiada)
+                c.strokeStyle = huRgb(-50, 2000, -200);
+                c.lineCap = 'round';
+                for (var k = 0; k < 12; k += 1) {
+                  var ang = (k / 12) * Math.PI * 2 + 0.18;
+                  var spLen = rad + 6 + (k % 3) * 4.5 * factor;
+                  c.lineWidth = 1.6 - (k % 2) * 0.4;
+                  c.beginPath();
+                  c.moveTo(nx, ny);
+                  c.lineTo(nx + Math.cos(ang) * spLen, ny + Math.sin(ang) * spLen);
+                  c.stroke();
+                }
+
+                // Cola pleural hacia la pleura lateral
+                c.lineWidth = 2.0;
+                c.beginPath();
+                c.moveTo(nx, ny);
+                c.lineTo(g.lx + g.lungRx + 2, ny - 6);
+                c.stroke();
+
+                // Cuerpo sólido espiculado del nódulo (+44 HU)
+                drawEllipse(c, nx, ny, rad, rad * 0.88, 0.4, huRgb(44, 2000, -200));
+                drawEllipse(c, nx - rad * 0.25, ny + rad * 0.2, rad * 0.55, rad * 0.5, -0.3, huRgb(38, 2000, -200));
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-10',
+          name: 'Apendicitis aguda / apendicolito',
+          region: 'Abdomen · FID',
+          regionClass: 'is-abdomen',
+          protocol: 'TC Abdomen y Pelvis c/c · 2.5 mm',
+          expectedPreset: 'abdomen',
+          refSliceIndex: 5,
+          targetSliceRange: [7, 10], // Cortes 8-11
+          peakSlice: 9, // Corte 10
+          locationHint: 'Fosa ilíaca derecha (izq. imagen): asa tubular >11 mm con cálculo hiperdenso',
+          history: 'Estudiante de 19 años con dolor migratorio a fosa ilíaca derecha, fiebre de 38.2 °C y leucocitosis. Sigue el ciego caudalmente en ventana Abdomen (400/50) hasta el extremo tubular inflamado.',
+          options: [
+            'Diverticulitis aguda del sigma con flemón pericólico',
+            'Colelitiasis no complicada con pared vesicular fina',
+            'Litiasis ureteral izquierda en unión vesicoureteral',
+            'Apendicitis aguda con apendicolito hiperdenso y estriación de grasa'
+          ],
+          correctIndex: 3,
+          pearl: 'Criterios TC de apendicitis aguda: diámetro apendicular >6 mm (aquí dilatado >11 mm), pared engrosada con realce (>3 mm), estriación de la grasa periapendicular y ausencia de gas intraluminal distal. La presencia de un apendicolito calcificado hiperdenso (>400 HU) aumenta el riesgo de perforación.',
+          refWW: 1800,
+          refWL: -100,
+          renderSlice: function (ctx, i, w, h) {
+            drawAbdomenBase(ctx, w, h, i, 1800, -100, {
+              seed: 1010,
+              onAbdomen: function (c, g) {
+                // Ciego en FID (izquierda de la imagen) cortes 5-10
+                if (i >= 4 && i <= 10) {
+                  var cecR = 24 - Math.abs(i - 7) * 2.2;
+                  drawEllipse(c, g.cx - 72, g.cy + 8, cecR, cecR * 0.85, 0.2, huRgb(18, 1800, -100), huRgb(65, 1800, -100), 2.5);
+                  drawEllipse(c, g.cx - 72, g.cy + 4, cecR * 0.52, cecR * 0.4, 0, huRgb(-860, 1800, -100));
+                }
+                // Trayecto tubular apendicular dilatado (cortes 7-11)
+                if (i >= 6 && i <= 11) {
+                  var prog = (i - 6) / 5;
+                  var ax = g.cx - 62 + prog * 26;
+                  var ay = g.cy + 14 + prog * 22;
+
+                  // Estriación de grasa pericecal sucia (-30 HU dentro de -105 HU)
+                  if (i >= 7 && i <= 10) {
+                    drawEllipse(c, ax, ay, 24, 21, 0.4, huRgb(-28, 1800, -100, 0.65));
+                    c.strokeStyle = huRgb(25, 1800, -100, 0.6);
+                    c.lineWidth = 1.6;
+                    for (var st = 0; st < 7; st += 1) {
+                      var ang = st * 0.9;
+                      c.beginPath();
+                      c.moveTo(ax + Math.cos(ang) * 10, ay + Math.sin(ang) * 10);
+                      c.lineTo(ax + Math.cos(ang) * 22, ay + Math.sin(ang) * 22);
+                      c.stroke();
+                    }
+                  }
+
+                  // Pared engrosada realzada (+80 HU) y luz líquida (+14 HU)
+                  drawEllipse(c, ax, ay, 9.5, 9.0, 0, huRgb(14, 1800, -100), huRgb(82, 1800, -100), 3.4);
+
+                  // Apendicolito calcificado hiperdenso (+640 HU) en cortes 9-10 (pico índice 9 = Corte 10)
+                  if (i === 9 || i === 8) {
+                    drawEllipse(c, ax, ay, i === 9 ? 4.8 : 3.2, i === 9 ? 4.2 : 2.8, 0.3, huRgb(640, 1800, -100));
+                  }
+                }
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-11',
+          name: 'Colecistitis aguda / cálculo biliar',
+          region: 'Abdomen · HCD',
+          regionClass: 'is-abdomen',
+          protocol: 'TC Abdomen Superior c/c · 2.5 mm',
+          expectedPreset: 'abdomen',
+          refSliceIndex: 5,
+          targetSliceRange: [3, 6], // Cortes 4-7
+          peakSlice: 4, // Corte 5
+          locationHint: 'Fosa vesicular subhepática derecha (izq. imagen): pared engrosada + lito',
+          history: 'Mujer de 47 años con dolor continuo en hipocondrio derecho de 18 h tras comida copiosa, signo de Murphy positivo y febrícula. Explora los cortes hepáticos superiores en ventana Abdomen (400/50).',
+          options: [
+            'Quiste hepático simple en lóbulo izquierdo sin reacción periférica',
+            'Colecistitis aguda litiásica (vesícula distendida, halo y cálculo)',
+            'Neumobilia intrahepática por fístula bilioentérica',
+            'Absceso esplénico subcapsular'
+          ],
+          correctIndex: 1,
+          pearl: 'Aunque la ecografía es la prueba inicial de elección, en TC la colecistitis aguda se reconoce por distensión vesicular (>4 cm), engrosamiento/edema parietal estratificado (>3–4 mm), grasa pericolecística estriada, hiperemia hepática transitoria y cálculo biliar declive (visible en TC cuando posee calcio).',
+          refWW: 1800,
+          refWL: -100,
+          renderSlice: function (ctx, i, w, h) {
+            var active = i >= 2 && i <= 7;
+            var factor = active ? Math.sin(((i - 2) / 5.5) * Math.PI) : 0;
+            drawAbdomenBase(ctx, w, h, i, 1800, -100, {
+              seed: 1111,
+              onAbdomen: function (c, g) {
+                if (!active) return;
+                var gx = g.cx - 42;
+                var gy = g.cy - 22;
+                var rx = 11 + factor * 14;
+                var ry = 10 + factor * 12;
+
+                // Grasa pericolecística inflamada y halo líquido
+                drawEllipse(c, gx, gy, rx + 11, ry + 11, -0.3, huRgb(-32, 1800, -100, 0.72));
+                drawEllipse(c, gx, gy, rx + 5.5, ry + 5.5, -0.3, huRgb(16, 1800, -100));
+                // Pared vesicular engrosada realzada (+80 HU) con luz biliar (+11 HU)
+                drawEllipse(c, gx, gy, rx, ry, -0.3, huRgb(11, 1800, -100), huRgb(84, 1800, -100), 4.2);
+
+                // Cálculo biliar calcificado dependiente posterior en cortes 4-6
+                if (i >= 3 && i <= 5) {
+                  var stoneR = i === 4 ? 5.6 : 3.5;
+                  drawEllipse(c, gx + 2, gy + ry * 0.42, stoneR, stoneR * 0.85, 0.2, huRgb(520, 1800, -100));
+                }
+              }
+            });
+          }
+        },
+        {
+          id: 'TC-12',
+          name: 'Diverticulitis / neumoperitoneo',
+          region: 'Abdomen · Pulmón',
+          regionClass: 'is-abdomen',
+          protocol: 'TC Abdomen-Pelvis c/c · Buscar aire libre',
+          expectedPreset: 'pulmon',
+          refSliceIndex: 3,
+          targetSliceRange: [2, 5], // Cortes 3-6 (aire libre anterior)
+          peakSlice: 3, // Corte 4
+          locationHint: 'Burbujas anteriores perihepáticas (cambiar a Pulmón 1500/-600) + sigma inferior',
+          history: 'Hombre de 62 años con dolor abdominal en fosa ilíaca izquierda que evolucionó a abdomen en tabla. Revisa los cortes inferiores (sigma) y luego los superiores anteriores. ¡Cambia a ventana Pulmonar (1500/-600) para diferenciar aire libre de grasa!',
+          options: [
+            'Diverticulitis perforada con neumoperitoneo anterior',
+            'Íleo biliar por cálculo impactado en íleon distal',
+            'Estreñimiento crónico con fecaloma rectal sin perforación',
+            'Quiste renal cortical simple bilateral'
+          ],
+          correctIndex: 0,
+          pearl: 'Regla de oro en abdomen agudo: SIEMPRE revisa la TC abdominal en ventana Pulmonar (WW 1500 / WL -600). En ventana Abdomen las burbujas diminutas de neumoperitoneo (-990 HU) pueden confundirse con grasa peritoneal (-100 HU); en ventana Pulmón la grasa se vuelve gris claro/blanca y el aire extraluminal resalta negro intenso.',
+          refWW: 1800,
+          refWL: -100,
+          renderSlice: function (ctx, i, w, h) {
+            drawAbdomenBase(ctx, w, h, i, 1800, -100, {
+              seed: 1212,
+              onAbdomen: function (c, g) {
+                // Diverticulitis sigmoidea en FII (cortes 8-12 = índices 7-11)
+                if (i >= 7 && i <= 11) {
+                  var sx = g.cx + 58;
+                  var sy = g.cy + 18;
+                  drawEllipse(c, sx, sy, 30, 24, -0.25, huRgb(-28, 1800, -100, 0.72)); // Grasa pericólica sucia
+                  drawEllipse(c, sx, sy, 18, 13, -0.25, huRgb(18, 1800, -100), huRgb(78, 1800, -100), 4.0);
+                  // Divertículos saculares con gas
+                  drawEllipse(c, sx + 17, sy - 7, 4.8, 4.2, 0, huRgb(-920, 1800, -100), huRgb(74, 1800, -100), 1.5);
+                  drawEllipse(c, sx - 16, sy + 9, 4.2, 3.8, 0, huRgb(-920, 1800, -100), huRgb(74, 1800, -100), 1.5);
+                  drawEllipse(c, sx + 8, sy + 13, 4.0, 3.6, 0, huRgb(-920, 1800, -100), huRgb(74, 1800, -100), 1.5);
+                }
+
+                // Neumoperitoneo libre anterior (cortes 3-6 = índices 2-5, pico corte 4 = índice 3)
+                if (i >= 2 && i <= 5) {
+                  var sz = i === 3 ? 1 : 0.72;
+                  // Burbujas anteriores junto al borde hepático y pared anterior
+                  drawEllipse(c, g.cx - 24, g.cy - g.bodyRy + 23, 21 * sz, 5.6 * sz, -0.16, huRgb(-995, 1800, -100));
+                  drawEllipse(c, g.cx + 12, g.cy - g.bodyRy + 22, 15 * sz, 4.8 * sz, 0.14, huRgb(-995, 1800, -100));
+                  if (i === 3 || i === 4) {
+                    drawEllipse(c, g.cx - 56, g.cy - g.bodyRy + 36, 9.5 * sz, 4.2 * sz, -0.45, huRgb(-995, 1800, -100));
+                  }
+                }
+              }
+            });
+          }
+        }
+      ];
+
+      // --- ESTADO GLOBAL ---
+      var state = {
+        studyIndex: 0,
+        currentSlice: 0,
+        currentPreset: 'cerebro',
+        visitedSlices: {},
+        selectedOption: null,
+        answeredMap: {}, // { [studyId]: { chosenIdx, isCorrect, inSliceRange, optimalWindow, pts } }
+        missedItems: [],
+        score: 0,
+        correctCount: 0,
+        streak: 0,
+        perfectWindowCount: 0,
+        suppressSfx: false,
+        refVisible: true
+      };
+
+      var mainViewer = null;
+      var refViewer = null;
+      var activeStackCache = {}; // { [studyId]: slices[] }
+
+      // --- REFERENCIAS DOM ---
+      var dom = {
+        studyCode: document.getElementById('ui-study-code'),
+        regionBadge: document.getElementById('ui-region-badge'),
+        protocolMeta: document.getElementById('ui-protocol-meta'),
+        score: document.getElementById('ui-score'),
+        correct: document.getElementById('ui-correct'),
+        streak: document.getElementById('ui-streak'),
+        missed: document.getElementById('ui-missed'),
+        caseStrip: document.getElementById('ui-case-strip'),
+        btnFinish: document.getElementById('btn-finish-session'),
+        btnRestart: document.getElementById('btn-restart-session'),
+        dicomMainHost: document.getElementById('dicom-main-host'),
+        dicomRefHost: document.getElementById('dicom-ref-host'),
+        sliceLabel: document.getElementById('ui-slice-label'),
+        zCoord: document.getElementById('ui-z-coord'),
+        visitedCount: document.getElementById('ui-visited-count'),
+        btnSlicePrev: document.getElementById('btn-slice-prev'),
+        btnSliceNext: document.getElementById('btn-slice-next'),
+        sliceRail: document.getElementById('ui-slice-rail'),
+        history: document.getElementById('ui-history'),
+        windowBox: document.getElementById('ui-window-box'),
+        currentWindow: document.getElementById('ui-current-window'),
+        regionBox: document.getElementById('ui-region-box'),
+        sliceGuide: document.getElementById('ui-slice-guide'),
+        options: document.getElementById('ui-options'),
+        btnSubmit: document.getElementById('btn-submit'),
+        feedback: document.getElementById('ui-feedback'),
+        fbTitle: document.getElementById('ui-fb-title'),
+        fbPts: document.getElementById('ui-fb-pts'),
+        fbTags: document.getElementById('ui-fb-tags'),
+        btnJumpTarget: document.getElementById('btn-jump-target'),
+        fbPearl: document.getElementById('ui-fb-pearl'),
+        btnNextStudy: document.getElementById('btn-next-study'),
+        btnToggleRef: document.getElementById('btn-toggle-ref'),
+        refBody: document.getElementById('ui-ref-body'),
+        fbBackdrop: document.getElementById('modal-fallback-backdrop'),
+        fbModalStats: document.getElementById('fb-modal-stats'),
+        fbModalMissedWrap: document.getElementById('fb-modal-missed-wrap'),
+        fbModalPearl: document.getElementById('fb-modal-pearl'),
+        btnFbReplay: document.getElementById('btn-fb-replay')
+      };
+
+      function playSfx(preset) {
+        if (state.suppressSfx) return;
+        if (window.RadPlay && window.RadPlay.audio && typeof window.RadPlay.audio.play === 'function') {
+          try {
+            window.RadPlay.audio.play(preset);
+          } catch (_err) {}
+        }
+      }
+
+      function buildStudySlices(study) {
+        if (activeStackCache[study.id]) {
+          return activeStackCache[study.id];
+        }
+        var slices = [];
+        for (var i = 0; i < SLICE_COUNT; i += 1) {
+          var c = createSliceCanvas(STACK_SIZE, STACK_SIZE);
+          var ctx = c.getContext('2d');
+          study.renderSlice(ctx, i, STACK_SIZE, STACK_SIZE);
+          slices.push({
+            element: c,
+            label: study.id + ' · Corte axial ' + (i + 1) + '/' + SLICE_COUNT,
+            modality: 'TC AXIAL',
+            preset: study.expectedPreset,
+            refPreset: study.expectedPreset,
+            ww: study.refWW,
+            wl: study.refWL
+          });
+        }
+        activeStackCache[study.id] = slices;
+        return slices;
+      }
+
+      function renderCaseStrip() {
+        var nodes = dom.caseStrip.querySelectorAll('.cs-case-dot');
+        for (var n = 0; n < nodes.length; n += 1) {
+          nodes[n].parentNode.removeChild(nodes[n]);
+        }
+        for (var i = 0; i < STUDIES.length; i += 1) {
+          (function (idx) {
+            var s = STUDIES[idx];
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cs-case-dot';
+            btn.textContent = String(idx + 1);
+            btn.title = s.id + ' — ' + s.region;
+            btn.setAttribute('aria-label', 'Ir al estudio ' + (idx + 1) + ' (' + s.region + ')');
+            var ans = state.answeredMap[s.id];
+            if (idx === state.studyIndex) btn.classList.add('is-current');
+            if (ans) btn.classList.add(ans.isCorrect ? 'is-correct' : 'is-wrong');
+            btn.addEventListener('click', function () {
+              playSfx('click');
+              loadStudy(idx);
+            });
+            dom.caseStrip.appendChild(btn);
+          })(i);
+        }
+      }
+
+      function renderSliceRail() {
+        var study = STUDIES[state.studyIndex];
+        var ans = state.answeredMap[study.id];
+        dom.sliceRail.innerHTML = '';
+        for (var i = 0; i < SLICE_COUNT; i += 1) {
+          (function (idx) {
+            var tick = document.createElement('button');
+            tick.type = 'button';
+            tick.className = 'cs-slice-tick';
+            tick.setAttribute('aria-label', 'Ir al corte ' + (idx + 1));
+            tick.title = 'Corte ' + (idx + 1);
+            if (state.visitedSlices[idx]) tick.classList.add('is-visited');
+            if (ans && idx >= study.targetSliceRange[0] && idx <= study.targetSliceRange[1]) {
+              tick.classList.add('is-target-reveal');
+            }
+            if (ans && idx === study.peakSlice) {
+              tick.classList.add('is-peak-reveal');
+            }
+            if (idx === state.currentSlice) {
+              tick.classList.add('is-active');
+            }
+            tick.addEventListener('click', function () {
+              if (mainViewer) mainViewer.setSlice(idx);
+            });
+            dom.sliceRail.appendChild(tick);
+          })(i);
+        }
+      }
+
+      function updateMetrics() {
+        dom.score.textContent = String(state.score);
+        dom.correct.textContent = state.correctCount + '/' + STUDIES.length;
+        dom.streak.textContent = String(state.streak);
+        dom.missed.textContent = String(state.missedItems.length);
+      }
+
+      function updateSliceTelemetry() {
+        var study = STUDIES[state.studyIndex];
+        var ans = state.answeredMap[study.id];
+        dom.sliceLabel.textContent = 'Corte ' + (state.currentSlice + 1) + ' / ' + SLICE_COUNT;
+        var zMm = (state.currentSlice * -2.5).toFixed(1);
+        dom.zCoord.textContent = 'Z: ' + zMm + ' mm';
+        var visitedCount = Object.keys(state.visitedSlices).length;
+        dom.visitedCount.textContent = 'Vistos: ' + visitedCount + '/' + SLICE_COUNT;
+
+        if (ans) {
+          dom.sliceGuide.textContent = 'Clave: ' + (study.targetSliceRange[0] + 1) + '–' + (study.targetSliceRange[1] + 1) + ' (pico ' + (study.peakSlice + 1) + ')';
+          dom.regionBox.classList.toggle('is-match', ans.inSliceRange);
+        } else {
+          dom.sliceGuide.textContent = 'Corte ' + (state.currentSlice + 1) + ' · explora 1–' + SLICE_COUNT;
+          dom.regionBox.classList.remove('is-match');
+        }
+        renderSliceRail();
+      }
+
+      function updateWindowTelemetry(presetName, ww, wl) {
+        var study = STUDIES[state.studyIndex];
+        var meta = presetName && PRESET_META[presetName] ? PRESET_META[presetName] : null;
+        if (meta) {
+          state.currentPreset = presetName;
+          dom.currentWindow.textContent = meta.label + ' (' + Math.round(ww || meta.ww) + '/' + Math.round(wl !== undefined ? wl : meta.wl) + ')';
+        } else {
+          state.currentPreset = null;
+          dom.currentWindow.textContent = 'Manual (' + Math.round(ww || 0) + '/' + Math.round(wl || 0) + ')';
+        }
+        var isOpt = presetName === study.expectedPreset;
+        var ans = state.answeredMap[study.id];
+        dom.windowBox.classList.toggle('is-match', Boolean(ans && isOpt));
+      }
+
+      function renderOptions(study) {
+        var ans = state.answeredMap[study.id];
+        var letters = ['A', 'B', 'C', 'D'];
+        dom.options.innerHTML = '';
+
+        for (var i = 0; i < study.options.length; i += 1) {
+          (function (idx) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'cs-opt-btn';
+            btn.setAttribute('role', 'radio');
+            btn.setAttribute('aria-checked', state.selectedOption === idx ? 'true' : 'false');
+
+            if (ans) {
+              btn.disabled = true;
+              if (idx === study.correctIndex) btn.classList.add('is-correct');
+              else if (idx === ans.chosenIdx && !ans.isCorrect) btn.classList.add('is-wrong');
+            } else if (state.selectedOption === idx) {
+              btn.classList.add('is-selected');
+            }
+
+            var keySpan = document.createElement('span');
+            keySpan.className = 'cs-opt-key';
+            keySpan.textContent = letters[idx];
+
+            var textSpan = document.createElement('span');
+            textSpan.textContent = study.options[idx];
+
+            btn.appendChild(keySpan);
+            btn.appendChild(textSpan);
+
+            btn.addEventListener('click', function () {
+              if (state.answeredMap[study.id]) return;
+              state.selectedOption = idx;
+              playSfx('click');
+              renderOptions(study);
+              dom.btnSubmit.disabled = false;
+            });
+
+            dom.options.appendChild(btn);
+          })(i);
+        }
+
+        dom.btnSubmit.disabled = Boolean(ans) || state.selectedOption === null;
+        dom.btnSubmit.style.display = ans ? 'none' : '';
+      }
+
+      function renderFeedback(study) {
+        var ans = state.answeredMap[study.id];
+        if (!ans) {
+          dom.feedback.className = 'cs-feedback is-hidden';
+          return;
+        }
+        dom.feedback.className = 'cs-feedback ' + (ans.isCorrect ? 'is-ok' : 'is-err');
+        dom.fbTitle.textContent = ans.isCorrect ? '✓ Diagnóstico correcto' : '✗ Respuesta incorrecta';
+        dom.fbPts.textContent = ans.isCorrect ? ('+' + ans.pts + ' pts') : '+0 pts';
+
+        dom.fbTags.innerHTML = '';
+        var expectedMeta = PRESET_META[study.expectedPreset];
+
+        var tSlice = document.createElement('span');
+        tSlice.className = 'cs-tag ' + (ans.inSliceRange ? 'is-ok' : 'is-warn');
+        tSlice.textContent = ans.inSliceRange
+          ? ('Corte en rango clave (' + (study.targetSliceRange[0] + 1) + '–' + (study.targetSliceRange[1] + 1) + ')')
+          : ('Corte clave: ' + (study.targetSliceRange[0] + 1) + '–' + (study.targetSliceRange[1] + 1));
+        dom.fbTags.appendChild(tSlice);
+
+        var tWin = document.createElement('span');
+        tWin.className = 'cs-tag ' + (ans.optimalWindow ? 'is-ok' : 'is-warn');
+        tWin.textContent = ans.optimalWindow
+          ? ('Ventana óptima: ' + expectedMeta.label)
+          : ('Ventana sugerida: ' + expectedMeta.label + ' (' + expectedMeta.ww + '/' + expectedMeta.wl + ')');
+        dom.fbTags.appendChild(tWin);
+
+        var tLoc = document.createElement('span');
+        tLoc.className = 'cs-tag';
+        tLoc.textContent = study.locationHint;
+        dom.fbTags.appendChild(tLoc);
+
+        dom.fbPearl.innerHTML = '<strong>Perla clínica:</strong> ' + study.pearl;
+
+        var isLast = state.studyIndex === STUDIES.length - 1;
+        var allDone = Object.keys(state.answeredMap).length === STUDIES.length;
+        dom.btnNextStudy.textContent = (isLast || allDone) ? 'Finalizar y ver revisión →' : 'Siguiente estudio →';
+      }
+
+      function initRefViewer() {
+        if (!window.RadPlay || !window.RadPlay.dicom || typeof window.RadPlay.dicom.createViewer !== 'function') {
+          dom.dicomRefHost.textContent = 'Visor DICOM no disponible.';
+          return;
+        }
+        refViewer = window.RadPlay.dicom.createViewer(dom.dicomRefHost, {
+          slices: REAL_CT_REF_SLICES,
+          preset: 'cerebro',
+          initialSlice: 0,
+          width: 320,
+          height: 320,
+          showControls: true
+        });
+      }
+
+      function syncRefViewer(study) {
+        if (!refViewer) return;
+        try {
+          refViewer.setSlice(study.refSliceIndex);
+          refViewer.setPreset(study.expectedPreset);
+        } catch (_err) {}
+      }
+
+      function loadStudy(index) {
+        var idx = clamp(index, 0, STUDIES.length - 1);
+        state.studyIndex = idx;
+        var study = STUDIES[idx];
+
+        state.currentSlice = 0;
+        state.visitedSlices = { 0: true };
+        state.selectedOption = null;
+
+        // Cabecera
+        dom.studyCode.textContent = 'Estudio ' + (idx + 1) + ' / ' + STUDIES.length + ' · ' + study.id;
+        dom.regionBadge.textContent = study.region;
+        dom.regionBadge.className = 'cs-region-pill' + (study.regionClass ? ' ' + study.regionClass : '');
+        dom.protocolMeta.textContent = 'Protocolo: ' + study.protocol + ' · 14 cortes axiales';
+        dom.history.textContent = study.history;
+
+        // Reconstruir visor principal con el stack de 14 cortes del estudio
+        if (mainViewer && typeof mainViewer.destroy === 'function') {
+          mainViewer.destroy();
+          mainViewer = null;
+        }
+
+        var slices = buildStudySlices(study);
+        // Comenzar en ventana cerebro/abdomen/mediastino neutra para incentivar ajuste W/L (sin regalarlo en casos especiales)
+        var initialPreset = study.expectedPreset;
+        if (study.id === 'TC-02') initialPreset = 'cerebro';     // Subdural: invita a pasar de Cerebro a Subdural
+        if (study.id === 'TC-05') initialPreset = 'cerebro';     // Fractura: invita a cambiar a Ósea
+        if (study.id === 'TC-06') initialPreset = 'mediastino';  // Neumotórax: invita a cambiar a Pulmón
+        if (study.id === 'TC-12') initialPreset = 'abdomen';     // Neumoperitoneo: invita a cambiar a Pulmón
+
+        state.currentPreset = initialPreset;
+        state.suppressSfx = true;
+
+        if (window.RadPlay && window.RadPlay.dicom && typeof window.RadPlay.dicom.createViewer === 'function') {
+          mainViewer = window.RadPlay.dicom.createViewer(dom.dicomMainHost, {
+            slices: slices,
+            preset: initialPreset,
+            initialSlice: 0,
+            width: 512,
+            height: 512,
+            showControls: true,
+            onSliceChange: function (nextIdx) {
+              if (nextIdx !== state.currentSlice) {
+                state.currentSlice = nextIdx;
+                state.visitedSlices[nextIdx] = true;
+                playSfx('tick');
+                updateSliceTelemetry();
+              }
             },
-            {
-                id: "TC-8821",
-                name: "Urolitiasis / Cálculo Ureteral Enclavado",
-                patientId: "Paciente #TC-8821",
-                title: "Rastreo del Uréter Derecho (Cólico Renal)",
-                desc: "Dolor cólico lumbar irradiado a fosa ilíaca y genitales. Comienza en la pelvis renal derecha (corte 3), sigue el uréter dilatado a través del retroperitoneo descendiendo corte a corte hasta la unión vesicoureteral (corte 17) donde un cálculo calcificado ocluye el meato.",
-                targetSlice: 17,
-                targetCoords: { x: 215, y: 290, r: 25 },
-                explanation: "¡Excelente seguimiento intraluminal! En el corte 17 se identificó el cálculo de oxalato de calcio hiperdenso (650 HU) de 5.5 mm impactado en la unión vesicoureteral derecha con hidroureteronefrosis retrógrada marcada.",
-                drawSlice: (ctx, slice, w, h, wlPreset) => {
-                    ctx.fillStyle = '#0f172a';
-                    ctx.beginPath();
-                    ctx.ellipse(w/2, h/2, 220, 180, 0, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // Columna
-                    ctx.fillStyle = '#f8fafc';
-                    ctx.beginPath();
-                    ctx.arc(w/2, h/2 + 130, 28, 0, Math.PI * 2);
-                    ctx.fill();
-
-                    // Riñón derecho visible en cortes 2 a 8
-                    if (slice <= 8) {
-                        ctx.fillStyle = '#334155';
-                        ctx.beginPath();
-                        ctx.ellipse(150, 190, 55, 40, -0.2, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-
-                    // Vejiga visible en cortes 14 a 20
-                    if (slice >= 14) {
-                        ctx.fillStyle = '#020617';
-                        ctx.strokeStyle = '#475569';
-                        ctx.lineWidth = 3;
-                        ctx.beginPath();
-                        ctx.ellipse(w/2, 270, 75, 55, 0, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.stroke();
-                    }
-
-                    // Trayectoria del Uréter Derecho Dilatado (Cortes 3 a 18)
-                    if (slice >= 3 && slice <= 18) {
-                        const prog = (slice - 3) / 15;
-                        const urX = 160 + prog * 55;
-                        const urY = 200 + prog * 90;
-
-                        // Uréter dilatado líquido
-                        ctx.fillStyle = '#1e293b';
-                        ctx.strokeStyle = '#64748b';
-                        ctx.beginPath();
-                        ctx.arc(urX, urY, 7, 0, Math.PI * 2);
-                        ctx.fill();
-                        ctx.stroke();
-
-                        // En el corte diana (17): ¡Cálculo blanco hiperdenso en la unión UVJ!
-                        if (slice === 17) {
-                            ctx.fillStyle = '#ffffff';
-                            ctx.beginPath();
-                            ctx.arc(urX, urY, 6, 0, Math.PI * 2);
-                            ctx.fill();
-
-                            ctx.strokeStyle = '#38bdf8';
-                            ctx.lineWidth = 1.5;
-                            ctx.stroke();
-                        }
-                    }
-                }
+            onWWWLChange: function (ww, wl, presetName) {
+              updateWindowTelemetry(presetName, ww, wl);
             }
-        ];
+          });
+          var vp = dom.dicomMainHost.querySelector('.rp-dicom-viewport');
+          if (vp) {
+            [['a', 'A'], ['p', 'P'], ['r', 'D'], ['l', 'I']].forEach(function (pair) {
+              var span = document.createElement('span');
+              span.className = 'cs-orient cs-orient-' + pair[0];
+              span.setAttribute('aria-hidden', 'true');
+              span.textContent = pair[1];
+              vp.appendChild(span);
+            });
+          }
+        } else {
+          dom.dicomMainHost.textContent = 'No se pudo cargar RadPlay.dicom.createViewer.';
+        }
 
-        // --- ESTADO DEL JUEGO ---
-        const state = {
-            currentCaseIndex: 0,
-            currentSlice: 1,
-            maxSlices: 20,
-            placedPins: [], // [{ slice, x, y }]
-            score: 0,
-            isLocked: false,
-            wlPreset: "ABDOMEN"
+        state.suppressSfx = false;
+
+        var pMeta = PRESET_META[initialPreset];
+        updateWindowTelemetry(initialPreset, pMeta.ww, pMeta.wl);
+        updateSliceTelemetry();
+        renderOptions(study);
+        renderFeedback(study);
+        renderCaseStrip();
+        syncRefViewer(study);
+        updateMetrics();
+      }
+
+      function submitAnswer() {
+        var study = STUDIES[state.studyIndex];
+        if (state.answeredMap[study.id] || state.selectedOption === null) return;
+
+        var chosenIdx = state.selectedOption;
+        var isCorrect = chosenIdx === study.correctIndex;
+        var inSliceRange = state.currentSlice >= study.targetSliceRange[0] && state.currentSlice <= study.targetSliceRange[1];
+        var optimalWindow = state.currentPreset === study.expectedPreset;
+
+        var pts = 0;
+        if (isCorrect) {
+          pts = 100 + (inSliceRange ? 50 : 0) + (optimalWindow ? 25 : 0);
+          state.score += pts;
+          state.correctCount += 1;
+          state.streak += 1;
+          if (optimalWindow) state.perfectWindowCount += 1;
+          playSfx('correct');
+        } else {
+          state.streak = 0;
+          state.missedItems.push({
+            title: study.id + ' · ' + study.name,
+            yourAnswer: study.options[chosenIdx],
+            correctAnswer: study.options[study.correctIndex],
+            note: 'Cortes clave: ' + (study.targetSliceRange[0] + 1) + '–' + (study.targetSliceRange[1] + 1) +
+                  ' · Ventana óptima: ' + PRESET_META[study.expectedPreset].label + '. ' + study.pearl
+          });
+          playSfx('wrong');
+        }
+
+        state.answeredMap[study.id] = {
+          chosenIdx: chosenIdx,
+          isCorrect: isCorrect,
+          inSliceRange: inSliceRange,
+          optimalWindow: optimalWindow,
+          pts: pts
         };
 
-        // --- REFERENCIAS AL DOM ---
-        const canvas = document.getElementById('slice-canvas');
-        const ctx = canvas.getContext('2d');
-        const dom = {
-            studyNameText: document.getElementById('study-name-text'),
-            studyPatientId: document.getElementById('study-patient-id'),
-            statSliceIndicator: document.getElementById('stat-slice-indicator'),
-            statPinsCounter: document.getElementById('stat-pins-counter'),
-            statScore: document.getElementById('stat-score'),
-            sliderSlice: document.getElementById('slider-slice'),
-            btnSliceUp: document.getElementById('btn-slice-up'),
-            btnSliceDown: document.getElementById('btn-slice-down'),
-            dispZCoord: document.getElementById('disp-z-coord'),
-            dispWindow: document.getElementById('disp-window'),
-            missionTargetTitle: document.getElementById('mission-target-title'),
-            missionTargetDesc: document.getElementById('mission-target-desc'),
-            statusOriginFound: document.getElementById('status-origin-found'),
-            statusTargetFound: document.getElementById('status-target-found'),
-            btnConfirmFinding: document.getElementById('btn-confirm-finding'),
-            btnSound: document.getElementById('btn-sound'),
-            btnHelp: document.getElementById('btn-help'),
-            modalSuccess: document.getElementById('modal-success'),
-            modalPointsText: document.getElementById('modal-points-text'),
-            successCaseTitle: document.getElementById('success-case-title'),
-            successCaseDesc: document.getElementById('success-case-desc'),
-            btnNextCase: document.getElementById('btn-next-case')
+        // Si el usuario erró, saltar suavemente al corte pico y ventana óptima para aprendizaje inmediato
+        if (!isCorrect && mainViewer) {
+          state.suppressSfx = true;
+          mainViewer.setPreset(study.expectedPreset);
+          mainViewer.setSlice(study.peakSlice);
+          state.suppressSfx = false;
+        }
+
+        updateMetrics();
+        updateSliceTelemetry();
+        updateWindowTelemetry(
+          state.currentPreset,
+          mainViewer ? mainViewer.getState().ww : PRESET_META[study.expectedPreset].ww,
+          mainViewer ? mainViewer.getState().wl : PRESET_META[study.expectedPreset].wl
+        );
+        renderOptions(study);
+        renderFeedback(study);
+        renderCaseStrip();
+      }
+
+      function showFallbackModal(payload) {
+        dom.fbModalStats.textContent = 'Aciertos: ' + payload.score + ' / ' + payload.total +
+          ' (' + Math.round(payload.accuracy * 100) + '%) · Puntos: ' + state.score;
+        if (!payload.missedItems.length) {
+          dom.fbModalMissedWrap.innerHTML = '<div style="padding:10px; border-radius:8px; border:1px solid rgba(52,211,153,0.4); background:rgba(16,185,129,0.12); color:#6ee7b7; font-size:13px; font-weight:600;">Ronda limpia: sin errores registrados.</div>';
+        } else {
+          var ul = document.createElement('ul');
+          ul.className = 'cs-fallback-list';
+          for (var i = 0; i < payload.missedItems.length; i += 1) {
+            var it = payload.missedItems[i];
+            var li = document.createElement('li');
+            var strong = document.createElement('strong');
+            strong.textContent = it.title;
+            var meta = document.createElement('div');
+            meta.style.marginTop = '4px';
+            meta.style.color = '#cbd5e1';
+            meta.textContent = 'Tu respuesta: ' + it.yourAnswer + ' · Correcta: ' + it.correctAnswer + ' — ' + it.note;
+            li.appendChild(strong);
+            li.appendChild(meta);
+            ul.appendChild(li);
+          }
+          dom.fbModalMissedWrap.innerHTML = '';
+          dom.fbModalMissedWrap.appendChild(ul);
+        }
+        dom.fbModalPearl.innerHTML = '<strong>Perla clave:</strong> ' + payload.pearl;
+        dom.fbBackdrop.classList.remove('is-hidden');
+      }
+
+      function finishSession() {
+        var answeredCount = Object.keys(state.answeredMap).length;
+        var totalForAcc = answeredCount > 0 ? answeredCount : STUDIES.length;
+        var acc = state.correctCount / totalForAcc;
+        var xpEarned = Math.min(250, 20 + state.correctCount * 16 + state.perfectWindowCount * 3);
+
+        if (window.RadPlay && window.RadPlay.progress && typeof window.RadPlay.progress.recordSession === 'function') {
+          try {
+            window.RadPlay.progress.recordSession(GAME_ID, {
+              score: state.correctCount,
+              total: totalForAcc,
+              accuracy: acc,
+              xpEarned: xpEarned
+            });
+          } catch (_err) {}
+        }
+
+        if (answeredCount > 0 && state.missedItems.length === 0) {
+          playSfx('win');
+        } else {
+          playSfx('click');
+        }
+
+        var keyPearl = state.missedItems.length > 0
+          ? 'Repasa los estudios fallados combinando siempre recorrido completo en eje Z con el ajuste de ventana: Subdural (200/75) para colecciones junto al hueso, Ósea (1800/400) para fracturas temporales, Mediastino (350/50) para TEP/derrame y Pulmonar (1500/-600) tanto en tórax como para desenmascarar neumoperitoneo abdominal.'
+          : 'Dominas la lectura axial multi-ventana: adaptar WW/WL (Cerebro, Subdural, Ósea, Pulmón, Mediastino, Abdomen) y recorrer los 14 cortes completos es la base de una guardia tomográfica sin omisiones.';
+
+        var modalPayload = {
+          title: answeredCount === STUDIES.length ? 'Guardia TC completada (12/12)' : ('Revisión parcial (' + answeredCount + '/12)'),
+          score: state.correctCount,
+          total: totalForAcc,
+          accuracy: acc,
+          missedItems: state.missedItems.slice(),
+          pearl: keyPearl,
+          challengePayload: {
+            game: GAME_ID,
+            score: state.correctCount,
+            total: totalForAcc,
+            pts: state.score
+          },
+          onReplay: restartSession
         };
 
-        // Cargar Caso
-        function loadCase(index) {
-            state.currentCaseIndex = index % CASES_DB.length;
-            const c = CASES_DB[state.currentCaseIndex];
-            state.currentSlice = 1;
-            state.placedPins = [];
-            state.isLocked = false;
-            dom.modalSuccess.classList.add('hidden');
-
-            dom.studyNameText.innerText = c.name;
-            dom.studyPatientId.innerText = c.patientId;
-            dom.missionTargetTitle.innerText = c.title;
-            dom.missionTargetDesc.innerText = c.desc;
-            dom.sliderSlice.value = state.currentSlice;
-
-            dom.statusOriginFound.innerText = "No";
-            dom.statusOriginFound.className = "text-slate-500";
-            dom.statusTargetFound.innerText = "No";
-            dom.statusTargetFound.className = "text-slate-500";
-
-            updateSliceUI();
+        if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+          window.RadPlay.shell.showReviewModal(modalPayload);
+        } else {
+          showFallbackModal(modalPayload);
         }
+      }
 
-        // Actualizar visualización del corte
-        function updateSliceUI() {
-            dom.statSliceIndicator.innerText = `${state.currentSlice} / ${state.maxSlices}`;
-            dom.sliderSlice.value = state.currentSlice;
+      function restartSession() {
+        dom.fbBackdrop.classList.add('is-hidden');
+        state.answeredMap = {};
+        state.missedItems = [];
+        state.score = 0;
+        state.correctCount = 0;
+        state.streak = 0;
+        state.perfectWindowCount = 0;
+        playSfx('click');
+        loadStudy(0);
+      }
 
-            const zMm = (-100 - state.currentSlice * 2.5).toFixed(1);
-            dom.dispZCoord.innerText = `${zMm} mm`;
+      // --- EVENTOS UI ---
+      dom.btnSlicePrev.addEventListener('click', function () {
+        if (mainViewer) mainViewer.setSlice(state.currentSlice - 1);
+      });
 
-            // Renderizar el corte en el Canvas
-            const c = CASES_DB[state.currentCaseIndex];
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            c.drawSlice(ctx, state.currentSlice, canvas.width, canvas.height, state.wlPreset);
+      dom.btnSliceNext.addEventListener('click', function () {
+        if (mainViewer) mainViewer.setSlice(state.currentSlice + 1);
+      });
 
-            // Dibujar pines anclados en este corte
-            state.placedPins.forEach(pin => {
-                if (pin.slice === state.currentSlice) {
-                    ctx.fillStyle = '#38bdf8';
-                    ctx.beginPath();
-                    ctx.arc(pin.x, pin.y, 8, 0, Math.PI * 2);
-                    ctx.fill();
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
+      dom.btnSubmit.addEventListener('click', submitAnswer);
 
-                    ctx.fillStyle = '#000000';
-                    ctx.font = 'bold 9px monospace';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText("📍", pin.x, pin.y);
-                }
-            });
+      dom.btnJumpTarget.addEventListener('click', function () {
+        var study = STUDIES[state.studyIndex];
+        if (!mainViewer) return;
+        playSfx('click');
+        mainViewer.setPreset(study.expectedPreset);
+        mainViewer.setSlice(study.peakSlice);
+      });
+
+      dom.btnNextStudy.addEventListener('click', function () {
+        var allDone = Object.keys(state.answeredMap).length === STUDIES.length;
+        if (allDone || state.studyIndex >= STUDIES.length - 1) {
+          finishSession();
+        } else {
+          playSfx('click');
+          loadStudy(state.studyIndex + 1);
         }
+      });
 
-        // Cambiar de corte (Scroll)
-        function changeSlice(newSlice) {
-            const clamped = Math.max(1, Math.min(state.maxSlices, newSlice));
-            if (clamped !== state.currentSlice) {
-                state.currentSlice = clamped;
-                sound.playScrollClick();
-                updateSliceUI();
-            }
+      dom.btnFinish.addEventListener('click', finishSession);
+      dom.btnRestart.addEventListener('click', restartSession);
+      dom.btnFbReplay.addEventListener('click', restartSession);
+
+      dom.btnToggleRef.addEventListener('click', function () {
+        state.refVisible = !state.refVisible;
+        dom.refBody.classList.toggle('is-collapsed', !state.refVisible);
+        dom.btnToggleRef.textContent = state.refVisible ? 'Ocultar' : 'Mostrar';
+        dom.btnToggleRef.setAttribute('aria-expanded', state.refVisible ? 'true' : 'false');
+        playSfx('click');
+      });
+
+      // Atajos de teclado globales (evita doble paso si el foco está dentro de .rp-dicom)
+      window.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape' && !dom.fbBackdrop.classList.contains('is-hidden')) {
+          dom.fbBackdrop.classList.add('is-hidden');
+          return;
         }
+        if (ev.target && (ev.target.tagName === 'INPUT' || ev.target.tagName === 'TEXTAREA')) return;
+        var insideDicom = ev.target && ev.target.closest && ev.target.closest('.rp-dicom');
 
-        // --- MANEJADORES DE ENTRADA (WHEEL, BOTONES, TECLADO) ---
-        
-        // Rueda del Ratón sobre el Visor
-        canvas.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            if (e.deltaY < 0) {
-                changeSlice(state.currentSlice - 1); // Scroll hacia arriba (craneal)
-            } else {
-                changeSlice(state.currentSlice + 1); // Scroll hacia abajo (caudal)
-            }
-        }, { passive: false });
+        if (!insideDicom && mainViewer) {
+          if (ev.key === 'ArrowUp' || ev.key === 'w' || ev.key === 'W') {
+            ev.preventDefault();
+            mainViewer.setSlice(state.currentSlice - 1);
+            return;
+          }
+          if (ev.key === 'ArrowDown' || ev.key === 's' || ev.key === 'S') {
+            ev.preventDefault();
+            mainViewer.setSlice(state.currentSlice + 1);
+            return;
+          }
+        }
+        if (mainViewer && /^[1-6]$/.test(ev.key)) {
+          var pName = PRESET_LIST[parseInt(ev.key, 10) - 1];
+          if (pName) {
+            playSfx('click');
+            mainViewer.setPreset(pName);
+          }
+        }
+      });
 
-        // Slider vertical
-        dom.sliderSlice.addEventListener('input', (e) => {
-            changeSlice(parseInt(e.target.value));
-        });
-
-        // Botones de flecha
-        dom.btnSliceUp.addEventListener('click', () => changeSlice(state.currentSlice - 1));
-        dom.btnSliceDown.addEventListener('click', () => changeSlice(state.currentSlice + 1));
-
-        // Teclas W / S o Flechas arriba/abajo
-        window.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') changeSlice(state.currentSlice - 1);
-            if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') changeSlice(state.currentSlice + 1);
-        });
-
-        // Clic en Canvas para anclar Pin de Rastreo
-        canvas.addEventListener('click', (e) => {
-            if (state.isLocked) return;
-
-            const rect = canvas.getBoundingClientRect();
-            const scaleX = canvas.width / rect.width;
-            const scaleY = canvas.height / rect.height;
-            const clickX = (e.clientX - rect.left) * scaleX;
-            const clickY = (e.clientY - rect.top) * scaleY;
-
-            sound.playPinDrop();
-
-            // Guardar pin en este corte
-            state.placedPins.push({ slice: state.currentSlice, x: clickX, y: clickY });
-            dom.statPinsCounter.innerText = `${state.placedPins.length} / 4`;
-
-            // Verificar si el pin cayó cerca de la lesión diana
-            const c = CASES_DB[state.currentCaseIndex];
-            if (state.currentSlice === c.targetSlice) {
-                const dist = Math.hypot(clickX - c.targetCoords.x, clickY - c.targetCoords.y);
-                if (dist <= c.targetCoords.r) {
-                    dom.statusTargetFound.innerText = "¡SÍ (En la diana)!";
-                    dom.statusTargetFound.className = "text-emerald-400 font-bold";
-                }
-            }
-
-            updateSliceUI();
-        });
-
-        // Confirmar Diagnóstico
-        dom.btnConfirmFinding.addEventListener('click', () => {
-            const c = CASES_DB[state.currentCaseIndex];
-            // Buscar si hay algún pin en el corte diana cerca del objetivo
-            const winningPin = state.placedPins.find(p => 
-                p.slice === c.targetSlice && 
-                Math.hypot(p.x - c.targetCoords.x, p.y - c.targetCoords.y) <= c.targetCoords.r
-            );
-
-            if (winningPin || state.currentSlice === c.targetSlice) {
-                // ¡Acierto!
-                sound.playVictory();
-                state.score += 250;
-                dom.statScore.innerText = `${state.score} pts`;
-
-                dom.successCaseTitle.innerText = c.name;
-                dom.successCaseDesc.innerText = c.explanation;
-                dom.modalPointsText.innerText = `+250 Puntos (Identificado con precisión en corte ${c.targetSlice})`;
-                dom.modalSuccess.classList.remove('hidden');
-            } else {
-                // Fallo
-                sound.playBuzz();
-                alert(`No has marcado la lesión en el corte correcto. Pista: Sigue haciendo scroll hacia los cortes ${c.targetSlice - 2} a ${c.targetSlice + 2}.`);
-            }
-        });
-
-        // Siguiente Caso
-        dom.btnNextCase.addEventListener('click', () => {
-            loadCase(state.currentCaseIndex + 1);
-        });
-
-        // Toggle Sonido
-        dom.btnSound.addEventListener('click', () => {
-            sound.enabled = !sound.enabled;
-            dom.btnSound.innerText = sound.enabled ? '🔊' : '🔇';
-        });
-
-        // Presets W/L
-        document.querySelectorAll('.btn-wl-preset').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.btn-wl-preset').forEach(b => {
-                    b.className = 'btn-wl-preset p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-center';
-                });
-                btn.className = 'btn-wl-preset p-2 rounded-lg bg-cyan-950 border border-cyan-500 text-cyan-300 font-bold text-center';
-                state.wlPreset = btn.dataset.wl;
-                if (state.wlPreset === "ABDOMEN") dom.dispWindow.innerText = "350 / 40 (Abdomen)";
-                else if (state.wlPreset === "BONE") dom.dispWindow.innerText = "2000 / 400 (Ósea)";
-                else if (state.wlPreset === "LUNG") dom.dispWindow.innerText = "1500 / -600 (Pulmonar)";
-                updateSliceUI();
-            });
-        });
-
-        // Carga inicial
-        window.addEventListener('DOMContentLoaded', () => {
-            loadCase(0);
-        });
-    </script>
+      // --- ARRANQUE ---
+      document.addEventListener('DOMContentLoaded', function () {
+        if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+          window.RadPlay.shell.mount({
+            gameId: GAME_ID,
+            title: 'CT Slice Scroller',
+            modality: 'TC Axial',
+            showElo: false
+          });
+        }
+        initRefViewer();
+        loadStudy(0);
+      });
+    })();
+  </script>
 </body>
 </html>
