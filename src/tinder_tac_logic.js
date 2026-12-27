@@ -9,7 +9,7 @@ export const CT_ITEMS = [
     name: 'Ventana Pulmonar',
     region: 'Tórax · Parénquima',
     params: 'WW 1500 · WL -600 UH',
-    imageUrl: '/src/assets/images/ct_ventana_pulmonar_1797551591903.jpg',
+    imageUrl: './src/assets/images/ct_ventana_pulmonar_1797551591903.jpg',
     imgFilter: '',
     distractors: [
       { label: 'Ventana Mediastino', detail: 'WW 350 · WL +40 UH' },
@@ -22,7 +22,7 @@ export const CT_ITEMS = [
     name: 'Ventana Mediastino',
     region: 'Tórax · Partes Blandas',
     params: 'WW 350 · WL +40 UH',
-    imageUrl: '/src/assets/images/ct_ventana_mediastino_1797551591474.jpg',
+    imageUrl: './src/assets/images/ct_ventana_mediastino_1797551591474.jpg',
     imgFilter: '',
     distractors: [
       { label: 'Ventana Pulmonar', detail: 'WW 1500 · WL -600 UH' },
@@ -35,7 +35,7 @@ export const CT_ITEMS = [
     name: 'Ventana Ósea',
     region: 'Columna · Esqueleto',
     params: 'WW 2500 · WL +500 UH',
-    imageUrl: '/src/assets/images/ct_ventana_osea_1797551593782.jpg',
+    imageUrl: './src/assets/images/ct_ventana_osea_1797551593782.jpg',
     imgFilter: '',
     distractors: [
       { label: 'Ventana Pulmonar', detail: 'WW 1500 · WL -600 UH' },
@@ -48,7 +48,7 @@ export const CT_ITEMS = [
     name: 'Ventana Cerebral',
     region: 'Encéfalo · Parénquima',
     params: 'WW 80 · WL +40 UH',
-    imageUrl: '/src/assets/images/ct_ventana_cerebro_1797551592523.jpg',
+    imageUrl: './src/assets/images/ct_ventana_cerebro_1797551592523.jpg',
     imgFilter: 'contrast(1.16) brightness(1.04)',
     distractors: [
       { label: 'Ventana Subdural', detail: 'WW 200 · WL +75 UH' },
@@ -61,7 +61,7 @@ export const CT_ITEMS = [
     name: 'Ventana Abdominal',
     region: 'Abdomen · Vísceras',
     params: 'WW 400 · WL +50 UH',
-    imageUrl: '/src/assets/images/ct_ventana_abdomen_1797551594445.jpg',
+    imageUrl: './src/assets/images/ct_ventana_abdomen_1797551594445.jpg',
     imgFilter: '',
     distractors: [
       { label: 'Ventana Mediastino', detail: 'WW 350 · WL +40 UH' },
@@ -74,7 +74,7 @@ export const CT_ITEMS = [
     name: 'Ventana Subdural',
     region: 'Cráneo · Trauma TEC',
     params: 'WW 200 · WL +75 UH',
-    imageUrl: '/src/assets/images/ct_ventana_subdural_1797551593953.jpg',
+    imageUrl: './src/assets/images/ct_ventana_subdural_1797551593953.jpg',
     imgFilter: 'brightness(0.72) contrast(0.84)',
     distractors: [
       { label: 'Ventana Cerebral', detail: 'WW 80 · WL +40 UH' },

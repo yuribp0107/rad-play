@@ -226,12 +226,13 @@
 
   </main>
 
+  <script src="./src/assets/data/rad_swipe_cases.js"></script>
   <script>
     (() => {
       // =====================================================================
       // CLINICAL DECK: Local JSON (24 Médico vs Quirúrgico) + Benigno/Maligno
       // =====================================================================
-      const SURG_JSON_PATH = '/public/assets/aistudio/casos_medico_vs_quirurgico_d25e2fc5.json';
+      const SURG_JSON_PATH = './public/assets/aistudio/casos_medico_vs_quirurgico_d25e2fc5.json';
 
       const ICON_MAP = {
         'heart-pulse': '🫀',
@@ -331,37 +332,46 @@
       let surgCases = [];
       let allCases = [...BENIGN_CASES];
 
+      function applySurgData(data) {
+        const list = Array.isArray(data && data.casos) ? data.casos : [];
+        surgCases = list.map(item => ({
+          id: item.id,
+          pairId: item.par_contraste_id || '',
+          cat: 'SURG',
+          modal: item.modalidad || 'IMAGENOLOGÍA',
+          subspec: item.subespecialidad || '',
+          difficulty: item.dificultad || '',
+          type: item.pregunta || '¿Quirúrgico o Médico?',
+          icon: ICON_MAP[item.icono] || '🩺',
+          title: item.titulo || '',
+          details: item.descripcion || '',
+          left: 'Médico',
+          right: 'Quirúrgico',
+          correct: item.respuesta_correcta === 'quirurgico' ? 'right' : 'left',
+          keySign: item.signo_clave || '',
+          expl: item.explicacion || '',
+          guideline: item.guia_clinica || ''
+        }));
+        allCases = [...surgCases, ...BENIGN_CASES];
+        updateFilterCounts();
+      }
+
       async function loadExternalCases() {
         const statusEl = document.getElementById('loadStatus');
         try {
           const res = await fetch(SURG_JSON_PATH);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          const list = Array.isArray(data.casos) ? data.casos : [];
-          surgCases = list.map(item => ({
-            id: item.id,
-            pairId: item.par_contraste_id || '',
-            cat: 'SURG',
-            modal: item.modalidad || 'IMAGENOLOGÍA',
-            subspec: item.subespecialidad || '',
-            difficulty: item.dificultad || '',
-            type: item.pregunta || '¿Quirúrgico o Médico?',
-            icon: ICON_MAP[item.icono] || '🩺',
-            title: item.titulo || '',
-            details: item.descripcion || '',
-            left: 'Médico',
-            right: 'Quirúrgico',
-            correct: item.respuesta_correcta === 'quirurgico' ? 'right' : 'left',
-            keySign: item.signo_clave || '',
-            expl: item.explicacion || '',
-            guideline: item.guia_clinica || ''
-          }));
-          allCases = [...surgCases, ...BENIGN_CASES];
-          updateFilterCounts();
+          applySurgData(data);
           statusEl.classList.add('hidden');
         } catch (err) {
-          statusEl.textContent = 'No se pudo cargar el archivo externo de casos Médico vs Quirúrgico.';
-          statusEl.classList.remove('hidden');
+          if (window.RAD_SWIPE_CASES_FALLBACK && Array.isArray(window.RAD_SWIPE_CASES_FALLBACK.casos)) {
+            applySurgData(window.RAD_SWIPE_CASES_FALLBACK);
+            statusEl.classList.add('hidden');
+          } else {
+            statusEl.textContent = 'No se pudo cargar el archivo externo de casos Médico vs Quirúrgico.';
+            statusEl.classList.remove('hidden');
+          }
         }
       }
 

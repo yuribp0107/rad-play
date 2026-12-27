@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,8 +28,8 @@ function seededRng(seed = 19) {
 test('RX_ITEMS uses all 12 existing local radiographic images on disk', () => {
   assert.equal(RX_ITEMS.length, 12);
   for (const item of RX_ITEMS) {
-    assert.ok(item.imageUrl.startsWith('/src/assets/images/'));
-    const diskPath = path.join(process.cwd(), item.imageUrl.slice(1));
+    assert.ok(item.imageUrl.startsWith('./src/assets/images/'));
+    const diskPath = path.resolve(process.cwd(), item.imageUrl.replace(/^\.\//, ''));
     assert.ok(fs.existsSync(diskPath), `Missing RX image file: ${diskPath}`);
     for (const dist of item.distractors) {
       assert.notEqual(dist.label, item.name, 'Distractor label must differ from true RX name');

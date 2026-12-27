@@ -1,4 +1,4 @@
-import test from 'node:test';
+import { test } from 'bun:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,8 +35,8 @@ test('CT_ITEMS has 18 studies and all 6 local CT HD window images exist on disk'
   assert.equal(contrast.length, 6);
 
   for (const w of windows) {
-    assert.ok(w.imageUrl?.startsWith('/src/assets/images/ct_ventana_'));
-    const diskPath = path.join(process.cwd(), w.imageUrl.slice(1));
+    assert.ok(w.imageUrl?.startsWith('./src/assets/images/ct_ventana_'));
+    const diskPath = path.resolve(process.cwd(), w.imageUrl.replace(/^\.\//, ''));
     assert.ok(fs.existsSync(diskPath), `Missing CT HD image file: ${diskPath}`);
   }
   for (const item of CT_ITEMS) {
