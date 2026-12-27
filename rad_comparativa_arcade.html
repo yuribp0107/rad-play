@@ -4,7 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RadCompare Arcade - Comparación de Exámenes Médicos</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
     .game-tab {
       transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -39,9 +41,25 @@
     .compare-glow:hover {
       box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
     }
+    :root {
+      --card: #0f172a;
+      --foreground: #f1f5f9;
+      --border: #1e293b;
+      --muted-foreground: #94a3b8;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --sidebar: #0b1120;
+    }
+    body {
+      background-color: #030712;
+      color: var(--foreground);
+    }
+    body > .rp-topbar {
+      margin: -0.5rem -0.5rem 0.75rem -0.5rem;
+    }
   </style>
 </head>
-<body class="bg-transparent text-[var(--foreground)] antialiased p-2 select-none font-sans">
+<body class="antialiased p-2 select-none font-sans">
 
   <div class="max-w-xl mx-auto bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
     
@@ -97,7 +115,7 @@
       <section id="view-memory" class="game-view w-full flex flex-col items-center">
         <div class="w-full flex justify-between items-center text-xs mb-2 px-1 max-w-[350px]">
           <div class="text-[var(--muted-foreground)]">Intentos: <span id="memMoves" class="font-bold text-[var(--foreground)] font-mono">0</span></div>
-          <div class="text-[var(--muted-foreground)]">Comparaciones: <span id="memMatches" class="font-bold text-cyan-400 font-mono">0 / 6</span></div>
+          <div class="text-[var(--muted-foreground)]">Comparaciones: <span id="memMatches" class="font-bold text-cyan-400 font-mono">0 / 10</span></div>
           <button id="memRestartBtn" class="text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--secondary)] hover:bg-[var(--accent)] transition">Reiniciar</button>
         </div>
 
@@ -217,6 +235,10 @@
 
   </div>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script>
     // Fallback de tema para visualización externa
     (function checkThemeFallback() {
@@ -272,17 +294,20 @@
     }
 
     const sound = {
-      click: () => playTone(600, 'triangle', 0.04, 0.1),
+      click: () => { if (soundEnabled && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; } playTone(600, 'triangle', 0.04, 0.1); },
       correct: () => {
+        if (soundEnabled && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; }
         playTone(523.25, 'sine', 0.08, 0.15);
         setTimeout(() => playTone(659.25, 'sine', 0.08, 0.15), 80);
         setTimeout(() => playTone(783.99, 'sine', 0.15, 0.2), 160);
       },
       incorrect: () => {
+        if (soundEnabled && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; }
         playTone(220, 'sawtooth', 0.15, 0.2);
         setTimeout(() => playTone(160, 'sawtooth', 0.25, 0.25), 110);
       },
       win: () => {
+        if (soundEnabled && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('win'); return; }
         [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.15, 0.18), i*90));
       }
     };
@@ -401,6 +426,34 @@
         examA: { modal: "RX", label: "Línea radiolúcida sutil en carpo", icon: "🦴" },
         examB: { modal: "TAC", label: "Disrupción cortical en reconstrucción 3D", icon: "🔨" },
         comparison: "Hasta un 20% de fracturas de escafoides no se ven en la Rx inicial; el TAC o RM confirman la solución de continuidad ósea."
+      },
+      {
+        id: 7,
+        pathology: "Tromboembolismo Pulmonar",
+        examA: { modal: "ANGIO-TAC", label: "Defecto de repleción en arteria pulmonar", icon: "🫁" },
+        examB: { modal: "V/Q", label: "Defecto de perfusión sin alteración ventilatoria", icon: "☢️" },
+        comparison: "El Angio-TAC es primera línea en urgencias; la gammagrafía V/Q se prefiere en embarazo o alergia grave al yodo."
+      },
+      {
+        id: 8,
+        pathology: "Apendicitis Aguda",
+        examA: { modal: "ECO", label: "Estructura tubular >6 mm no compresible", icon: "📡" },
+        examB: { modal: "TAC", label: "Apéndice dilatado con estriación grasa periapendicular", icon: "🎯" },
+        comparison: "La Ecografía es primera línea en niños y embarazadas (ALARA); la TC ofrece mayor sensibilidad en adultos."
+      },
+      {
+        id: 9,
+        pathology: "Hemangioma Hepático",
+        examA: { modal: "ECO", label: "Nódulo hiperecogénico homogéneo bien definido", icon: "⚪" },
+        examB: { modal: "RM", label: "T2 muy brillante con llenado nodular centrípeto", icon: "💡" },
+        comparison: "La ecografía detecta el nódulo típico; la RM dinámica confirma el patrón centrípeto benigno sin radiación."
+      },
+      {
+        id: 10,
+        pathology: "Disección Aórtica",
+        examA: { modal: "RX", label: "Ensanchamiento mediastínico inespecífico", icon: "📐" },
+        examB: { modal: "ANGIO-TAC", label: "Flap intimal separando luz verdadera y falsa", icon: "🫀" },
+        comparison: "Una Rx de tórax normal NO descarta disección; la Angio-TAC gatillada es el estándar de oro urgente."
       }
     ];
 
@@ -415,7 +468,7 @@
       memMoves = 0;
       memMatches = 0;
       memMovesEl.textContent = '0';
-      memMatchesEl.textContent = '0 / 6';
+      memMatchesEl.textContent = `0 / ${COMPARATIVE_PAIRS.length}`;
       memFeedback.innerHTML = 'Voltea dos cartas para comparar sus hallazgos...';
       flippedMem = [];
       memLock = false;
@@ -497,22 +550,50 @@
         c1.classList.add('pointer-events-none');
         c2.classList.add('pointer-events-none');
         memMatches++;
-        memMatchesEl.textContent = `${memMatches} / 6`;
+        memMatchesEl.textContent = `${memMatches} / ${COMPARATIVE_PAIRS.length}`;
 
         memFeedback.innerHTML = `✅ <strong>${c1.dataset.pathology}:</strong> ${c1.dataset.comparison}`;
         addPoints(25);
         flippedMem = [];
         memLock = false;
 
-        if (memMatches === 6) {
+        if (memMatches === COMPARATIVE_PAIRS.length) {
           setTimeout(() => {
             sound.win();
             memFeedback.innerHTML = `🏆 <strong>¡Excelente correlación multimodal!</strong> Dominas la comparación de exámenes clínicos (+60 PTS).`;
             addPoints(60);
+            const acc = memMoves > 0 ? Math.min(100, Math.round((COMPARATIVE_PAIRS.length / memMoves) * 100)) : 100;
+            if (window.RadPlay?.progress?.recordSession) {
+              window.RadPlay.progress.recordSession('rad_comparativa_arcade', {
+                score: totalPoints,
+                total: COMPARATIVE_PAIRS.length,
+                accuracy: acc
+              });
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+              window.RadPlay.shell.showReviewModal({
+                title: 'RadCompare Arcade · Revisión Multimodal',
+                score: totalPoints,
+                total: COMPARATIVE_PAIRS.length,
+                accuracy: acc,
+                missedItems: Array.from(cmpMissedMap.values()),
+                pearl: 'Empareja siempre cada modalidad con su fortaleza: ECO sin radiación para litiasis/pediatría, TC rápida en trauma/urgencias y RM para partes blandas/DWI.',
+                challengePayload: { game: 'rad_comparativa_arcade', score: totalPoints, accuracy: acc },
+                onReplay: () => { cmpMissedMap.clear(); initComparativeMemory(); }
+              });
+            }
           }, 400);
         }
       } else {
         sound.incorrect();
+        [c1, c2].forEach((el) => {
+          if (el.dataset.pathology) {
+            cmpMissedMap.set(el.dataset.id, {
+              title: el.dataset.pathology,
+              note: el.dataset.comparison || ''
+            });
+          }
+        });
         setTimeout(() => {
           c1.classList.remove('card-flipped');
           c2.classList.remove('card-flipped');
@@ -851,6 +932,10 @@
       }, 2600);
     }
 
+    const cmpMissedMap = new Map();
+    if (window.RadPlay && window.RadPlay.shell) {
+      window.RadPlay.shell.mount({ gameId: 'rad_comparativa_arcade', title: 'RadCompare Arcade', modality: 'RX • TC • RM • ECO', showElo: false });
+    }
     // Inicializar primer juego
     initComparativeMemory();
 

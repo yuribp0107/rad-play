@@ -3,32 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Rad-Play | Hub de Simulación & Gamificación en Imagenología</title>
+    <title>Rad-Play | Hub de Simulación &amp; Gamificación en Imagenología</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23082f49'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3Cpath d='M32 23 L22 9 A22 22 0 0 1 42 9 Z M39.8 36.5 L51 44 A22 22 0 0 1 41 53 Z M24.2 36.5 L13 44 A22 22 0 0 1 23 53 Z' fill='%23fbbf24'/%3E%3C/svg%3E">
     <!-- Estilos Offline Locales -->
     <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
     <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
         body {
-            font-family: var(--rp-font-sans, 'Inter', system-ui, -apple-system, sans-serif);
-            user-select: none;
+            font-family: var(--rp-font-sans, Inter, system-ui, -apple-system, sans-serif);
             background-color: #030712;
             color: #f1f5f9;
         }
 
         .mono-console {
-            font-family: var(--rp-font-mono, 'JetBrains Mono', ui-monospace, monospace);
+            font-family: var(--rp-font-mono, "JetBrains Mono", ui-monospace, monospace);
         }
 
         /* Efecto Glow en tarjetas de juegos */
         .game-card {
             transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-            background: linear-gradient(180deg, rgba(15, 23, 42, 0.9) 0%, rgba(3, 7, 18, 0.95) 100%);
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(3, 7, 18, 0.96) 100%);
         }
         .game-card:hover {
             transform: translateY(-4px);
             border-color: #38bdf8;
             box-shadow: 0 12px 30px -10px rgba(14, 165, 233, 0.3);
+        }
+        .game-card.is-played {
+            border-color: rgba(52, 211, 153, 0.38);
         }
 
         /* Pestaña activa */
@@ -38,6 +40,452 @@
             font-weight: 700;
             box-shadow: 0 0 15px rgba(14, 165, 233, 0.4);
             border-color: #38bdf8;
+        }
+
+        /* Resident Profile Header Bar */
+        .rp-profile-bar {
+            border-bottom: 1px solid var(--rp-border, #1e293b);
+            background: linear-gradient(90deg, rgba(8, 47, 73, 0.45) 0%, rgba(15, 23, 42, 0.92) 55%, rgba(8, 47, 73, 0.32) 100%);
+            padding: 10px 16px;
+        }
+        .rp-profile-inner {
+            max-width: 80rem;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .rp-profile-identity {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .rp-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .rp-name-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 8px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #f8fafc;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+        .rp-name-btn:hover {
+            background: rgba(15, 23, 42, 0.8);
+            border-color: var(--rp-border-strong, #334155);
+        }
+        .rp-name-edit-hint {
+            font-size: 11px;
+            color: var(--rp-accent, #38bdf8);
+            opacity: 0.85;
+        }
+        .rp-name-input {
+            width: 170px;
+            padding: 4px 8px;
+            border-radius: 8px;
+            border: 1px solid var(--rp-accent, #38bdf8);
+            background: #020617;
+            color: #f8fafc;
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+        }
+        .rp-xp-block {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 170px;
+        }
+        .rp-xp-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-family: var(--rp-font-mono);
+            font-size: 10px;
+            color: #cbd5e1;
+        }
+        .rp-xp-track {
+            width: 100%;
+            height: 7px;
+            border-radius: 999px;
+            background: rgba(2, 6, 23, 0.9);
+            border: 1px solid var(--rp-border, #1e293b);
+            overflow: hidden;
+        }
+        .rp-xp-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #0284c7 0%, #34d399 100%);
+            transition: width 0.25s ease;
+        }
+        .rp-profile-stats {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .rp-stat-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 9px;
+            border-radius: 8px;
+            border: 1px solid var(--rp-border, #1e293b);
+            background: rgba(2, 6, 23, 0.72);
+            font-family: var(--rp-font-mono);
+            font-size: 11px;
+            color: #e2e8f0;
+            white-space: nowrap;
+        }
+        .rp-stat-chip strong {
+            font-weight: 700;
+        }
+        .rp-chip-elo strong { color: var(--rp-warn, #fbbf24); }
+        .rp-chip-streak strong { color: #fb923c; }
+        .rp-chip-games strong { color: var(--rp-accent, #38bdf8); }
+        .rp-chip-level strong { color: var(--rp-ok, #34d399); }
+        .rp-profile-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+        .rp-hdr-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--rp-border-strong, #334155);
+            background: var(--rp-surface, #0f172a);
+            color: #e2e8f0;
+            font-family: var(--rp-font-sans);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+        }
+        .rp-hdr-btn:hover {
+            border-color: var(--rp-accent, #38bdf8);
+            background: var(--rp-surface-2, #162238);
+            color: #ffffff;
+        }
+        .rp-hdr-btn-elo {
+            border-color: rgba(251, 191, 36, 0.45);
+            color: #fde68a;
+        }
+        .rp-hdr-btn-elo:hover {
+            border-color: #fbbf24;
+            background: rgba(251, 191, 36, 0.12);
+        }
+
+        /* Challenge Launcher Banner (#reto=) */
+        .rp-challenge-banner {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            background: linear-gradient(135deg, rgba(120, 53, 15, 0.35) 0%, rgba(15, 23, 42, 0.96) 65%);
+            box-shadow: 0 12px 28px -12px rgba(251, 191, 36, 0.35);
+        }
+        .rp-challenge-banner[hidden] {
+            display: none !important;
+        }
+        .rp-challenge-info {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+            flex: 1 1 260px;
+        }
+        .rp-challenge-kicker {
+            font-family: var(--rp-font-mono);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #fbbf24;
+        }
+        .rp-challenge-title {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+        .rp-challenge-meta {
+            margin: 0;
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.45;
+        }
+        .rp-challenge-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .rp-challenge-launch {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 10px;
+            background: #f59e0b;
+            color: #0f172a;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            text-decoration: none;
+            transition: background-color 0.15s ease;
+        }
+        .rp-challenge-launch:hover {
+            background: #fbbf24;
+        }
+
+        /* Modality filter strip */
+        .rp-mod-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(30, 41, 59, 0.75);
+        }
+        .rp-mod-label {
+            font-family: var(--rp-font-mono);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #64748b;
+            margin-right: 4px;
+        }
+        .mod-filter-btn {
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid #1e293b;
+            background: rgba(2, 6, 23, 0.85);
+            color: #94a3b8;
+            font-family: var(--rp-font-mono);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .mod-filter-btn:hover {
+            border-color: #38bdf8;
+            color: #f8fafc;
+        }
+        .mod-filter-btn.is-active {
+            border-color: #34d399;
+            background: rgba(16, 185, 129, 0.18);
+            color: #6ee7b7;
+        }
+
+        /* Card completion badge */
+        .rp-done-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            padding: 2px 6px;
+            border-radius: 6px;
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            background: rgba(6, 78, 59, 0.55);
+            color: #6ee7b7;
+            font-family: var(--rp-font-mono);
+            font-size: 9px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        /* Hub Unified ELO & Backup Modal */
+        .rp-hub-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            background: rgba(3, 7, 18, 0.82);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        .rp-hub-modal-backdrop[hidden] {
+            display: none !important;
+        }
+        .rp-hub-modal {
+            width: 100%;
+            max-width: 720px;
+            max-height: 90vh;
+            overflow-y: auto;
+            border-radius: 16px;
+            border: 1px solid var(--rp-border-strong, #334155);
+            background: linear-gradient(180deg, #0f172a 0%, #060b16 100%);
+            box-shadow: 0 24px 56px rgba(0, 0, 0, 0.72);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            user-select: text;
+        }
+        .rp-hub-tabs {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid var(--rp-border, #1e293b);
+            padding-bottom: 10px;
+        }
+        .rp-hub-tab {
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--rp-border, #1e293b);
+            background: rgba(2, 6, 23, 0.75);
+            color: #94a3b8;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .rp-hub-tab.is-active {
+            border-color: var(--rp-accent, #38bdf8);
+            background: rgba(2, 132, 199, 0.2);
+            color: #e0f2fe;
+        }
+        .rp-hub-panel[hidden] {
+            display: none !important;
+        }
+        .rp-table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--rp-border, #1e293b);
+            border-radius: 10px;
+            background: rgba(2, 6, 23, 0.65);
+        }
+        .rp-data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            font-family: var(--rp-font-mono);
+        }
+        .rp-data-table th,
+        .rp-data-table td {
+            padding: 7px 10px;
+            text-align: left;
+            border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+            white-space: nowrap;
+        }
+        .rp-data-table th {
+            color: #94a3b8;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: rgba(15, 23, 42, 0.9);
+        }
+        .rp-data-table tr:last-child td {
+            border-bottom: none;
+        }
+        .rp-delta-pos { color: #34d399; font-weight: 700; }
+        .rp-delta-neg { color: #fb7185; font-weight: 700; }
+        .rp-delta-flat { color: #94a3b8; font-weight: 700; }
+        .rp-empty-note {
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px dashed var(--rp-border-strong, #334155);
+            color: #94a3b8;
+            font-size: 12px;
+            text-align: center;
+        }
+        .rp-backup-card {
+            padding: 14px;
+            border-radius: 12px;
+            border: 1px solid var(--rp-border, #1e293b);
+            background: rgba(2, 6, 23, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .rp-textarea {
+            width: 100%;
+            min-height: 110px;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid var(--rp-border-strong, #334155);
+            background: #020617;
+            color: #e2e8f0;
+            font-family: var(--rp-font-mono);
+            font-size: 11px;
+            resize: vertical;
+        }
+        .rp-feedback {
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .rp-feedback[hidden] {
+            display: none !important;
+        }
+        .rp-feedback.is-ok {
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            background: rgba(16, 185, 129, 0.14);
+            color: #6ee7b7;
+        }
+        .rp-feedback.is-err {
+            border: 1px solid rgba(251, 113, 133, 0.45);
+            background: rgba(251, 113, 133, 0.14);
+            color: #fda4af;
+        }
+        .rp-file-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+        .rp-sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Focus visible */
+        button:focus-visible,
+        a:focus-visible,
+        input:focus-visible,
+        textarea:focus-visible {
+            outline: 2px solid var(--rp-accent, #38bdf8);
+            outline-offset: 2px;
         }
 
         /* Custom Scrollbar */
@@ -62,7 +510,7 @@
     <!-- HEADER PRINCIPAL DEL HUB -->
     <header class="border-b border-slate-800 bg-slate-950/90 backdrop-blur-md px-6 py-4 sticky top-0 z-50">
         <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
-            
+
             <div class="flex items-center gap-3.5">
                 <div class="w-11 h-11 rounded-2xl bg-cyan-950 border border-cyan-500/60 flex items-center justify-center text-cyan-400 text-2xl shadow-lg shadow-cyan-950/50">
                     ☢️
@@ -70,10 +518,10 @@
                 <div>
                     <div class="flex items-center gap-2">
                         <h1 class="font-black text-lg tracking-wider uppercase text-white">RAD-PLAY LAUNCHER</h1>
-                        <span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-2 py-0.5 rounded-full mono-console font-bold">SUITE V2.5</span>
+                        <span class="text-[10px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-2 py-0.5 rounded-full mono-console font-bold">SUITE V3.0</span>
                     </div>
                     <p class="text-xs text-slate-400">
-                        Centro de Simulación Clínica & Videojuegos Formativos en Imagenología Médica
+                        Centro de Simulación Clínica &amp; Videojuegos Formativos en Imagenología Médica
                     </p>
                 </div>
             </div>
@@ -96,17 +544,72 @@
         </div>
     </header>
 
+    <!-- BARRA DE PERFIL DEL RESIDENTE -->
+    <section id="resident-profile-bar" class="rp-profile-bar" aria-label="Perfil del residente">
+        <div class="rp-profile-inner">
+            <div class="rp-profile-identity">
+                <span class="rp-avatar" aria-hidden="true">🩺</span>
+                <div id="profile-name-wrap">
+                    <button id="profile-name-btn" type="button" class="rp-name-btn" title="Clic para editar nombre del residente">
+                        <span id="profile-name-text">Residente</span>
+                        <span class="rp-name-edit-hint" aria-hidden="true">✎</span>
+                    </button>
+                    <input id="profile-name-input" type="text" maxlength="60" class="rp-name-input" aria-label="Nombre del residente" hidden>
+                </div>
+
+                <div class="rp-xp-block">
+                    <div class="rp-xp-meta">
+                        <span id="profile-xp-label">0 XP</span>
+                        <span id="profile-xp-next">250 para NV 2</span>
+                    </div>
+                    <div id="profile-xp-bar" class="rp-xp-track" role="progressbar" aria-label="Progreso de experiencia" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div id="profile-xp-fill" class="rp-xp-fill"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rp-profile-stats">
+                <span class="rp-stat-chip rp-chip-level">Nivel <strong id="profile-level">1</strong></span>
+                <span class="rp-stat-chip rp-chip-elo">ELO <strong id="profile-elo">1200</strong></span>
+                <span class="rp-stat-chip rp-chip-streak">Racha <strong id="profile-streak">0 d</strong></span>
+                <span class="rp-stat-chip rp-chip-games">Jugados <strong id="profile-games">0</strong></span>
+            </div>
+
+            <div class="rp-profile-actions">
+                <button id="btn-open-ranking" type="button" class="rp-hdr-btn rp-hdr-btn-elo">🏆 Ranking / ELO</button>
+                <button id="btn-open-backup" type="button" class="rp-hdr-btn">💾 Backup JSON</button>
+                <button id="btn-hub-mute" type="button" class="rp-hdr-btn" aria-pressed="false" aria-label="Silenciar sonido">🔊</button>
+            </div>
+        </div>
+    </section>
+
     <!-- ÁREA DE CONTENIDO PRINCIPAL -->
     <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
 
+        <!-- BANNER LANZADOR DE RETOS (#reto=) -->
+        <section id="challenge-banner" class="rp-challenge-banner" aria-live="polite" hidden>
+            <div class="rp-challenge-info">
+                <span class="rp-challenge-kicker">⚔️ Reto entrante (#reto=)</span>
+                <h2 id="challenge-title" class="rp-challenge-title">Desafío recibido</h2>
+                <p id="challenge-meta" class="rp-challenge-meta"></p>
+            </div>
+            <div class="rp-challenge-actions">
+                <a id="challenge-launch-btn" href="./index.html" class="rp-challenge-launch" hidden>
+                    <span>Lanzar reto</span>
+                    <span>➔</span>
+                </a>
+                <button id="btn-dismiss-challenge" type="button" class="rp-hdr-btn">Descartar</button>
+            </div>
+        </section>
+
         <!-- BARRA DE BÚSQUEDA Y FILTRADO POR MODALIDAD / CATEGORÍA -->
         <section class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-xl backdrop-blur-sm space-y-4">
-            
+
             <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
                 <!-- Buscador en tiempo real -->
                 <div class="relative w-full sm:w-96">
                     <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm">🔍</span>
-                    <input id="search-input" type="text" placeholder="Buscar por título, modalidad o concepto (ej. Doppler, BI-RADS, eFAST)..." 
+                    <input id="search-input" type="text" placeholder="Buscar por título, modalidad o concepto (ej. Doppler, BI-RADS, eFAST)..."
                            class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition mono-console">
                 </div>
 
@@ -118,24 +621,40 @@
 
             <!-- Filtros por Categoría -->
             <div class="flex flex-wrap gap-2 pt-1 border-t border-slate-800/80 text-xs">
-                <button data-cat="all" class="tab-filter-btn tab-btn-active px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:text-white transition">
+                <button data-cat="all" aria-pressed="true" class="tab-filter-btn tab-btn-active px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300 hover:text-white transition">
                     🌟 Todos (80)
                 </button>
-                <button data-cat="simulators" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
-                    🔬 Simuladores & Consolas Clínicas (22)
+                <button data-cat="simulators" aria-pressed="false" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🔬 Simuladores &amp; Consolas Clínicas
                 </button>
-                <button data-cat="arcade" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
-                    🎮 Arcade & Juegos de Mesa (47)
+                <button data-cat="arcade" aria-pressed="false" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🎮 Arcade &amp; Juegos de Mesa
                 </button>
-                <button data-cat="urgency" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
-                    🚨 Urgencias & Triage Vital (8)
+                <button data-cat="urgency" aria-pressed="false" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🚨 Urgencias &amp; Triage Vital
                 </button>
-                <button data-cat="tools" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
-                    🛠️ Herramientas & Scrapers (3)
+                <button data-cat="tools" aria-pressed="false" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🛠️ Herramientas &amp; Scrapers
                 </button>
-                <button data-cat="classic" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
-                    🏛️ Clásicos (5)
+                <button data-cat="classic" aria-pressed="false" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    🏛️ Clásicos
                 </button>
+                <button data-cat="multiplayer" aria-pressed="false" class="tab-filter-btn px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-950 text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                    👥 Multijugador
+                </button>
+            </div>
+
+            <!-- Filtro por Modalidad -->
+            <div class="rp-mod-strip" role="group" aria-label="Filtrar por modalidad">
+                <span class="rp-mod-label">Modalidad:</span>
+                <button data-mod="all" type="button" aria-pressed="true" class="mod-filter-btn is-active">Todas</button>
+                <button data-mod="TC" type="button" aria-pressed="false" class="mod-filter-btn">TC</button>
+                <button data-mod="RM" type="button" aria-pressed="false" class="mod-filter-btn">RM</button>
+                <button data-mod="RX" type="button" aria-pressed="false" class="mod-filter-btn">RX</button>
+                <button data-mod="ECO" type="button" aria-pressed="false" class="mod-filter-btn">ECO</button>
+                <button data-mod="PET" type="button" aria-pressed="false" class="mod-filter-btn">PET</button>
+                <button data-mod="ALARA" type="button" aria-pressed="false" class="mod-filter-btn">ALARA</button>
+                <button data-mod="Mamografía" type="button" aria-pressed="false" class="mod-filter-btn">Mamografía</button>
             </div>
         </section>
 
@@ -145,181 +664,1062 @@
         </section>
     </main>
 
+    <!-- MODAL UNIFICADO DE RANKING ELO & BACKUP JSON -->
+    <div id="hub-modal-backdrop" class="rp-hub-modal-backdrop" hidden>
+        <div id="hub-modal-dialog" class="rp-hub-modal" role="dialog" aria-modal="true" aria-labelledby="hub-modal-title">
+            <div class="rp-modal-header">
+                <div>
+                    <h2 id="hub-modal-title" class="rp-modal-title">Ranking ELO &amp; Respaldo de Perfil</h2>
+                    <p class="rp-modal-subtitle">Progreso local almacenado en este navegador (radplay_profile_v1)</p>
+                </div>
+                <button id="btn-close-modal" type="button" class="rp-icon-btn" aria-label="Cerrar modal">✕</button>
+            </div>
+
+            <div class="rp-hub-tabs" role="tablist" aria-label="Secciones del perfil">
+                <button id="tab-modal-ranking" type="button" role="tab" aria-selected="true" data-modal-tab="ranking" class="rp-hub-tab is-active">
+                    🏆 Ranking &amp; ELO
+                </button>
+                <button id="tab-modal-backup" type="button" role="tab" aria-selected="false" data-modal-tab="backup" class="rp-hub-tab">
+                    💾 Exportar / Importar JSON
+                </button>
+            </div>
+
+            <!-- Panel Ranking & ELO -->
+            <div id="panel-modal-ranking" class="rp-hub-panel space-y-4" role="tabpanel" aria-labelledby="tab-modal-ranking">
+                <div id="modal-summary-grid" class="rp-stats-grid"></div>
+
+                <section>
+                    <h3 class="rp-section-title">Historial de partidas ELO</h3>
+                    <div id="modal-elo-history"></div>
+                </section>
+
+                <section>
+                    <h3 class="rp-section-title">Mejores puntajes por módulo</h3>
+                    <div id="modal-games-scores"></div>
+                </section>
+
+                <section id="modal-poker-legacy-section">
+                    <h3 class="rp-section-title">Ranking Legacy Rad-Poker (rad_poker_ranking_v1)</h3>
+                    <div id="modal-poker-legacy"></div>
+                </section>
+            </div>
+
+            <!-- Panel Exportar / Importar JSON -->
+            <div id="panel-modal-backup" class="rp-hub-panel space-y-4" role="tabpanel" aria-labelledby="tab-modal-backup" hidden>
+                <div class="rp-backup-card">
+                    <div>
+                        <h3 class="rp-section-title" style="margin-bottom:4px;">Exportar perfil</h3>
+                        <p class="text-xs text-slate-400">Descarga tu perfil completo, XP, racha, mejores puntajes e historial ELO en un archivo <code>radplay-perfil.json</code>.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="btn-export-json" type="button" class="rp-btn rp-btn-primary">⬇ Exportar JSON</button>
+                        <button id="btn-copy-export" type="button" class="rp-btn">📋 Copiar JSON</button>
+                    </div>
+                </div>
+
+                <div class="rp-backup-card">
+                    <div>
+                        <h3 class="rp-section-title" style="margin-bottom:4px;">Importar perfil</h3>
+                        <p class="text-xs text-slate-400">Selecciona un archivo <code>.json</code> exportado previamente o pega el contenido JSON abajo. El esquema es validado antes de reemplazar tu progreso.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <label for="import-file-input" class="rp-btn rp-file-label">
+                            📂 Seleccionar archivo JSON
+                        </label>
+                        <input id="import-file-input" type="file" accept=".json,application/json" class="rp-sr-only">
+                    </div>
+                    <textarea id="import-json-textarea" class="rp-textarea" placeholder='Pega aquí el JSON de radplay-perfil.json...' aria-label="Contenido JSON del perfil"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button id="btn-import-json" type="button" class="rp-btn rp-btn-primary">⬆ Importar JSON</button>
+                        <span class="text-[11px] text-slate-500 mono-console">Compatible con version: 1</span>
+                    </div>
+                    <div id="backup-feedback" class="rp-feedback" role="status" aria-live="polite" hidden></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- FOOTER INFORMATIVO -->
     <footer class="border-t border-slate-800 bg-slate-950 px-6 py-4 text-center text-xs text-slate-500 mono-console">
-        Biblioteca de Gamificación & Simulación en Imagenología • Modo 100% Offline Local • Todos los módulos son Single-Page Apps autónomas.
+        Biblioteca de Gamificación &amp; Simulación en Imagenología • Modo 100% Offline Local • Todos los módulos son Single-Page Apps autónomas.
     </footer>
 
-    <!-- CATÁLOGO MAESTRO EXTERNO (CLÁSICO, COMPATIBLE CON file://) -->
+    <!-- LIBRERÍAS & CATÁLOGO MAESTRO (CLÁSICOS, COMPATIBLES CON file://) -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script src="./src/radplay-catalog.js"></script>
 
     <!-- SCRIPT DEL LAUNCHER -->
     <script>
-        const CATALOG = Array.isArray(window.RADPLAY_CATALOG)
-            ? window.RADPLAY_CATALOG
-            : (typeof GAMES_DATABASE !== "undefined" ? GAMES_DATABASE : []);
+        (function () {
+            "use strict";
 
-        // --- RENDERIZADOR DE LA GRILLA DE APLICACIONES ---
-        let currentFilter = "all";
-        let searchQuery = "";
+            var XP_PER_LEVEL = 250;
+            var PROFILE_STORAGE_KEY = "radplay_profile_v1";
+            var POKER_LEGACY_KEY = "rad_poker_ranking_v1";
+            var MODALITIES = ["TC", "RM", "RX", "ECO", "PET", "ALARA", "Mamografía"];
 
-        function escapeHtml(str) {
-            return String(str)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-        }
+            var CATALOG = Array.isArray(window.RADPLAY_CATALOG)
+                ? window.RADPLAY_CATALOG
+                : (typeof GAMES_DATABASE !== "undefined" && Array.isArray(GAMES_DATABASE) ? GAMES_DATABASE : []);
 
-        function buildCardBadges(g) {
-            const badges = [];
-            if (g.maturity === "clasico") {
-                badges.push(`<span class="text-[9px] bg-amber-950/70 text-amber-300 border border-amber-700/80 px-1.5 py-0.5 rounded font-black mono-console">CLÁSICO</span>`);
-            } else if (g.maturity === "destacado") {
-                badges.push(`<span class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-1.5 py-0.5 rounded font-black mono-console">DESTACADO</span>`);
-            } else if (g.isNew) {
-                badges.push(`<span class="text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-700 px-1.5 py-0.5 rounded font-black mono-console animate-pulse">NUEVO</span>`);
-            }
-            if (g.multiplayer) {
-                badges.push(`<span class="text-[9px] bg-purple-950 text-purple-300 border border-purple-700 px-1.5 py-0.5 rounded font-black mono-console">MULTI</span>`);
-            }
-            return badges.join("");
-        }
-
-        function renderGrid() {
-            const grid = document.getElementById("games-grid");
-            grid.innerHTML = "";
-
-            const query = searchQuery.toLowerCase().trim();
-            const filtered = CATALOG.filter(g => {
-                const matchCategory = currentFilter === "all"
-                    ? true
-                    : currentFilter === "classic"
-                        ? g.maturity === "clasico"
-                        : g.category === currentFilter;
-                const matchSearch = query === "" ||
-                    g.title.toLowerCase().includes(query) ||
-                    g.subtitle.toLowerCase().includes(query) ||
-                    g.modality.toLowerCase().includes(query) ||
-                    g.desc.toLowerCase().includes(query) ||
-                    (g.target && g.target.toLowerCase().includes(query)) ||
-                    (g.maturity && g.maturity.toLowerCase().includes(query)) ||
-                    (g.multiplayer && "multijugador multiplayer".includes(query));
-                return matchCategory && matchSearch;
+            var CATALOG_BY_ID = {};
+            var CATALOG_BY_FILE = {};
+            CATALOG.forEach(function (g) {
+                var id = String(g.file || "").replace(/\.html$/i, "");
+                CATALOG_BY_ID[id] = g;
+                CATALOG_BY_FILE[g.file] = g;
             });
 
-            document.getElementById("visible-count").textContent = filtered.length;
+            var currentFilter = "all";
+            var currentModality = "all";
+            var searchQuery = "";
+            var activeModalTab = "ranking";
+            var lastModalTrigger = null;
 
-            if (filtered.length === 0) {
-                const empty = document.createElement("div");
-                empty.className = "col-span-full py-16 text-center text-slate-500 mono-console";
-                const icon = document.createElement("span");
-                icon.className = "text-3xl block mb-2";
-                icon.textContent = "🔍";
-                const msg = document.createElement("span");
-                msg.textContent = `No se encontraron aplicaciones con el criterio "${searchQuery}".`;
-                empty.appendChild(icon);
-                empty.appendChild(msg);
-                grid.appendChild(empty);
-                return;
+            function escapeHtml(str) {
+                return String(str == null ? "" : str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;")
+                    .replace(/'/g, "&#39;");
             }
 
-            filtered.forEach(g => {
-                const card = document.createElement("div");
-                card.className = "game-card border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between relative shadow-lg";
+            function getProgressApi() {
+                return window.RadPlay && window.RadPlay.progress ? window.RadPlay.progress : null;
+            }
 
-                const statusBadges = buildCardBadges(g);
-                card.innerHTML = `
-                    <div>
-                        <!-- Header de la tarjeta con Modalidad y Badges -->
-                        <div class="flex items-start justify-between gap-2 mb-3">
-                            <span class="text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded border mono-console ${g.badgeColor}">
-                                ${escapeHtml(g.modality)}
-                            </span>
-                            <div class="flex items-center justify-end gap-1 flex-wrap shrink-0">
-                                ${statusBadges}
-                            </div>
-                        </div>
+            function getAudioApi() {
+                return window.RadPlay && window.RadPlay.audio ? window.RadPlay.audio : null;
+            }
 
-                        <!-- Título e Icono -->
-                        <div class="flex items-start gap-3 mb-2.5">
-                            <span class="text-2xl p-2 rounded-xl bg-slate-900 border border-slate-800 shrink-0 shadow-inner">${escapeHtml(g.icon)}</span>
-                            <div class="min-w-0">
-                                <h3 class="font-bold text-sm text-white leading-tight group-hover:text-cyan-400 transition">${escapeHtml(g.title)}</h3>
-                                <p class="text-[11px] text-cyan-400 font-semibold">${escapeHtml(g.subtitle)}</p>
-                            </div>
-                        </div>
+            function getProfileSafe() {
+                var api = getProgressApi();
+                if (api && typeof api.loadProfile === "function") {
+                    try {
+                        return api.loadProfile();
+                    } catch (_err) {
+                        // Fallback below
+                    }
+                }
+                return {
+                    version: 1,
+                    playerName: "Residente",
+                    xp: 0,
+                    level: 1,
+                    elo: 1200,
+                    streakDays: 0,
+                    lastPlayedDate: null,
+                    soundEnabled: true,
+                    games: {},
+                    eloHistory: [],
+                    migratedLegacyKeys: []
+                };
+            }
 
-                        <!-- Descripción breve -->
-                        <p class="text-xs text-slate-400 leading-relaxed mb-4">
-                            ${escapeHtml(g.desc)}
-                        </p>
-                    </div>
+            function getSummarySafe() {
+                var api = getProgressApi();
+                if (api && typeof api.getSummary === "function") {
+                    try {
+                        return api.getSummary();
+                    } catch (_err) {
+                        // Fallback below
+                    }
+                }
+                var p = getProfileSafe();
+                return {
+                    playerName: p.playerName || "Residente",
+                    xp: Number(p.xp) || 0,
+                    level: Number(p.level) || 1,
+                    elo: Number(p.elo) || 1200,
+                    streakDays: Number(p.streakDays) || 0,
+                    lastPlayedDate: p.lastPlayedDate || null,
+                    soundEnabled: p.soundEnabled !== false,
+                    gamesPlayed: p.games ? Object.keys(p.games).length : 0,
+                    totalSessions: 0,
+                    xpToNextLevel: XP_PER_LEVEL
+                };
+            }
 
-                    <!-- Footer de tarjeta: Target y Botón de Apertura -->
-                    <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 mt-auto">
-                        <span class="text-[10px] text-slate-500 mono-console truncate">
-                            🎯 ${escapeHtml(g.target)}
-                        </span>
-                        <a href="${escapeHtml(g.file)}" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-bold text-slate-950 text-xs tracking-wider uppercase transition shadow-md shadow-cyan-950/40 flex items-center gap-1 shrink-0">
-                            <span>ABRIR</span>
-                            <span>➔</span>
-                        </a>
-                    </div>
-                `;
+            function playUiSound(preset) {
+                var audio = getAudioApi();
+                if (audio && typeof audio.play === "function") {
+                    try {
+                        audio.play(preset || "click");
+                    } catch (_err) {
+                        // Ignore audio errors
+                    }
+                }
+            }
 
-                grid.appendChild(card);
-            });
-        }
+            function getGameId(g) {
+                return String(g.file || "").replace(/\.html$/i, "");
+            }
 
-        // --- LISTENERS DE FILTROS Y BÚSQUEDA ---
-        document.querySelectorAll(".tab-filter-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
-                document.querySelectorAll(".tab-filter-btn").forEach(b => {
-                    b.classList.remove("tab-btn-active");
-                    b.classList.add("bg-slate-950", "text-slate-400", "border-slate-800");
+            function getEntryModalities(g) {
+                if (Array.isArray(g.modalities)) return g.modalities;
+                var blob = ((g.modality || "") + " " + (g.title || "") + " " + (g.subtitle || "")).toLowerCase();
+                var out = [];
+                if (/\b(tc|tac|tomograf|angio-tc|ct)\b/.test(blob)) out.push("TC");
+                if (/\b(rm|mri|resonancia|k-space)\b/.test(blob)) out.push("RM");
+                if (/\b(rx|radiograf|rayos x|felson|tórax|torax)\b/.test(blob)) out.push("RX");
+                if (/\b(eco|ecograf|doppler|ultrasonido|pocus|efast)\b/.test(blob)) out.push("ECO");
+                if (/\b(pet|spect|nuclear|fdg|mibi)\b/.test(blob)) out.push("PET");
+                if (/\b(alara|dosimetr|blindaje|protecci|quench|zona iv)\b/.test(blob)) out.push("ALARA");
+                if (/\b(mamograf|bi-rads|birads)\b/.test(blob)) out.push("Mamografía");
+                return out;
+            }
+
+            function matchesModality(g, mod) {
+                if (mod === "all") return true;
+                return getEntryModalities(g).indexOf(mod) !== -1;
+            }
+
+            function formatBestBadge(entry) {
+                if (!entry || typeof entry !== "object") return null;
+                var plays = Number(entry.plays) || 0;
+                var hasScore = Number.isFinite(entry.bestScore);
+                if (plays <= 0 && !hasScore) return null;
+                if (Number.isFinite(entry.elo)) {
+                    return "✓ ELO " + Math.round(entry.elo);
+                }
+                if (typeof entry.bestTime === "string" && entry.bestTime.trim()) {
+                    return "✓ " + entry.bestTime.trim();
+                }
+                if (hasScore) {
+                    return "✓ " + entry.bestScore;
+                }
+                return "✓ " + plays + "×";
+            }
+
+            function formatDateShort(iso) {
+                if (!iso || typeof iso !== "string") return "—";
+                var d = new Date(iso);
+                if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+                var y = d.getFullYear();
+                var m = String(d.getMonth() + 1).padStart(2, "0");
+                var day = String(d.getDate()).padStart(2, "0");
+                return y + "-" + m + "-" + day;
+            }
+
+            // --- PERFIL DEL RESIDENTE ---
+            function updateMuteButton() {
+                var btn = document.getElementById("btn-hub-mute");
+                if (!btn) return;
+                var audio = getAudioApi();
+                var muted = false;
+                if (audio && typeof audio.isMuted === "function") {
+                    try {
+                        muted = Boolean(audio.isMuted());
+                    } catch (_err) {
+                        muted = false;
+                    }
+                } else {
+                    muted = !getSummarySafe().soundEnabled;
+                }
+                btn.setAttribute("aria-pressed", muted ? "true" : "false");
+                btn.setAttribute("aria-label", muted ? "Activar sonido" : "Silenciar sonido");
+                btn.title = muted ? "Sonido silenciado (clic para activar)" : "Sonido activo (clic para silenciar)";
+                btn.textContent = muted ? "🔇" : "🔊";
+            }
+
+            function renderProfileBar() {
+                var summary = getSummarySafe();
+                var nameText = document.getElementById("profile-name-text");
+                if (nameText) nameText.textContent = summary.playerName || "Residente";
+
+                var levelEl = document.getElementById("profile-level");
+                if (levelEl) levelEl.textContent = String(summary.level);
+
+                var eloEl = document.getElementById("profile-elo");
+                if (eloEl) eloEl.textContent = String(summary.elo);
+
+                var streakEl = document.getElementById("profile-streak");
+                if (streakEl) streakEl.textContent = String(summary.streakDays) + " d";
+
+                var gamesEl = document.getElementById("profile-games");
+                if (gamesEl) gamesEl.textContent = String(summary.gamesPlayed);
+
+                var toNext = Math.max(0, Math.min(XP_PER_LEVEL, Number.isFinite(summary.xpToNextLevel) ? summary.xpToNextLevel : XP_PER_LEVEL));
+                var intoLevel = XP_PER_LEVEL - toNext;
+                var pct = Math.max(0, Math.min(100, Math.round((intoLevel / XP_PER_LEVEL) * 100)));
+
+                var xpLabel = document.getElementById("profile-xp-label");
+                if (xpLabel) xpLabel.textContent = summary.xp + " XP (" + pct + "%)";
+
+                var xpNext = document.getElementById("profile-xp-next");
+                if (xpNext) xpNext.textContent = toNext + " XP para NV " + (summary.level + 1);
+
+                var xpFill = document.getElementById("profile-xp-fill");
+                if (xpFill) xpFill.style.width = pct + "%";
+
+                var xpBar = document.getElementById("profile-xp-bar");
+                if (xpBar) xpBar.setAttribute("aria-valuenow", String(pct));
+
+                updateMuteButton();
+            }
+
+            function openNameEditor() {
+                var btn = document.getElementById("profile-name-btn");
+                var input = document.getElementById("profile-name-input");
+                if (!btn || !input) return;
+                input.value = getSummarySafe().playerName || "Residente";
+                btn.hidden = true;
+                input.hidden = false;
+                input.focus();
+                if (typeof input.select === "function") input.select();
+            }
+
+            function closeNameEditor(save) {
+                var btn = document.getElementById("profile-name-btn");
+                var input = document.getElementById("profile-name-input");
+                if (!btn || !input || input.hidden) return;
+                if (save) {
+                    var cleaned = String(input.value || "").trim().slice(0, 60) || "Residente";
+                    var api = getProgressApi();
+                    if (api && typeof api.loadProfile === "function" && typeof api.saveProfile === "function") {
+                        var profile = api.loadProfile();
+                        if (profile.playerName !== cleaned) {
+                            profile.playerName = cleaned;
+                            api.saveProfile(profile);
+                            playUiSound("correct");
+                        }
+                    }
+                }
+                input.hidden = true;
+                btn.hidden = false;
+                renderProfileBar();
+            }
+
+            // --- GRILLA Y BADGES ---
+            function buildCardBadges(g, progressEntry) {
+                var badges = [];
+                if (g.maturity === "clasico") {
+                    badges.push('<span class="text-[9px] bg-amber-950/70 text-amber-300 border border-amber-700/80 px-1.5 py-0.5 rounded font-black mono-console">CLÁSICO</span>');
+                } else if (g.maturity === "destacado") {
+                    badges.push('<span class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-700 px-1.5 py-0.5 rounded font-black mono-console">DESTACADO</span>');
+                } else if (g.isNew) {
+                    badges.push('<span class="text-[9px] bg-emerald-950 text-emerald-400 border border-emerald-700 px-1.5 py-0.5 rounded font-black mono-console">NUEVO</span>');
+                }
+                if (g.multiplayer) {
+                    badges.push('<span class="text-[9px] bg-purple-950 text-purple-300 border border-purple-700 px-1.5 py-0.5 rounded font-black mono-console">MULTI</span>');
+                }
+                var doneText = formatBestBadge(progressEntry);
+                if (doneText) {
+                    badges.push('<span class="rp-done-badge" title="Módulo jugado — mejor marca">' + escapeHtml(doneText) + "</span>");
+                }
+                return badges.join("");
+            }
+
+            function renderGrid() {
+                var grid = document.getElementById("games-grid");
+                if (!grid) return;
+                grid.innerHTML = "";
+
+                var profile = getProfileSafe();
+                var gamesMap = profile && profile.games && typeof profile.games === "object" ? profile.games : {};
+                var query = searchQuery.toLowerCase().trim();
+
+                var filtered = CATALOG.filter(function (g) {
+                    var matchCategory = currentFilter === "all"
+                        ? true
+                        : currentFilter === "classic"
+                            ? g.maturity === "clasico"
+                            : currentFilter === "multiplayer"
+                                ? Boolean(g.multiplayer)
+                                : g.category === currentFilter;
+                    var matchMod = matchesModality(g, currentModality);
+                    var modTags = getEntryModalities(g).join(" ").toLowerCase();
+                    var matchSearch = query === "" ||
+                        String(g.title || "").toLowerCase().indexOf(query) !== -1 ||
+                        String(g.subtitle || "").toLowerCase().indexOf(query) !== -1 ||
+                        String(g.modality || "").toLowerCase().indexOf(query) !== -1 ||
+                        modTags.indexOf(query) !== -1 ||
+                        String(g.desc || "").toLowerCase().indexOf(query) !== -1 ||
+                        (g.target && String(g.target).toLowerCase().indexOf(query) !== -1) ||
+                        (g.maturity && String(g.maturity).toLowerCase().indexOf(query) !== -1) ||
+                        (g.multiplayer && "multijugador multiplayer pvp elo".indexOf(query) !== -1);
+                    return matchCategory && matchMod && matchSearch;
                 });
-                btn.classList.add("tab-btn-active");
-                btn.classList.remove("bg-slate-950", "text-slate-400", "border-slate-800");
 
-                currentFilter = btn.dataset.cat;
+                var visibleEl = document.getElementById("visible-count");
+                if (visibleEl) visibleEl.textContent = String(filtered.length);
+
+                if (filtered.length === 0) {
+                    var empty = document.createElement("div");
+                    empty.className = "col-span-full py-16 text-center text-slate-500 mono-console";
+                    var icon = document.createElement("span");
+                    icon.className = "text-3xl block mb-2";
+                    icon.textContent = "🔍";
+                    var msg = document.createElement("span");
+                    var parts = [];
+                    if (searchQuery.trim()) parts.push('"' + searchQuery.trim() + '"');
+                    if (currentModality !== "all") parts.push("modalidad " + currentModality);
+                    if (currentFilter !== "all") parts.push("categoría " + currentFilter);
+                    msg.textContent = "No se encontraron aplicaciones con el criterio " + (parts.length ? parts.join(" · ") : "seleccionado") + ".";
+                    empty.appendChild(icon);
+                    empty.appendChild(msg);
+                    grid.appendChild(empty);
+                    return;
+                }
+
+                filtered.forEach(function (g) {
+                    var progressEntry = gamesMap[getGameId(g)] || null;
+                    var isPlayed = Boolean(formatBestBadge(progressEntry));
+                    var card = document.createElement("div");
+                    card.className = "game-card border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between relative shadow-lg" + (isPlayed ? " is-played" : "");
+
+                    var statusBadges = buildCardBadges(g, progressEntry);
+                    card.innerHTML =
+                        "<div>" +
+                            '<div class="flex items-start justify-between gap-2 mb-3">' +
+                                '<span class="text-[9px] font-black tracking-widest uppercase px-2 py-0.5 rounded border mono-console ' + escapeHtml(g.badgeColor || "") + '">' +
+                                    escapeHtml(g.modality) +
+                                "</span>" +
+                                '<div class="flex items-center justify-end gap-1 flex-wrap shrink-0">' +
+                                    statusBadges +
+                                "</div>" +
+                            "</div>" +
+                            '<div class="flex items-start gap-3 mb-2.5">' +
+                                '<span class="text-2xl p-2 rounded-xl bg-slate-900 border border-slate-800 shrink-0 shadow-inner">' + escapeHtml(g.icon) + "</span>" +
+                                '<div class="min-w-0">' +
+                                    '<h3 class="font-bold text-sm text-white leading-tight">' + escapeHtml(g.title) + "</h3>" +
+                                    '<p class="text-[11px] text-cyan-400 font-semibold">' + escapeHtml(g.subtitle) + "</p>" +
+                                "</div>" +
+                            "</div>" +
+                            '<p class="text-xs text-slate-400 leading-relaxed mb-4">' +
+                                escapeHtml(g.desc) +
+                            "</p>" +
+                        "</div>" +
+                        '<div class="pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 mt-auto">' +
+                            '<span class="text-[10px] text-slate-500 mono-console truncate">' +
+                                "🎯 " + escapeHtml(g.target) +
+                            "</span>" +
+                            '<a href="./' + escapeHtml(String(g.file || "").replace(/^\.?\//, "")) + '" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-bold text-slate-950 text-xs tracking-wider uppercase transition shadow-md shadow-cyan-950/40 flex items-center gap-1 shrink-0">' +
+                                "<span>ABRIR</span><span>➔</span>" +
+                            "</a>" +
+                        "</div>";
+
+                    grid.appendChild(card);
+                });
+            }
+
+            // --- CONTADORES DINÁMICOS ---
+            function updateCounters() {
+                var counts = {
+                    all: CATALOG.length,
+                    simulators: 0,
+                    arcade: 0,
+                    urgency: 0,
+                    tools: 0,
+                    classic: 0,
+                    multiplayer: 0
+                };
+                var modCounts = { all: CATALOG.length };
+                MODALITIES.forEach(function (m) { modCounts[m] = 0; });
+
+                CATALOG.forEach(function (g) {
+                    if (counts[g.category] !== undefined) counts[g.category]++;
+                    if (g.maturity === "clasico") counts.classic++;
+                    if (g.multiplayer) counts.multiplayer++;
+                    getEntryModalities(g).forEach(function (m) {
+                        if (modCounts[m] !== undefined) modCounts[m]++;
+                    });
+                });
+
+                var totalEl = document.getElementById("metric-total-games");
+                if (totalEl) totalEl.textContent = counts.all + " MÓDULOS";
+
+                var labels = {
+                    all: "🌟 Todos (" + counts.all + ")",
+                    simulators: "🔬 Simuladores & Consolas Clínicas (" + counts.simulators + ")",
+                    arcade: "🎮 Arcade & Juegos de Mesa (" + counts.arcade + ")",
+                    urgency: "🚨 Urgencias & Triage Vital (" + counts.urgency + ")",
+                    tools: "🛠️ Herramientas & Scrapers (" + counts.tools + ")",
+                    classic: "🏛️ Clásicos (" + counts.classic + ")",
+                    multiplayer: "👥 Multijugador (" + counts.multiplayer + ")"
+                };
+                document.querySelectorAll(".tab-filter-btn").forEach(function (btn) {
+                    var cat = btn.dataset.cat;
+                    if (labels[cat]) btn.textContent = labels[cat];
+                });
+
+                document.querySelectorAll(".mod-filter-btn").forEach(function (btn) {
+                    var mod = btn.dataset.mod;
+                    if (mod === "all") {
+                        btn.textContent = "Todas (" + modCounts.all + ")";
+                    } else if (modCounts[mod] !== undefined) {
+                        btn.textContent = mod + " (" + modCounts[mod] + ")";
+                    }
+                });
+            }
+
+            // --- RANKING LEGACY RAD-POKER ---
+            function readLegacyPokerRanking() {
+                try {
+                    if (!window.localStorage) return [];
+                    var raw = window.localStorage.getItem(POKER_LEGACY_KEY);
+                    if (!raw || !raw.trim()) return [];
+                    var parsed = JSON.parse(raw);
+                    var list = [];
+                    if (Array.isArray(parsed)) {
+                        list = parsed;
+                    } else if (parsed && typeof parsed === "object") {
+                        if (Number.isFinite(Number(parsed.elo))) {
+                            list = [parsed];
+                        } else {
+                            Object.keys(parsed).forEach(function (k) {
+                                var item = parsed[k];
+                                if (item && typeof item === "object") {
+                                    list.push(Object.assign({ name: item.name || k }, item));
+                                }
+                            });
+                        }
+                    }
+                    return list
+                        .filter(function (x) { return x && typeof x === "object"; })
+                        .map(function (x) {
+                            return {
+                                name: typeof x.name === "string" && x.name.trim() ? x.name.trim() : "Jugador",
+                                elo: Number.isFinite(Number(x.elo)) ? Math.round(Number(x.elo)) : 1200,
+                                matches: Number.isFinite(Number(x.matches)) ? Math.round(Number(x.matches)) : 0,
+                                wins: Number.isFinite(Number(x.wins)) ? Math.round(Number(x.wins)) : 0
+                            };
+                        })
+                        .sort(function (a, b) { return b.elo - a.elo; });
+                } catch (_err) {
+                    return [];
+                }
+            }
+
+            // --- MODAL UNIFICADO ELO & BACKUP ---
+            function renderModalRanking() {
+                var profile = getProfileSafe();
+                var summary = getSummarySafe();
+
+                var summaryGrid = document.getElementById("modal-summary-grid");
+                if (summaryGrid) {
+                    summaryGrid.innerHTML =
+                        '<div class="rp-stat-card"><span class="rp-stat-label">Residente</span><span class="rp-stat-value" style="font-size:15px;">' + escapeHtml(summary.playerName) + "</span></div>" +
+                        '<div class="rp-stat-card"><span class="rp-stat-label">Nivel / XP</span><span class="rp-stat-value is-ok" style="font-size:16px;">NV ' + escapeHtml(summary.level) + " · " + escapeHtml(summary.xp) + "</span></div>" +
+                        '<div class="rp-stat-card"><span class="rp-stat-label">Rating ELO</span><span class="rp-stat-value is-warn" style="font-size:18px;">' + escapeHtml(summary.elo) + "</span></div>" +
+                        '<div class="rp-stat-card"><span class="rp-stat-label">Racha / Juegos</span><span class="rp-stat-value" style="font-size:16px;">' + escapeHtml(summary.streakDays) + "d · " + escapeHtml(summary.gamesPlayed) + "</span></div>";
+                }
+
+                // ELO history
+                var historyBox = document.getElementById("modal-elo-history");
+                if (historyBox) {
+                    var history = Array.isArray(profile.eloHistory) ? profile.eloHistory.slice().reverse() : [];
+                    if (history.length === 0) {
+                        historyBox.innerHTML = '<div class="rp-empty-note">Aún no hay partidas ELO registradas. Juega Rad-Poker, RadioPoly Duelo, Radiology Millionaire (Duelo 2J) o Rad-Fighter Versus.</div>';
+                    } else {
+                        var rows = history.slice(0, 25).map(function (h) {
+                            var entry = CATALOG_BY_ID[h.gameId];
+                            var gameTitle = entry ? entry.title : (h.gameId || "—");
+                            var delta = Number(h.delta) || 0;
+                            var deltaClass = delta > 0 ? "rp-delta-pos" : (delta < 0 ? "rp-delta-neg" : "rp-delta-flat");
+                            var deltaLabel = (delta > 0 ? "+" : "") + delta;
+                            var scoreVal = Number(h.score);
+                            var res = scoreVal >= 0.99 ? "Victoria" : (scoreVal <= 0.01 ? "Derrota" : "Empate");
+                            return "<tr>" +
+                                "<td>" + escapeHtml(formatDateShort(h.date)) + "</td>" +
+                                "<td>" + escapeHtml(gameTitle) + "</td>" +
+                                "<td>" + escapeHtml(res) + "</td>" +
+                                "<td>" + escapeHtml(h.before) + " → " + escapeHtml(h.after) + "</td>" +
+                                '<td class="' + deltaClass + '">' + escapeHtml(deltaLabel) + "</td>" +
+                                "<td>" + escapeHtml(h.opponentElo || 1200) + "</td>" +
+                            "</tr>";
+                        }).join("");
+                        historyBox.innerHTML =
+                            '<div class="rp-table-wrap"><table class="rp-data-table">' +
+                            "<thead><tr><th>Fecha</th><th>Módulo</th><th>Res.</th><th>ELO</th><th>Δ</th><th>Rival</th></tr></thead>" +
+                            "<tbody>" + rows + "</tbody></table></div>";
+                    }
+                }
+
+                // Best scores per game
+                var scoresBox = document.getElementById("modal-games-scores");
+                if (scoresBox) {
+                    var gamesObj = profile.games && typeof profile.games === "object" ? profile.games : {};
+                    var ids = Object.keys(gamesObj).filter(function (id) {
+                        var e = gamesObj[id];
+                        return e && typeof e === "object" && ((Number(e.plays) || 0) > 0 || Number.isFinite(e.bestScore));
+                    });
+                    ids.sort(function (a, b) {
+                        var da = gamesObj[a].lastPlayed || "";
+                        var db = gamesObj[b].lastPlayed || "";
+                        if (da !== db) return db.localeCompare(da);
+                        return (Number(gamesObj[b].bestScore) || 0) - (Number(gamesObj[a].bestScore) || 0);
+                    });
+
+                    if (ids.length === 0) {
+                        scoresBox.innerHTML = '<div class="rp-empty-note">Aún no registras sesiones en módulos. Completa una ronda para guardar tu progreso.</div>';
+                    } else {
+                        var gRows = ids.slice(0, 30).map(function (id) {
+                            var e = gamesObj[id];
+                            var cat = CATALOG_BY_ID[id];
+                            var label = cat ? cat.title : id;
+                            var best = Number.isFinite(e.elo)
+                                ? "ELO " + Math.round(e.elo)
+                                : (typeof e.bestTime === "string" && e.bestTime.trim()
+                                    ? e.bestTime.trim()
+                                    : (Number.isFinite(e.bestScore) ? String(e.bestScore) : "—"));
+                            var acc = Number.isFinite(e.lastAccuracy) ? Math.round(e.lastAccuracy * 100) + "%" : "—";
+                            return "<tr>" +
+                                "<td>" + escapeHtml(label) + "</td>" +
+                                "<td>" + escapeHtml(e.plays || 0) + "</td>" +
+                                "<td>" + escapeHtml(best) + "</td>" +
+                                "<td>" + escapeHtml(acc) + "</td>" +
+                                "<td>" + escapeHtml(formatDateShort(e.lastPlayed)) + "</td>" +
+                            "</tr>";
+                        }).join("");
+                        scoresBox.innerHTML =
+                            '<div class="rp-table-wrap"><table class="rp-data-table">' +
+                            "<thead><tr><th>Módulo</th><th>Jug.</th><th>Mejor</th><th>Prec.</th><th>Última</th></tr></thead>" +
+                            "<tbody>" + gRows + "</tbody></table></div>";
+                    }
+                }
+
+                // Legacy Rad-Poker leaderboard
+                var pokerBox = document.getElementById("modal-poker-legacy");
+                var pokerSec = document.getElementById("modal-poker-legacy-section");
+                if (pokerBox && pokerSec) {
+                    var legacyPlayers = readLegacyPokerRanking();
+                    if (legacyPlayers.length === 0) {
+                        pokerSec.hidden = true;
+                        pokerBox.innerHTML = "";
+                    } else {
+                        pokerSec.hidden = false;
+                        var pRows = legacyPlayers.map(function (pl, idx) {
+                            return "<tr>" +
+                                "<td>#" + (idx + 1) + "</td>" +
+                                "<td>" + escapeHtml(pl.name) + "</td>" +
+                                '<td style="color:#fbbf24;font-weight:700;">' + escapeHtml(pl.elo) + "</td>" +
+                                "<td>" + escapeHtml(pl.matches) + "</td>" +
+                                "<td>" + escapeHtml(pl.wins) + "</td>" +
+                            "</tr>";
+                        }).join("");
+                        pokerBox.innerHTML =
+                            '<div class="rp-table-wrap"><table class="rp-data-table">' +
+                            "<thead><tr><th>Pos.</th><th>Jugador</th><th>ELO</th><th>Partidas</th><th>Victorias</th></tr></thead>" +
+                            "<tbody>" + pRows + "</tbody></table></div>";
+                    }
+                }
+            }
+
+            function setBackupFeedback(message, isOk) {
+                var box = document.getElementById("backup-feedback");
+                if (!box) return;
+                box.textContent = String(message || "");
+                box.className = "rp-feedback " + (isOk ? "is-ok" : "is-err");
+                box.hidden = !message;
+            }
+
+            function switchModalTab(tab) {
+                activeModalTab = tab === "backup" ? "backup" : "ranking";
+                var rTab = document.getElementById("tab-modal-ranking");
+                var bTab = document.getElementById("tab-modal-backup");
+                var rPanel = document.getElementById("panel-modal-ranking");
+                var bPanel = document.getElementById("panel-modal-backup");
+
+                if (rTab) {
+                    rTab.classList.toggle("is-active", activeModalTab === "ranking");
+                    rTab.setAttribute("aria-selected", activeModalTab === "ranking" ? "true" : "false");
+                }
+                if (bTab) {
+                    bTab.classList.toggle("is-active", activeModalTab === "backup");
+                    bTab.setAttribute("aria-selected", activeModalTab === "backup" ? "true" : "false");
+                }
+                if (rPanel) rPanel.hidden = activeModalTab !== "ranking";
+                if (bPanel) bPanel.hidden = activeModalTab !== "backup";
+                if (activeModalTab === "ranking") renderModalRanking();
+            }
+
+            function openHubModal(tab, triggerEl) {
+                var backdrop = document.getElementById("hub-modal-backdrop");
+                if (!backdrop) return;
+                lastModalTrigger = triggerEl || document.activeElement || null;
+                setBackupFeedback("", true);
+                switchModalTab(tab);
+                backdrop.hidden = false;
+                var closeBtn = document.getElementById("btn-close-modal");
+                if (closeBtn && typeof closeBtn.focus === "function") closeBtn.focus();
+                playUiSound("click");
+            }
+
+            function closeHubModal() {
+                var backdrop = document.getElementById("hub-modal-backdrop");
+                if (!backdrop || backdrop.hidden) return;
+                backdrop.hidden = true;
+                if (lastModalTrigger && typeof lastModalTrigger.focus === "function") {
+                    lastModalTrigger.focus();
+                }
+                lastModalTrigger = null;
+            }
+
+            function handleExportJson() {
+                var api = getProgressApi();
+                var json = api && typeof api.exportJSON === "function"
+                    ? api.exportJSON()
+                    : JSON.stringify(getProfileSafe(), null, 2);
+
+                var textarea = document.getElementById("import-json-textarea");
+                if (textarea) textarea.value = json;
+
+                try {
+                    if (typeof Blob === "function" && window.URL && typeof window.URL.createObjectURL === "function") {
+                        var blob = new Blob([json], { type: "application/json;charset=utf-8" });
+                        var url = window.URL.createObjectURL(blob);
+                        var link = document.createElement("a");
+                        link.href = url;
+                        link.download = "radplay-perfil.json";
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        setTimeout(function () {
+                            try { window.URL.revokeObjectURL(url); } catch (_e) {}
+                        }, 500);
+                        setBackupFeedback("Descarga iniciada: radplay-perfil.json", true);
+                        playUiSound("correct");
+                        return;
+                    }
+                } catch (_err) {
+                    // Fallback to preview box below
+                }
+                setBackupFeedback("JSON generado en el cuadro de texto inferior (puedes copiarlo manualmente).", true);
+            }
+
+            function handleCopyExport() {
+                var api = getProgressApi();
+                var json = api && typeof api.exportJSON === "function"
+                    ? api.exportJSON()
+                    : JSON.stringify(getProfileSafe(), null, 2);
+                var textarea = document.getElementById("import-json-textarea");
+                if (textarea) textarea.value = json;
+
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                    navigator.clipboard.writeText(json).then(function () {
+                        setBackupFeedback("Perfil JSON copiado al portapapeles.", true);
+                        playUiSound("correct");
+                    }).catch(function () {
+                        fallbackSelectCopy(textarea);
+                    });
+                } else {
+                    fallbackSelectCopy(textarea);
+                }
+            }
+
+            function fallbackSelectCopy(textarea) {
+                try {
+                    if (textarea && typeof textarea.select === "function") {
+                        textarea.focus();
+                        textarea.select();
+                    }
+                    if (typeof document.execCommand === "function") {
+                        document.execCommand("copy");
+                    }
+                    setBackupFeedback("Perfil JSON seleccionado/copiado desde el cuadro de texto.", true);
+                } catch (_err) {
+                    setBackupFeedback("No se pudo copiar automáticamente; copia el JSON desde el cuadro de texto.", false);
+                }
+            }
+
+            function importProfileText(rawText) {
+                var api = getProgressApi();
+                if (!api || typeof api.importJSON !== "function") {
+                    setBackupFeedback("Módulo RadPlay.progress no disponible para importar.", false);
+                    return;
+                }
+                var res = api.importJSON(rawText);
+                if (!res || !res.ok) {
+                    setBackupFeedback((res && res.error) ? res.error : "Error al validar el JSON.", false);
+                    playUiSound("wrong");
+                    return;
+                }
+                var p = res.profile || getSummarySafe();
+                setBackupFeedback(
+                    "Perfil importado: " + (p.playerName || "Residente") + " · NV " + p.level + " · " + p.xp + " XP · ELO " + p.elo,
+                    true
+                );
+                playUiSound("win");
+                handleProfileSync();
+            }
+
+            // --- LANZADOR DE RETOS (#reto=) ---
+            function extractRetoToken(hash) {
+                if (typeof hash !== "string" || !hash) return null;
+                var raw = hash.charAt(0) === "#" ? hash.slice(1) : hash;
+                var match = /(?:^|&)reto=([^&]+)/.exec(raw);
+                return match ? match[1] : null;
+            }
+
+            function resolveChallengeGame(payload) {
+                if (!payload || typeof payload !== "object") return null;
+                var candidate = payload.gameId || payload.game || payload.file || payload.target || "";
+                if (typeof candidate !== "string" || !candidate.trim()) return null;
+                var clean = candidate.trim().replace(/^\.\//, "");
+                if (CATALOG_BY_FILE[clean]) return CATALOG_BY_FILE[clean];
+                var noExt = clean.replace(/\.html$/i, "");
+                if (CATALOG_BY_ID[noExt]) return CATALOG_BY_ID[noExt];
+                return null;
+            }
+
+            function renderChallengeBanner() {
+                var banner = document.getElementById("challenge-banner");
+                var titleEl = document.getElementById("challenge-title");
+                var metaEl = document.getElementById("challenge-meta");
+                var launchBtn = document.getElementById("challenge-launch-btn");
+                if (!banner || !titleEl || !metaEl || !launchBtn) return;
+
+                var api = getProgressApi();
+                var hash = window.location && typeof window.location.hash === "string" ? window.location.hash : "";
+                var token = extractRetoToken(hash);
+                if (!token || !api || typeof api.decodeChallenge !== "function") {
+                    banner.hidden = true;
+                    return;
+                }
+
+                var payload = api.decodeChallenge(hash);
+                if (!payload) {
+                    banner.hidden = true;
+                    return;
+                }
+
+                var targetGame = resolveChallengeGame(payload);
+                var challenger = payload.playerName || payload.challenger || payload.from || payload.name || "Un residente";
+                titleEl.textContent = targetGame
+                    ? challenger + " te desafía en " + targetGame.title
+                    : challenger + " compartió un reto de Rad-Play";
+
+                var details = [];
+                if (Number.isFinite(Number(payload.score))) {
+                    var scoreText = Number.isFinite(Number(payload.total)) && Number(payload.total) > 0
+                        ? payload.score + " / " + payload.total
+                        : String(payload.score);
+                    details.push("Puntaje a superar: " + scoreText);
+                }
+                if (Number.isFinite(Number(payload.accuracy))) {
+                    var accVal = Number(payload.accuracy);
+                    var pct = accVal > 0 && accVal <= 1 ? Math.round(accVal * 100) : Math.round(accVal);
+                    details.push("Precisión: " + Math.max(0, Math.min(100, pct)) + "%");
+                }
+                if (Number.isFinite(Number(payload.elo))) {
+                    details.push("ELO rival: " + Math.round(Number(payload.elo)));
+                }
+                if (typeof payload.mode === "string" && payload.mode.trim()) {
+                    details.push("Modo: " + payload.mode.trim());
+                }
+                if (typeof payload.note === "string" && payload.note.trim()) {
+                    details.push(payload.note.trim());
+                } else if (typeof payload.message === "string" && payload.message.trim()) {
+                    details.push(payload.message.trim());
+                }
+                metaEl.textContent = details.length > 0
+                    ? details.join(" · ")
+                    : "Abre el módulo objetivo para aceptar el desafío con la configuración compartida.";
+
+                if (targetGame) {
+                    launchBtn.href = "./" + targetGame.file + "#reto=" + token;
+                    launchBtn.hidden = false;
+                } else {
+                    launchBtn.hidden = true;
+                }
+                banner.hidden = false;
+            }
+
+            // --- SINCRONIZACIÓN GLOBAL ---
+            function handleProfileSync() {
+                renderProfileBar();
                 renderGrid();
-            });
-        });
+                var backdrop = document.getElementById("hub-modal-backdrop");
+                if (backdrop && !backdrop.hidden && activeModalTab === "ranking") {
+                    renderModalRanking();
+                }
+            }
 
-        document.getElementById("search-input").addEventListener("input", (e) => {
-            searchQuery = e.target.value;
+            // --- LISTENERS ---
+            document.querySelectorAll(".tab-filter-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    document.querySelectorAll(".tab-filter-btn").forEach(function (b) {
+                        b.classList.remove("tab-btn-active");
+                        b.classList.add("bg-slate-950", "text-slate-400", "border-slate-800");
+                        b.setAttribute("aria-pressed", "false");
+                    });
+                    btn.classList.add("tab-btn-active");
+                    btn.classList.remove("bg-slate-950", "text-slate-400", "border-slate-800");
+                    btn.setAttribute("aria-pressed", "true");
+
+                    currentFilter = btn.dataset.cat || "all";
+                    playUiSound("click");
+                    renderGrid();
+                });
+            });
+
+            document.querySelectorAll(".mod-filter-btn").forEach(function (btn) {
+                btn.addEventListener("click", function () {
+                    document.querySelectorAll(".mod-filter-btn").forEach(function (b) {
+                        b.classList.remove("is-active");
+                        b.setAttribute("aria-pressed", "false");
+                    });
+                    btn.classList.add("is-active");
+                    btn.setAttribute("aria-pressed", "true");
+
+                    currentModality = btn.dataset.mod || "all";
+                    playUiSound("click");
+                    renderGrid();
+                });
+            });
+
+            var searchInput = document.getElementById("search-input");
+            if (searchInput) {
+                searchInput.addEventListener("input", function (e) {
+                    searchQuery = e.target.value || "";
+                    renderGrid();
+                });
+            }
+
+            var nameBtn = document.getElementById("profile-name-btn");
+            if (nameBtn) nameBtn.addEventListener("click", openNameEditor);
+
+            var nameInput = document.getElementById("profile-name-input");
+            if (nameInput) {
+                nameInput.addEventListener("keydown", function (ev) {
+                    if (ev.key === "Enter") {
+                        ev.preventDefault();
+                        closeNameEditor(true);
+                    } else if (ev.key === "Escape") {
+                        ev.preventDefault();
+                        closeNameEditor(false);
+                    }
+                });
+                nameInput.addEventListener("blur", function () {
+                    closeNameEditor(true);
+                });
+            }
+
+            var muteBtn = document.getElementById("btn-hub-mute");
+            if (muteBtn) {
+                muteBtn.addEventListener("click", function () {
+                    var audio = getAudioApi();
+                    if (audio && typeof audio.toggleMute === "function") {
+                        var nowMuted = audio.toggleMute();
+                        updateMuteButton();
+                        if (!nowMuted) playUiSound("click");
+                    } else {
+                        var api = getProgressApi();
+                        if (api && typeof api.loadProfile === "function" && typeof api.saveProfile === "function") {
+                            var p = api.loadProfile();
+                            p.soundEnabled = !p.soundEnabled;
+                            api.saveProfile(p);
+                        }
+                        updateMuteButton();
+                    }
+                });
+            }
+
+            var openRankingBtn = document.getElementById("btn-open-ranking");
+            if (openRankingBtn) {
+                openRankingBtn.addEventListener("click", function () {
+                    openHubModal("ranking", openRankingBtn);
+                });
+            }
+
+            var openBackupBtn = document.getElementById("btn-open-backup");
+            if (openBackupBtn) {
+                openBackupBtn.addEventListener("click", function () {
+                    openHubModal("backup", openBackupBtn);
+                });
+            }
+
+            var closeModalBtn = document.getElementById("btn-close-modal");
+            if (closeModalBtn) closeModalBtn.addEventListener("click", closeHubModal);
+
+            var modalBackdrop = document.getElementById("hub-modal-backdrop");
+            if (modalBackdrop) {
+                modalBackdrop.addEventListener("click", function (ev) {
+                    if (ev.target === modalBackdrop) closeHubModal();
+                });
+            }
+
+            document.querySelectorAll(".rp-hub-tab").forEach(function (tab) {
+                tab.addEventListener("click", function () {
+                    playUiSound("click");
+                    switchModalTab(tab.dataset.modalTab);
+                });
+            });
+
+            var exportBtn = document.getElementById("btn-export-json");
+            if (exportBtn) exportBtn.addEventListener("click", handleExportJson);
+
+            var copyExportBtn = document.getElementById("btn-copy-export");
+            if (copyExportBtn) copyExportBtn.addEventListener("click", handleCopyExport);
+
+            var importBtn = document.getElementById("btn-import-json");
+            if (importBtn) {
+                importBtn.addEventListener("click", function () {
+                    var textarea = document.getElementById("import-json-textarea");
+                    importProfileText(textarea ? textarea.value : "");
+                });
+            }
+
+            var fileInput = document.getElementById("import-file-input");
+            if (fileInput) {
+                fileInput.addEventListener("change", function (ev) {
+                    var file = ev.target && ev.target.files ? ev.target.files[0] : null;
+                    if (!file) return;
+                    if (typeof FileReader === "function") {
+                        var reader = new FileReader();
+                        reader.onload = function () {
+                            var text = typeof reader.result === "string" ? reader.result : "";
+                            var textarea = document.getElementById("import-json-textarea");
+                            if (textarea) textarea.value = text;
+                            importProfileText(text);
+                        };
+                        reader.onerror = function () {
+                            setBackupFeedback("No se pudo leer el archivo seleccionado.", false);
+                        };
+                        reader.readAsText(file);
+                    } else if (typeof file.text === "function") {
+                        file.text().then(function (text) {
+                            var textarea = document.getElementById("import-json-textarea");
+                            if (textarea) textarea.value = text;
+                            importProfileText(text);
+                        }).catch(function () {
+                            setBackupFeedback("No se pudo leer el archivo seleccionado.", false);
+                        });
+                    }
+                    ev.target.value = "";
+                });
+            }
+
+            var dismissBtn = document.getElementById("btn-dismiss-challenge");
+            if (dismissBtn) {
+                dismissBtn.addEventListener("click", function () {
+                    var banner = document.getElementById("challenge-banner");
+                    if (banner) banner.hidden = true;
+                });
+            }
+
+            window.addEventListener("keydown", function (ev) {
+                if (ev.key === "Escape") closeHubModal();
+            });
+            window.addEventListener("radplay:profile-updated", handleProfileSync);
+            window.addEventListener("storage", function (ev) {
+                if (!ev || !ev.key || ev.key === PROFILE_STORAGE_KEY || ev.key === POKER_LEGACY_KEY) {
+                    handleProfileSync();
+                }
+            });
+            window.addEventListener("hashchange", renderChallengeBanner);
+
+            // Inicializar
+            updateCounters();
+            renderProfileBar();
+            renderChallengeBanner();
             renderGrid();
-        });
-
-        // Sincronizar contadores totales y por categoría con RADPLAY_CATALOG
-        function updateCounters() {
-            const counts = { all: CATALOG.length, simulators: 0, arcade: 0, urgency: 0, tools: 0, classic: 0 };
-            CATALOG.forEach(g => {
-                if (counts[g.category] !== undefined) counts[g.category]++;
-                if (g.maturity === "clasico") counts.classic++;
-            });
-            const totalEl = document.getElementById("metric-total-games");
-            if (totalEl) totalEl.textContent = `${counts.all} MÓDULOS`;
-
-            const labels = {
-                all: `🌟 Todos (${counts.all})`,
-                simulators: `🔬 Simuladores & Consolas Clínicas (${counts.simulators})`,
-                arcade: `🎮 Arcade & Juegos de Mesa (${counts.arcade})`,
-                urgency: `🚨 Urgencias & Triage Vital (${counts.urgency})`,
-                tools: `🛠️ Herramientas & Scrapers (${counts.tools})`,
-                classic: `🏛️ Clásicos (${counts.classic})`
-            };
-            document.querySelectorAll(".tab-filter-btn").forEach(btn => {
-                const cat = btn.dataset.cat;
-                if (labels[cat]) btn.textContent = labels[cat];
-            });
-        }
-
-        // Inicializar
-        updateCounters();
-        renderGrid();
+        })();
     </script>
 </body>
 </html>

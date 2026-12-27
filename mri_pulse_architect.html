@@ -5,11 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MRI Pulse Architect — Completa y Arma tu Secuencia</title>
     <!-- Tailwind CSS para diseño moderno y responsivo -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050a14'/%3E%3Cpath d='M4 16h4l3-8 4 16 3-10 3 4h7' fill='none' stroke='%236366f1' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <!-- Fuentes técnicas y científicas -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet">
 
     <style>
         :root {
@@ -133,7 +132,9 @@
         input[type="range"] {
             accent-color: #38bdf8;
         }
-    </style>
+        body > .rp-topbar { flex-shrink: 0; }
+    body > header.sticky { top: var(--rp-topbar-h, 44px); }
+</style>
 </head>
 <body class="bg-[radial-gradient(ellipse_at_top,_rgba(16,42,84,0.45)_0%,_rgba(5,10,20,1)_68%)] flex flex-col min-h-screen">
 
@@ -499,6 +500,15 @@
     <!-- ========================================================= -->
     <!-- LÓGICA COMPLETA DE LA APLICACIÓN                          -->
     <!-- ========================================================= -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
+    <script>
+      if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+        window.RadPlay.shell.mount({"gameId": "mri_pulse_architect", "title": "MRI Pulse Architect", "modality": "RM • Secuencias", "showElo": false});
+      }
+    </script>
     <script>
     (function() {
         'use strict';

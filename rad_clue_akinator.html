@@ -4,24 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Rad-Detective: Medical Clue | Deducción & Diagnóstico Diferencial</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Special+Elite&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
         .typewriter-font {
-            font-family: 'Special Elite', cursive, monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
         /* Pizarra de Detective (Corkboard) */
@@ -116,7 +115,7 @@
     </header>
 
     <!-- CUERPO PRINCIPAL (PIZARRA DE INVESTIGACIÓN + IMAGEN E INTERROGATORIO) -->
-    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
 
         <!-- LADO IZQUIERDO: EXPEDIENTE CLÍNICO & IMAGEN RADIOLÓGICA CLAVE -->
         <section class="flex-1 flex flex-col bg-slate-950 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
@@ -282,6 +281,10 @@
     </div>
 
     <!-- SCRIPT DE AUDIO Y LÓGICA DE DEDUCCIÓN -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script>
         // --- MOTOR DE AUDIO SINTETIZADOR DETECTIVE (Web Audio API) ---
         class ClueSoundEngine {
@@ -516,6 +519,216 @@
                     }
                 ],
                 graphicType: "brain_ring"
+            },
+            {
+                id: "EXP-105",
+                badge: "CASO 5: TÓRAX • INFECCIOSA",
+                title: "Cavidad Apical con Nódulos Centrolobulillares",
+                modality: "TC DE TÓRAX ALTA RESOLUCIÓN",
+                patientAge: "37 años • Varón",
+                history: "Tos productiva de 6 semanas, sudoración nocturna y baja de peso de 5 kg. Radiografía inicial sospechaba masa apical derecha.",
+                culpritId: "tb_postprimary",
+                keyClueText: "Cavitación Apical + Patrón en Árbol en Brote (Diseminación Broncógena)",
+                pearl: "La tuberculosis pulmonar post-primaria predomina en segmentos apicales y posteriores de lóbulos superiores (alta presión de oxígeno). El árbol en brote representa impactación mucoide endobronquial.",
+                suspects: [
+                    { id: "tb_postprimary", name: "Tuberculosis Post-Primaria", desc: "Cavidad apical y patrón árbol en brote", isCulprit: true },
+                    { id: "lung_scc", name: "Carcinoma Escamoso Cavitado", desc: "Pared nodular gruesa >15 mm sin árbol en brote", isCulprit: false },
+                    { id: "aspergilloma", name: "Aspergiloma (Bola Fúngica)", desc: "Masa móvil con signo de la media luna aérea", isCulprit: false },
+                    { id: "gpa", name: "Granulomatosis con Poliangeítis", desc: "Nódulos múltiples cavitados bilaterales", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Existen nódulos centrolobulillares ramificados en 'árbol en brote'?",
+                        answer: "SÍ, extensos en el segmento apicoposterior y en el segmento superior del lóbulo inferior.",
+                        eliminates: ["lung_scc", "gpa"]
+                    },
+                    {
+                        text: "¿Hay una masa intracavitaria móvil que cambie con el decúbito?",
+                        answer: "NO, la cavidad contiene solo aire y secreciones adheridas.",
+                        eliminates: ["aspergilloma"]
+                    },
+                    {
+                        text: "¿Cómo es el grosor de la pared cavitaria y la clínica?",
+                        answer: "Pared regular moderada con sudoración nocturna y baciloscopía positiva en curso.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "lung_cavity"
+            },
+            {
+                id: "EXP-106",
+                badge: "CASO 6: ABDOMEN • HEPATOBILIAR",
+                title: "Lesión Hepática Incidental Hipercaptante",
+                modality: "RM HEPÁTICA CON GADOLINIO DINÁMICO",
+                patientAge: "41 años • Femenino",
+                history: "Ecografía de control muestra lesión hiperecogénica bien definida de 3.5 cm en segmento VI. Sin hepatopatía crónica ni alcoholismo.",
+                culpritId: "hemangioma",
+                keyClueText: "Realce Nodular Periférico Discontinuo y Llenado Centrípeto Progresivo",
+                pearl: "El hemangioma cavernoso hepático es el tumor benigno sólido más frecuente del hígado. Es marcadamente hiperintenso en T2 ('signo de la bombilla') y su realce periférico globular iguala a la aorta en fase tardía.",
+                suspects: [
+                    { id: "hemangioma", name: "Hemangioma Cavernoso", desc: "T2 muy brillante y llenado globular centrípeto", isCulprit: true },
+                    { id: "hcc_benign", name: "Hepatocarcinoma (HCC)", desc: "Realce arterial y lavado en hígado cirrótico", isCulprit: false },
+                    { id: "fnh_case", name: "Hiperplasia Nodular Focal", desc: "Realce homogéneo fugaz + cicatriz central", isCulprit: false },
+                    { id: "met_hyper", name: "Metástasis Hipervascular", desc: "Realce en anillo con lavado rápido", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Cómo se comporta la captación en las fases arterial, portal y tardía?",
+                        answer: "Realce nodular discontinuo periférico con progresión centrípeta hasta llenado casi completo a los 5 minutos.",
+                        eliminates: ["hcc_benign", "fnh_case"]
+                    },
+                    {
+                        text: "¿Cómo se ve la lesión en T2 pesado antes del contraste?",
+                        answer: "Brilla intensamente casi igual que el LCR o la vesícula biliar ('lightbulb sign').",
+                        eliminates: ["met_hyper"]
+                    },
+                    {
+                        text: "¿Existe cirrosis o tumor primario conocido?",
+                        answer: "Hígado completamente sano y marcadores tumorales normales.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "liver_hemangioma"
+            },
+            {
+                id: "EXP-107",
+                badge: "CASO 7: MSK • TUMOR ÓSEO BENIGNO",
+                title: "Dolor Óseo Nocturno en Adolescente",
+                modality: "TC ÓSEA DE ALTA RESOLUCIÓN",
+                patientAge: "17 años • Varón",
+                history: "Dolor persistente en tercio proximal del fémur que empeora de noche y cede completamente en 30 minutos con ácido acetilsalicílico.",
+                culpritId: "osteoid_osteoma",
+                keyClueText: "Nidus Radiolúcido <1.5 cm con Esclerosis Cortical Reactiva",
+                pearl: "El osteoma osteoide contiene un nido vascular productor de prostaglandinas (explica el dolor nocturno que cede con AINEs). Si el nido supera 1.5–2 cm se denomina osteoblastoma.",
+                suspects: [
+                    { id: "osteoid_osteoma", name: "Osteoma Osteoide", desc: "Nidus <1.5 cm con esclerosis y respuesta a AINEs", isCulprit: true },
+                    { id: "brodie", name: "Absceso de Brodie", desc: "Osteomielitis subaguda con tracto sinusal", isCulprit: false },
+                    { id: "stress_fx", name: "Fractura por Estrés", desc: "Línea cortical transversa en corredor", isCulprit: false },
+                    { id: "enostosis_case", name: "Enostosis (Islote Óseo)", desc: "Lesión totalmente esclerótica asintomática", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Qué muestra la TC en el espesor de la cortical femoral?",
+                        answer: "Un nidus radiolúcido redondo de 8 mm rodeado por gruesa esclerosis reactiva cortical.",
+                        eliminates: ["stress_fx", "enostosis_case"]
+                    },
+                    {
+                        text: "¿Hay fiebre, elevación de PCR o tracto fistuloso hacia médula?",
+                        answer: "NO, afebril y laboratorio normal; sin signo de cloaca ni fístula.",
+                        eliminates: ["brodie"]
+                    },
+                    {
+                        text: "¿Respuesta clínica a los analgésicos?",
+                        answer: "Alivio espectacular exclusivamente con AINEs/salicilatos.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "bone_nidus"
+            },
+            {
+                id: "EXP-108",
+                badge: "CASO 8: PEDIATRÍA • URGENCIA",
+                title: "Llanto Inconsolable y Heces en Jalea de Grosella",
+                modality: "ECOGRAFÍA ABDOMINAL PEDIÁTRICA",
+                patientAge: "14 meses • Lactante",
+                history: "Crisis intermitentes de dolor cólico con flexión de rodillas al abdomen y vómitos biliosos incipientes. Se palpa masa en flanco derecho.",
+                culpritId: "intussusception",
+                keyClueText: "Signo de la Diana / Donut en Corte Transversal (Pseudoriñón)",
+                pearl: "La invaginación ileocólica es la emergencia obstructiva intestinal más frecuente entre los 6 meses y 3 años. La ecografía supera el 98% de sensibilidad mostrando capas concéntricas alternas.",
+                suspects: [
+                    { id: "intussusception", name: "Invaginación Intestinal", desc: "Signo de la diana y pseudoriñón en ECO", isCulprit: true },
+                    { id: "appendicitis_ped", name: "Apendicitis Aguda", desc: "Estructura tubular >6 mm no compresible", isCulprit: false },
+                    { id: "mesenteric_adenitis", name: "Adenitis Mesentérica", desc: "Ganglios ovoides reactivos sin masa intestinal", isCulprit: false },
+                    { id: "volvulus", name: "Vólvulo de Intestino Medio", desc: "Signo del remolino vascular mesentérico", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Cómo se ve la masa abdominal en el corte ecográfico transversal?",
+                        answer: "Múltiples anillos concéntricos hipo e hiperecogénicos (signo de la diana/donut de 3.2 cm).",
+                        eliminates: ["appendicitis_ped", "mesenteric_adenitis"]
+                    },
+                    {
+                        text: "¿Se observa inversión de la arteria y vena mesentérica superior (remolino)?",
+                        answer: "NO, el eje vascular central está respetado en línea media.",
+                        eliminates: ["volvulus"]
+                    },
+                    {
+                        text: "¿Hay flujo Doppler en la pared del asa invaginada?",
+                        answer: "Flujo aún conservado, candidata ideal para desinvaginación neumática o hidrostática.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "target_sign"
+            },
+            {
+                id: "EXP-109",
+                badge: "CASO 9: NEURORADIOLOGÍA • URGENCIA",
+                title: "Cefalea en Trueno Súbita ('La Peor de Mi Vida')",
+                modality: "TC DE CRÁNEO SIN CONTRASTE",
+                patientAge: "48 años • Femenino",
+                history: "Inicio brusco hace 2 horas durante esfuerzo físico, seguido de náuseas, fotofobia y rigidez de nuca leve.",
+                culpritId: "sah",
+                keyClueText: "Hiperdensidad Estrellada en Cisternas Basales y Cisura de Silvio",
+                pearl: "En las primeras 6 horas del inicio de la cefalea en trueno, la TC sin contraste alcanza casi 99% de sensibilidad para hemorragia subaracnoidea (HSA) aneurismática. Posteriormente requiere punción lumbar si es negativa.",
+                suspects: [
+                    { id: "sah", name: "Hemorragia Subaracnoidea (HSA)", desc: "Sangre aguda en cisternas basales y Silvio", isCulprit: true },
+                    { id: "subdural_case", name: "Hematoma Subdural Agudo", desc: "Colección extra-axial semilunar que cruza suturas", isCulprit: false },
+                    { id: "epidural_case", name: "Hematoma Epidural", desc: "Colección lenticular biconvexa limitada por suturas", isCulprit: false },
+                    { id: "pseudo_sah", name: "Pseudo-HSA por Edema Difuso", desc: "Post-paro cardíaco con pérdida gris-blanca", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿Dónde se localiza la hiperdensidad aguda en la TC simple?",
+                        answer: "Rellena simétricamente las cisternas basales, cisura interhemisférica y ambas cisuras de Silvio.",
+                        eliminates: ["subdural_case", "epidural_case"]
+                    },
+                    {
+                        text: "¿Se mantiene la diferenciación entre sustancia gris y blanca cortical?",
+                        answer: "SÍ, la diferenciación gris-blanca es normal y no hay antecedente de paro cardiorrespiratorio.",
+                        eliminates: ["pseudo_sah"]
+                    },
+                    {
+                        text: "¿Cuál es el siguiente estudio urgente?",
+                        answer: "Angio-TC de cerebro inmediata para localizar aneurisma del polígono de Willis.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "sah_star"
+            },
+            {
+                id: "EXP-110",
+                badge: "CASO 10: TÓRAX • VASCULAR CRÍTICA",
+                title: "Dolor Torácico Desgarrante Irradiado a Espalda",
+                modality: "ANGIO-TC DE AORTA GATILLADO CON ECG",
+                patientAge: "66 años • Varón",
+                history: "Hipertenso mal controlado. Dolor súbito interescapular, asimetría de pulsos radiales y soplo diastólico aórtico nuevo.",
+                culpritId: "dissection_a",
+                keyClueText: "Colgajo Intimal en Aorta Ascendente (Stanford A)",
+                pearl: "La disección aórtica Stanford tipo A compromete la aorta ascendente y constituye una emergencia quirúrgica inmediata (riesgo de taponamiento cardíaco, insuficiencia aórtica o infarto coronario).",
+                suspects: [
+                    { id: "dissection_a", name: "Disección Aórtica Stanford A", desc: "Flap intimal en aorta ascendente", isCulprit: true },
+                    { id: "dissection_b", name: "Disección Aórtica Stanford B", desc: "Limitada distal a la subclavia izquierda", isCulprit: false },
+                    { id: "tep_case", name: "Tromboembolismo Pulmonar", desc: "Defecto de repleción en arteria pulmonar", isCulprit: false },
+                    { id: "motion_artifact", name: "Artefacto de Pulsación Aórtica", desc: "Doble contorno curvo sin flap continuo", isCulprit: false }
+                ],
+                questions: [
+                    {
+                        text: "¿El colgajo intimal involucra la aorta ascendente?",
+                        answer: "SÍ, el flap nace desde la raíz aórtica ascendente y separa luz verdadera de luz falsa.",
+                        eliminates: ["dissection_b"]
+                    },
+                    {
+                        text: "¿Se mantiene el flap con el gatillado cardíaco (ECG-gated) y cómo están las pulmonares?",
+                        answer: "El flap persiste nítidamente con ECG-gating y las arterias pulmonares están permeables.",
+                        eliminates: ["tep_case", "motion_artifact"]
+                    },
+                    {
+                        text: "¿Conducta terapéutica inmediata?",
+                        answer: "Control estricto de presión/frecuencia (beta-bloqueo) y activación urgente de cirugía cardiovascular.",
+                        eliminates: []
+                    }
+                ],
+                graphicType: "aortic_flap"
             }
         ];
 
@@ -639,6 +852,59 @@
                 ctx.strokeStyle = "#f59e0b";
                 ctx.lineWidth = 3.5;
                 ctx.stroke();
+            } else if (c.graphicType === "lung_cavity") {
+                ctx.strokeStyle = "#475569";
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(cx - 50, cy, 55, 85, -0.1, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.ellipse(cx + 50, cy, 55, 85, 0.1, 0, Math.PI * 2); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + 48, cy - 38, 22, 0, Math.PI * 2);
+                ctx.fillStyle = "#020617"; ctx.fill(); ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 3; ctx.stroke();
+                for (let i = 0; i < 6; i++) {
+                    ctx.beginPath(); ctx.arc(cx + 32 + (i % 3) * 14, cy + 2 + Math.floor(i / 3) * 14, 3.5, 0, Math.PI * 2);
+                    ctx.fillStyle = "#e2e8f0"; ctx.fill();
+                }
+            } else if (c.graphicType === "liver_hemangioma") {
+                ctx.beginPath(); ctx.ellipse(cx + 25, cy, w * 0.36, h * 0.4, 0.18, 0, Math.PI * 2);
+                ctx.fillStyle = "#334155"; ctx.fill();
+                ctx.beginPath(); ctx.arc(cx + 40, cy - 10, 34, 0, Math.PI * 2);
+                ctx.fillStyle = "#475569"; ctx.fill();
+                for (let a = 0; a < 6; a++) {
+                    const ang = (a / 6) * Math.PI * 2;
+                    ctx.beginPath(); ctx.arc(cx + 40 + Math.cos(ang) * 26, cy - 10 + Math.sin(ang) * 26, 7, 0, Math.PI * 2);
+                    ctx.fillStyle = "#f8fafc"; ctx.fill();
+                }
+            } else if (c.graphicType === "bone_nidus") {
+                ctx.fillStyle = "#cbd5e1";
+                ctx.fillRect(cx - 28, cy - 90, 56, 180);
+                ctx.fillStyle = "#334155";
+                ctx.fillRect(cx - 12, cy - 90, 24, 180);
+                ctx.beginPath(); ctx.ellipse(cx - 22, cy - 10, 14, 28, 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#f8fafc"; ctx.fill();
+                ctx.beginPath(); ctx.arc(cx - 22, cy - 10, 7, 0, Math.PI * 2);
+                ctx.fillStyle = "#0f172a"; ctx.fill(); ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2; ctx.stroke();
+            } else if (c.graphicType === "target_sign") {
+                [46, 34, 22, 10].forEach((r, idx) => {
+                    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.fillStyle = idx % 2 === 0 ? "#cbd5e1" : "#1e293b"; ctx.fill();
+                });
+                ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.arc(cx, cy, 50, 0, Math.PI * 2); ctx.stroke();
+            } else if (c.graphicType === "sah_star") {
+                ctx.beginPath(); ctx.ellipse(cx, cy, w * 0.4, h * 0.44, 0, 0, Math.PI * 2);
+                ctx.fillStyle = "#1e293b"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 3; ctx.stroke();
+                ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 6; ctx.lineCap = "round";
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - 55); ctx.lineTo(cx, cy + 25);
+                ctx.moveTo(cx - 58, cy + 12); ctx.lineTo(cx + 58, cy + 12);
+                ctx.moveTo(cx - 28, cy - 10); ctx.lineTo(cx + 28, cy - 10);
+                ctx.stroke();
+            } else if (c.graphicType === "aortic_flap") {
+                ctx.beginPath(); ctx.arc(cx - 28, cy, 38, 0, Math.PI * 2);
+                ctx.fillStyle = "#e2e8f0"; ctx.fill();
+                ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(cx - 60, cy - 18); ctx.quadraticCurveTo(cx - 28, cy + 8, cx + 6, cy - 14); ctx.stroke();
+                ctx.beginPath(); ctx.arc(cx + 46, cy + 12, 24, 0, Math.PI * 2);
+                ctx.fillStyle = "#94a3b8"; ctx.fill();
             }
             ctx.restore();
         }
@@ -847,8 +1113,71 @@
             document.getElementById('modal-guide').classList.add('hidden');
         });
 
+        // Seguimiento de expedientes fallados y conexión Rad-Play
+        const clueMissedMap = new Map();
+        const clueAccuseBtn = document.getElementById('btn-accuse-verdict');
+        clueAccuseBtn.addEventListener('click', () => {
+            const c = CASES[currentCaseIdx];
+            if (!accusedSuspectId) return;
+            const isCorrect = accusedSuspectId === c.culpritId;
+            if (soundEngine.enabled && window.RadPlay?.audio?.play) {
+                window.RadPlay.audio.play(isCorrect ? 'correct' : 'wrong');
+            }
+            if (!isCorrect) {
+                const gold = c.suspects.find(s => s.id === c.culpritId);
+                const chosen = c.suspects.find(s => s.id === accusedSuspectId);
+                clueMissedMap.set(c.id, {
+                    title: c.title,
+                    yourAnswer: chosen ? chosen.name : 'Sin selección',
+                    correctAnswer: gold ? gold.name : c.culpritId,
+                    note: c.keyClueText
+                });
+            }
+        });
+        const clueNextBtn = document.getElementById('btn-next-case');
+        const clueNextClone = clueNextBtn.cloneNode(true);
+        clueNextBtn.parentNode.replaceChild(clueNextClone, clueNextBtn);
+        clueNextClone.addEventListener('click', () => {
+            document.getElementById('modal-verdict').classList.add('hidden');
+            if (currentCaseIdx < CASES.length - 1) {
+                loadCase(currentCaseIdx + 1);
+            } else {
+                const acc = totalCount > 0 ? Math.round((correctCount / totalCount) * 100) : 0;
+                if (window.RadPlay?.audio?.play && soundEngine.enabled) window.RadPlay.audio.play('win');
+                if (window.RadPlay?.progress?.recordSession) {
+                    window.RadPlay.progress.recordSession('rad_clue_akinator', {
+                        score,
+                        total: CASES.length,
+                        accuracy: acc
+                    });
+                }
+                if (window.RadPlay?.shell?.showReviewModal) {
+                    window.RadPlay.shell.showReviewModal({
+                        title: 'Rad-Detective: Medical Clue · Revisión',
+                        score,
+                        total: CASES.length,
+                        accuracy: acc,
+                        missedItems: Array.from(clueMissedMap.values()),
+                        pearl: 'Formula primero la pregunta que descarta el mayor número de diferenciales (patrón de realce, DWI o edad/contexto clínico).',
+                        challengePayload: { game: 'rad_clue_akinator', score, accuracy: acc },
+                        onReplay: () => {
+                            clueMissedMap.clear();
+                            score = 0; correctCount = 0; totalCount = 0;
+                            document.getElementById('stat-score').textContent = '0 pts';
+                            loadCase(0);
+                        }
+                    });
+                } else {
+                    loadCase(0);
+                }
+            }
+        });
+
         // Iniciar
         setTimeout(() => {
+            if (window.RadPlay && window.RadPlay.shell) {
+                window.RadPlay.shell.mount({ gameId: 'rad_clue_akinator', title: 'Rad-Detective: Medical Clue', modality: 'TC • RM • ECO', showElo: false });
+            }
             resizeCanvas();
             loadCase(0);
         }, 100);

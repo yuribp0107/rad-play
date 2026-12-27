@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Angio Navigator | Simulador de Radiología Intervencionista & Hemodinamia</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             user-select: none;
             background-color: #030712;
             overflow: hidden;
         }
 
         .hud-font {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
         /* Pantalla DSA (Angiografía por Sustracción Digital) */
@@ -101,7 +100,7 @@
     </header>
 
     <!-- ÁREA PRINCIPAL: PANTALLA FLUOROSCÓPICA & CONTROLES -->
-    <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+    <main class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden relative">
 
         <!-- MONITOR CENTRAL DSA (CANVAS FLUOROSCÓPICO) -->
         <section class="flex-1 dsa-screen relative flex items-center justify-center overflow-hidden">
@@ -265,6 +264,10 @@
     </div>
 
     <!-- SCRIPT DE JUEGO & FÍSICA DE NAVEGACIÓN VASCULAR -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script>
         // --- MOTOR DE SONIDO (AUDIO SINTETIZADO DE QUIRÓFANO Y ANGIÓGRAFO) ---
         class AngioSound {
@@ -408,6 +411,90 @@
                 targetY: 135,
                 targetX: 270,
                 targetType: "ANEURYSM"
+            },
+            {
+                id: "RENAL-STENOSIS",
+                badge: "INTERVENCIONISMO RENAL",
+                targetName: "Angioplastia de Arteria Renal Derecha",
+                startVessel: "Aorta Abdominal Yuxtarrenal",
+                instructionTitle: "Selecciona Ostium Renal Derecho (L1–L2)",
+                instructionClue: "En hipertensión renovascular aterosclerótica, canula suavemente el ostium proximal evitando disección de la placa ostial.",
+                clinicalFeedback: "Angioplastia y stent balón-expandible implantado en estenosis ostial crítica del 85%. Perla: usa contraste diluido o CO2 en insuficiencia renal para proteger la nefrona.",
+                targetY: 135,
+                targetX: 260,
+                targetType: "STENOSIS"
+            },
+            {
+                id: "TACE-HCC",
+                badge: "ONCOLOGÍA INTERVENCIONISTA",
+                targetName: "Quimioembolización (TACE) en Segmento VII",
+                startVessel: "Tronco Celíaco",
+                instructionTitle: "Navega: Hepática Común → Hepática Derecha",
+                instructionClue: "Supera el origen de la arteria gastroduodenal (evita embolizarla) y cateteriza supraselectivamente la rama nutricia del HCC.",
+                clinicalFeedback: "Embolización supraselectiva lograda con microesferas cargadas. Perla: preservar la arteria gastroduodenal y cística evita úlcera gástrica y colecistitis isquémica.",
+                targetY: 140,
+                targetX: 245,
+                targetType: "THROMBUS"
+            },
+            {
+                id: "UAE-FIBROID",
+                badge: "GINECOLOGÍA INTERVENCIONISTA",
+                targetName: "Embolización de Arteria Uterina Bilateral",
+                startVessel: "Arteria Ilíaca Interna",
+                instructionTitle: "Selecciona División Anterior → Arteria Uterina",
+                instructionClue: "Avanza hasta el segmento horizontal tortuoso antes del lecho capilar de los miomas uterinos.",
+                clinicalFeedback: "Estasis 'en árbol podado' lograda con partículas calibradas (500–700 µm). Perla: confirmar ausencia de anastomosis útero-ováricas gruesas evita falla ovárica precoz.",
+                targetY: 140,
+                targetX: 260,
+                targetType: "ANEURYSM"
+            },
+            {
+                id: "GI-BLEED",
+                badge: "URGENCIA HEMORRÁGICA",
+                targetName: "Embolización por Hemorragia Digestiva Baja",
+                startVessel: "Arteria Mesentérica Superior (AMS)",
+                instructionTitle: "Localiza Extravasación en Rama Cólica Derecha",
+                instructionClue: "Aplica microcatéter hasta la vasa recta sangrante para evitar infarto de un segmento intestinal extenso.",
+                clinicalFeedback: "Microcoil desplegado en foco de extravasación activa. Perla: la embolización mesentérica debe ser ultra-selectiva distal a la arcada marginal para prevenir isquemia cólica.",
+                targetY: 138,
+                targetX: 255,
+                targetType: "THROMBUS"
+            },
+            {
+                id: "PE-THROMB",
+                badge: "VASCULAR PULMONAR",
+                targetName: "Trombectomía Mecánica en TEP Masivo",
+                startVessel: "Tronco de la Arteria Pulmonar",
+                instructionTitle: "Cateteriza Arteria Pulmonar Derecha Principal",
+                instructionClue: "Evita maniobras bruscas en ventrículo derecho y avanza hacia el trombo en silla de montar con guía rígida atraumática.",
+                clinicalFeedback: "Aspiración exitosa con descenso inmediato de la presión pulmonar. Perla: en TEP de alto riesgo con contraindicación a trombólisis sistémica, la trombectomía salva vidas.",
+                targetY: 135,
+                targetX: 250,
+                targetType: "THROMBUS"
+            },
+            {
+                id: "SPLENIC-PSEUDO",
+                badge: "TRAUMA ABDOMINAL",
+                targetName: "Embolización de Pseudoaneurisma Esplénico",
+                startVessel: "Tronco Celíaco → Arteria Esplénica",
+                instructionTitle: "Alcanza Segmento Distal Hiliar Esplénico",
+                instructionClue: "Identifica el saco de llenado tardío post-trauma antes de ocluir la rama proximal y distal (técnica 'sándwich').",
+                clinicalFeedback: "Pseudoaneurisma excluido preservando el flujo colateral pancreato-esplénico. Perla: la embolización proximal permite mantener inmunocompetencia esplénica vs esplenectomía.",
+                targetY: 140,
+                targetX: 265,
+                targetType: "ANEURYSM"
+            },
+            {
+                id: "ILIAC-STENT",
+                badge: "VASCULAR PERIFÉRICA",
+                targetName: "Stent en Estenosis Ilíaca Común (TASC B)",
+                startVessel: "Aorta Infrarrenal",
+                instructionTitle: "Cruza la Lesión Ilíaca Común Izquierda",
+                instructionClue: "Atraviesa el trayecto estenótico sin ingresar a plano subintimal y verifica gradiente de presión translesional.",
+                clinicalFeedback: "Stent autoexpandible desplegado con desaparición del gradiente (>10 mmHg). Perla: en lesiones bilaterales ostiales se prefiere técnica 'kissing stents' en la bifurcación aórtica.",
+                targetY: 135,
+                targetX: 245,
+                targetType: "STENOSIS"
             }
         ];
 
@@ -767,8 +854,59 @@
         dom.btnCloseHelp.addEventListener('click', () => dom.modalHelp.classList.add('hidden'));
         dom.btnOkHelp.addEventListener('click', () => dom.modalHelp.classList.add('hidden'));
 
+        // Seguimiento de misiones y ALARA Rad-Play
+        const angioMissed = [];
+        dom.btnDeployTreatment.addEventListener('click', () => {
+            const m = MISSIONS[state.currentMissionIdx];
+            if (sound.enabled && window.RadPlay?.audio?.play) window.RadPlay.audio.play('win');
+            if (state.contrastVolume > 60 || state.radiationDose > 30) {
+                angioMissed.push({
+                    title: m.targetName,
+                    note: `Alerta ALARA/contraste (${state.contrastVolume} ml · ${state.radiationDose} mGy): ${m.clinicalFeedback}`
+                });
+            }
+            if (window.RadPlay?.progress?.recordSession) {
+                window.RadPlay.progress.recordSession('angio_navigator', {
+                    score: Math.max(100, 450 - state.contrastVolume * 2 - state.radiationDose * 3),
+                    total: MISSIONS.length,
+                    accuracy: state.contrastVolume <= 80 ? 100 : 70
+                });
+            }
+        });
+        const angioNextClone = dom.btnNextMission.cloneNode(true);
+        dom.btnNextMission.parentNode.replaceChild(angioNextClone, dom.btnNextMission);
+        angioNextClone.addEventListener('click', () => {
+            if (state.currentMissionIdx < MISSIONS.length - 1) {
+                loadMission(state.currentMissionIdx + 1);
+            } else {
+                dom.modalSuccess.classList.add('hidden');
+                if (window.RadPlay?.shell?.showReviewModal) {
+                    window.RadPlay.shell.showReviewModal({
+                        title: 'Angio Navigator · Revisión de Guardia',
+                        score: Math.max(100, MISSIONS.length * 450 - state.contrastVolume * 2),
+                        total: MISSIONS.length,
+                        accuracy: Math.round(((MISSIONS.length - angioMissed.length) / MISSIONS.length) * 100),
+                        missedItems: angioMissed.slice(),
+                        pearl: 'Principio intervencionista ALARA: usa roadmap y puffs breves de contraste para minimizar dosis (mGy) y nefrotoxicidad.',
+                        challengePayload: { game: 'angio_navigator', score: MISSIONS.length * 450 },
+                        onReplay: () => {
+                            angioMissed.length = 0;
+                            state.contrastVolume = 12;
+                            state.radiationDose = 8;
+                            loadMission(0);
+                        }
+                    });
+                } else {
+                    loadMission(0);
+                }
+            }
+        });
+
         // Carga inicial
         window.addEventListener('DOMContentLoaded', () => {
+            if (window.RadPlay && window.RadPlay.shell) {
+                window.RadPlay.shell.mount({ gameId: 'angio_navigator', title: 'Angio Navigator', modality: 'Intervencionismo • DSA', showElo: false });
+            }
             loadMission(0);
             requestAnimationFrame(gameLoop);
         });

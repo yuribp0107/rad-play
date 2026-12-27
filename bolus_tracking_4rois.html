@@ -4,10 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bolus Tracking 4-ROI: Desafío Clínico | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23090b10'/%3E%3Cpath d='M4 22l6-4 5-10 5 11 8 3' fill='none' stroke='%230ea5e9' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='15' cy='8' r='2.5' fill='%23fbbf24'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
 
   <style>
     :root {
@@ -52,7 +51,8 @@
     @media (prefers-reduced-motion: reduce) {
       .modal-in { animation: none; }
     }
-  </style>
+      body > .rp-topbar { flex-shrink: 0; }
+</style>
 </head>
 <body class="bg-[#090b10] text-slate-100 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col select-none antialiased">
 
@@ -597,6 +597,15 @@
     </div>
   </div>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
+  <script>
+    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+      window.RadPlay.shell.mount({"gameId": "bolus_tracking_4rois", "title": "Bolus Tracking 4-ROI", "modality": "Angio-TC", "showElo": false});
+    }
+  </script>
   <script>
     (function () {
       'use strict';

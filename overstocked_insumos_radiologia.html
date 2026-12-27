@@ -4,9 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>OverStocked: Controlador de Insumos de Radiología | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23020617'/%3E%3Crect x='7' y='9' width='18' height='15' rx='3' fill='none' stroke='%2338bdf8' stroke-width='2.4'/%3E%3Cpath d='M12 9V7a4 4 0 0 1 8 0v2' fill='none' stroke='%2338bdf8' stroke-width='2.2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
 
     * {
       box-sizing: border-box;
@@ -79,7 +80,11 @@
       background: radial-gradient(circle at center, transparent 58%, rgba(220, 38, 38, 0.45) 100%);
       animation: vignettePulse 1.1s infinite;
     }
-  </style>
+      body > .rp-topbar { flex-shrink: 0; }
+    .bg-slate-900\/92 { background-color: rgba(15, 23, 42, 0.92); }
+    .bg-slate-950\/82 { background-color: rgba(2, 6, 23, 0.82); }
+    .bg-slate-950\/88 { background-color: rgba(2, 6, 23, 0.88); }
+</style>
 </head>
 <body class="flex flex-col h-screen w-screen overflow-hidden bg-slate-950">
 
@@ -337,6 +342,15 @@
     </div>
   </div>
 
+<script src="./src/vendor/zzfx.min.js"></script>
+<script src="./src/radplay-kit/progress.js"></script>
+<script src="./src/radplay-kit/audio-zzfx.js"></script>
+<script src="./src/radplay-kit/shell.js"></script>
+<script>
+  if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+    window.RadPlay.shell.mount({"gameId": "overstocked_insumos_radiologia", "title": "OverStocked: Insumos de Radiología", "modality": "Logística • Arcade", "showElo": false});
+  }
+</script>
 <script>
 (() => {
   // =========================================================================

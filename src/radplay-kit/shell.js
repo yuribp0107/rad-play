@@ -6,8 +6,26 @@
 
   var mountedOptions = null;
 
+  var DEFAULT_FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23082f49'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23fbbf24'/%3E%3Cpath d='M32 23 L22 9 A22 22 0 0 1 42 9 Z M39.8 36.5 L51 44 A22 22 0 0 1 41 53 Z M24.2 36.5 L13 44 A22 22 0 0 1 23 53 Z' fill='%23fbbf24'/%3E%3C/svg%3E";
+
   function hasDom() {
     return typeof root.document !== 'undefined' && root.document !== null;
+  }
+
+  function ensureFavicon() {
+    if (!hasDom() || !root.document.head) return null;
+    try {
+      var existingIcon = root.document.querySelector('link[rel*="icon"]');
+      if (existingIcon) return existingIcon;
+      var link = root.document.createElement('link');
+      link.rel = 'icon';
+      link.type = 'image/svg+xml';
+      link.href = DEFAULT_FAVICON;
+      root.document.head.appendChild(link);
+      return link;
+    } catch (_err) {
+      return null;
+    }
   }
 
   function el(tag, className, text) {
@@ -85,6 +103,7 @@
 
   function mount(options) {
     if (!hasDom() || !root.document.body) return null;
+    ensureFavicon();
     var opts = options && typeof options === 'object' ? options : {};
     mountedOptions = opts;
 

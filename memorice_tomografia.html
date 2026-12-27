@@ -4,10 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Memorice de Tomografía Computarizada (TC) | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306090f'/%3E%3Crect x='6' y='6' width='9' height='9' rx='2' fill='%2338bdf8'/%3E%3Crect x='17' y='6' width='9' height='9' rx='2' fill='%231e293b'/%3E%3Crect x='6' y='17' width='9' height='9' rx='2' fill='%231e293b'/%3E%3Crect x='17' y='17' width='9' height='9' rx='2' fill='%230ea5e9'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+  <link rel="stylesheet" href="./src/radplay-kit/base.css">
   <style>
     :root {
       color-scheme: dark;
@@ -83,7 +82,9 @@
         animation: none;
       }
     }
-  </style>
+      body > .rp-topbar { flex-shrink: 0; }
+    body > header.sticky { top: var(--rp-topbar-h, 44px); }
+</style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#06090f] text-slate-100 antialiased">
 
@@ -429,6 +430,15 @@
     </div>
   </div>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
+  <script>
+    if (window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.mount === 'function') {
+      window.RadPlay.shell.mount({"gameId": "memorice_tomografia", "title": "Memorice de TC", "modality": "TC • Ventanas HU", "showElo": false});
+    }
+  </script>
   <script>
     // Niveles de dificultad (adaptados para mazos de 6 pares y Protocolo Completo de 18 pares)
     const DIFFICULTIES = {

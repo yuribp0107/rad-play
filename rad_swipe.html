@@ -4,14 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rad-Swipe: Triage Clínico | Rad-Play</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css" />
+  <link rel="stylesheet" href="./src/radplay-kit/base.css" />
   <style>
     :root {
-      --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
     body {
       font-family: var(--font-sans);
@@ -218,6 +217,9 @@
         <button id="btnPlayAgain" type="button" class="flex-1 py-3 px-5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition whitespace-nowrap">
           Jugar otra vez
         </button>
+        <button id="btnOpenReview" type="button" class="py-3 px-5 rounded-xl border border-cyan-500/40 bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-sm transition whitespace-nowrap">
+          Revisión y Reto
+        </button>
         <a href="index.html" class="py-3 px-5 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-sm transition whitespace-nowrap text-center">
           Volver al Hub
         </a>
@@ -226,6 +228,10 @@
 
   </main>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script src="./src/assets/data/rad_swipe_cases.js"></script>
   <script>
     (() => {
@@ -412,9 +418,18 @@
       }
 
       const sfx = {
-        ok: () => { tone(523.25, 0.08, 'triangle', 0.14, 0); tone(659.25, 0.09, 'triangle', 0.14, 0.06); tone(783.99, 0.14, 'triangle', 0.16, 0.12); },
-        bad: () => { tone(210, 0.14, 'sawtooth', 0.12, 0); tone(150, 0.2, 'sawtooth', 0.13, 0.09); },
-        click: () => tone(560, 0.04, 'triangle', 0.08, 0)
+        ok: () => {
+          if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('correct'); return; }
+          tone(523.25, 0.08, 'triangle', 0.14, 0); tone(659.25, 0.09, 'triangle', 0.14, 0.06); tone(783.99, 0.14, 'triangle', 0.16, 0.12);
+        },
+        bad: () => {
+          if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; }
+          tone(210, 0.14, 'sawtooth', 0.12, 0); tone(150, 0.2, 'sawtooth', 0.13, 0.09);
+        },
+        click: () => {
+          if (soundOn && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; }
+          tone(560, 0.04, 'triangle', 0.08, 0);
+        }
       };
 
       // =====================================================================
@@ -702,6 +717,36 @@
           list.appendChild(row);
         });
         refreshStartStats();
+
+        const acc = deck.length > 0 ? Math.round((correctCount / deck.length) * 100) : 0;
+        const missed = history.filter(h => !h.ok);
+        if (window.RadPlay?.audio?.play && soundOn) window.RadPlay.audio.play('win');
+        if (window.RadPlay?.progress?.recordSession) {
+          window.RadPlay.progress.recordSession('rad_swipe', {
+            score,
+            total: deck.length,
+            accuracy: acc
+          });
+        }
+        const btnOpenReview = document.getElementById('btnOpenReview');
+        if (btnOpenReview && window.RadPlay?.shell?.showReviewModal) {
+          btnOpenReview.onclick = () => {
+            window.RadPlay.shell.showReviewModal({
+              title: 'Rad-Swipe: Revisión de Triage',
+              score,
+              total: deck.length,
+              accuracy: acc,
+              missedItems: missed.map(m => ({
+                title: m.title,
+                correctAnswer: m.correctLabel,
+                note: [m.keySign, m.expl].filter(Boolean).join(' · ')
+              })),
+              pearl: 'En urgencias, identifica primero signos de alarma quirúrgica (neumoperitoneo, disección, sangrado activo, isquemia) antes de decidir manejo conservador.',
+              challengePayload: { game: 'rad_swipe', score, accuracy: acc },
+              onReplay: () => { startGame(); }
+            });
+          };
+        }
       }
 
       // Pointer drag/swipe support
@@ -792,6 +837,9 @@
         else if ((e.key === 'Enter' || e.key === ' ') && awaitingNext) { e.preventDefault(); advanceNow(); }
       });
 
+      if (window.RadPlay && window.RadPlay.shell) {
+        window.RadPlay.shell.mount({ gameId: 'rad_swipe', title: 'Rad-Swipe: Triage Clínico', modality: 'TC • RX • Urgencias', showElo: false });
+      }
       refreshStartStats();
       const externalCasesPromise = loadExternalCases();
     })();

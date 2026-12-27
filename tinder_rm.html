@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Tinder de RM | Rad-Play</title>
   <meta name="description" content="Entrenamiento rápido de 60 segundos para distinguir potenciaciones T1 y T2 en Resonancia Magnética mediante gestos de deslizamiento y teclado." />
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css" />
+  <link rel="stylesheet" href="./src/radplay-kit/base.css" />
   <style>
     :root {
       color-scheme: dark;
@@ -20,7 +19,7 @@
       overscroll-behavior-y: contain;
     }
     body {
-      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background-color: #060b16;
       color: #f1f5f9;
       -webkit-font-smoothing: antialiased;
@@ -246,7 +245,7 @@
   </main>
 
   <!-- ==================== SCREEN 2: ACTIVE GAMEPLAY ==================== -->
-  <section id="screen-playing" class="hidden h-[100dvh] flex flex-col justify-between overflow-hidden px-3 sm:px-6 py-3 sm:py-4 max-w-2xl mx-auto">
+  <section id="screen-playing" style="height: calc(100dvh - var(--rp-topbar-h, 44px));" class="hidden flex flex-col justify-between overflow-hidden px-3 sm:px-6 py-3 sm:py-4 max-w-2xl mx-auto">
 
     <!-- Unified Perimeter HUD Strip -->
     <header class="w-full flex items-center justify-between gap-2 sm:gap-4 bg-[#0d1526]/95 border border-slate-800 rounded-2xl px-3 sm:px-4 py-2.5 shrink-0 z-20">
@@ -559,6 +558,14 @@
           Menú
         </button>
 
+        <button
+          id="btn-results-review"
+          type="button"
+          class="py-3.5 px-4 bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 rounded-xl font-bold text-sm transition-colors cursor-pointer whitespace-nowrap"
+        >
+          Revisión
+        </button>
+
         <a
           href="index.html"
           class="inline-flex items-center justify-center py-3.5 px-4 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white rounded-xl font-semibold text-sm transition-colors whitespace-nowrap"
@@ -569,6 +576,10 @@
     </div>
   </section>
 
+  <script src="./src/vendor/zzfx.min.js"></script>
+  <script src="./src/radplay-kit/progress.js"></script>
+  <script src="./src/radplay-kit/audio-zzfx.js"></script>
+  <script src="./src/radplay-kit/shell.js"></script>
   <script type="module">
     import {
       MRI_CARDS,
@@ -700,6 +711,16 @@
     }
 
     function playSound(kind) {
+      if (!audioEnabled) return;
+      const rpAudio = window.RadPlay && window.RadPlay.audio;
+      if (rpAudio && typeof rpAudio.play === 'function') {
+        const preset = kind === 'correct' ? 'correct'
+          : kind === 'incorrect' ? 'wrong'
+          : kind === 'finish' ? 'win'
+          : kind === 'start' ? 'click'
+          : 'tick';
+        if (rpAudio.play(preset)) return;
+      }
       if (kind === 'correct') {
         playTone(587.33, 0.09, 'triangle', 0.065, 0);
         playTone(880, 0.14, 'triangle', 0.065, 0.065);
@@ -1046,6 +1067,34 @@
 
       setPhase('gameover');
       playSound('finish');
+
+      const rpProgress = window.RadPlay && window.RadPlay.progress;
+      if (rpProgress && typeof rpProgress.recordSession === 'function') {
+        rpProgress.recordSession('tinder_rm', {
+          score: snapshot.score,
+          total: snapshot.totalAnswered,
+          accuracy: snapshot.accuracy
+        });
+      }
+      const reviewBtn = document.getElementById('btn-results-review');
+      if (reviewBtn && window.RadPlay && window.RadPlay.shell && typeof window.RadPlay.shell.showReviewModal === 'function') {
+        reviewBtn.onclick = () => {
+          window.RadPlay.shell.showReviewModal({
+            title: 'Tinder de RM · Revisión',
+            score: snapshot.score,
+            total: snapshot.totalAnswered,
+            accuracy: snapshot.accuracy,
+            missedItems: missed.map((item) => ({
+              title: item.displayTitle,
+              correctAnswer: item.type,
+              note: item.pearl || item.hint || (item.type === 'T1' ? 'En T1: LCR oscuro y grasa brillante.' : 'En T2: LCR brillante y edema hiperintenso.')
+            })),
+            pearl: 'Regla rápida en RM: observa primero el LCR (negro en T1, blanco en T2); luego evalúa grasa y sustancia gris/blanca.',
+            challengePayload: { game: 'tinder_rm', score: snapshot.score, accuracy: snapshot.accuracy },
+            onReplay: () => startGame()
+          });
+        };
+      }
     }
 
     function handleDecision(decisionType) {
@@ -1234,6 +1283,9 @@
     });
 
     // Boot
+    if (window.RadPlay && window.RadPlay.shell) {
+      window.RadPlay.shell.mount({ gameId: 'tinder_rm', title: 'Tinder de RM', modality: 'RM', showElo: false });
+    }
     syncMuteIcons();
     renderTitleBestRecord();
     if (urlParams.get('autostart') === '1') {

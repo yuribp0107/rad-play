@@ -4,20 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Rad-Survivors: Bullet Hell | Supervivencia Radiológica & Física Médica</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030712'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%2338bdf8' stroke-width='4'/%3E%3Cpath d='M22 32h6l3-9 4 18 3-9h4' fill='none' stroke='%2334d399' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="./src/vendor/tailwind-bundle.css">
+    <link rel="stylesheet" href="./src/radplay-kit/base.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Inter:wght@400;600;700;800;900&display=swap');
-
         body {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             user-select: none;
             overflow: hidden;
             background-color: #030712;
         }
 
         .mono-console {
-            font-family: 'Share Tech Mono', monospace;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
         /* Canvas glow */
@@ -44,7 +43,7 @@
 <body class="h-full w-full flex flex-col items-center justify-center relative overflow-hidden bg-black text-slate-100">
 
     <!-- HUD SUPERIOR EN PANTALLA COMPLETA -->
-    <header class="absolute top-0 left-0 right-0 z-30 px-4 py-2 flex items-center justify-between bg-gradient-to-b from-slate-950/90 via-slate-950/60 to-transparent pointer-events-auto">
+    <header style="top: var(--rp-topbar-h, 44px);" class="absolute left-0 right-0 z-30 px-4 py-2 flex items-center justify-between bg-gradient-to-b from-slate-950/90 via-slate-950/60 to-transparent pointer-events-auto">
         <!-- Nivel y Barra de Experiencia ALARA -->
         <div class="flex items-center gap-3 flex-1 max-w-md">
             <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/50 flex items-center justify-center text-lg font-black text-amber-400 mono-console shadow">
@@ -201,6 +200,10 @@
     </div>
 
     <!-- MOTOR DEL JUEGO COMPLETO ES6 -->
+    <script src="./src/vendor/zzfx.min.js"></script>
+    <script src="./src/radplay-kit/progress.js"></script>
+    <script src="./src/radplay-kit/audio-zzfx.js"></script>
+    <script src="./src/radplay-kit/shell.js"></script>
     <script>
         // ==========================================
         // SISTEMA DE AUDIO PROCEDIMENTAL
@@ -233,16 +236,17 @@
             } catch (e) {}
         }
 
-        function sfxShoot() { playSound(640, 'triangle', 0.06, 0.08); }
-        function sfxHit() { playSound(180, 'sawtooth', 0.08, 0.08); }
-        function sfxGem() { playSound(880, 'sine', 0.05, 0.06); }
+        function sfxShoot() { if (!isAudioMuted && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('tick'); return; } playSound(640, 'triangle', 0.06, 0.08); }
+        function sfxHit() { if (!isAudioMuted && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('wrong'); return; } playSound(180, 'sawtooth', 0.08, 0.08); }
+        function sfxGem() { if (!isAudioMuted && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('click'); return; } playSound(880, 'sine', 0.05, 0.06); }
         function sfxLevelUp() {
+            if (!isAudioMuted && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('win'); return; }
             playSound(523, 'triangle', 0.1, 0.15);
             setTimeout(() => playSound(659, 'triangle', 0.1, 0.15), 80);
             setTimeout(() => playSound(784, 'triangle', 0.12, 0.15), 160);
             setTimeout(() => playSound(1046, 'triangle', 0.3, 0.2), 240);
         }
-        function sfxExplosion() { playSound(90, 'square', 0.25, 0.2); }
+        function sfxExplosion() { if (!isAudioMuted && window.RadPlay?.audio?.play) { window.RadPlay.audio.play('lose'); return; } playSound(90, 'square', 0.25, 0.2); }
 
         function toggleAudio() {
             isAudioMuted = !isAudioMuted;
@@ -316,6 +320,46 @@
                 desc: 'Aumenta el radio de atracción de cristales de XP en +60%.',
                 apply: (p) => {
                     p.pickupRadius *= 1.6;
+                }
+            },
+            {
+                id: 'inverse_square',
+                name: 'Ley del Cuadrado Inverso',
+                icon: '📏',
+                desc: 'Aumenta distancia de seguridad: +15% velocidad y empuje del pulso ALARA.',
+                apply: (p) => {
+                    p.speed *= 1.15;
+                    p.weapons.pulse.power += 1;
+                }
+            },
+            {
+                id: 'thyroid_collar',
+                name: 'Protector Tiroideo 0.5mm Pb',
+                icon: '🦺',
+                desc: 'Blindaje focal cervical: +25 PV máx y cura inmediata de +30 PV.',
+                apply: (p) => {
+                    p.maxHp += 25;
+                    p.hp = Math.min(p.maxHp, p.hp + 30);
+                }
+            },
+            {
+                id: 'leaded_glasses',
+                name: 'Gafas Plomadas (Cristalino)',
+                icon: '🥽',
+                desc: 'Reduce daño de radiación dispersa y potencia tu haz diagnóstico en +25%.',
+                apply: (p) => {
+                    p.maxHp += 15;
+                    p.weapons.beam.damage = Math.round(p.weapons.beam.damage * 1.25);
+                }
+            },
+            {
+                id: 'half_value_layer',
+                name: 'Capa Hemirreductora (CHR)',
+                icon: '🧱',
+                desc: 'Atenúa el 50% de un haz ideal: añade un escudo orbital y +20 PV.',
+                apply: (p) => {
+                    p.weapons.shields.count += 1;
+                    p.hp = Math.min(p.maxHp, p.hp + 20);
                 }
             }
         ];
@@ -972,6 +1016,60 @@
             updateXpDisplay();
 
             startGame();
+        }
+        const survOrigGameOver = triggerGameOver;
+        triggerGameOver = function() {
+            survOrigGameOver();
+            const acc = Math.min(100, Math.round((player.level / 10) * 100));
+            if (window.RadPlay?.progress?.recordSession) {
+                window.RadPlay.progress.recordSession('rad_survivors_bullet_hell', {
+                    score: killCount * 10 + gameTimeSec * 2,
+                    total: 180,
+                    accuracy: acc
+                });
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                setTimeout(() => {
+                    window.RadPlay.shell.showReviewModal({
+                        title: 'Rad-Survivors: Informe ALARA',
+                        score: killCount * 10 + gameTimeSec * 2,
+                        total: 180,
+                        accuracy: acc,
+                        missedItems: [{ title: 'Exposición acumulada', note: `Sobreviviste ${gameTimeSec}s alcanzando nivel ${player.level} con ${killCount} fotones neutralizados.` }],
+                        pearl: 'Principio ALARA: tiempo mínimo, distancia máxima (ley del cuadrado inverso) y blindaje adecuado (plomo/CHR).',
+                        challengePayload: { game: 'rad_survivors_bullet_hell', score: killCount * 10 + gameTimeSec * 2, accuracy: acc },
+                        onReplay: () => restartGame()
+                    });
+                }, 400);
+            }
+        };
+        const survOrigVictory = triggerVictory;
+        triggerVictory = function() {
+            survOrigVictory();
+            if (window.RadPlay?.progress?.recordSession) {
+                window.RadPlay.progress.recordSession('rad_survivors_bullet_hell', {
+                    score: killCount * 10 + 360,
+                    total: 180,
+                    accuracy: 100
+                });
+            }
+            if (window.RadPlay?.shell?.showReviewModal) {
+                setTimeout(() => {
+                    window.RadPlay.shell.showReviewModal({
+                        title: 'Rad-Survivors: Guardia Completada',
+                        score: killCount * 10 + 360,
+                        total: 180,
+                        accuracy: 100,
+                        missedItems: [],
+                        pearl: 'Proteger cristalino, tiroides y gónadas reduce drásticamente efectos deterministas y estocásticos en fluoroscopia.',
+                        challengePayload: { game: 'rad_survivors_bullet_hell', score: killCount * 10 + 360, accuracy: 100 },
+                        onReplay: () => restartGame()
+                    });
+                }, 400);
+            }
+        };
+        if (window.RadPlay && window.RadPlay.shell) {
+            window.RadPlay.shell.mount({ gameId: 'rad_survivors_bullet_hell', title: 'Rad-Survivors: Bullet Hell', modality: 'ALARA • Física', showElo: false });
         }
     </script>
 </body>
